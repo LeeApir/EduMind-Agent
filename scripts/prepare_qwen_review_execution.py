@@ -44,7 +44,7 @@ def build():
         "scripts/verify_qwen_review_execution.py",
         "scripts/prepare_qwen_review_execution.py",
         "scripts/tests/test_qwen_review_execution.py",
-        "scripts/tests/test_qwen_review_attempt.py",
+        "backend/tests/test_provider_connection_gateway.py",
         "scripts/tests/test_qwen_review_budget.py",
         BASE + "/README.md",
         BASE + "/implementation-approval.json",

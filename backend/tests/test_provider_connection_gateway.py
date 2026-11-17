@@ -583,8 +583,10 @@ def test_pg_active_operation_cancel_deadline_and_remote_revoke_close_http(event,
 
 
 @pg
-@pytest.mark.parametrize("terminal", ["success", "failure", "cancel"])
-def test_pg_temporary_single_operation_never_persisted_and_wiped(terminal, monkeypatch):
+@pytest.mark.parametrize(
+    "terminal", ["success", "failure", "cancel", "schema", "length", "http403", "timeout"]
+)
+def test_pg_temporary_single_operation_never_persisted_and_wiped(terminal, monkeypatch, caplog):
     monkeypatch.setenv("EDUMIND_PRODUCT_MODE", "dynamic")
 
     async def run():
@@ -605,7 +607,16 @@ def test_pg_temporary_single_operation_never_persisted_and_wiped(terminal, monke
                 await wire.extensions["trace"]("http11.send_request_body.complete", {})
                 if terminal == "cancel":
                     raise asyncio.CancelledError
-                return httpx.Response(401 if terminal == "failure" else 200, json=result())
+                if terminal == "timeout":
+                    raise httpx.ReadTimeout("PRIVATE_VENDOR_ERROR " + KEY)
+                if terminal in {"failure", "http403"}:
+                    return httpx.Response(401 if terminal == "failure" else 403, text=KEY)
+                raw = result('{"answer":3}')
+                if terminal == "schema":
+                    raw = result(json.dumps({"answer": 3, "extra": KEY}))
+                if terminal == "length":
+                    raw["choices"][0]["finish_reason"] = "length"
+                return httpx.Response(200, json=raw)
 
             try:
 
@@ -613,15 +624,28 @@ def test_pg_temporary_single_operation_never_persisted_and_wiped(terminal, monke
                     async with build_connection_provider_gateway(
                         store, r, allowed, registry=registry, transport=httpx.MockTransport(respond)
                     ) as gateway:
-                        return await gateway.generate_text(PROMPT)
+                        return await gateway.generate_structured(StructuredRequest(PROMPT, SCHEMA))
 
                 if terminal == "success":
-                    assert (await op()).text == "ok"
+                    assert (await op()).value == {"answer": 3}
                 else:
                     with pytest.raises(
                         asyncio.CancelledError if terminal == "cancel" else ProviderError
-                    ):
+                    ) as failure:
                         await op()
+                    if terminal != "cancel":
+                        expected = (
+                            "AUTHENTICATION_FAILED"
+                            if terminal in {"failure", "http403"}
+                            else "TIMEOUT"
+                            if terminal == "timeout"
+                            else "INVALID_OUTPUT"
+                        )
+                        assert failure.value.code.value == expected
+                        assert KEY not in str(failure.value)
+                        assert "PRIVATE_VENDOR_ERROR" not in str(failure.value)
+                assert KEY not in caplog.text and "PRIVATE_VENDOR_ERROR" not in caplog.text
+                assert all("Authorization" not in wire.headers for wire in sent)
                 assert not registry._entries and captured.payload == bytearray() and len(sent) == 1
                 with pytest.raises(CredentialFailure):
                     await op()

@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T005有限清理完成，停止。T001设计待讨论，无Provider或产品实施授权。"
+    "phase_gate": "T006有限测试解耦完成，停止；T001未领取，Provider0。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -183,6 +183,37 @@
           "command": "python3 scripts/manage_acceptance_archive.py check-source --index docs/maintenance/acceptance-retirement-trials-20261116.json；同索引对docs/design/phase-1.5-home-t023/README.md执行restore/check；Python静态引用/保留字节/入口链接/旧任务一致检查；git diff --check",
           "result": "482来源摘要通过；1文件恢复核对通过；48删除项无已发现执行引用，保留设计字节与旧任务一致，入口链接及diff通过。无Provider、数据库或历史试验。",
           "evidence": "process.txt PHASE-2-T005；现有恢复索引supplement_20261117"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T006",
+      "phase": "Phase 2",
+      "title": "解耦旧Qwen试验中的产品行为回归",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T005"
+      ],
+      "scope": [
+        "核对既有覆盖，仅补充当前连接服务的失败清理回归。",
+        "移除被替代旧测试，保留其他消费者使用的支持模块与历史材料。"
+      ],
+      "acceptance_criteria": [
+        "产品断言使用当前服务与合成输入，无旧执行器或验收材料依赖。",
+        "相关定向测试实际通过，移除旧测试后调用入口不引用已删文件。"
+      ],
+      "verification": [
+        "隔离PG与MockHTTP运行迁移及相关产品测试；静态依赖检查与git diff --check。"
+      ],
+      "started_at": "2026-11-17T23:14:22",
+      "completed_at": "2026-11-17T23:15:55",
+      "commit_lookup": "Task-Completed: PHASE-2-T006",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/edumind-t006-check.py；ruff format/check（三个修改的Python文件）；静态依赖核对；git diff --check",
+          "result": "专用edumind_catalog_t006_test_decoupling库迁移后MockHTTP/真实PG定向55 passed，0 skipped；lint/依赖/diff通过。",
+          "evidence": "process.txt PHASE-2-T006"
         }
       ]
     }

@@ -34,7 +34,6 @@ def main():
             "pytest",
             "-q",
             "scripts/tests/test_qwen_review_execution.py",
-            "scripts/tests/test_qwen_review_attempt.py",
             "scripts/tests/test_qwen_review_budget.py",
             "backend/tests/test_provider_connection_gateway.py",
             "backend/tests/test_phase1_dynamic_gate.py",
