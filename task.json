@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T004集中清理完成，本轮结束；复杂共享依赖暂留，不再追加清理前置。T001重设计待讨论，无Provider或实施授权。"
+    "phase_gate": "T005有限清理完成，停止。T001设计待讨论，无Provider或产品实施授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -150,6 +150,39 @@
           "command": "434个Git来源摘要、恢复抽查、剩余引用/导入及保护摘要；20项定向pytest；T107两课映射；清单/导航/账本/diff核对",
           "result": "通过。退役60目录、15顶层文档、38专属脚本和23专属测试；现存154目录+7文件；66复杂依赖候选暂留。本轮结束，Provider/应用写入0。",
           "evidence": "docs/maintenance/acceptance-retention-20261116.md"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T005",
+      "phase": "Phase 2",
+      "title": "退役历史页面验收记录并收敛日常入口",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T004"
+      ],
+      "scope": [
+        "仅清理T022–T034、T043–T045历史页面包及六份历史维护Markdown，复用恢复索引。",
+        "修正README阶段状态、收敛重复规则并取消旧课程方向强制阅读；保留批准依赖及用户改动。"
+      ],
+      "prd_source": "用户本轮明确授权；ADR0066",
+      "acceptance_criteria": [
+        "删除项与准确Git来源一致且可恢复，未破坏执行依赖。",
+        "有效约束有现行承载位置，历史可追溯。",
+        "不处理旧试验脚本组、业务夹具或课程回放链；本地提交后停止。"
+      ],
+      "verification": [
+        "现有恢复工具check-source与单文件restore/check；静态消费者/保留摘要/入口链接/账本及git diff --check。"
+      ],
+      "started_at": "2026-11-17T22:48:37",
+      "completed_at": "2026-11-17T22:49:31",
+      "commit_lookup": "Task-Completed: PHASE-2-T005",
+      "verification_results": [
+        {
+          "command": "python3 scripts/manage_acceptance_archive.py check-source --index docs/maintenance/acceptance-retirement-trials-20261116.json；同索引对docs/design/phase-1.5-home-t023/README.md执行restore/check；Python静态引用/保留字节/入口链接/旧任务一致检查；git diff --check",
+          "result": "482来源摘要通过；1文件恢复核对通过；48删除项无已发现执行引用，保留设计字节与旧任务一致，入口链接及diff通过。无Provider、数据库或历史试验。",
+          "evidence": "process.txt PHASE-2-T005；现有恢复索引supplement_20261117"
         }
       ]
     }

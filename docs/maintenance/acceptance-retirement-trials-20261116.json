@@ -3031,6 +3031,299 @@
       "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/scripts/tests/test_stack_recurrence_once.py",
       "sha256": "9626afebe678abfa628d4f45578b28116d84a287dfcca8b35914cabf902e5194",
       "bytes": 3369
+    },
+    {
+      "original_path": "docs/design/phase-1.5-accessibility-t034/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-accessibility-t034/README.md",
+      "sha256": "171eeea22aa515069f47bd0fd1b7c41557cf80da4a575ea740ddab5b07d0a208",
+      "bytes": 2539
+    },
+    {
+      "original_path": "docs/design/phase-1.5-accessibility-t034/browser_check.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-accessibility-t034/browser_check.py",
+      "sha256": "7f31377754393e0347894322ed53d6b62a81f42fdf20608833f5a11e0e36b1dd",
+      "bytes": 10536
+    },
+    {
+      "original_path": "docs/design/phase-1.5-accessibility-t034/results.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-accessibility-t034/results.json",
+      "sha256": "c73ebf7bf35c4b947a5ae132edae848afefe31a1141876b965ad19da52189528",
+      "bytes": 7007
+    },
+    {
+      "original_path": "docs/design/phase-1.5-course-workspace-t025/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-course-workspace-t025/README.md",
+      "sha256": "935ea6b05742907c3e1b57bb16ede203966e83220d113420074056c681307d27",
+      "bytes": 3033
+    },
+    {
+      "original_path": "docs/design/phase-1.5-course-workspace-t025/browser_check.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-course-workspace-t025/browser_check.py",
+      "sha256": "8b0508993b7067fa5feaf44e45a804819b8f2fe5aafa6edf6909f674b502abf9",
+      "bytes": 5433
+    },
+    {
+      "original_path": "docs/design/phase-1.5-course-workspace-t025/results.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-course-workspace-t025/results.json",
+      "sha256": "4d1c38255043a7c2b22f49f6bd5a9185cee2ff0a465c67651bd9d81dcde6d448",
+      "bytes": 6013
+    },
+    {
+      "original_path": "docs/design/phase-1.5-exercises-t027/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-exercises-t027/README.md",
+      "sha256": "3222e9e30f1e50f37930b987aedbfa7c2fdb2aebaf8f5cc72f7c68affd7c43ea",
+      "bytes": 1800
+    },
+    {
+      "original_path": "docs/design/phase-1.5-exercises-t027/browser_check.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-exercises-t027/browser_check.py",
+      "sha256": "51810682a96d4cda20f6ffb9f19dfa588c9a073aa08ff616cdd1b1df334cbc9b",
+      "bytes": 7509
+    },
+    {
+      "original_path": "docs/design/phase-1.5-graph-paths-t030/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-graph-paths-t030/README.md",
+      "sha256": "1c9abc805fe477764fe0a9b860dd760741763892e2a6f55a8363ab7512e43463",
+      "bytes": 2230
+    },
+    {
+      "original_path": "docs/design/phase-1.5-graph-paths-t030/browser_check.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-graph-paths-t030/browser_check.py",
+      "sha256": "82628c753e48ed4310e58df5977cbe761fe67b670837886cc06687bc0831eb5f",
+      "bytes": 4852
+    },
+    {
+      "original_path": "docs/design/phase-1.5-graph-paths-t030/results.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-graph-paths-t030/results.json",
+      "sha256": "dc7fed0222bba751e409efcd23368fdf5efd58e82cf03fcd784c8c6bd0f39eef",
+      "bytes": 1194
+    },
+    {
+      "original_path": "docs/design/phase-1.5-home-t023/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-home-t023/README.md",
+      "sha256": "2d774e4beec989f563ef2c4340d93c790096f14b8a2b1450e73156b9b994c4b6",
+      "bytes": 1634
+    },
+    {
+      "original_path": "docs/design/phase-1.5-home-t023/browser_check.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-home-t023/browser_check.py",
+      "sha256": "bddfb4c030b810593aeb5b1d0905116f6baa587efb70af2b82540ba08cf92d9e",
+      "bytes": 2425
+    },
+    {
+      "original_path": "docs/design/phase-1.5-learning-history-t032/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-learning-history-t032/README.md",
+      "sha256": "d9de03bb0629cf203a6e1c24439ccd5431451bcfd546954d7bbf059348dca199",
+      "bytes": 3305
+    },
+    {
+      "original_path": "docs/design/phase-1.5-learning-history-t032/browser_check.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-learning-history-t032/browser_check.py",
+      "sha256": "53b1d916d166e5df5420fc95b376e61454d03b9be770547511d3878ef7c21c2f",
+      "bytes": 6276
+    },
+    {
+      "original_path": "docs/design/phase-1.5-learning-history-t032/results.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-learning-history-t032/results.json",
+      "sha256": "7f5afdce4ec8d3e495f36e22c4eebb28dfbdb3f38ae44d4e76d4fc21d1f7489c",
+      "bytes": 1363
+    },
+    {
+      "original_path": "docs/design/phase-1.5-model-settings-t033/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-model-settings-t033/README.md",
+      "sha256": "f4501f1bdafa3f09c8e09c1915f28d12999d5c01fc85f3fb9ccfdf32a7bcf2de",
+      "bytes": 2851
+    },
+    {
+      "original_path": "docs/design/phase-1.5-model-settings-t033/browser_check.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-model-settings-t033/browser_check.py",
+      "sha256": "05dfbc344336f5f6fa133dfd1e1572ca3e5adb5a030b7d47a26c48ac3ccc318b",
+      "bytes": 6847
+    },
+    {
+      "original_path": "docs/design/phase-1.5-model-settings-t033/results.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-model-settings-t033/results.json",
+      "sha256": "4b02dea6d8ac44cb653603ae4f67690c2370b34e4ffb06efb9047a9a77e8bdea",
+      "bytes": 2999
+    },
+    {
+      "original_path": "docs/design/phase-1.5-outline-t024/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-outline-t024/README.md",
+      "sha256": "a6df025164a256ef1b44be20baf31d98994d9b34cde7b1022ce8348981d986ad",
+      "bytes": 2265
+    },
+    {
+      "original_path": "docs/design/phase-1.5-outline-t024/browser_check.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-outline-t024/browser_check.py",
+      "sha256": "c5e9fe19b9dd80bda5916f3785e6c5c630d20f11a77d8c067b4478607fd65b7e",
+      "bytes": 4354
+    },
+    {
+      "original_path": "docs/design/phase-1.5-profile-mastery-t031/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-profile-mastery-t031/README.md",
+      "sha256": "ba019b27cc0ea99b651bf9bcb723133e6a2e07940f4f6a4161d21b7e2918bb60",
+      "bytes": 2819
+    },
+    {
+      "original_path": "docs/design/phase-1.5-profile-mastery-t031/browser_check.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-profile-mastery-t031/browser_check.py",
+      "sha256": "0501ad456ac511c6b9e987002261c4c52c2db5ff7e8884477a3a8b1d43626714",
+      "bytes": 4986
+    },
+    {
+      "original_path": "docs/design/phase-1.5-profile-mastery-t031/results.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-profile-mastery-t031/results.json",
+      "sha256": "71a1ec22d5c3a19458e4233c797fc6c09f7176b8332236e58e89c77e957789ef",
+      "bytes": 1222
+    },
+    {
+      "original_path": "docs/design/phase-1.5-revision-t029/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-revision-t029/README.md",
+      "sha256": "1646121789b5b75e537d289bd722cc15deb29d1cf863b81f4a4393825cddbf8e",
+      "bytes": 2220
+    },
+    {
+      "original_path": "docs/design/phase-1.5-revision-t029/browser_check.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-revision-t029/browser_check.py",
+      "sha256": "ccd995f7b04da0ba3ad3f0eb72d2fb4e56e90b44484cb5ed10a526c146648667",
+      "bytes": 7438
+    },
+    {
+      "original_path": "docs/design/phase-1.5-revision-t029/results.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-revision-t029/results.json",
+      "sha256": "1f1bc4a626c551b873a4779ea90eea3812779945e24739d3aa879ffe6620adbe",
+      "bytes": 1459
+    },
+    {
+      "original_path": "docs/design/phase-1.5-tutor-api-t045/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-tutor-api-t045/README.md",
+      "sha256": "ec7c506d52da2bdeeee73c30b6d2964d3f2bb85ea04ccb8c3f59294249de5507",
+      "bytes": 2299
+    },
+    {
+      "original_path": "docs/design/phase-1.5-tutor-api-t045/results.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-tutor-api-t045/results.json",
+      "sha256": "b42559d229b01e789087b394ea1afb4d25f3d4aa36f694b88923bc74aef09372",
+      "bytes": 8721
+    },
+    {
+      "original_path": "docs/design/phase-1.5-tutor-api-t045/run_checks.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-tutor-api-t045/run_checks.py",
+      "sha256": "92ce4406ea3125269a78567a48f02acf2dedd2e513816517dfec4c72d9acdcd9",
+      "bytes": 3907
+    },
+    {
+      "original_path": "docs/design/phase-1.5-tutor-context-t043/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-tutor-context-t043/README.md",
+      "sha256": "50d5c4dd1c6057a871e9c3992262d4b7354fe2703e471a7420db17b1566b589d",
+      "bytes": 2814
+    },
+    {
+      "original_path": "docs/design/phase-1.5-tutor-context-t043/results.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-tutor-context-t043/results.json",
+      "sha256": "b7c9615cc34e18326758612893a29b8244267697e715e08e33bf20374667c05a",
+      "bytes": 8279
+    },
+    {
+      "original_path": "docs/design/phase-1.5-tutor-context-t043/run_checks.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-tutor-context-t043/run_checks.py",
+      "sha256": "96fafb02829236dd1e94a6d787a06f8d18d1188d2ab433713674052607286645",
+      "bytes": 3900
+    },
+    {
+      "original_path": "docs/design/phase-1.5-tutor-scheduler-t044/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-tutor-scheduler-t044/README.md",
+      "sha256": "3d0b49e81822f656cc3eea46bdef3e4c8af7dfbf3a6ff701ada70e8091e48af5",
+      "bytes": 2846
+    },
+    {
+      "original_path": "docs/design/phase-1.5-tutor-scheduler-t044/results.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-tutor-scheduler-t044/results.json",
+      "sha256": "c308b30c68226660a14b0d4964d853516da0bfb21e019912d1d4be6417e64639",
+      "bytes": 7818
+    },
+    {
+      "original_path": "docs/design/phase-1.5-tutor-scheduler-t044/run_checks.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-tutor-scheduler-t044/run_checks.py",
+      "sha256": "8b25707a344c1564bbd8abcc1d3b99470e8edf4ea171d47e44c6166d641d9094",
+      "bytes": 3851
+    },
+    {
+      "original_path": "docs/design/phase-1.5-tutor-ui-t028/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-tutor-ui-t028/README.md",
+      "sha256": "9eb04ae27b7ce45e9c9bf0663e988885d586116d04c27708e173be241168abea",
+      "bytes": 2062
+    },
+    {
+      "original_path": "docs/design/phase-1.5-tutor-ui-t028/browser_check.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-tutor-ui-t028/browser_check.py",
+      "sha256": "60769122ce7ef83ea3649ad0d861b3c8f1d4b47e5d83e3a63376e61d90eb2b49",
+      "bytes": 5960
+    },
+    {
+      "original_path": "docs/design/phase-1.5-visualization-t026/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-visualization-t026/README.md",
+      "sha256": "e2952deeb298d4fca9310e50dd3cf6b9749e5bc9d9abc580a572913507a4a6b8",
+      "bytes": 1815
+    },
+    {
+      "original_path": "docs/design/phase-1.5-visualization-t026/browser_check.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-visualization-t026/browser_check.py",
+      "sha256": "db4fa23616d2fd188ddd2a3b1dd18e512e25c81a3069a15868e7ad5d3dab0b7b",
+      "bytes": 6566
+    },
+    {
+      "original_path": "docs/design/phase-1.5-workspace-t022/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-workspace-t022/README.md",
+      "sha256": "3e622961657536ae7df8fba2937c6ca050479897220217f3cbc3c6a7ecad25d8",
+      "bytes": 1401
+    },
+    {
+      "original_path": "docs/design/phase-1.5-workspace-t022/browser_check.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/design/phase-1.5-workspace-t022/browser_check.py",
+      "sha256": "f61928b6048fc7002852cdac7e30df8f50191c930102c5490a6f00aca7d7deb4",
+      "bytes": 1942
+    },
+    {
+      "original_path": "docs/maintenance/acceptance-cleanup-20261021.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/maintenance/acceptance-cleanup-20261021.md",
+      "sha256": "4375455c7dc447a9176e53abc992167e041002f014ad5904ea9e7904354dabb4",
+      "bytes": 4934
+    },
+    {
+      "original_path": "docs/maintenance/acceptance-cleanup-20261116.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/maintenance/acceptance-cleanup-20261116.md",
+      "sha256": "72eb04adb7d4702f65e899850b9a5f706d96faa238178d406f4705a932fe984e",
+      "bytes": 3406
+    },
+    {
+      "original_path": "docs/maintenance/legacy-delivery-fixes-20261003.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/maintenance/legacy-delivery-fixes-20261003.md",
+      "sha256": "0e7de174633672715d0895f4ac77173fd16cb2ffaba7ea36fda7d210980e22be",
+      "bytes": 1259
+    },
+    {
+      "original_path": "docs/maintenance/legacy-worktree-cleanup-20261003.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/maintenance/legacy-worktree-cleanup-20261003.md",
+      "sha256": "598a279a6588f6989e8e4d4afe3bad14f9cfbab0d97f615e79107329a84e3553",
+      "bytes": 3303
+    },
+    {
+      "original_path": "docs/maintenance/phase-1-transition-20261003.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/maintenance/phase-1-transition-20261003.md",
+      "sha256": "6c69c8e98104f0cf4e8910d975e51757db58b9a72d1aae641f27709643e72103",
+      "bytes": 3483
+    },
+    {
+      "original_path": "docs/maintenance/worktree-cleanup-20261003.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/maintenance/worktree-cleanup-20261003.md",
+      "sha256": "12658c5608216bf297fe8aa807a43954e087d556694ed96e2548244da0376185",
+      "bytes": 3981
     }
-  ]
+  ],
+  "supplement_20261117": {
+    "task": "PHASE-2-T005",
+    "files": 48,
+    "reason": "历史页面验收包42文件及维护Markdown6文件；复用同一准确来源，非旧试验脚本清理。"
+  }
 }

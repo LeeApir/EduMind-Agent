@@ -3412,3 +3412,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-17T21:48:13] [WORKFLOW] VERIFIED | executor=Lee | branch=codex/lean-delivery-rules
 改动摘要：按用户要求写入五项精简交付约束，同步课程方向与验收首页并折叠历史入口 | 验证结果：规则内容、引用锚点、折叠结构与diff检查通过；仅修改现有文档，未新增验收包/ADR/脚本或运行测试 | 遗留问题：无新增产品结论，旧质量限制保持 | 下一步：本地治理提交，后续开发与评估默认遵守；不推送或启动重设计
+
+[2026-11-17T22:48:37] [PHASE-2-T005] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：领取获准页面历史与维护文档清理、入口收敛 | 验证结果：48文件与787436a来源逐字节一致，未发现外部执行消费者 | 遗留问题：恢复抽查与入口检查 | 下一步：扩展现有索引，保留批准绑定及用户改动
+
+[2026-11-17T22:49:31] [PHASE-2-T005] VERIFIED | executor=Lee
+改动摘要：已删除16页面包42文件及6维护Markdown；已修改README阶段入口、AGENTS规则引用、旧方向历史提示、恢复导航/现有分类及索引；批准JSON与绑定设计、恢复工具、旧试验脚本/回放链/夹具及用户修改保留不动，本轮目标无新增依赖暂留 | 验证结果：manage_acceptance_archive.py check-source --index docs/maintenance/acceptance-retirement-trials-20261116.json检查482文件；同索引对docs/design/phase-1.5-home-t023/README.md执行restore/check通过；Python静态消费者、保留设计字节、入口链接及旧任务一致核对通过；git diff --check通过 | 遗留问题：历史账本证据链接按原Git来源与恢复索引解释，不改历史；无浏览器/Provider/数据库/历史试验，静态扫描不声称覆盖任意动态路径 | 下一步：本地提交并停止；T001不领取，后续依赖整理待评审

@@ -8,11 +8,9 @@
 
 **动态生成、重解释、实时AI互动及动态辩论仍暂缓**；服务端默认 `catalog_only`，在构建模型依赖前拒绝动态入口。T033 保持 blocked，原模型质量/延迟成绩不变，目录静态性能不作为动态生成通过。固定题由服务端确定性计分，首次完整作答形成掌握度证据，重复练习有反馈但不刷掌握度；做完课程不等于已掌握。
 
-**P1已按批准的收敛范围结束；Phase 1.5仅切换账本，尚未启动开发。** [最终P1账本](docs/tasks/phase-1.json)共91项：89 done、T040质量／T041旧链性能blocked；不是原动态指标达标。Provider／BYOK、队列、受约束DSL、30节点图谱、共享计划／审核分流及受信人工历史等工程已交付，真实验证和未验边界见[阶段交接](docs/acceptance/phase-1-closeout-20261021/README.md)及[ADR-0022](docs/ADR/0022-phase-1-contracted-closeout-and-phase-1-5.md)。Ollama／Anthropic／Gemini／星火真实接入延期；30节点不等于30套签核课程。
+**当前活动阶段为 Phase 2，课程结构、三标签学习界面与 OpenMAIC 基础演示迁移设计待讨论，尚未授权实施。** Phase 1.5 已按 [ADR0066](docs/ADR/0066-phase-1.5-contracted-closeout.md) 收敛退出，158项为141 done／13 blocked／4 todo；原质量与性能未通过。正式产品保持 `catalog_only`，新 Provider 调用授权为0，H01–H08继续封存，T102旧路线停止。
 
-正式产品继续为已有签核课程；动态生成定位为待审草稿，暂不承诺自动发布，公开草稿后台尚未交付，默认catalog_only。根[task.json](task.json)仅保存Phase 1.5一个未领取的契约／独立验收规划任务：新链质量／性能、新课程契约和H01–H08适用性须重新确定，无旧预算或验收资格转入。本次不启动开发、不追加模型试错／真实Provider调用、不部署或开放动态。
-
-[MVP 0.3账本](docs/tasks/mvp-0.3.json)保留45 done／T033 blocked；[MVP 0.2账本](docs/tasks/mvp-0.2.json)及[收尾决定](docs/acceptance/mvp-0.2-closeout-decision.md)继续只读。
+开发从[根账本](task.json)、[PRD](docs/PRD.md)及[项目规则](AGENTS.md)开始；本轮资料清理不启动设计或开发。已有能力、限制和阶段历史按需查[验收入口](docs/acceptance/README.md)，退役文件查[恢复索引](docs/acceptance/ARCHIVE.md)。旧课程方向不是强制阅读前置。
 
 ## 后端
 
@@ -76,13 +74,9 @@ cd backend
 uv run --env-file ../.env.worker python scripts/run_animation_worker.py
 ```
 
-Worker 不接收 Provider 密钥；渲染时启动的固定 Manim 容器不挂 Docker socket、数据库或媒体库。只启动 API 而不启动 Worker 时，缓存命中仍可读，但新动画 Job 会保持排队。Worker 重启先回收过期租约，最多自动尝试两次；取消或旧尝试的迟到结果不能重新发布。隔离 Compose 重启实测见 [T031 验收记录](docs/acceptance/mvp-0.3-t031-compose-recovery.md)。
-
-两个模板的合法边界、缓存播放和按需渲染单机验收结果见 [T032 动画报告](docs/acceptance/mvp-0.3-t032-animation-performance.md)；报告记录指标、首次测量失败和环境限制；每槽原始数据保存在本地材料。
+Worker 不接收 Provider 密钥；渲染时启动的固定 Manim 容器不挂 Docker socket、数据库或媒体库。只启动 API 而不启动 Worker 时，缓存命中仍可读，但新动画 Job 会保持排队。Worker 重启先回收过期租约，最多自动尝试两次；取消或旧尝试的迟到结果不能重新发布。历史验证按[恢复索引](docs/acceptance/ARCHIVE.md)追溯。
 
 仅保留用于历史动态开发的仓库示例配置使用 DeepSeek Responses API、`https://api.deepseek.com` 和 `deepseek-flash`；实际模型以服务端配置及验收记录为准，示例不代表该模型通过所有质量指标。API Key 只留在服务端 `.env`，不要提交或放入浏览器。支持的传输与安全边界见 [Provider 说明](docs/PROVIDERS.md)。
-
-最近阶段证据见 [MVP 0.2 收尾决定](docs/acceptance/mvp-0.2-closeout-decision.md)；其中 Pro 质量/闭环与 Flash 性能分别报告。[MVP 0.1 Provider 报告](docs/acceptance/mvp-0.1-provider-acceptance.md) 仅作为历史证据。
 
 开发停止但保留数据卷：
 
@@ -135,14 +129,6 @@ pnpm --dir web install --frozen-lockfile
 pnpm --dir web e2e
 ```
 
-这是历史动态流程的回归套件，不能替代目录版真实集成证据。干净 checkout 的目录版离线预检运行 `python3 scripts/check_catalog_workflow.py` 和 `python3 scripts/verify_catalog_release.py`，结果边界见[已提交版本验证](docs/acceptance/mvp-0.3-clean-checkout-20261003.md)。`verify_catalog_exit.py` 是依赖原 `.env` 和历史实验文件的冻结工作树审计器，不能作为干净 checkout 的检查入口。该历史套件使用浏览器路由级 mock API，稳定覆盖一句话开始、正式资源、课堂模式与多视角、练习、文件下载、Provider 故障、审核拒绝和 SSE 异常恢复，不会调用或计费真实 Provider。隔离 PostgreSQL 后端测试负责审核、owner、幂等和持久恢复。真实前后端集成需要另外运行 `web/tests/e2e/real_stage_flow.py`：先迁移隔离测试库、准备已审核的真实模板媒体缓存，再设置 `EDUMIND_TEST_DATABASE_URL` 和 `EDUMIND_DATABASE_URL` 指向该库，从 `backend/` 执行 `uv run python ../web/tests/e2e/real_stage_flow.py`。这条流程使用确定性 mock Provider，不能替代真实模型质量或首段 P95 验收；真实模型证据由 T033 单独记录。
+这是历史动态流程的回归套件，不能替代目录版真实集成证据。干净 checkout 的目录版离线预检运行 `python3 scripts/check_catalog_workflow.py` 和 `python3 scripts/verify_catalog_release.py`，历史结果边界按[恢复索引](docs/acceptance/ARCHIVE.md)追溯。`verify_catalog_exit.py` 是依赖原 `.env` 和历史实验文件的冻结工作树审计器，不能作为干净 checkout 的检查入口。该历史套件使用浏览器路由级 mock API，稳定覆盖一句话开始、正式资源、课堂模式与多视角、练习、文件下载、Provider 故障、审核拒绝和 SSE 异常恢复，不会调用或计费真实 Provider。隔离 PostgreSQL 后端测试负责审核、owner、幂等和持久恢复。真实前后端集成需要另外运行 `web/tests/e2e/real_stage_flow.py`：先迁移隔离测试库、准备已审核的真实模板媒体缓存，再设置 `EDUMIND_TEST_DATABASE_URL` 和 `EDUMIND_DATABASE_URL` 指向该库，从 `backend/` 执行 `uv run python ../web/tests/e2e/real_stage_flow.py`。这条流程使用确定性 mock Provider，不能替代真实模型质量或首段 P95 验收；真实模型证据由 T033 单独记录。
 
-## MVP 0.2 历史验证入口（当前暂缓付费测试）
-
-以下命令仅保留历史复现说明；目录版退出不执行，不恢复旧付费授权。T033仍blocked，任何新的Provider测试须另行明确授权。
-
-后端数据库测试必须设置 `EDUMIND_TEST_DATABASE_URL` 为已经迁移的隔离 PostgreSQL
-URL；未设置会跳过 DB 测试，不能视为全量通过。测试数据库会写入合成夹具，不可指向生产库。
-闭环与容器恢复证据见 [自动化闭环报告](docs/acceptance/mvp-0.2-closed-loop.md)。
-
-历史动态验收和质量成绩见[收尾决定](docs/acceptance/mvp-0.2-closeout-decision.md)与[质量报告](docs/acceptance/mvp-0.2-resource-quality.md)。当前目录版不启用这些付费流程。验收目录只保留阶段报告、关键动画/恢复报告与签核依据；原始日志、冻结协议、逐槽结果和诊断已移至被 Git 忽略的本地材料，读取及历史恢复方式见[材料索引](docs/acceptance/README.md)。回归测试所需工具和原样夹具分别保留在 `scripts/acceptance_support/`、`backend/tests/fixtures/acceptance/` 和 `web/tests/fixtures/`。
+数据库测试须使用已迁移的独立 `EDUMIND_TEST_DATABASE_URL`；未设置而跳过不等于通过，不能指向生产库。只运行与本次改动相关的检查。历史试验入口和旧预算不提供新的执行授权。
