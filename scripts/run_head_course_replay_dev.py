@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -32,7 +33,7 @@ def environment():
         if key in raw
     }
     env.update(
-        PYTHONPATH=str(ROOT / "backend"),
+        PYTHONPATH=os.pathsep.join((str(ROOT / "backend"), str(ROOT))),
         EDUMIND_PRODUCT_MODE="dynamic",
         EDUMIND_API_PROXY_TARGET="http://127.0.0.1:8177",
     )

@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T011历史阶段材料整理完成，停止；T001未领取，无Provider/部署授权。"
+    "phase_gate": "T012回放执行链解耦完成，停止；T001未领取，Provider0，无部署授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -365,6 +365,36 @@
           "command": "manage_acceptance_archive.py check-source --index docs/maintenance/acceptance-retirement-trials-20261116.json；同索引--path docs/compose-recovery.md restore/check；静态消费者/链接/保留原字节/账本核对；git diff --check",
           "result": "484来源摘要及单文件恢复通过；执行引用、现行链接、保留摘要与旧任务检查通过；无服务/DB/Provider运行。",
           "evidence": "process.txt PHASE-2-T011；现有恢复索引supplement_stage_docs_20261118"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T012",
+      "phase": "Phase 2",
+      "title": "解耦头插课程回放历史Python执行链",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T011"
+      ],
+      "scope": [
+        "仅迁移T107/T104回放所需映射、校验及装配函数；课程与历史原件不变。"
+      ],
+      "acceptance_criteria": [
+        "C01/C02公共与私有映射前后一致，运行链不执行验收目录Python。",
+        "定向回归验证权限、答案与来源；保留共享与冻结数据依赖。"
+      ],
+      "verification": [
+        "映射前后对比、定向pytest、原件字节与git diff --check。"
+      ],
+      "started_at": "2026-11-18T10:05:15",
+      "completed_at": "2026-11-18T10:07:25",
+      "commit_lookup": "Task-Completed: PHASE-2-T012",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/edumind-t012-check.py（复用run_catalog_db_tests.test_environment；隔离库edumind_catalog_p15_t107_t012迁移head；pytest -q tests/test_head_course_replay.py --tb=short）；ruff check；映射/AST/原件比较；git diff --check",
+          "result": "22 passed、0 skipped；C01/C02完整映射一致、7个迁移函数AST一致、68历史原件字节不变。首次收集因旧脚本隐式sys.path副作用消失失败，显式开发入口PYTHONPATH修正后通过。",
+          "evidence": "process.txt PHASE-2-T012"
         }
       ]
     }

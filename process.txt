@@ -3454,3 +3454,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-18T09:55:36] [PHASE-2-T011] VERIFIED | executor=Lee
 改动摘要：删除任务规划和Compose历史记录；恢复操作注意事项并入DEPLOYMENT；需求稿明确历史；有限验收补充与旧方向原字节保留，现有分类/恢复入口说明三项暂留理由 | 验证结果：现有恢复工具484来源摘要、compose单文件restore/check、静态执行引用/现行链接/两保留文件字节/旧任务一致及diff通过 | 遗留问题：五小时/generation-mini仍需有限补充原摘要，其他两份保留独有历史细则；旧ADR链接按恢复索引追溯，不改冻结原件；Provider/DB/测试/部署0，用户改动不动 | 下一步：本地提交并停止
+
+[2026-11-18T10:05:15] [PHASE-2-T012] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：迁移头插回放必要映射与装配，保留所有原件 | 验证结果：已捕获C01/C02完整公共与私有映射基线 | 遗留问题：定向回归与来源核对 | 下一步：普通源码导入替换动态执行
+
+[2026-11-18T10:07:25] [PHASE-2-T012] VERIFIED | executor=Codex
+改动摘要：T107映射及T104所需纯校验/装配函数迁入head_course_replay_mapping.py，普通延迟导入；开发入口显式包含仓库根导入路径，不再依赖历史脚本sys.path副作用；原件全部保留 | 验证结果：backend/.venv/bin/python /tmp/edumind-t012-check.py复用既有隔离环境在edumind_catalog_p15_t107_t012升至head并执行pytest -q tests/test_head_course_replay.py --tb=short：22 passed/0 skipped，涵盖禁执行acceptance Python、篡改来源拒绝及PG/ASGI权限答题幂等；首次收集缺scripts包路径失败已修正；C01/C02完整公共私有映射一致，7函数AST一致、68原件字节不变，ruff check及git diff --check通过 | 遗留问题：保留p15_minimal_contract/p15_agent_pilot/p15_head_insertion_engine共享源码及冻结schemas、T106候选/清单、T107批准清单与样例；旧prepare_mapping.py仍只读校验摘要、不执行；未运行浏览器/真实Provider/历史试验，用户修改不动 | 下一步：本地提交后停止，不处理其他路线

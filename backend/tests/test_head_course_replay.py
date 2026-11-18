@@ -2,7 +2,10 @@
 
 import asyncio
 import os
+import subprocess
+import sys
 from copy import deepcopy
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
@@ -22,6 +25,43 @@ from app.services.head_course_replay import (
     require_development_database,
     validate_replay,
 )
+
+
+@pytest.mark.parametrize("slot", ["C01", "C02"])
+def test_mapping_without_executing_acceptance_python(slot):
+    # Fresh interpreter also guards transitive imports, not only the direct loader.
+    root = Path(__file__).resolve().parents[2]
+    program = """
+import sys
+from pathlib import Path
+root = Path.cwd()
+sys.path[:0] = [str(root / "backend"), str(root)]
+def guard(event, args):
+    if event == "exec" and "/docs/acceptance/" in str(args[0].co_filename):
+        raise AssertionError("Acceptance Python must not execute")
+sys.addaudithook(guard)
+from app.services.head_course_replay import mapping
+public, private = mapping(sys.argv[1])
+assert public["replay_source"] == private["replay_source"]
+assert all("answer_key" not in q for q in public["blocks"][-1]["items"])
+"""
+    subprocess.run([sys.executable, "-c", program, slot], cwd=root, check=True)
+
+
+@pytest.mark.parametrize("slot", ["C01", "C02"])
+def test_mapping_rejects_modified_candidate_bytes(monkeypatch, slot):
+    from app.services.head_course_replay_mapping import CASES, LIVE
+
+    target = LIVE / (CASES[slot][0] + ".candidate.json")
+    read_bytes = Path.read_bytes
+
+    def changed(path):
+        raw = read_bytes(path)
+        return raw + b" " if path == target else raw
+
+    monkeypatch.setattr(Path, "read_bytes", changed)
+    with pytest.raises(AssertionError):
+        mapping(slot)
 
 
 def work(action):
