@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T007旧审核链有限退役完成，停止；组外独立路线不执行，Provider0。"
+    "phase_gate": "T008四份主说明整理完成，停止；其余11份未处理，T001未领取，Provider0。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -245,6 +245,36 @@
           "command": "PYTHONPATH=backend:scripts:scripts/tests:backend/tests backend/.venv/bin/python -m pytest -q scripts/tests/test_schema_failure_observation.py scripts/tests/test_qwen_compatibility_repair.py scripts/tests/test_archive_paths.py --tb=short",
           "result": "最终27 passed；此前加test_hybrid_resource_review.py为36 passed/1 skipped（无DB变量），不计跳过通过；T006真实PG55项复用，无产品实现改动。",
           "evidence": "process.txt；docs/maintenance/review-chain-retirement-20261118.json"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T008",
+      "phase": "Phase 2",
+      "title": "同步四份现行主说明与验证边界",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T007"
+      ],
+      "scope": [
+        "仅更新PRD、ARCHITECTURE、DEPLOYMENT、PROVIDERS及治理记录；不改产品实现、测试和课程材料。"
+      ],
+      "acceptance_criteria": [
+        "阶段状态与根账本及ADR0066一致，区分实现、验证和未来计划。",
+        "部署入口和配置与现有源码一致，历史结果不冒称当前验收。"
+      ],
+      "verification": [
+        "静态源码/账本对应核对、文档链接与git diff --check。"
+      ],
+      "started_at": "2026-11-18T09:24:25",
+      "completed_at": "2026-11-18T09:25:06",
+      "commit_lookup": "Task-Completed: PHASE-2-T008",
+      "verification_results": [
+        {
+          "command": "Python四文档本地链接/启动入口存在/旧任务一致核对；源码与Compose/Dockerfile/0050迁移静态对照；git diff --check",
+          "result": "通过；仅文档与治理记录，无运行测试、迁移、部署或Provider调用。",
+          "evidence": "process.txt PHASE-2-T008"
         }
       ]
     }

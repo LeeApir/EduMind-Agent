@@ -1,16 +1,16 @@
 # 课程目录版部署说明
 
-## 阶段切换不代表部署授权（2026-10-21）
+## 当前运行边界（2026-11-18）
 
-P1已按[收敛交付范围](acceptance/phase-1-closeout-20261021/README.md)结束；Phase 1.5只完成活动账本切换，尚未启动开发、部署或试用。继续默认catalog_only及原签核清单，不得以旧冻结包、诊断成绩或本说明中的历史命令自动启用dynamic、追加真实Provider调用或导入未签核课程。T040质量和T041旧链性能均blocked；新链性能按新契约独立验收。
+当前阶段和授权见 [PRD](PRD.md)及[ADR0066](ADR/0066-phase-1.5-contracted-closeout.md)：Phase 1.5已收敛退出，Phase 2设计待启动。正式产品保持`catalog_only`及原签核清单；无新Provider、部署或动态开放授权。
 
-当前交付范围以 [PRD §0](PRD.md) 和 [ADR-0007](ADR/0007-curated-course-catalog.md) 为准。以下是未来获授权后的本地运行说明，本次T034只核对文档，未执行部署、迁移、课程导入或撤回。当前Compose使用Vite开发服务器和回环端口，不是公网生产部署方案。
+以下是获授权后的本地运行步骤，不是部署完成记录。本次仅静态核对配置和源码，未启动Compose、执行数据库迁移、登记/撤回课程或部署。历史隔离环境结果只适用于记录的版本与范围。当前Compose使用Vite开发服务器和回环端口，不是公网生产部署方案。
 
 ## 配置与启动
 
 后端依赖使用 `backend/uv.lock`，前端使用 `web/pnpm-lock.yaml`。安装和Compose启动见[README](../README.md)。私有 `.env` 只配置本地数据库密码；目录版显式设置 `EDUMIND_PRODUCT_MODE=catalog_only` 并将三项 `EDUMIND_PROVIDER_*` 连接凭据置空。缺少或无效产品模式也关闭动态能力；`dynamic` 只保留给另行授权的历史开发回归，不用于目录交付。
 
-Compose的API启动先执行 `alembic upgrade head`；目录版退出时迁移链到 `0017_catalog_immutability`；Phase 1 开发链现增量到 `0025_animation_dsl_media`（目标部署仍需另行核验）。API、Web、PostgreSQL只绑定 `127.0.0.1` 的8000、5173、15432，可用配置覆盖端口。数据目录和媒体只读挂给API；学生无上传课程或在线发布接口。健康检查只表示服务活着，不表示已登记课程。
+Compose的API启动先执行 `alembic upgrade head`；目录版退出时的 `0017_catalog_immutability` 与Phase 1的 `0025_animation_dsl_media` 是历史节点。2026-11-18源码迁移末端为 `0050_head_goal_generation`；实际运行应从锁定发布版本执行 `alembic heads` 核对，再对获准目标库升级，不能把源码head当成目标库已迁移。API、Web、PostgreSQL只绑定 `127.0.0.1` 的8000、5173、15432，可用配置覆盖端口。数据目录和媒体只读挂给API；学生无上传课程或在线发布接口。健康检查只表示服务活着，不表示已登记课程。
 
 ## 人工签核和受信登记
 
@@ -20,10 +20,10 @@ Compose的API启动先执行 `alembic upgrade head`；目录版退出时迁移�
 
 ```bash
 python3 scripts/verify_catalog_release.py
-python3 scripts/verify_catalog_exit.py
+python3 scripts/check_catalog_workflow.py
 ```
 
-预检应返回 `HUMAN_APPROVED`、审核人Lee和上述准确摘要。预检不写数据库；API启动也不会自动导入。现有发布入口是受信本地Python服务 `app.services.catalog_publication.publish_catalog`，没有一键生产导入CLI。部署操作者在获得目标数据库写入授权后，从宿主后端环境调用它：使用 `load_package` 读取包，使用 `trusted_release` 读取独立allowlist，将对应approval和受信digest传入，事务成功后显式commit。不得从学生请求或待导入包自动推导可信digest，不能用TEST_ONLY测试批准代替人工签核。
+`verify_catalog_release.py` 应返回 `HUMAN_APPROVED`、审核人Lee和上述准确摘要。`check_catalog_workflow.py`用于工作流静态检查；`verify_catalog_exit.py`依赖原环境及历史实验，仅用于追溯，不是通用部署预检。上述检查不写数据库；API启动也不会自动导入。现有发布入口是受信本地Python服务 `app.services.catalog_publication.publish_catalog`，没有一键生产导入CLI。部署操作者在获得目标数据库写入授权后，从宿主后端环境调用它：使用 `load_package` 读取包，使用 `trusted_release` 读取独立allowlist，将对应approval和受信digest传入，事务成功后显式commit。不得从学生请求或待导入包自动推导可信digest，不能用TEST_ONLY测试批准代替人工签核。
 
 登记后登录匿名会话读取 `GET /api/catalog`，确认版本/10节点；以CSRF及幂等键执行 `POST /api/catalog/sessions` 创建绑定该版本的单元。相同版本不能换内容；更改内容需新版本和新人工签核。同版本相同digest重复登记幂等，撤回后不能以旧签核重新批准。T046仅在独立测试库登记并最终撤回，并没有为开发或生产数据库完成这一步。
 
@@ -60,7 +60,7 @@ DSL当前使用T037固定字体镜像，构建和准确摘要见[DSL运行时](.
 
 受信操作者通过 `revoke_catalog(db, release_id)` 并commit撤回；没有学生撤回或管理后台。撤回不删除既有进度证据，不改历史评分；恢复教学须建立新的批准版本，不能修改已撤回release。
 
-数据库和媒体 `approved/entries`、`approved/objects` 同时间点成对备份/恢复，保留版本、签核和allowlist。具体命令见[README备份说明](../README.md#本地数据备份与恢复)及[容器恢复证据](acceptance/mvp-0.3-t031-compose-recovery.md)。恢复后核验批准版本、owner隔离、媒体摘要和撤回状态。`docker compose down`保留数据，`down -v`会删卷；当前没有自动备份、跨主机复制或生产灾备。
+数据库和媒体 `approved/entries`、`approved/objects` 同时间点成对备份/恢复，保留版本、签核和allowlist。具体命令见[README备份说明](../README.md#本地数据备份与恢复)及容器恢复证据（历史路径 `acceptance/mvp-0.3-t031-compose-recovery.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。恢复后核验批准版本、owner隔离、媒体摘要和撤回状态。`docker compose down`保留数据，`down -v`会删卷；当前没有自动备份、跨主机复制或生产灾备。
 
 ## 已知限制与部署前工作
 
@@ -68,7 +68,7 @@ DSL当前使用T037固定字体镜像，构建和准确摘要见[DSL运行时](.
 
 性能证据适用于本机单并发、固定浏览器/镜像和冻结工作树；“冷首屏”是新owner/浏览器/单元，API/DB进程仍热。不能据此承诺公网、高并发或全进程冷启动性能。详细门槛、原始结果及失败记录见[退出报告](acceptance/mvp-0.3-catalog-exit-20261003.md)。
 
-T034验收工作树中仍保留未提交的旧T033代码和证据；它们未纳入T034提交。当时的hash核验只证明冻结工作树一致。之后已对交付提交 `c7831d1` 建立干净checkout，锁定依赖新安装、生产Web构建、目录离线回归、新隔离库迁移及构建产物浏览器冒烟通过，见[已提交版本验证](acceptance/mvp-0.3-clean-checkout-20261003.md)。旧退出脚本依赖原 `.env` 和历史实验，不能直接在该checkout通过，原失败及冻结文件保留。此次不重跑媒体渲染/性能矩阵、不构建新部署镜像；未来部署前仍需固定实际发布源码、迁移/依赖/镜像及签核配置，补目标环境验证，不得自动启用动态能力、重开Provider测试或启动Phase 1。
+T034验收工作树中仍保留未提交的旧T033代码和证据；它们未纳入T034提交。当时的hash核验只证明冻结工作树一致。之后已对交付提交 `c7831d1` 建立干净checkout，锁定依赖新安装、生产Web构建、目录离线回归、新隔离库迁移及构建产物浏览器冒烟通过，见已提交版本验证（历史路径 `acceptance/mvp-0.3-clean-checkout-20261003.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。旧退出脚本依赖原 `.env` 和历史实验，不能直接在该checkout通过，原失败及冻结文件保留。此次不重跑媒体渲染/性能矩阵、不构建新部署镜像；未来部署前仍需固定实际发布源码、迁移/依赖/镜像及签核配置，补目标环境验证，不得自动启用动态能力、重开Provider测试或启动Phase 1。
 
 ## T028 DSL Job开发实现
 

@@ -3430,3 +3430,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-18T08:53:32] [PHASE-2-T007] VERIFIED | executor=Lee
 改动摘要：删除125文件（28旧脚本/测试、97材料）；两组混合回归合成化；qwen_review_attempt仅保留ExactTransport/RawHashStream，qwen_review_budget供Luna/计划准入等组外使用，通用schema/错误解码保留；新恢复索引仅因来源提交不同，非报告体系 | 验证结果：最终定向pytest27 passed；此前含审核回归36 passed/1 skipped（PG未配置，不记通过），复用T006真实PG55项；125来源摘要、单文件restore/check、C01/C02 mapping、剩余源码直接引用/ruff/diff通过。初次恢复检查因假定不存在manifest路径失败且未删除，纠正后通过 | 遗留问题：其他独立路线冻结清单可能记录旧路径，保持历史原件，需按准确Git恢复，不授权重跑；未运行Provider/数据库全套或旧试验，用户改动不动 | 下一步：本地提交后停止
+
+[2026-11-18T09:24:25] [PHASE-2-T008] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：核对四份主说明阶段、实现和运行边界 | 验证结果：对照根账本、ADR0066、Compose、Dockerfile、迁移及Provider/课程接口源码 | 遗留问题：文档修订与链接检查 | 下一步：仅文档治理提交，不扩展其余11份
+
+[2026-11-18T09:25:06] [PHASE-2-T008] VERIFIED | executor=Lee
+改动摘要：四份主说明对齐Phase 2待设计及P1.5收敛；架构区分现有工程/未验质量/后续设计；部署修正0050源码迁移末端和通用预检；Provider区分默认DeepSeek与所选连接适配、真实接入延期，历史断链转恢复导航 | 验证结果：源码/Compose/Dockerfile/迁移静态核对，四文档本地链接及入口存在、旧任务不变、git diff --check通过；未运行测试/数据库/浏览器/部署/Provider | 遗留问题：历史任务描述按当时范围解释，原失败与批准未改；其余11份未处理，用户改动不动 | 下一步：本地提交后停止

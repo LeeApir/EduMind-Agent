@@ -1,8 +1,17 @@
 # EduMind Agent 架构约束
 
-## 当前交付与P1归档（2026-10-21）
+## 当前实现与验证边界（2026-11-18）
 
-P1工程交付、实际验证和延期限制以[阶段交接](acceptance/phase-1-closeout-20261021/README.md)和[ADR-0022](ADR/0022-phase-1-contracted-closeout-and-phase-1-5.md)为当前索引。下文按任务追加的“待实施”描述保留当时上下文，不能代替最终账本。正式产品仍catalog_only签核课程；动态为待审草稿、不承诺自动发布，公开草稿运营UI未交付。T040／T041 blocked；Phase 1.5根账本仅规划未启动，无新模型调用、动态开放或自动计划重建授权。
+阶段与运行授权统一见 [PRD当前状态](PRD.md)及[ADR0066](ADR/0066-phase-1.5-contracted-closeout.md)：Phase 1.5已收敛退出，Phase 2设计待启动。本文的实现说明不代表动态质量、性能或生产部署通过。
+
+| 层次 | 当前状态与依据 |
+| --- | --- |
+| 正式产品 | `catalog_only`签核课程；私有草稿与正式资源发布、可靠评分资格分开 |
+| 已有工程 | Provider连接/凭据与显式路由、PG任务及可选Celery投递、受约束DSL；实现及原验证范围见[Phase 1交接](acceptance/phase-1-closeout-20261021/README.md) |
+| Phase 1.5工程 | 私有课程快照、渐进生成/恢复、修订、服务端判卷与导师接口已有实现，入口见 `backend/app/api/free_courses.py` 和 `backend/app/services/free_course_*.py`；工程交付不追认原质量/性能通过 |
+| 后续设计 | 三标签学习界面与OpenMAIC基础演示迁移尚未实施；不据历史提案直接领取新开发任务 |
+
+下文任务编号属于各自历史阶段；保留架构约束，具体完成记录查只读阶段账本，当前任务查根账本。
 
 本文件记录已拆分任务的架构决定及其边界。产品范围和验收标准仍以 [PRD](PRD.md) 为准；重大的 API、数据模型和安全变更必须新增 ADR。
 
@@ -26,14 +35,14 @@ T024的`animation_dsl_compiler`仅通过AST构造固定Manim `DSLScene.construct
 
 编译成功结果仍须通过T025独立审核并绑定本次完整编译/轨迹摘要；T027再核对同版本重新编译与静态检查，并在受限容器验证字体/导入/真实MP4与字幕，T037补实际画面。T024未执行生成Scene、渲染或开放新请求/动态能力；静态失败只有固定内部码`DSL_COMPILE_REJECTED`/`DSL_RESOURCE_LIMIT`/`DSL_COMPILE_UNAVAILABLE`，不回显源码、异常或路径。
 
-T025通过`animation_dsl_review`和服务端`SelectedDSLReviewGateway`将完整DSL/可信轨迹/≤8KiB版本化参考交给T012实际review档位，单次60秒、不隐式回退；生成Python不发送或执行。严格审核输出与动作索引/安全文字检查失败返回`DSL_REVIEW_UNAVAILABLE`，与事实reject分开。`0023_animation_dsl_reviews`建立owner/单元/场景版本复合外键、pass绑定与内容摘要插入复核、不可变候选/审核/政策，以及追加撤回记录；失败仅存固定类别/索引/摘要，不存未审核文字。已有审核数据的迁移降级拒绝，正常owner学习数据删除可级联。当前政策须受信维护代码显式登记，读/存不自动复活；资格检查刷新当前课程/场景/参考/图谱及政策，锁顺序遵守ADR-0010。详见[运行审核材料](../data/animation_dsl/review-v1/README.md)。T026生成/修正、T027实际渲染和T028 Job/媒体发布仍待交付，尚无新HTTP或媒体，也未开放动态入口。
+T025通过`animation_dsl_review`和服务端`SelectedDSLReviewGateway`将完整DSL/可信轨迹/≤8KiB版本化参考交给T012实际review档位，单次60秒、不隐式回退；生成Python不发送或执行。严格审核输出与动作索引/安全文字检查失败返回`DSL_REVIEW_UNAVAILABLE`，与事实reject分开。`0023_animation_dsl_reviews`建立owner/单元/场景版本复合外键、pass绑定与内容摘要插入复核、不可变候选/审核/政策，以及追加撤回记录；失败仅存固定类别/索引/摘要，不存未审核文字。已有审核数据的迁移降级拒绝，正常owner学习数据删除可级联。当前政策须受信维护代码显式登记，读/存不自动复活；资格检查刷新当前课程/场景/参考/图谱及政策，锁顺序遵守ADR-0010。详见[运行审核材料](../data/animation_dsl/review-v1/README.md)。T026生成/修正、T027隔离渲染及T028 Job/媒体发布已交付工程实现，见[部署说明](DEPLOYMENT.md)；不代表动态运行开放。
 
 
-## OM式生成与混合审核重构（2026-10-15，设计已批准/待实施）
+## OM式生成与混合审核重构（Phase 1已交付工程）
 
-用户已选择共享教学计划→逐场景内容→受约束授课动作的OM式分工，同时保留独立自动语义审核，不确定内容交人工。完整提案为[ADR-0015](ADR/0015-shared-plan-and-hybrid-review.md)，与[验收方案](acceptance/phase-1-om-redesign/acceptance-plan.md)共同约束后续T044–T054；本段不是运行实现说明。
+用户已选择共享教学计划→逐场景内容→受约束授课动作的OM式分工，同时保留独立自动语义审核，不确定内容交人工。完整提案为[ADR-0015](ADR/0015-shared-plan-and-hybrid-review.md)，与[验收方案](acceptance/phase-1-om-redesign/acceptance-plan.md)记录T044–T054的设计依据；该批工程完成状态见[Phase 1账本](tasks/phase-1.json)，不代表原动态质量通过。
 
-拟增加不可变计划、显式needs_human、整单元一致性检查、owner隔离人工案件/只追加决定，以及受信维护CLI。人工不能覆盖本地硬门禁，不构造伪模型pass；三场景和最终审核证据原子发布。默认catalog_only不变，旧资源不升级资格；没有远程人工后台、任意代码执行或新增Provider授权。最小数据Schema、完整发布快照及legacy intro/planned explanation兼容已在ADR附件冻结；A–D批准登记见ADR/0015-approval-20261015.json。API/SSE随T053同步OpenAPI，不能用本文推断现有接口已经支持新状态。
+已实现不可变计划、显式needs_human、整单元一致性检查、owner隔离人工案件/只追加决定，以及受信维护CLI。人工不能覆盖本地硬门禁，不构造伪模型pass；三场景和最终审核证据原子发布。默认catalog_only不变，旧资源不升级资格；没有远程人工后台、任意代码执行或新增Provider授权。最小数据Schema、完整发布快照及legacy intro/planned explanation兼容已在ADR附件冻结；A–D批准登记见ADR/0015-approval-20261015.json。API/SSE随T053同步OpenAPI，不能用本文推断现有接口已经支持新状态。
 
 ## 身份与学习状态（ADR-0001 部分批准）
 
@@ -51,13 +60,13 @@ HTTP 首字节 P95≤2 秒、完整教学首段 P95≤10 秒与独立教学首 t
 
 ## API 与 SSE 契约（MVP 0.1）
 
-最小 API 契约在 [OpenAPI](api/openapi.yaml) 中维护。创建学习会话必须带 `Idempotency-Key`；POST SSE 断线后先读取持久化操作状态，再按需重新附着后续事件，且不承诺回放临时 token。资源读取端点只返回当前用户拥有、审核通过的不可变版本；当前契约不包含 Manim Job；持久化动画 Job 属于 MVP 0.3 待实施范围，Provider 设置属于 P1。
+最小 API 契约在 [OpenAPI](api/openapi.yaml) 中维护。创建学习会话必须带 `Idempotency-Key`；POST SSE 断线后先读取持久化操作状态，再按需重新附着后续事件，且不承诺回放临时 token。资源读取端点只返回当前用户拥有、审核通过的不可变版本；现有契约还包含持久化动画Job和Phase 1 Provider设置；具体路径见OpenAPI与对应API实现。
 
 已知操作优先 GET 查询；运行中等待，失败/取消仅恢复终态，相同幂等键不重启生成。用户明确重新生成才换键。当前没有可靠的进程中断识别，真正中断的操作可能持续显示运行中；不能用一次查询判定失败。事件订阅只接收连接后的事件，不承诺持久化 token 重放。
 
 ## 学习证据、掌握度与路径（MVP 0.2）
 
-测验、提示、重新解释和显式反馈作为 owner-scoped、只追加的学习证据持久化。已发布题目由服务端确定性评分；客户端和 LLM 都不能直接写入正确性、掌握分或节点状态。更正通过补偿证据完成，不覆盖原事实。这里的“重新解释”指请求动作的证据记录；生成、审核和恢复场景新版本的服务属于 MVP 0.3-T021，尚未实施。
+测验、提示、重新解释和显式反馈作为 owner-scoped、只追加的学习证据持久化。已发布题目由服务端确定性评分；客户端和 LLM 都不能直接写入正确性、掌握分或节点状态。更正通过补偿证据完成，不覆盖原事实。这里的“重新解释”指请求动作的证据记录；生成、审核和恢复场景新版本的服务已由MVP 0.3-T021交付；目录模式仍限制动态生成。
 
 掌握度和节点状态是使用版本化规则生成的可重建投影，每次变化保留不可变 revision。画像和路径每次有效更新都创建不可变版本；路径同时固定图谱版本、画像版本、掌握度水位和规划规则版本。规则和阈值由服务端版本化配置决定，不由 LLM 临时选择。
 
@@ -75,7 +84,7 @@ HTTP 首字节 P95≤2 秒、完整教学首段 P95≤10 秒与独立教学首 t
 
 ## MVP 0.3 验收基线
 
-范围、任务映射、计时起止点、固定分母与失败处理见 [T001 验收计划](acceptance/mvp-0.3-acceptance-plan.md)。两个链表模板满足数量下限；动画与多视角按需使用，Markdown 可在没有可选结果时导出。真实采样须另行冻结配置和调用预算，本轮预算为零。动画 Job 的 ADR-0004 已获批准；课堂与场景边界 ADR-0005 也已获批准。设计批准不等于已实施。
+范围、任务映射、计时起止点、固定分母与失败处理见 T001 验收计划（历史路径 `acceptance/mvp-0.3-acceptance-plan.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。两个链表模板满足数量下限；动画与多视角按需使用，Markdown 可在没有可选结果时导出。真实采样须另行冻结配置和调用预算，本轮预算为零。动画 Job 的 ADR-0004 已获批准；课堂与场景边界 ADR-0005 也已获批准。设计批准不等于已实施。
 
 ## 可信动画 Job（ADR-0004 已批准设计）
 
@@ -83,7 +92,7 @@ HTTP 首字节 P95≤2 秒、完整教学首段 P95≤10 秒与独立教学首 t
 
 ## 课堂会话与场景版本（ADR-0005 已批准设计）
 
-[T003 决定](ADR/0005-classroom-session-and-scene-version.md) 定义owner范围的模式/消息游标、迟到输出隔离、重解释版本CAS、演示返回点与显式偏好反馈。状态Accepted，尚未实施；现有ADR-0003证据/画像/掌握度事务和ADR-0002操作恢复仍有效。由T004落实API契约。
+[T003 决定](ADR/0005-classroom-session-and-scene-version.md) 定义owner范围的模式/消息游标、迟到输出隔离、重解释版本CAS、演示返回点与显式偏好反馈。状态Accepted，相关工程已交付；现有ADR-0003证据/画像/掌握度事务和ADR-0002操作恢复仍有效。由T004落实API契约。
 
 ## MVP 0.3 API 契约（T004）
 
@@ -99,13 +108,13 @@ quality 路由在每次调用前重查 T012 选择；实际 Factory 继续执行
 
 T026 未新增 HTTP、Job 或渲染执行入口；候选存储仍使用 T025 的不可变表及增量 migration，不运行生成源码。当前 catalog_only 和未独立授权调用额度 0 保持，实际动态恢复遵守已批准 ADR-0011；T027/T028/T037 的 Worker、发布、实际画面与正式模型质量证据不能由这些 Mock 流程代替。
 
-T028的开发接口、API-only准备操作、原session/holder取消、无凭据Job原子交付、私有缓存/GC以及有界渲染降级实现见[DSL Job v1](agents/animation-dsl-jobs-v1.md)。T025段末所述后续任务属于当时状态；T026/T027/T028已逐步实现，动态生产入口与真实模型额度仍须独立门禁。当前迁移开发链到0025；旧模板入口及目录基线保持原契约。
+T028的开发接口、API-only准备操作、原session/holder取消、无凭据Job原子交付、私有缓存/GC以及有界渲染降级实现见[DSL Job v1](agents/animation-dsl-jobs-v1.md)。T025段末所述后续任务属于当时状态；T026/T027/T028已逐步实现，动态生产入口与真实模型额度仍须独立门禁。该批次迁移节点为0025，当前源码迁移末端见[部署说明](DEPLOYMENT.md)；旧模板入口及目录基线保持原契约。
 
-## Phase 1 图谱扩展提案（T030，待批准）
+## Phase 1 图谱扩展决策与实现（历史T030–T034）
 
-[ADR-0012](ADR/0012-expanded-knowledge-graph.md)拟冻结30节点/69有向关系及来源，保留默认10节点图与目录包，独立发布扩展版本。结构查询微基准支持复用不可变YAML Repository+PostgreSQL用户状态，未据此引入Neo4j。扩展元数据不授予课程资格；无正式课程须在路径/UI明确不可学习。schema/version兼容、catalog图固定与扩展查询配置隔离、503图故障和恢复边界仅为Proposed，未实施/未批准；具体清单及测量见[报告](acceptance/phase-1-graph-plan-v1.md)。
+[ADR-0012](ADR/0012-expanded-knowledge-graph.md)拟冻结30节点/69有向关系及来源，保留默认10节点图与目录包，独立发布扩展版本。结构查询微基准支持复用不可变YAML Repository+PostgreSQL用户状态，未据此引入Neo4j。扩展元数据不授予课程资格；无正式课程须在路径/UI明确不可学习。schema/version兼容、catalog图固定与扩展查询配置隔离、503图故障和恢复边界已随T031–T034交付；具体清单及测量见报告（历史路径 `acceptance/phase-1-graph-plan-v1.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。
 
-2026-10-09用户已批准ADR-0012 A–D，见[批准登记](ADR/0012-graph-approval-20261009.json)。上述待批准段落保留提案时上下文；当前选型为Accepted，扩展结构及Repository/路径UI仍按T031–T033逐项实施与验证。
+2026-10-09用户已批准ADR-0012 A–D，见[批准登记](ADR/0012-graph-approval-20261009.json)。当前选型为Accepted；扩展结构、Repository及路径UI的工程完成与验证范围见Phase 1只读账本T031–T034。
 
 T031已发布独立`data/knowledge/phase-1.1.0.json`及来源sidecar/摘要manifest，schema2保留原节点字段，30节点/69关系；严格绑定规范JSON来源摘要与节点映射，自动参考核验明确标reference_checked，不冒用人工课程签核。原10节点seed/目录包和默认图不变；版本选择、catalog依赖分离及公开故障映射在T032继续实现。加载与验证见[知识结构说明](../data/knowledge/README.md)。
 

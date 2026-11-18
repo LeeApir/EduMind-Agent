@@ -7,7 +7,11 @@
 > **作者**：Lee + Claude / Codex
 > **文档目的**：作为开发期间的"产品宪法"与 AI Coding 上下文锚点
 
-**2026-11-09 路线图调整**：新 Phase 2 承接三标签学习界面与 OpenMAIC 基础演示课堂迁移，先完成迁移设计；原 Phase 2／Phase 3 合并为新 Phase 3。现行范围见 §9.1 和 [ADR0056](ADR/0056-phase-2-learning-ui-and-phase-3-consolidation.md)。当前活动阶段仍是 P1.5；早期日期记录及冻结需求稿中的旧阶段编号保留历史含义。功能表中的 P0/P1/P2 为优先级标签，不等同于重排后的 Phase 编号。
+**当前状态（2026-11-18）**：Phase 1.5 已按 [ADR0066](ADR/0066-phase-1.5-contracted-closeout.md) 收敛退出，158项为141 done／13 blocked／4 todo，原开发质量、独立质量与性能未通过。当前 Phase 2 的课程结构、三标签学习界面与 OpenMAIC 基础演示迁移设计待讨论，执行范围以[根账本](../task.json)为准。正式产品保持 `catalog_only`；Provider授权0、H封存、旧路线停止及无部署／动态开放授权保持。工程实现、私有样例可学与正式质量通过分别判断。
+
+下文带日期的阶段增补保留决策发生时的范围和结论，不表示当前任务仍待实施或授权仍有效；现行路线见 §9.1。目标功能与验收阈值不因阶段收敛而自动达成或降低。
+
+**2026-11-09 路线图调整**：新 Phase 2 承接三标签学习界面与 OpenMAIC 基础演示课堂迁移，先完成迁移设计；原 Phase 2／Phase 3 合并为新 Phase 3。现行范围见 §9.1 和 [ADR0056](ADR/0056-phase-2-learning-ui-and-phase-3-consolidation.md)。当前活动阶段为 Phase 2，设计待启动；早期日期记录及冻结需求稿中的旧阶段编号保留历史含义。功能表中的 P0/P1/P2 为优先级标签，不等同于重排后的 Phase 编号。
 
 **v2.1 修订摘要**：产品进一步从“AI 课件生成器”收敛为“面向学生的个性化学习系统”。学生通过一句自然语言立即开始学习，画像在学习行为中渐进完善；OpenMAIC 式大纲、场景和版本作为系统内部编排，不要求学生编辑或确认。MVP 缩减为单一 OpenAI-compatible Provider、8-10 个线性表知识点、讲解/代码/练习三类资源、单导师专注模式、正式资源按风险审核，以及预渲染/参数化 Manim 模板。
 
@@ -24,13 +28,13 @@
 本版独立验收全部10节点/30资源/30题/1脚本，以及真实数据库/Worker/浏览器的学习、评分、动画、导出与恢复；内容人工签核是发布前置。静态首屏固定20槽（每节点冷/暖各1）：HTTP P95≤2s、批准正文可读P95≤10s，失败计入完整分母；动画沿用≥98%/缓存P95≤2s/渲染P95≤90s，来源变化须重验。
 下文v2.1动态产品目标及98%/95%/90%等原阈值保留，T033旧失败/blocked不改；目录版静态成绩不能替代模型质量/课堂性能。T034退出改依赖目录验收和人工签核任务，不宣称原动态Web MVP通过。具体边界见[ADR-0007](ADR/0007-curated-course-catalog.md)。
 
-### 0.1 当前开发阶段：Phase 1 功能开发（2026-10-03）
+### 0.1 历史阶段：Phase 1 功能开发（2026-10-03）
 
 2026-10-21 用户限定仅做一个计划审核改进批次：机械摘要/身份/版本校验归代码，语义审核保留真实来源和引用，先完成跨主题开发正负对照与预冻结预算，不使用H调优。具体见[ADR-0021本批分工](ADR/0021-plan-check-and-bounded-repair.md)。若该批仍不能满足冻结准入，正式产品收敛为已有签核课程，动态生成为待审草稿，暂不承诺自动发布；不自动重复模型/Prompt试验。当前仍catalog_only、T040 blocked，正式98/95/90门槛不降低。
 
 2026-10-20 用户批准[ADR-0021](ADR/0021-plan-check-and-bounded-repair.md)计划检查与受限纠错方案A，按T081–T085实施；早期计划问题终止交人工，默认空验证器不自动重建，完整单元人工发布规则不变。H留出封存、真实请求未授权、T040仍blocked；具体实施状态以活动任务账本为准。
 
-用户选择继续Phase 1功能开发。MVP 0.3最终账本原样保存在[阶段归档](tasks/mvp-0.3.json)，45项done、T033仍blocked；根目录[task.json](../task.json)保存42项Phase 1活动任务（切换时全部todo）。归档与规划已完成；用户进一步授权开始PHASE-1-T001，范围与验证规则见[Phase 1验收计划](acceptance/phase-1-acceptance-plan.md)。后续执行以活动账本和明确授权为准，不代表这些功能、架构决定或真实验证已完成。
+用户选择继续Phase 1功能开发。MVP 0.3最终账本原样保存在[阶段归档](tasks/mvp-0.3.json)，45项done、T033仍blocked；根目录[task.json](../task.json)保存42项Phase 1活动任务（切换时全部todo）。归档与规划已完成；用户进一步授权开始PHASE-1-T001，范围与验证规则见Phase 1验收计划（历史路径 `acceptance/phase-1-acceptance-plan.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。后续执行以活动账本和明确授权为准，不代表这些功能、架构决定或真实验证已完成。
 
 本阶段以§9.1产品化基础为范围：兼容Provider与Ollama、持久及临时BYOK、四档模型选择与显式回退、§3.8所列Anthropic/Gemini/星火可选原生适配器；Redis/Celery可靠投递与持久Job恢复；受约束动画DSL、审核、确定性编译与隔离Worker；约30节点版本化知识结构及兼容路径查询。Neo4j只在查询复杂度与测量证据表明必要、选型获批准后引入。
 
@@ -52,7 +56,7 @@ T001及未独立授权的验证Provider额度为0，历史2033/2500只作追溯�
 
 ### 0.3 审核分工、教学节点绑定与离线验收规划（2026-10-19）
 
-用户采纳资源/整单元分层审核原则，并要求把审核分工、目标/路径/课程内容绑定、固定样本离线验收三部分拆为任务，**本次仅规划，不开发**。根 `task.json` 新增 PHASE-1-T056–T070 共15项，全部 todo；连同既有55项，活动阶段共70项。范围和设计边界见[任务规划](acceptance/phase-1-review-binding-offline-plan.md)，具体状态只维护于根账本。
+用户采纳资源/整单元分层审核原则，并要求把审核分工、目标/路径/课程内容绑定、固定样本离线验收三部分拆为任务，**本次仅规划，不开发**。根 `task.json` 新增 PHASE-1-T056–T070 共15项，全部 todo；连同既有55项，活动阶段共70项。范围和设计边界见任务规划（历史路径 `acceptance/phase-1-review-binding-offline-plan.md`，见[来源与恢复](acceptance/ARCHIVE.md)），具体状态只维护于根账本。
 
 资源审核负责本资源的正确性与自身承诺，整单元审核负责原始需求、计划承诺的完整学生可见覆盖及跨场景一致性；职责分工不豁免任何实际事实/安全主张，计划不得缩小用户要求。未知学情本身不阻止发布，只限制有依据的个性化陈述；具体判断依赖缺失/冲突事实时保留未决。硬门禁、严重reject优先、人工权限、既有调用上限及正式质量阈值保持。
 
@@ -150,53 +154,53 @@ AI生成草稿可供学生学习，不以独立人工签核或普通语义审核
 
 2026-10-22 T003后续：用户批准78c95ce的ADR-0026 A—E及准确附件，[批准记录](ADR/0026-approval-20261022.json)确立具体质量处置/练习准入撤销/导师契约Accepted；冻结文件保持原字节。这是设计验收，不代签实际题组或缺陷，不表示接口/迁移/评分已实现；T004尚待后续执行，实际Provider调用仍0。
 
-2026-10-22 T004：用户在T003完成后要求继续，已复用原三页并补齐七个主要页面的[静态原型](design/prototypes/phase-1.5-learning/README.md)及[视觉/状态规范](design/phase-1.5-visual-spec.md)。实际浏览器检查与准确设计包见[T004交接](acceptance/phase-1.5-ui-design-r01/README.md)，当前待用户确认主要页面；未实施生产前端/后端，静态预览不是业务E2E或真实生成验收。
+2026-10-22 T004：用户在T003完成后要求继续，已复用原三页并补齐七个主要页面的[静态原型](design/prototypes/phase-1.5-learning/README.md)及[视觉/状态规范](design/phase-1.5-visual-spec.md)。实际浏览器检查与准确设计包见T004交接（历史路径 `acceptance/phase-1.5-ui-design-r01/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)），当前待用户确认主要页面；未实施生产前端/后端，静态预览不是业务E2E或真实生成验收。
 
-2026-10-22 T004后续：用户确认13b5dd7七页主要页面设计及准确附件，[确认登记](design/phase-1.5-ui-approval-20261022.json)确立设计接受状态；冻结文件保留原字节。静态响应式、状态和键盘验证见[T004交接](acceptance/phase-1.5-ui-design-r01/README.md)。本次完成设计前置，下一T005仍待执行授权，生产实施及真实调用未启动。
+2026-10-22 T004后续：用户确认13b5dd7七页主要页面设计及准确附件，[确认登记](design/phase-1.5-ui-approval-20261022.json)确立设计接受状态；冻结文件保留原字节。静态响应式、状态和键盘验证见T004交接（历史路径 `acceptance/phase-1.5-ui-design-r01/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。本次完成设计前置，下一T005仍待执行授权，生产实施及真实调用未启动。
 
 2026-10-22 T005：用户要求继续，已准备[ADR-0027](ADR/0027-independent-free-course-acceptance.md) A—E及[准确验收包](acceptance/phase-1.5-acceptance-contract-r01/README.md)。首次结构、草稿质量、个性化、事实/答案、审核表现与独立时延分开判定，固定分母含失败/未运行，H继续封存；具体阈值、样本及停止政策待批准。仅方案，无真实执行或生产开放，不追认旧P1质量/性能；T006仍待执行授权。
 
 2026-10-22 T005后续：用户批准3102c15中ADR-0027 A—E及准确规范文件，[批准登记](ADR/0027-approval-20261022.json)确立质量/性能/样本/停止与准入口径Accepted；冻结文件保持原字节。仅设计验收，T038/T040验收对象澄清同步生效；真实执行包、标签、请求/token/费用/时间预算仍需独立批准，下一T006尚待执行授权。
 
-2026-10-22 T006：按已批准契约建立自由课程基础持久化，新增0034迁移及七个ORM，数据库校验owner/课程/计划/上游版本与历史不可变。实际隔离PG 73项通过、0skip，旧记录摘要不变，见[模型与迁移交接](acceptance/phase-1.5-data-model-t006/README.md)。未增加运行API或开放动态；仓储CAS/服务规范校验与后续质量事实仍按各任务交付。
+2026-10-22 T006：按已批准契约建立自由课程基础持久化，新增0034迁移及七个ORM，数据库校验owner/课程/计划/上游版本与历史不可变。实际隔离PG 73项通过、0skip，旧记录摘要不变，见模型与迁移交接（历史路径 `acceptance/phase-1.5-data-model-t006/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。未增加运行API或开放动态；仓储CAS/服务规范校验与后续质量事实仍按各任务交付。
 
-2026-10-22 T007：已实现私有课程/计划/场景/清单准确快照仓储，保存原始目标与画像来源、规范摘要、持久幂等及取消/租约写入围栏；指针切换在SQL中复核基线与期限。0035修复节点允许集合和保存点事务身份，旧迁移及旧数据保持；实际PG及回归117项通过、0skip，见[仓储交接](acceptance/phase-1.5-snapshot-repository-t007/README.md)。不表示完整生成/准入/公开读取或Worker调度已完成，无真实Provider或生产开放。
+2026-10-22 T007：已实现私有课程/计划/场景/清单准确快照仓储，保存原始目标与画像来源、规范摘要、持久幂等及取消/租约写入围栏；指针切换在SQL中复核基线与期限。0035修复节点允许集合和保存点事务身份，旧迁移及旧数据保持；实际PG及回归117项通过、0skip，见仓储交接（历史路径 `acceptance/phase-1.5-snapshot-repository-t007/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。不表示完整生成/准入/公开读取或Worker调度已完成，无真实Provider或生产开放。
 
-2026-10-22 T008实现记录：私有自由规划器直接采用原目标和准确请求画像证据，支持1–8场景、来源区分及澄清/失败审计；Mock与隔离PG共182项通过，无真实Provider。尚未接线公开API/Worker、预算调度或学习清单，不表示真实质量/性能达标或开放运行。交接见[自由规划T008](acceptance/phase-1.5-free-planning-t008/README.md)，下一T009未领取。
+2026-10-22 T008实现记录：私有自由规划器直接采用原目标和准确请求画像证据，支持1–8场景、来源区分及澄清/失败审计；Mock与隔离PG共182项通过，无真实Provider。尚未接线公开API/Worker、预算调度或学习清单，不表示真实质量/性能达标或开放运行。交接见自由规划T008（历史路径 `acceptance/phase-1.5-free-planning-t008/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)），下一T009未领取。
 
-2026-10-22 T009实现记录：私有节点关联按准确图谱版本及完整提及给出课程/场景零一多建议，保留可追溯原文依据；空关联不阻断正文读取，路径建议不替换原始目标、不写掌握度。实际隔离PG及旧图谱/路径回归259项通过、0skip，见[关联T009交接](acceptance/phase-1.5-graph-links-t009/README.md)。仍无公开API/Worker接线或真实质量/运行开放，下一T010未领取。
+2026-10-22 T009实现记录：私有节点关联按准确图谱版本及完整提及给出课程/场景零一多建议，保留可追溯原文依据；空关联不阻断正文读取，路径建议不替换原始目标、不写掌握度。实际隔离PG及旧图谱/路径回归259项通过、0skip，见关联T009交接（历史路径 `acceptance/phase-1.5-graph-links-t009/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。仍无公开API/Worker接线或真实质量/运行开放，下一T010未领取。
 
-2026-10-22 T010实现记录：私有单场景生成直接采用原要求、共享约定与准确必要上游，支持混合正文/代码/题目/受约束可视化，保留候选/失败/未知用量及生成epoch。0037新增只追加审计，实际隔离PG与Mock回归313项通过、0skip，见[场景生成T010交接](acceptance/phase-1.5-scene-generation-t010/README.md)。尚未通过完整准入或写可学习清单/事件，无真实Provider或质量结论，下一T011未领取。
+2026-10-22 T010实现记录：私有单场景生成直接采用原要求、共享约定与准确必要上游，支持混合正文/代码/题目/受约束可视化，保留候选/失败/未知用量及生成epoch。0037新增只追加审计，实际隔离PG与Mock回归313项通过、0skip，见场景生成T010交接（历史路径 `acceptance/phase-1.5-scene-generation-t010/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。尚未通过完整准入或写可学习清单/事件，无真实Provider或质量结论，下一T011未领取。
 
-2026-10-22 T011实现记录：私有机械准入检查结构/准确绑定/锚点动作与状态引用，保留原始候选，独立保存清洗结果和规则版本；不以普通语义Review作为门禁，不改旧审核/签核/评分。实际隔离PG回归353项通过、0skip，见[准入T011交接](acceptance/phase-1.5-scene-validation-t011/README.md)。输出仍需安全Markdown/纯文本渲染，未完成浏览器或真实质量验收，无ready发布/运行开放，下一T012未领取。
+2026-10-22 T011实现记录：私有机械准入检查结构/准确绑定/锚点动作与状态引用，保留原始候选，独立保存清洗结果和规则版本；不以普通语义Review作为门禁，不改旧审核/签核/评分。实际隔离PG回归353项通过、0skip，见准入T011交接（历史路径 `acceptance/phase-1.5-scene-validation-t011/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。输出仍需安全Markdown/纯文本渲染，未完成浏览器或真实质量验收，无ready发布/运行开放，下一T012未领取。
 
-2026-10-22 T012实现记录：私有准确来源派生受约束动作/数组链表栈队列状态数据，支持块级定位/代码高亮及有界纯播放状态，呈现故障保留静态内容/固定诊断；不执行代码或媒体、不跳过T011硬门。0039持久快照及回归387项通过、0skip，见[动作T012交接](acceptance/phase-1.5-scene-actions-t012/README.md)。无前端播放器/公开API/ready接线或真实质量成绩，下一T013未领取。
+2026-10-22 T012实现记录：私有准确来源派生受约束动作/数组链表栈队列状态数据，支持块级定位/代码高亮及有界纯播放状态，呈现故障保留静态内容/固定诊断；不执行代码或媒体、不跳过T011硬门。0039持久快照及回归387项通过、0skip，见动作T012交接（历史路径 `acceptance/phase-1.5-scene-actions-t012/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。无前端播放器/公开API/ready接线或真实质量成绩，下一T013未领取。
 
-2026-10-22 T013实现记录：私有后端已原子提交准确场景正文、完整清单/head、ready步骤及就绪事件；首章里程碑course唯一，后续逐个追加，局部失败按依赖明确缺章。0040与实际PG并发/回滚/历史读取回归406项通过、0skip，见[增量可见T013交接](acceptance/phase-1.5-scene-availability-t013/README.md)。未开放HTTP/SSE/前端或调度，内容就绪不冒充操作成功，Provider0/catalog_only保持，下一T014未领取。
+2026-10-22 T013实现记录：私有后端已原子提交准确场景正文、完整清单/head、ready步骤及就绪事件；首章里程碑course唯一，后续逐个追加，局部失败按依赖明确缺章。0040与实际PG并发/回滚/历史读取回归406项通过、0skip，见增量可见T013交接（历史路径 `acceptance/phase-1.5-scene-availability-t013/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。未开放HTTP/SSE/前端或调度，内容就绪不冒充操作成功，Provider0/catalog_only保持，下一T014未领取。
 
-2026-10-22 T014实现记录：私有PG队列串行推进规划与依赖场景、两槽租约及心跳、预约/dispatch/结算持久化、13/40共享计数和token/费用封顶，未知发送隔离且迟到不发布。实际隔离PG/Mock共445项通过、0skip，见[调度T014交接](acceptance/phase-1.5-course-scheduler-t014/README.md)。0041增量迁移，Provider0/catalog_only，无公开API/SSE/生产Worker或真实厂商/计费/性能验收；取消恢复留T015。
+2026-10-22 T014实现记录：私有PG队列串行推进规划与依赖场景、两槽租约及心跳、预约/dispatch/结算持久化、13/40共享计数和token/费用封顶，未知发送隔离且迟到不发布。实际隔离PG/Mock共445项通过、0skip，见调度T014交接（历史路径 `acceptance/phase-1.5-course-scheduler-t014/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。0041增量迁移，Provider0/catalog_only，无公开API/SSE/生产Worker或真实厂商/计费/性能验收；取消恢复留T015。
 
-2026-10-23 T015实现记录：私有取消立即撤销旧epoch，扫描收尾并按可信结算隔离/释放容量；显式resume/clarify创建新操作，缺章沿准确旧计划逐章补全，原ready及失败/预算历史保留，刷新只读。0042独立只追加来源表，实际PG/Mock474项通过、0skip，见[恢复T015交接](acceptance/phase-1.5-course-recovery-t015/README.md)。Provider0/catalog_only，无公开HTTP/CSRF/SSE/生产Worker或真实质量/计费声明；下一T016未领取。
+2026-10-23 T015实现记录：私有取消立即撤销旧epoch，扫描收尾并按可信结算隔离/释放容量；显式resume/clarify创建新操作，缺章沿准确旧计划逐章补全，原ready及失败/预算历史保留，刷新只读。0042独立只追加来源表，实际PG/Mock474项通过、0skip，见恢复T015交接（历史路径 `acceptance/phase-1.5-course-recovery-t015/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。Provider0/catalog_only，无公开HTTP/CSRF/SSE/生产Worker或真实质量/计费声明；下一T016未领取。
 
-2026-10-23 T016实现记录：私有修订影响确认、新计划暂存及完整集合原子替换，保留旧head/原始要求/历史；调整澄清与空基线可用，过期不复用私有集合。0043及实际PG/Mock484通过、0skip，见[修订交接](acceptance/phase-1.5-course-revision-t016/README.md)。T019证据撤销接点待实现，当前Provider0/catalog_only/API未开放；用户已授权串行至T020。
+2026-10-23 T016实现记录：私有修订影响确认、新计划暂存及完整集合原子替换，保留旧head/原始要求/历史；调整澄清与空基线可用，过期不复用私有集合。0043及实际PG/Mock484通过、0skip，见修订交接（历史路径 `acceptance/phase-1.5-course-revision-t016/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。T019证据撤销接点待实现，当前Provider0/catalog_only/API未开放；用户已授权串行至T020。
 
 2026-10-23 T017–T021后续记录：准确反馈与可信处置、生成练习暂定反馈、可靠证据准入/撤销及私有API/持久SSE已按批准契约逐项提交。用户另行授权T021兼容验收，目录/旧planned与legacy/新草稿、画像路径、模型设置及撤回安全边界经46组隔离PG/HTTP共697项通过、0skip；归档与旧评分/审核原件保持，见[T021兼容交接](acceptance/phase-1.5-compatibility-t021/README.md)。本项无运行代码或迁移变更，不代表真实生成质量/性能或阶段退出通过；Provider0、生产catalog_only、H封存保持，T022页面框架仍待新执行授权。
 
 2026-10-23 页面读取前置：T030完成后发现T031/T032所需持久记录索引及掌握度重算来源尚无公开读取接口。新增[ADR0028待批准提案](ADR/0028-owner-record-index-and-mastery-provenance.md)及T046–T048，仅补齐既有owner私有记录的只读投影，不新增产品范围/写权限/算法或真实预算。准确A—C批准前不实现新路由；原验收不以本机缓存降级，T031/T032增加前置依赖，其他独立任务可按授权继续。
 
-2026-10-27 T059修复：草稿新准入使用free-scene-hard-gate-v2区分Markdown代码与普通文本，保留C方括号/反斜线/比较符及准确私有答案，HTML/链接/图片仍为惰性数据。原v1事实、原始候选和既有场景不改写；仅追加新规则事实，不新增HTML渲染/执行或运行开放。103项离线/实际隔离PG/jsdom测试通过，见[清洗修复交接](acceptance/phase-1.5-markdown-cleaning-t059/README.md)；旧r03内容失败及T038真实诊断阻塞保持，新诊断须新准确包和授权。
+2026-10-27 T059修复：草稿新准入使用free-scene-hard-gate-v2区分Markdown代码与普通文本，保留C方括号/反斜线/比较符及准确私有答案，HTML/链接/图片仍为惰性数据。原v1事实、原始候选和既有场景不改写；仅追加新规则事实，不新增HTML渲染/执行或运行开放。103项离线/实际隔离PG/jsdom测试通过，见清洗修复交接（历史路径 `acceptance/phase-1.5-markdown-cleaning-t059/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）；旧r03内容失败及T038真实诊断阻塞保持，新诊断须新准确包和授权。
 
-2026-10-27 T060/T061：用户批准[ADR0038 A—B](ADR/0038-approval-20261027.json)，隔离审核新增缺回显未知及有界摘要隔离，生产网关不继承；场景生成Prompt v3要求每题明确状态、有限唯一答案域与输入格式，解释保留在讲解/解析。原输出Schema、教学门槛、私有答案和评分/掌握度权限不变，格式不证明正确。离线/隔离PG-Mock分别109和158项通过，见[审核交接](acceptance/phase-1.5-review-observability-t060/README.md)及[答案交接](acceptance/phase-1.5-answer-contract-t061/README.md)。真实调用0，旧r04仍停止/unknown，T038尚未完成；新真实诊断须新准确包与授权。
+2026-10-27 T060/T061：用户批准[ADR0038 A—B](ADR/0038-approval-20261027.json)，隔离审核新增缺回显未知及有界摘要隔离，生产网关不继承；场景生成Prompt v3要求每题明确状态、有限唯一答案域与输入格式，解释保留在讲解/解析。原输出Schema、教学门槛、私有答案和评分/掌握度权限不变，格式不证明正确。离线/隔离PG-Mock分别109和158项通过，见审核交接（历史路径 `acceptance/phase-1.5-review-observability-t060/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）及答案交接（历史路径 `acceptance/phase-1.5-answer-contract-t061/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。真实调用0，旧r04仍停止/unknown，T038尚未完成；新真实诊断须新准确包与授权。
 
-2026-10-27 T062：用户明确要求完成生成语义约定及跨内容一致性检查，按[ADR0039](ADR/0039-generation-semantics-and-consistency.md)串行实施。生成请求v4现携带服务端C语义约定及必要上游准确代码AST接口提示；仅受限语法观察，不执行C或证明语义正确。原Schema/教学/评分权限保持，97项离线/实际PG-Mock通过，见[T062交接](acceptance/phase-1.5-generation-semantics-t062/README.md)。T063私有待复核审计接点继续实施，真实0，旧r05及T038失败不追认。
+2026-10-27 T062：用户明确要求完成生成语义约定及跨内容一致性检查，按[ADR0039](ADR/0039-generation-semantics-and-consistency.md)串行实施。生成请求v4现携带服务端C语义约定及必要上游准确代码AST接口提示；仅受限语法观察，不执行C或证明语义正确。原Schema/教学/评分权限保持，97项离线/实际PG-Mock通过，见T062交接（历史路径 `acceptance/phase-1.5-generation-semantics-t062/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。T063私有待复核审计接点继续实施，真实0，旧r05及T038失败不追认。
 
-2026-10-28 T063：跨内容一致性观察已接入既有私有准入审计，规则v3只追加来源绑定的待复核建议；机械准入状态、正文/答案、确认和评分权限保持。受限AST/文字线索不覆盖完整C语义，未知及答案正确性不冒充通过；211项离线/实际隔离PG-Mock通过，见[T063交接](acceptance/phase-1.5-scene-consistency-t063/README.md)。无真实调用、自动语义修复或旧批次重启，T038仍blocked。
+2026-10-28 T063：跨内容一致性观察已接入既有私有准入审计，规则v3只追加来源绑定的待复核建议；机械准入状态、正文/答案、确认和评分权限保持。受限AST/文字线索不覆盖完整C语义，未知及答案正确性不冒充通过；211项离线/实际隔离PG-Mock通过，见T063交接（历史路径 `acceptance/phase-1.5-scene-consistency-t063/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。无真实调用、自动语义修复或旧批次重启，T038仍blocked。
 
-2026-10-28 T064：最后一次离线语义修复已按用户指令完成。生成v5/语义v2要求展示完整代码变体、区分观察范围及真实终止结果；一致性v2/准入事实v4增加有界指针关系与题目/解析/有限答案冲突观察，仅私有待复核，不改变输出Schema/机械准入或评分权限。302项离线/实际隔离PG-Mock通过，见[T064交接](acceptance/phase-1.5-last-semantic-repair-t064/README.md)。旧真实失败不改，新真实0、审核协议不放宽；后续准确冻结复测出现新实质错误即停止追加补丁并重新评估，T038仍blocked。
+2026-10-28 T064：最后一次离线语义修复已按用户指令完成。生成v5/语义v2要求展示完整代码变体、区分观察范围及真实终止结果；一致性v2/准入事实v4增加有界指针关系与题目/解析/有限答案冲突观察，仅私有待复核，不改变输出Schema/机械准入或评分权限。302项离线/实际隔离PG-Mock通过，见T064交接（历史路径 `acceptance/phase-1.5-last-semantic-repair-t064/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。旧真实失败不改，新真实0、审核协议不放宽；后续准确冻结复测出现新实质错误即停止追加补丁并重新评估，T038仍blocked。
 
 2026-10-28 最终D02 d02：用户准确批准[ADR0040 A—C](ADR/0040-approval-20261028.json)及53583b1f执行包，仅本次隔离元数据兼容与5请求/1800秒/外发费用例外。实际1规划HTTP200后因目标覆盖校验失败停止，场景v5/sol与新协议未进入真实执行；旧失败与unknown不改。按用户最后一次机会条件转[方案重评](acceptance/phase-1.5-d02-recheck-d02/REASSESSMENT.md)，新职责/模板/IR方案仅建议未实施，T038仍blocked，产品权限/catalog_only与教学标准保持。
 
-2026-10-28 T065：用户最新确认先补规划生成约定、完成一次正式调用后再重评。规划v2区分学习目标与编排约束，显式要求真实目标覆盖；原输出Schema及验证器函数字节保持，无自动补引用、迁移或权限变化。181项离线/实际隔离PG-Mock通过，见[T065交接](acceptance/phase-1.5-planning-objectives-t065/README.md)。本轮真实0，场景v5/审核标准不变，旧批次不恢复，正式调用另需新准确包与窗口。
+2026-10-28 T065：用户最新确认先补规划生成约定、完成一次正式调用后再重评。规划v2区分学习目标与编排约束，显式要求真实目标覆盖；原输出Schema及验证器函数字节保持，无自动补引用、迁移或权限变化。181项离线/实际隔离PG-Mock通过，见T065交接（历史路径 `acceptance/phase-1.5-planning-objectives-t065/README.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。本轮真实0，场景v5/审核标准不变，旧批次不恢复，正式调用另需新准确包与窗口。
 
 2026-10-28 T066：用户授权从T066按依赖推进至T070，现领取具体职责/受限示例与对照协议设计。[ADR0041](ADR/0041-head-insertion-agent-pilot.md) A—D及[准确附件](acceptance/phase-1.5-agent-pilot/contract-r01/README.md)待批准；批准前不实施T067，真实实验仍须T069准确包独立授权。T070开发/独立评估身份分离，不自签独立结论；T038、生产catalog_only及原教学门槛保持。
 
@@ -1440,7 +1444,7 @@ API 响应仅返回凭据是否已配置及脱敏标识，任何接口均不得�
 
 2026-11-09 用户确认上述重排，详见 [ADR0056](ADR/0056-phase-2-learning-ui-and-phase-3-consolidation.md)。P2 首版以已有评估通过的课程验证展示接入，三栏共用同版课程材料与程序事实；模型自动生成 OM 课件不隐式包含在迁移内。OM 的具体复用版本、React／Vue 接入方式、数据映射及状态同步在迁移设计中确定，当前未批准特定嵌入架构。
 
-本次只调整后续阶段规划，不把新界面追加为 P1.5 退出条件、不修改当前任务状态或停止记录，也不提前建立 P2/P3 活动账本。历史需求文档中的原 Phase 2 深度学习功能及原 Phase 3 扩展功能统一按本节映射到新 Phase 3；已批准冻结附件保持原字节。阶段切换仍按现行验收与归档规则执行。
+2026-11-09的路线调整不把新界面追加为P1.5退出条件；2026-11-16已按ADR0066切换Phase 2活动账本，Phase 3仍仅保留规划。历史需求文档中的原 Phase 2 深度学习功能及原 Phase 3 扩展功能统一按本节映射到新 Phase 3；已批准冻结附件保持原字节。阶段切换仍按现行验收与归档规则执行。
 
 ### 9.2 P0 MVP 任务
 
@@ -1614,7 +1618,7 @@ P0 只要求这组节点形成可学习闭环，不要求使用 Neo4j。每个�
 
 ### P1 扩展候选
 
-T030的[30节点确切清单与测量](acceptance/phase-1-graph-plan-v1.md)及[ADR-0012](ADR/0012-expanded-knowledge-graph.md)为待批准方案，不替换P0图或签核目录。拟独立版本发布扩展元数据，缺已审核课程时明确不可学习；YAML/PostgreSQL存储、schema兼容与资格边界须该ADR批准后实施。
+T030的30节点确切清单与测量（历史路径 `acceptance/phase-1-graph-plan-v1.md`，见[来源与恢复](acceptance/ARCHIVE.md)）及[ADR-0012](ADR/0012-expanded-knowledge-graph.md)为待批准方案，不替换P0图或签核目录。拟独立版本发布扩展元数据，缺已审核课程时明确不可学习；YAML/PostgreSQL存储、schema兼容与资格边界须该ADR批准后实施。
 用户于2026-10-09已批准ADR-0012 A–D及准确附件，见[批准登记](ADR/0012-graph-approval-20261009.json)。提案保留历史字节，当前按批准设计实施T031–T033；默认10节点目录、真实预算与动态开放门禁不变。
 
 - 双向链表、循环链表、顺序栈、链栈
