@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T006有限测试解耦完成，停止；T001未领取，Provider0。"
+    "phase_gate": "T007旧审核链有限退役完成，停止；组外独立路线不执行，Provider0。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -214,6 +214,37 @@
           "command": "backend/.venv/bin/python /tmp/edumind-t006-check.py；ruff format/check（三个修改的Python文件）；静态依赖核对；git diff --check",
           "result": "专用edumind_catalog_t006_test_decoupling库迁移后MockHTTP/真实PG定向55 passed，0 skipped；lint/依赖/diff通过。",
           "evidence": "process.txt PHASE-2-T006"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T007",
+      "phase": "Phase 2",
+      "title": "退役旧审核试验链",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T006"
+      ],
+      "scope": [
+        "退役review-suite/evidence-v45/replacement及相关Qwen旧入口、专属测试和材料。",
+        "保留当前产品及组外共享模块，混合回归改用合成输入；不处理课程回放或独立试验。"
+      ],
+      "acceptance_criteria": [
+        "有效回归无旧批次材料依赖并通过定向检查。",
+        "退役原件可由准确Git来源恢复，保留组外消费者所需模块。"
+      ],
+      "verification": [
+        "定向pytest、来源摘要、恢复抽查、静态引用及git diff --check。"
+      ],
+      "started_at": "2026-11-18T08:52:31",
+      "completed_at": "2026-11-18T08:53:32",
+      "commit_lookup": "Task-Completed: PHASE-2-T007",
+      "verification_results": [
+        {
+          "command": "PYTHONPATH=backend:scripts:scripts/tests:backend/tests backend/.venv/bin/python -m pytest -q scripts/tests/test_schema_failure_observation.py scripts/tests/test_qwen_compatibility_repair.py scripts/tests/test_archive_paths.py --tb=short",
+          "result": "最终27 passed；此前加test_hybrid_resource_review.py为36 passed/1 skipped（无DB变量），不计跳过通过；T006真实PG55项复用，无产品实现改动。",
+          "evidence": "process.txt；docs/maintenance/review-chain-retirement-20261118.json"
         }
       ]
     }

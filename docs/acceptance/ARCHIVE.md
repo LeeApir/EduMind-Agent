@@ -228,3 +228,7 @@ python3 scripts/manage_acceptance_archive.py check --index docs/maintenance/acce
 ```
 
 只恢复到Git忽略的`local-materials/acceptance-retired-trials-20261116/snapshot/`，不覆写现行源码、不执行旧脚本或调用Provider。省略`--path`可恢复本批全部文件；日常开发不要求恢复。恢复历史文件不等于授权重新运行历史试验。
+
+## T007 旧审核试验链退役（2026-11-18）
+
+删除125文件（28脚本/测试、97材料），原失败与批准结论不变。恢复使用原工具：`python3 scripts/manage_acceptance_archive.py restore --index docs/maintenance/review-chain-retirement-20261118.json --path <原路径>`。新索引仅因本轮准确Git来源不同而独立保存，不新增报告；[逐文件来源](../maintenance/review-chain-retirement-20261118.json)。剩余兼容传输支持和其他路线的历史清单保留，清单旧路径按原提交解释，不表示授权重跑。

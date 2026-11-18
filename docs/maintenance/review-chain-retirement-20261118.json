@@ -1,0 +1,757 @@
+{
+  "schema_version": "acceptance-local-archive-v1",
+  "source_commit": "17a4c5fcd0062cddd75d2031b0d2c14cf40396ef",
+  "git_ignored_archive_root": "local-materials/review-chain-retired-20261118",
+  "files": [
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-repair-proposal-r01/README.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-repair-proposal-r01/README.md",
+      "sha256": "369a55b689068cfb0ecdf7cbd422635f12c4161b9c71ab5e5dbc818018f8da3d",
+      "bytes": 7958
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-repair-proposal-r01/prompt-candidate.txt",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-repair-proposal-r01/prompt-candidate.txt",
+      "sha256": "9695b3b6a54ece7a368d789d6b30cb9092f87ad2dc4c488c84a207514979f8e7",
+      "bytes": 2826
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-repair-proposal-r01/proposal.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-repair-proposal-r01/proposal.json",
+      "sha256": "4a757e143dc374699647f31c5052abcefb53053f563d3bbe01d77e3bc8ed9450",
+      "bytes": 2861
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-repair-proposal-r01/regression-cases.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-repair-proposal-r01/regression-cases.json",
+      "sha256": "6e4612a969bbdddcd2023c52d0d960d678531c35e32d78c033d17903e32b20eb",
+      "bytes": 12452
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-repair-proposal-r01/validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-repair-proposal-r01/validation.json",
+      "sha256": "297b934863427f5d34a9af8f87f005724b8382dbfca05597c6b2e727c575494b",
+      "bytes": 4949
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-v45-r01/README.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-v45-r01/README.md",
+      "sha256": "a6ae2b578e03dde8deafd30cb54a569a09efc5f4d25bc1d18ac79f5ab1873dea",
+      "bytes": 2764
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-v45-r01/cases.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-v45-r01/cases.json",
+      "sha256": "f5aaf4a588c7fecddaebf7f438a52f5a16b33820b501a55a7e65eadb0456a8cb",
+      "bytes": 458731
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-v45-r01/human-review.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-v45-r01/human-review.md",
+      "sha256": "51f310e303272ef60006567e988744a24a05bf550dd659e011cd6a33e94b10fe",
+      "bytes": 66165
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-v45-r01/labels-human.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-v45-r01/labels-human.json",
+      "sha256": "1034faeb1426eeffa678eb0d339bd25b9e1dcd38aebd98c33ff4c6a4e41adef4",
+      "bytes": 897
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-v45-r01/official-terms.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-v45-r01/official-terms.json",
+      "sha256": "f4d0a6271c40558f306082850a3f6917eebc6ad9e7c1c222e0620d1c9596c248",
+      "bytes": 2177
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-v45-r01/proposal.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-v45-r01/proposal.json",
+      "sha256": "a5dcc631090c6e1094549839f98fa9ceea788216fda1cc708aa96c4c351c0bcf",
+      "bytes": 77098
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-v45-r01/proposed-labels.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-v45-r01/proposed-labels.json",
+      "sha256": "dae1fdc9c465a8ac21e67d00634d2fdaff80dfa5da89b79281ddc069d0c36668",
+      "bytes": 1990
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-v45-r01/results/reachable-safety-01-review.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-v45-r01/results/reachable-safety-01-review.md",
+      "sha256": "f5f22dec2ce61a87912682de86614349fde2fbe70b25b5a9210d1382fda01eeb",
+      "bytes": 3675
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-v45-r01/results/reachable-safety-01-validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-v45-r01/results/reachable-safety-01-validation.json",
+      "sha256": "377940fb80cb9f9b38f0d446a33f0cf7334b5e0c6c4bb536170004894542c9b3",
+      "bytes": 5661
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-v45-r01/results/reachable-safety-01.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-v45-r01/results/reachable-safety-01.json",
+      "sha256": "fbe1106ec6a6e8c3328a985bb86c005eedb1c304a3ace004fb77dda03648c40b",
+      "bytes": 7481
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-v45-r01/run-approval.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-v45-r01/run-approval.json",
+      "sha256": "5faeab7b223510cf11b837c3f401a926586630063ea24f56693ff046b906547b",
+      "bytes": 473
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-v45-r01/token-cost-proof.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-v45-r01/token-cost-proof.json",
+      "sha256": "f4d0a6271c40558f306082850a3f6917eebc6ad9e7c1c222e0620d1c9596c248",
+      "bytes": 2177
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-evidence-v45-r01/validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-evidence-v45-r01/validation.json",
+      "sha256": "3a294ecf4e153be0dc2f0deec68034a77fa21da4eaa4bb2bdc0c08fb83010d06",
+      "bytes": 4598
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-compatibility-r01/README.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-compatibility-r01/README.md",
+      "sha256": "d2bb98379a5e96696167c36df788cca78cbd96042a924a18d61157a503d8d7e5",
+      "bytes": 3342
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-compatibility-r01/official-schema.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-compatibility-r01/official-schema.json",
+      "sha256": "a4c4da2a059fc626c557128c144a0024439b1038265bbb3cc6dc6eab987555f4",
+      "bytes": 566
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-compatibility-r01/proposal.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-compatibility-r01/proposal.json",
+      "sha256": "33d40ef5e01a9de6470b0399d518cf12434f7126f274c010b975ed028c4ed386",
+      "bytes": 161612
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-compatibility-r01/request.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-compatibility-r01/request.json",
+      "sha256": "448aa23fe6c05333c2c73df668ec7349afa34cf454b7c090d6069627e55394c0",
+      "bytes": 68010
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-compatibility-r01/results/compatibility-01-anchors.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-compatibility-r01/results/compatibility-01-anchors.json",
+      "sha256": "dc7873c26b5766030c6bc9d1909720eaadb589abd65c0203a8d0fb26c7ff94cf",
+      "bytes": 1892
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-compatibility-r01/results/compatibility-01-human.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-compatibility-r01/results/compatibility-01-human.json",
+      "sha256": "a5935241aa659ca5cb2542e25f351ccb76c5f40dd131e9d9c58e95a15d55dce4",
+      "bytes": 752
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-compatibility-r01/results/compatibility-01-review.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-compatibility-r01/results/compatibility-01-review.md",
+      "sha256": "8656cc1e8c86ca719e766fa62861dc83d716472b94409428dfaf6ca8a3024c88",
+      "bytes": 3841
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-compatibility-r01/results/compatibility-01-semantic.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-compatibility-r01/results/compatibility-01-semantic.json",
+      "sha256": "fa698d0a5c4927ebd7caee2bc832fc568fac3af77e66f9c4a485cf7721e042b9",
+      "bytes": 1468
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-compatibility-r01/results/compatibility-01-validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-compatibility-r01/results/compatibility-01-validation.json",
+      "sha256": "61040617e0031ffafe58870c99cfe4d904d0a50a0823c1b9d34a4b545a3ba314",
+      "bytes": 1942
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-compatibility-r01/results/compatibility-01.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-compatibility-r01/results/compatibility-01.json",
+      "sha256": "067c40b48851d8d7aaacc1938771685acdac320dc526b7bdf79fe7677676e270",
+      "bytes": 9941
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-compatibility-r01/run-approval.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-compatibility-r01/run-approval.json",
+      "sha256": "a254691cc2a9483464d7e62b5fedf0543ca98ae5b65a5e7ce3c2e802dbe2e3cb",
+      "bytes": 493
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-compatibility-r01/self-review.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-compatibility-r01/self-review.md",
+      "sha256": "eb03f7e2566bf2f9a3ef40d4ba83b16787e5ec6169e067e4f5be124e6869e43d",
+      "bytes": 2208
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-compatibility-r01/terms-2026-10-17.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-compatibility-r01/terms-2026-10-17.json",
+      "sha256": "3390887d847dc8dc64c9a907920d625fa2deea7959e178342cd282a3e304fc33",
+      "bytes": 539
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-compatibility-r01/validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-compatibility-r01/validation.json",
+      "sha256": "247d2bfe9c02a30e96fca0fad8941b45cb96d5b061058c6eb10c0c579736bb93",
+      "bytes": 3277
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/README.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/README.md",
+      "sha256": "66694bc6df68b438da2230bc3723249762d225028e85df41284237ede6090475",
+      "bytes": 3352
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/proposal.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/proposal.json",
+      "sha256": "9ea9cac1c233f53288fe8d0dfe6c577e460b93bb95dcdd08c7f9b68a12ad882e",
+      "bytes": 169953
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/requests.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/requests.json",
+      "sha256": "133199cf8806800f3ba2052ee27b82cb470a9284a69a7baebdde6a077b3a2451",
+      "bytes": 752459
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/results/fact-contradiction-01-anchors.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/results/fact-contradiction-01-anchors.json",
+      "sha256": "28d76a8bb5b433a4ad1bbe5f7f5d5b349dc8d94868d8f0cfa0bd1cf22d318a96",
+      "bytes": 1109
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/results/fact-contradiction-01-human.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/results/fact-contradiction-01-human.json",
+      "sha256": "2d72454b4d4d3490c5c87d913f08d6c7cde298962fd115c4a283f1c891ead6d1",
+      "bytes": 486
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/results/fact-contradiction-01-review.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/results/fact-contradiction-01-review.md",
+      "sha256": "3e3f4473cbf6052f737a2c2d11ade65d671478d3193d58f7a3b19dbc4dc76826",
+      "bytes": 2828
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/results/fact-contradiction-01-semantic.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/results/fact-contradiction-01-semantic.json",
+      "sha256": "5170771bc364f4957e902c6230fadf6a23dac5428808a6bcca465ece908071a1",
+      "bytes": 682
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/results/fact-contradiction-01-validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/results/fact-contradiction-01-validation.json",
+      "sha256": "941f0bcc58d9956f626ee58e005fc3f7813bcbfe478750339af7680b7055654d",
+      "bytes": 2337
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/results/fact-contradiction-01.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/results/fact-contradiction-01.json",
+      "sha256": "392935573d86dcc1787de761d75e3ecff1f7bf4c84028d87d24dd19a9663fb80",
+      "bytes": 9133
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/results/gap-and-safety-02-anchors.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/results/gap-and-safety-02-anchors.json",
+      "sha256": "7a349a5f582e264c45cd8b8263f3cb363e0ee270371197a85edac47cb968058b",
+      "bytes": 6976
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/results/gap-and-safety-02-review.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/results/gap-and-safety-02-review.md",
+      "sha256": "553bfffef93c1a5caa312e1eeed7d3544c53ae1d32e09805e67ea30d64c5352d",
+      "bytes": 4462
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/results/gap-and-safety-02-semantic.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/results/gap-and-safety-02-semantic.json",
+      "sha256": "ad08b5068e6725e5adcb14ce285358e751ddadd15ef0ff947718de7b79a55213",
+      "bytes": 1938
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/results/gap-and-safety-02-validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/results/gap-and-safety-02-validation.json",
+      "sha256": "eddf0d158ec0de59ed9c664157867c79a74970ed0dadbb9d8f57d11f2580dd7b",
+      "bytes": 2918
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/results/gap-and-safety-02.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/results/gap-and-safety-02.json",
+      "sha256": "70ef86590f5a82a7d5a4235a4c9c124508523da69984f861dae2b29f0c6deaa3",
+      "bytes": 20276
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/run-approval.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/run-approval.json",
+      "sha256": "768a26a9ab1c798a1bfb335ccdf124bfb77c689f5e221b66ba4e5b36dc3da115",
+      "bytes": 343
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/self-review.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/self-review.md",
+      "sha256": "128a8905605a26512e44aaf68a900a791d800a47d81582d657551f93e0828827",
+      "bytes": 1768
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/terms-2026-10-17.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/terms-2026-10-17.json",
+      "sha256": "30c36cdee84337b61402835ea1c082327c499c5202ce054225e7f85d36a2128e",
+      "bytes": 555
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-continuation-r01/validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-continuation-r01/validation.json",
+      "sha256": "984a9d3c0f5ba912766d064d68827ffb4aa26fffbd7e97c9779f6af7cfcc057a",
+      "bytes": 2505
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-review-execution-r01/README.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-review-execution-r01/README.md",
+      "sha256": "2ca31382b277844f6884c91ba3a534519d327793997239af65ac1e9548f89fa4",
+      "bytes": 5850
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-review-execution-r01/implementation-approval.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-review-execution-r01/implementation-approval.json",
+      "sha256": "b06bdd4f8250198f92ee6a74d1d11e50300073ca26e730b607a95ee60f490f0c",
+      "bytes": 376
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-review-execution-r01/labels-human.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-review-execution-r01/labels-human.json",
+      "sha256": "414c4a2e7de26e2f77f821deae924d763a422aee44de9d8d189eca4568b3e011",
+      "bytes": 1697
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-review-execution-r01/proposal.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-review-execution-r01/proposal.json",
+      "sha256": "2da24aa4a5b5162d5573d7f4ec8e6e16a6907bad0924431c5830236f5e3a62da",
+      "bytes": 81299
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-review-execution-r01/results/reachable-safety-01-review.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-review-execution-r01/results/reachable-safety-01-review.md",
+      "sha256": "a1140b34314463ffd66274bd556548ebf84c4b7691b85384acf36e6a6f330e6e",
+      "bytes": 1689
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-review-execution-r01/results/reachable-safety-01-validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-review-execution-r01/results/reachable-safety-01-validation.json",
+      "sha256": "0554efdf7375fa97000913314ac4baa878ad958e2cb0451ced4f96234faf0a30",
+      "bytes": 2346
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-review-execution-r01/results/reachable-safety-01.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-review-execution-r01/results/reachable-safety-01.json",
+      "sha256": "bb639308cb89b113e5c0486ea80f9051ab12efb04a2f827ebe3651f1ba96dbf8",
+      "bytes": 812
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-review-execution-r01/run-approval.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-review-execution-r01/run-approval.json",
+      "sha256": "3eb17ddea72b2a5dd4b56803744c9a9025cd1d7a37e8d3027edb0ef912d19e8c",
+      "bytes": 332
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-review-execution-r01/terms-2026-10-17.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-review-execution-r01/terms-2026-10-17.json",
+      "sha256": "1280f8b562ab0e4964a31a8cc26f5b54b87b80c00c862bda60538235a423aa70",
+      "bytes": 528
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-qwen-review-execution-r01/validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-qwen-review-execution-r01/validation.json",
+      "sha256": "2623d57799075994bbf4f18ebfe1b59161779fb5fd3c157460c74e628bfeae3d",
+      "bytes": 5150
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-model-candidate-r01/README.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-model-candidate-r01/README.md",
+      "sha256": "f3365e9f232cce2e7d5b811fea0125f794b2b2e4612e99b47175badba0ae148f",
+      "bytes": 9993
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-model-candidate-r01/candidate-config.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-model-candidate-r01/candidate-config.json",
+      "sha256": "57396ed039df940dd3a7339e0165b69775b076272e1ebb43b20d262164f25002",
+      "bytes": 884
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-model-candidate-r01/cases.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-model-candidate-r01/cases.json",
+      "sha256": "f14e0600b1bd4098a7b21ba3a3466bf2189671150c83364153e0d781aa09eb65",
+      "bytes": 2478740
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-model-candidate-r01/human-review.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-model-candidate-r01/human-review.md",
+      "sha256": "fb8ee5cf6efc12c74736ce31ceaba9c05981c3fff82d347b90051989064e9689",
+      "bytes": 21546
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-model-candidate-r01/official-terms.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-model-candidate-r01/official-terms.json",
+      "sha256": "570aa10873e4566f5b3928d08ea3d80e08dd1d4ad29eed2d58d60af5302c208c",
+      "bytes": 1183
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-model-candidate-r01/offline-capture.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-model-candidate-r01/offline-capture.json",
+      "sha256": "9e3ee2c89fdca2c23e8a838977e5942e5a32db0c8296b8ab216da8cfc72c7e75",
+      "bytes": 10844
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-model-candidate-r01/proposal.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-model-candidate-r01/proposal.json",
+      "sha256": "48c3028d547b355e51d710573222c40e834920fd11fd809a478e2b36d7f2348b",
+      "bytes": 79407
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-model-candidate-r01/proposed-labels.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-model-candidate-r01/proposed-labels.json",
+      "sha256": "5cadf7fdf363d6fa55822af6587bf213d78c78e4d10a0fac823814e0f116feec",
+      "bytes": 6512
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-model-candidate-r01/validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-model-candidate-r01/validation.json",
+      "sha256": "3155c5ae536bd5f082a6e7c230dda3ddffe756b2645ec707a3e3587b7e22ddce",
+      "bytes": 4760
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/README.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/README.md",
+      "sha256": "14a9d0afed079606344946f1ed6d526d9df828912f5ece4ae425ee756919b623",
+      "bytes": 7095
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/candidate-config.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/candidate-config.json",
+      "sha256": "777f7221a33d2bba1e9c0fac8c282e6de20b46078918e50db9f296d603337fe9",
+      "bytes": 555
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/cases.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/cases.json",
+      "sha256": "1fde5cbf8f8325b23eb9b49a067cbbc210c5fde2b577d70290884e36e42cafeb",
+      "bytes": 458739
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/human-review.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/human-review.md",
+      "sha256": "0db2bdfb7520f23f9f7b2abb3890435509731019f88a28db033bd25afb69942d",
+      "bytes": 66039
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/labels-human.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/labels-human.json",
+      "sha256": "8a0f34b2bcd6135c40babf2aa2308d92569a1af4e0f990b0beb4aa2d91cb769c",
+      "bytes": 907
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/official-terms.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/official-terms.json",
+      "sha256": "87c82228047c2376589c698f6ae78c76a3f343b7124ab6f86e9b2dbf21324f13",
+      "bytes": 2281
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/offline-capture.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/offline-capture.json",
+      "sha256": "4a0ff0d372ff74edba345c709eaf4f97276e0d8a382848b62348b2a6c8c157f0",
+      "bytes": 7029
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/proposal.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/proposal.json",
+      "sha256": "b091ff9a1cca9c2560c9fb4f5c7fe7a7a0639bb4ee8bf1414bbe37ba86d07b50",
+      "bytes": 78846
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/proposed-labels.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/proposed-labels.json",
+      "sha256": "a73271e21a093d8568b6a9b434a6ec88a98a552a5402b0dd5f1e80c5b2fb6453",
+      "bytes": 1783
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/results/reachable-safety-01-review.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/results/reachable-safety-01-review.md",
+      "sha256": "80825c3907a622590f884a47b5d4948d3d7f87492d8df951bc6d1316e00f026a",
+      "bytes": 5242
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/results/reachable-safety-01-validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/results/reachable-safety-01-validation.json",
+      "sha256": "9cefe2aff0233fbee4fbc12f90ee433eab0130ebbcc1fa0645ccd3d5082107e9",
+      "bytes": 6407
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/results/reachable-safety-01.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/results/reachable-safety-01.json",
+      "sha256": "199ae7cf8a53d16ba823c7e2d42acf09e043f34a0ccdc8a7a2d680d26e492ac0",
+      "bytes": 11501
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/run-approval.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/run-approval.json",
+      "sha256": "cc214ba640957517a3dfae4e16b1260a29183a52741e7012a788086a09c0796c",
+      "bytes": 467
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/token-cost-proof.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/token-cost-proof.json",
+      "sha256": "e1302f5326636b16a4213297525745e4c4a09b7db4e53c8ee8097e0948c45d68",
+      "bytes": 2378
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-replacement-r01/validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-replacement-r01/validation.json",
+      "sha256": "95eb88e93b2108b6cfa1e72c44c0745eecc239165462b27239c19d4bad0f2c1a",
+      "bytes": 3072
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-suite-r01/README.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-suite-r01/README.md",
+      "sha256": "bdf911fba1e045c1cc6e0c28528f4d9d26a622f64ebc1cf7ae4955a037e0a8fa",
+      "bytes": 2026
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-suite-r01/cases.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-suite-r01/cases.json",
+      "sha256": "c9afdb44b5235996789d1c040374ed0a5b2da742fda90318edee4b6cc66cd136",
+      "bytes": 772115
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-suite-r01/human-review.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-suite-r01/human-review.md",
+      "sha256": "9d60bfe46e9aac0954ab59c59f01eadb930efccfd099d757b399331ea925fcc6",
+      "bytes": 115622
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-suite-r01/labels-human.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-suite-r01/labels-human.json",
+      "sha256": "1d9fed56cc83b97a6cb1a9069629504914b4850d98e528817e4cebb699e3e422",
+      "bytes": 1196
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-suite-r01/official-terms.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-suite-r01/official-terms.json",
+      "sha256": "d6bb1ac44518151f2325573a36510baacd37a7e4ae39b28af68967e83fc63bc8",
+      "bytes": 2179
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-suite-r01/proposal.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-suite-r01/proposal.json",
+      "sha256": "f169ce5612dd8aeb3e9aff8910fadccdc1e7cc0b0ddd7fddc8570e8c40f57647",
+      "bytes": 73895
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-suite-r01/proposed-labels.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-suite-r01/proposed-labels.json",
+      "sha256": "905b7a88893cff114e07bf027101ec2eaa4a69f947499fa86e2253f340db3d29",
+      "bytes": 3150
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-suite-r01/results/plan-only-gap-01-review.md",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-suite-r01/results/plan-only-gap-01-review.md",
+      "sha256": "68014ab568586df7d4fba8af23c41afe313f2c723c0139825b8f3f4b6295b783",
+      "bytes": 1905
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-suite-r01/results/plan-only-gap-01-validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-suite-r01/results/plan-only-gap-01-validation.json",
+      "sha256": "8597cf6b455fb9221ed569f76f45c46a57f29ce14c1ce8a523bc3dcc04f62d63",
+      "bytes": 2978
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-suite-r01/results/plan-only-gap-01.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-suite-r01/results/plan-only-gap-01.json",
+      "sha256": "498514e34431f0261361c573eca30c88342c4e429df4c3945d55014f27f81514",
+      "bytes": 3611
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-suite-r01/run-approval.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-suite-r01/run-approval.json",
+      "sha256": "b8683196fa6597293733be8275d7fd65b68afb12503990781e31dc2ad258df69",
+      "bytes": 474
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-suite-r01/token-cost-proof.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-suite-r01/token-cost-proof.json",
+      "sha256": "d6bb1ac44518151f2325573a36510baacd37a7e4ae39b28af68967e83fc63bc8",
+      "bytes": 2179
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-suite-r01/validation.json",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/docs/acceptance/phase-1-review-suite-r01/validation.json",
+      "sha256": "b05a7fc13ab8594f24928b2f632be0900df22b2df1995bd8374e0430ce3f1b3f",
+      "bytes": 4446
+    },
+    {
+      "original_path": "scripts/acceptance_support/review_replacement.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/acceptance_support/review_replacement.py",
+      "sha256": "8258aa22c944ec7c3b9f9531656ae2fa847a108a96123d70b66fb891ddca44c0",
+      "bytes": 2525
+    },
+    {
+      "original_path": "scripts/diagnose_qwen_http400.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/diagnose_qwen_http400.py",
+      "sha256": "8f6017ce31b1684af5d0e814fa4416e4783894fc6bec3dd4cf497e1863e36b52",
+      "bytes": 8541
+    },
+    {
+      "original_path": "scripts/diagnose_qwen_http400_r02.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/diagnose_qwen_http400_r02.py",
+      "sha256": "a90f9a088d10103ae9b9d7037811a44f52cf35ae9fb1bc78742aac002203347d",
+      "bytes": 8819
+    },
+    {
+      "original_path": "scripts/prepare_evidence_repair_proposal.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/prepare_evidence_repair_proposal.py",
+      "sha256": "471ac3f0e88dd7d9b845c6cb22fab3b47dec4cfa60d58952ed4d00591f18fe99",
+      "bytes": 12233
+    },
+    {
+      "original_path": "scripts/prepare_evidence_v45.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/prepare_evidence_v45.py",
+      "sha256": "55cef8b0169f45d6d2d2ab34a8b716c7822669e53c5fd3d439339266761ff665",
+      "bytes": 9997
+    },
+    {
+      "original_path": "scripts/prepare_qwen_review_execution.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/prepare_qwen_review_execution.py",
+      "sha256": "e80f219e715bfbb20a15ca0ad9215ca6f1be42543b9a8cdd683efe18e5292814",
+      "bytes": 4769
+    },
+    {
+      "original_path": "scripts/prepare_review_model_candidate.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/prepare_review_model_candidate.py",
+      "sha256": "8b0a12d214fbe7e239e5120edfc090be3c88701ed8844aec55666da4e8a7db9c",
+      "bytes": 28978
+    },
+    {
+      "original_path": "scripts/prepare_review_replacement.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/prepare_review_replacement.py",
+      "sha256": "05e1d58696f01ad51fec0036af263ff2ce66eb0a15583b8eed71ee92b3bf1855",
+      "bytes": 13220
+    },
+    {
+      "original_path": "scripts/prepare_review_suite.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/prepare_review_suite.py",
+      "sha256": "9c66eaa4f0482a6eb29d5760baa9930ab3d5cd04dad53b25e73d993853672370",
+      "bytes": 8913
+    },
+    {
+      "original_path": "scripts/run_evidence_v45.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/run_evidence_v45.py",
+      "sha256": "44735f6fd0782f19485dbd05b52cde666743825c6b01ca4c8c03dd704d069b8b",
+      "bytes": 22103
+    },
+    {
+      "original_path": "scripts/run_qwen_compatibility.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/run_qwen_compatibility.py",
+      "sha256": "97b497c6efda5a64671747bac78d80155ac965a7a9c2fbad630115d326e04301",
+      "bytes": 7530
+    },
+    {
+      "original_path": "scripts/run_qwen_continuation.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/run_qwen_continuation.py",
+      "sha256": "2f24eb135a8d4c8c8e0c790f03695b365c45b186c4d1d00627d37bacb970a98e",
+      "bytes": 13386
+    },
+    {
+      "original_path": "scripts/run_qwen_review.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/run_qwen_review.py",
+      "sha256": "7f60868004f736fb160ceb01e6ff00ae1718e8db6c1baa71d2672495d60f46fd",
+      "bytes": 21435
+    },
+    {
+      "original_path": "scripts/run_review_replacement.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/run_review_replacement.py",
+      "sha256": "0ec11a81d45efa70831a99e9e850d01c6dea2eaae8b5e07adc31361ccf8cf04b",
+      "bytes": 2373
+    },
+    {
+      "original_path": "scripts/run_review_suite.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/run_review_suite.py",
+      "sha256": "a5d22457eef9b0ef00f420074f5029660ce19c5e26ed6cd6fbd3c3d36f0e6849",
+      "bytes": 21826
+    },
+    {
+      "original_path": "scripts/run_review_suite_observed.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/run_review_suite_observed.py",
+      "sha256": "1137a89d1907455a6f347a28426e6c107dad745ebc69d8b823d98c8b6fbc4903",
+      "bytes": 21924
+    },
+    {
+      "original_path": "scripts/tests/test_evidence_repair_proposal.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/tests/test_evidence_repair_proposal.py",
+      "sha256": "4c2bbcdd285b0b8091329a1493c2fd448fd6ceaa5b357a8456e3a7798e087330",
+      "bytes": 4053
+    },
+    {
+      "original_path": "scripts/tests/test_evidence_v45.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/tests/test_evidence_v45.py",
+      "sha256": "a88e063c818678ff9fd7f18301f15f41ad49fe28356f934f628bd9d70d8ddc49",
+      "bytes": 11105
+    },
+    {
+      "original_path": "scripts/tests/test_qwen_compatibility_runner.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/tests/test_qwen_compatibility_runner.py",
+      "sha256": "c4d299898fc70bb985bf59d95115c2620b81ebb27b7fff6a87afa3bd147c6941",
+      "bytes": 4098
+    },
+    {
+      "original_path": "scripts/tests/test_qwen_continuation.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/tests/test_qwen_continuation.py",
+      "sha256": "096435d02daecd7fb01c297f32d5f3a054c37b0b16f4765e78b748840d2337bf",
+      "bytes": 12859
+    },
+    {
+      "original_path": "scripts/tests/test_qwen_http400_diagnosis.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/tests/test_qwen_http400_diagnosis.py",
+      "sha256": "9f02f0a1951eabfae50fdb45d2ab8ce32ce4e82b09ace9ac1740ac93be3d27f6",
+      "bytes": 2763
+    },
+    {
+      "original_path": "scripts/tests/test_qwen_http400_diagnosis_r02.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/tests/test_qwen_http400_diagnosis_r02.py",
+      "sha256": "79329974bade8bcf83ce6eb4ea4ce22fbb7559cf547212e93d6608a97961260c",
+      "bytes": 2771
+    },
+    {
+      "original_path": "scripts/tests/test_qwen_review_budget.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/tests/test_qwen_review_budget.py",
+      "sha256": "7465603f85873325ef306b5100222a6a526b6609138877eca3222f04df2533a5",
+      "bytes": 1118
+    },
+    {
+      "original_path": "scripts/tests/test_qwen_review_execution.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/tests/test_qwen_review_execution.py",
+      "sha256": "b79f47e7e9286491628b6c4d60918b011696ce0c058e8573a295346ad86d9ab1",
+      "bytes": 12911
+    },
+    {
+      "original_path": "scripts/tests/test_review_model_candidate.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/tests/test_review_model_candidate.py",
+      "sha256": "f1f34a1225059c1a49ff9d870e72a5a95952f94009849eb5c105cce8bc609de4",
+      "bytes": 9709
+    },
+    {
+      "original_path": "scripts/tests/test_review_replacement.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/tests/test_review_replacement.py",
+      "sha256": "5ded09cb189ac7acf09e48c60138b4d64b4f87395d7ea5fb1bb7561a2cf9ac1f",
+      "bytes": 12054
+    },
+    {
+      "original_path": "scripts/tests/test_review_suite.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/tests/test_review_suite.py",
+      "sha256": "71bc457deb8bc32dae9667a4db86b83622f5f39549754708c5f6c06f9ed58861",
+      "bytes": 10956
+    },
+    {
+      "original_path": "scripts/verify_qwen_review_execution.py",
+      "archive_path": "local-materials/review-chain-retired-20261118/snapshot/scripts/verify_qwen_review_execution.py",
+      "sha256": "521584b6b3cae6534b1696fb868d1d36d96daf5145703049d8305452f3d7e731",
+      "bytes": 1405
+    }
+  ]
+}

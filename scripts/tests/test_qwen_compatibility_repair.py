@@ -37,14 +37,36 @@ from test_provider_connection_gateway import (
     result,
     Chunks,
 )
-from test_evidence_v45 import answer
 
-CASES = json.loads(
-    (ROOT / "docs/acceptance/phase-1-review-model-candidate-r01/cases.json").read_text()
-)
-CASE = next(iter(CASES.values()))
-BODY = json.loads(bytes.fromhex(CASE["candidate_wire_hex"]))
-FULL = BODY["response_format"]["json_schema"]["schema"]
+
+FULL = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["coverage"],
+    "properties": {
+        "coverage": {
+            "type": "object",
+            "required": ["checked"],
+            "properties": {
+                "checked": {
+                    "type": "array",
+                    "uniqueItems": True,
+                    "items": {"$ref": "#/$defs/check"},
+                }
+            },
+        }
+    },
+    "$defs": {
+        "check": {"type": "string", "enum": ["facts", "safety"]},
+        "unused": {"type": "string"},
+    },
+}
+BODY = {"response_format": {"json_schema": {"schema": FULL}}}
+CASE = None
+
+
+def answer(_):
+    return {"coverage": {"checked": ["facts", "safety"]}}
 
 
 def test_projection_preserves_full_business_schema_and_prunes_transitive_defs():
@@ -227,96 +249,3 @@ def test_real_raw_transport_error_consumes_compressed_body_once():
 
     asyncio.run(run())
     assert seen == [b"{}"]
-
-
-@pytest.mark.skipif(
-    not __import__("os").getenv("EDUMIND_TEST_DATABASE_URL"),
-    reason="dedicated PostgreSQL required",
-)
-@pytest.mark.parametrize(
-    "variant", ["valid", "duplicate", "json-error", "gzip-error", "html-error"]
-)
-def test_complete_review_once_real_dispatch_and_cleanup(variant):
-    import os
-    from acceptance_support.qwen_review_attempt import perform, AttemptFailure
-
-    body = deepcopy(BODY)
-    body["response_format"]["json_schema"]["schema"] = qwen_wire_schema(FULL)
-    wire = httpx.Request(
-        "POST", "https://chosen.test/v1/chat/completions", json=body
-    ).content
-    value = answer(CASE)
-    if variant == "duplicate":
-        value["coverage"]["checked"][-1] = value["coverage"]["checked"][0]
-    seen = []
-
-    def handler(req):
-        seen.append(req.content)
-        assert req.content == wire
-        assert json.loads(req.content)["response_format"]["json_schema"][
-            "schema"
-        ] == qwen_wire_schema(FULL)
-        if variant.endswith("error"):
-            raw = (
-                b"<html>private secret</html>"
-                if variant == "html-error"
-                else b'{"error":{"code":"InvalidParameter","message":"uniqueItems is not supported"}}'
-            )
-            if variant == "gzip-error":
-                raw = gzip.compress(raw)
-            return httpx.Response(
-                400,
-                headers={
-                    "content-type": "text/html"
-                    if variant == "html-error"
-                    else "application/json",
-                    "content-encoding": "gzip"
-                    if variant == "gzip-error"
-                    else "identity",
-                },
-                stream=Chunks([raw]),
-            )
-        payload = result(json.dumps(value), model="qwen3.8-max-0902")
-        return httpx.Response(200, stream=Chunks([json.dumps(payload).encode()]))
-
-    async def authorize(request):
-        assert request.capabilities.schema_profile == QWEN_SCHEMA_PROFILE
-        assert request.route.model_id == "qwen3.8-max-0902"
-        assert request.purpose == "connection_test"
-
-    async def run():
-        kwargs = dict(
-            endpoint="https://chosen.test/v1",
-            key="SYNTHETIC_COMPATIBILITY_KEY",
-            database_url=os.environ["EDUMIND_TEST_DATABASE_URL"],
-            authorize=authorize,
-            transport=httpx.MockTransport(handler),
-            resolver=lambda *_: ["8.8.8.8"],
-            schema_profile=QWEN_SCHEMA_PROFILE,
-            audit_factory=QwenCompatibilityTransport,
-        )
-        if variant == "valid":
-            outcome = await perform(CASE, wire, **kwargs)
-            assert outcome["review_record"]["result"] == value
-            assert (
-                outcome["review_record"]["request_digest"]
-                == __import__("hashlib").sha256(wire).hexdigest()
-            )
-            assert all(outcome["cleanup"].values())
-        else:
-            with pytest.raises(AttemptFailure) as caught:
-                await perform(CASE, wire, **kwargs)
-            obs = caught.value.observation
-            assert all(obs["cleanup"].values())
-            if variant == "duplicate":
-                assert obs["normalized_error"] == "INVALID_OUTPUT"
-            else:
-                assert obs["http_status"] == 400
-                assert obs["provider_error"]["parse"] == (
-                    "NON_JSON" if variant == "html-error" else "JSON_ERROR_OBJECT"
-                )
-                if variant == "gzip-error":
-                    assert obs["provider_error"]["content_encoding"] == "gzip"
-
-    asyncio.run(run())
-    assert len(seen) == 1
