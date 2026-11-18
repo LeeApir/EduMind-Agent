@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T013批准附件校验解耦完成并停止；T001未领取，Provider0，无部署授权。"
+    "phase_gate": "T014产品回归夹具提取完成并停止；T001未领取，无Provider/部署授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -425,6 +425,36 @@
           "command": "backend/.venv/bin/python -m pytest -q scripts/tests/test_archive_paths.py --tb=short；backend/.venv/bin/python /tmp/edumind-t013-check.py；PYTHONPATH=scripts backend/.venv/bin/python -c \"from check_p15_free_course_integration import integrity; print(integrity())\"；ruff check；git diff --check",
           "result": "恢复读取9 passed；专用edumind_catalog_p15_t021_t013库下兼容性冻结校验1 passed/0 skipped；integrity批准41/历史50全部通过；真实浅克隆拒绝、完整克隆通过，现有Git批准来源读取通过。首次未设DB的兼容性夹具报错，按原隔离规则补跑后通过。",
           "evidence": "process.txt PHASE-2-T013"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T014",
+      "phase": "Phase 2",
+      "title": "提取产品规划与审计回归最小夹具",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T013"
+      ],
+      "scope": [
+        "普通产品测试改读独立最小夹具；批准原件和契约/旧检查器校验保留。"
+      ],
+      "acceptance_criteria": [
+        "保留原有行为断言，所用计划/草稿/绑定及审计内容等价。",
+        "受影响产品回归通过，普通测试不读取两份历史输入；批准校验与课程不变。"
+      ],
+      "verification": [
+        "定向隔离PG/mock回归、输入等价/禁止历史输入读取/原件摘要/断言与diff检查。"
+      ],
+      "started_at": "2026-11-18T10:36:03",
+      "completed_at": "2026-11-18T10:38:35",
+      "commit_lookup": "Task-Completed: PHASE-2-T014",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/edumind-t014-isolated.py（复用run_catalog_db_tests.test_environment，3个专用库，27文件pytest -q --tb=short，-p t014_no_historical_inputs）；ruff check；夹具投影/原函数AST/原件字节及批准摘要检查；git diff --check",
+          "result": "9+12+331=352 passed，0 skipped；禁止读取两历史输入的审计钩子全程启用。首次合库347 passed/5 failed，原因是库内审计残留影响降级门禁和未显式设置dynamic；分库并仅测试进程显式dynamic后相同352项全通过，未改任何断言。",
+          "evidence": "process.txt PHASE-2-T014"
         }
       ]
     }

@@ -3466,3 +3466,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-18T10:20:15] [PHASE-2-T013] VERIFIED | executor=Codex
 改动摘要：archive_paths新增严格批准字节读取，两处消费者接线；现存原件摘要错误立即失败，仅缺失可用现有trials索引与固定Git原件，禁隐式懒加载/自动fetch；DEPLOYMENT补测试完整历史要求 | 验证结果：pytest scripts/tests/test_archive_paths.py 9 passed；/tmp/edumind-t013-check.py复用专用隔离库edumind_catalog_p15_t021_t013验证test_archived_ledgers_and_approved_contract_bytes_stay_frozen 1 passed/0 skipped；integrity()批准41/历史50通过；真实depth1克隆失败、完整克隆成功，实际UI/ADR0028来源可读；ruff及diff通过。初次兼容性未设DB导致夹具错误，已按原规则补跑 | 遗留问题：无仓库CI工作流，未验证远端CI；必须提供索引源提交与blob，缺失明确失败；仅支持本轮trials索引，历史T035整批结果/临时日志未重跑；所有课程、批准原件及用户改动保留 | 下一步：本地提交并停止，不扩展其他路线
+
+[2026-11-18T10:36:03] [PHASE-2-T014] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：区分批准校验与普通行为输入，提取两份最小产品测试夹具 | 验证结果：确认ADR0015/0021绑定原件；旧提案检查器与schema对照保持 | 遗留问题：输入等价和受影响回归 | 下一步：现有fixtures目录提取并验证
+
+[2026-11-18T10:38:35] [PHASE-2-T014] VERIFIED | executor=Codex
+改动摘要：现有backend/tests/fixtures新增shared_learning_plan.json（仅plan/binding/generation）与plan_check_record.json（去除每次重绑check_id/binding）；三个普通测试读取入口改用夹具，间接场景/审核/发布/计划检查消费者继承；批准schema对照及旧提案检查器/测试继续读原件 | 验证结果：/tmp/edumind-t014-isolated.py复用专用PG容器，在edumind_catalog_p15_t021_t014g0/g1/g2运行27个受影响产品测试文件，9+12+331=352 passed/0 skipped；/tmp/t014_no_historical_inputs.py审计钩子禁止读取contract-examples/synthetic-record，全程无触发；原函数/类AST完全一致、夹具严格投影等价、原件/批准登记/旧检查器字节保持，ruff/diff通过。首次合库347通过5失败（跨测试审计数据与未设测试dynamic），按隔离条件修正运行环境后全通过，无断言/产品修改 | 遗留问题：两原件仍供ADR0015/0021批准追溯及旧check_contract/check_plan_correction_proposal使用；旧专属测试不属于产品行为迁移，未运行历史试验或真实Provider；其他历史夹具依赖不扩展；课程及用户修改不动 | 下一步：本地提交并停止
