@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T014产品回归夹具提取完成并停止；T001未领取，无Provider/部署授权。"
+    "phase_gate": "T015确认28文件退役完成并停止；T001未领取，Provider0，无部署授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -455,6 +455,36 @@
           "command": "backend/.venv/bin/python /tmp/edumind-t014-isolated.py（复用run_catalog_db_tests.test_environment，3个专用库，27文件pytest -q --tb=short，-p t014_no_historical_inputs）；ruff check；夹具投影/原函数AST/原件字节及批准摘要检查；git diff --check",
           "result": "9+12+331=352 passed，0 skipped；禁止读取两历史输入的审计钩子全程启用。首次合库347 passed/5 failed，原因是库内审计残留影响降级门禁和未显式设置dynamic；分库并仅测试进程显式dynamic后相同352项全通过，未改任何断言。",
           "evidence": "process.txt PHASE-2-T014"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T015",
+      "phase": "Phase 2",
+      "title": "退役分散覆盖单例诊断与输出预算旧试验",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T014"
+      ],
+      "scope": [
+        "仅删除确认的22份历史材料、4专属脚本、2专属测试；保留4份教学材料和共享模块。"
+      ],
+      "acceptance_criteria": [
+        "28项与准确Git来源一致并登记现有恢复索引。",
+        "恢复抽查和剩余引用检查完成，课程及用户修改不变；不重跑旧试验。"
+      ],
+      "verification": [
+        "现有恢复工具check-source、restore/check；保留字节、剩余引用、账本及git diff --check。"
+      ],
+      "started_at": "2026-11-18T10:48:06",
+      "completed_at": "2026-11-18T10:48:51",
+      "commit_lookup": "Task-Completed: PHASE-2-T015",
+      "verification_results": [
+        {
+          "command": "manage_acceptance_archive.py check-source --index docs/maintenance/acceptance-retirement-trials-20261116.json；同索引对scripts/run_distributed_budget.py及distributed-diagnostic-r01/results/distributed-low-01.json各执行restore/check；剩余源码引用/保留字节/准确删除范围；git diff --check",
+          "result": "512项准确Git来源通过，2项恢复抽查通过；仅删除授权28文件，4教学文件及5共享/组外模块字节不变，源码无剩余引用。未跑旧试验、测试、数据库或Provider。",
+          "evidence": "process.txt PHASE-2-T015；现有索引supplement_distributed_20261118"
         }
       ]
     }

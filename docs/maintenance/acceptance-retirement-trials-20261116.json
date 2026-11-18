@@ -3331,6 +3331,174 @@
       "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/compose-recovery.md",
       "sha256": "8fe7f95c7472b82ae3593c03aa0d382fa6083b9a1e21c698bc0472f3d0c91b25",
       "bytes": 1742
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-diagnostic-r01/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-diagnostic-r01/README.md",
+      "sha256": "1397bfe9a79209017226afb93e740c301ab369a8bcebaf67c11fefbf84fd8ccc",
+      "bytes": 4275
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-diagnostic-r01/labels-human.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-diagnostic-r01/labels-human.json",
+      "sha256": "b450458ded9cec71b1827ca82d51429e3a7d8257a9174027c5756ae0dcc1f4ea",
+      "bytes": 595
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-diagnostic-r01/official-terms.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-diagnostic-r01/official-terms.json",
+      "sha256": "946b730d10e9570e7c5373d38eaff6c18a0cb7c3be34195f0248b7d56ccb3508",
+      "bytes": 2061
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-diagnostic-r01/proposal.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-diagnostic-r01/proposal.json",
+      "sha256": "4ca915ed1da1398ee60e8bca0f2974c1abffa88e40c3de7ea4e43fd480f5afe1",
+      "bytes": 71877
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-diagnostic-r01/proposed-labels.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-diagnostic-r01/proposed-labels.json",
+      "sha256": "48a169eff2b8921ce7704446ed20c0cdba35bf244d30bc0ad4253d4cae43239d",
+      "bytes": 511
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-diagnostic-r01/run-approval.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-diagnostic-r01/run-approval.json",
+      "sha256": "4fdf008aa8b662946c254867c38c3bf0a79cff4fd60fe3bd492a5b1623e78fa7",
+      "bytes": 474
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-diagnostic-r01/token-cost-proof.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-diagnostic-r01/token-cost-proof.json",
+      "sha256": "946b730d10e9570e7c5373d38eaff6c18a0cb7c3be34195f0248b7d56ccb3508",
+      "bytes": 2061
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-diagnostic-r01/validation.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-diagnostic-r01/validation.json",
+      "sha256": "e073f44426e5f880ba5fdd12955effbe51593cb9d975ad2e447958a293f4b3c7",
+      "bytes": 3895
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-diagnostic-r01/results/distributed-low-01.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-diagnostic-r01/results/distributed-low-01.json",
+      "sha256": "7555372ef37fa97f2d4dd024df00cb3514bc59a440b4f86531fb96d2765ebbaf",
+      "bytes": 3458
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-diagnostic-r01/results/distributed-low-01-review.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-diagnostic-r01/results/distributed-low-01-review.md",
+      "sha256": "52cc3037d581559fcec20b4aa921b8987aad404c2b90cb98c132afb7b3079957",
+      "bytes": 4479
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-diagnostic-r01/results/distributed-low-01-validation.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-diagnostic-r01/results/distributed-low-01-validation.json",
+      "sha256": "b2887c5d0bf537180045726efb72ec186b256eb50e185a1c39c69136def1d759",
+      "bytes": 2371
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-budget-r01/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-budget-r01/README.md",
+      "sha256": "398080c0e68003ee2966323845feff70cacaf5bed5eca0cc8d7c5fcb2a6a15c7",
+      "bytes": 4876
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-budget-r01/labels-human.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-budget-r01/labels-human.json",
+      "sha256": "4e9bf2b7ba1520170f1740889d484b9a7f93fc00ba67ad9880b9f6690409ca6d",
+      "bytes": 577
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-budget-r01/official-terms.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-budget-r01/official-terms.json",
+      "sha256": "e40c861fca092be7c5add954722e5133a7c46fab025df32b1fd7a89b00e09681",
+      "bytes": 2188
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-budget-r01/proposal.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-budget-r01/proposal.json",
+      "sha256": "9d8b6b7a3ef09ffbd35a1dba810080f405f75604908070f91bed584947d53a75",
+      "bytes": 73835
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-budget-r01/proposed-labels.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-budget-r01/proposed-labels.json",
+      "sha256": "48a169eff2b8921ce7704446ed20c0cdba35bf244d30bc0ad4253d4cae43239d",
+      "bytes": 511
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-budget-r01/run-approval.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-budget-r01/run-approval.json",
+      "sha256": "a16c33d881415f461bf84f1f07c826fa2a52ee7e6ce52dfd54e9454e02d444ed",
+      "bytes": 462
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-budget-r01/token-cost-proof.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-budget-r01/token-cost-proof.json",
+      "sha256": "e40c861fca092be7c5add954722e5133a7c46fab025df32b1fd7a89b00e09681",
+      "bytes": 2188
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-budget-r01/validation.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-budget-r01/validation.json",
+      "sha256": "41ebc31a915d0b2e3e5b20cdd8e016c6f2c15f24ead10d48d9562dcd6df70ca4",
+      "bytes": 4866
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-budget-r01/results/distributed-low8192-01.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-budget-r01/results/distributed-low8192-01.json",
+      "sha256": "6e5f0d05cf304baa95056ded70990cd398a088a6e5c56997ff7f083ca0738bdc",
+      "bytes": 2642
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-budget-r01/results/distributed-low8192-01-review.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-budget-r01/results/distributed-low8192-01-review.md",
+      "sha256": "cdc64ff177a52aedd951261df3b0709ecb57b1bfef93df038ec7dfca5546b9e0",
+      "bytes": 2297
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-distributed-budget-r01/results/distributed-low8192-01-validation.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-distributed-budget-r01/results/distributed-low8192-01-validation.json",
+      "sha256": "d4209b6bd1e8572c6493d808d6c59d3d34e408b28589dda8a4462160913ac2f4",
+      "bytes": 2590
+    },
+    {
+      "original_path": "scripts/prepare_distributed_diagnostic.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/scripts/prepare_distributed_diagnostic.py",
+      "sha256": "1754df9b66f9f8ae85d08245020c5eccec1dabadb16cb93f257e38b06290787a",
+      "bytes": 7217
+    },
+    {
+      "original_path": "scripts/run_distributed_diagnostic.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/scripts/run_distributed_diagnostic.py",
+      "sha256": "e356d72d31854f3ab0413601523b2f50947f780455497f8d003a8f0688f28131",
+      "bytes": 947
+    },
+    {
+      "original_path": "scripts/prepare_distributed_budget.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/scripts/prepare_distributed_budget.py",
+      "sha256": "dbd8c9f69bc139db33db42080ca755f76ed6adbcda59b9c9a288f3816b4fb9ae",
+      "bytes": 8973
+    },
+    {
+      "original_path": "scripts/run_distributed_budget.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/scripts/run_distributed_budget.py",
+      "sha256": "803746574ef8e699da98ef4cfa11ca392fc22e8e6cf9e52660be221228d85e49",
+      "bytes": 21635
+    },
+    {
+      "original_path": "scripts/tests/test_distributed_diagnostic.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/scripts/tests/test_distributed_diagnostic.py",
+      "sha256": "768c69169ffb2e055f4f5b5c862e1a607434b5a827f1e51e87f25fdc79f411c0",
+      "bytes": 10612
+    },
+    {
+      "original_path": "scripts/tests/test_distributed_budget.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/scripts/tests/test_distributed_budget.py",
+      "sha256": "589c827c056e5e9202e3b1229994b31eee0c18c74b5a3cf58b1801cbc4250f02",
+      "bytes": 17745
     }
   ],
   "supplement_20261117": {
@@ -3343,6 +3511,45 @@
     "files": [
       "docs/phase-1.5-task-plan.md",
       "docs/compose-recovery.md"
+    ]
+  },
+  "supplement_distributed_20261118": {
+    "task": "PHASE-2-T015",
+    "files": [
+      "docs/acceptance/phase-1-distributed-diagnostic-r01/README.md",
+      "docs/acceptance/phase-1-distributed-diagnostic-r01/labels-human.json",
+      "docs/acceptance/phase-1-distributed-diagnostic-r01/official-terms.json",
+      "docs/acceptance/phase-1-distributed-diagnostic-r01/proposal.json",
+      "docs/acceptance/phase-1-distributed-diagnostic-r01/proposed-labels.json",
+      "docs/acceptance/phase-1-distributed-diagnostic-r01/run-approval.json",
+      "docs/acceptance/phase-1-distributed-diagnostic-r01/token-cost-proof.json",
+      "docs/acceptance/phase-1-distributed-diagnostic-r01/validation.json",
+      "docs/acceptance/phase-1-distributed-diagnostic-r01/results/distributed-low-01.json",
+      "docs/acceptance/phase-1-distributed-diagnostic-r01/results/distributed-low-01-review.md",
+      "docs/acceptance/phase-1-distributed-diagnostic-r01/results/distributed-low-01-validation.json",
+      "docs/acceptance/phase-1-distributed-budget-r01/README.md",
+      "docs/acceptance/phase-1-distributed-budget-r01/labels-human.json",
+      "docs/acceptance/phase-1-distributed-budget-r01/official-terms.json",
+      "docs/acceptance/phase-1-distributed-budget-r01/proposal.json",
+      "docs/acceptance/phase-1-distributed-budget-r01/proposed-labels.json",
+      "docs/acceptance/phase-1-distributed-budget-r01/run-approval.json",
+      "docs/acceptance/phase-1-distributed-budget-r01/token-cost-proof.json",
+      "docs/acceptance/phase-1-distributed-budget-r01/validation.json",
+      "docs/acceptance/phase-1-distributed-budget-r01/results/distributed-low8192-01.json",
+      "docs/acceptance/phase-1-distributed-budget-r01/results/distributed-low8192-01-review.md",
+      "docs/acceptance/phase-1-distributed-budget-r01/results/distributed-low8192-01-validation.json",
+      "scripts/prepare_distributed_diagnostic.py",
+      "scripts/run_distributed_diagnostic.py",
+      "scripts/prepare_distributed_budget.py",
+      "scripts/run_distributed_budget.py",
+      "scripts/tests/test_distributed_diagnostic.py",
+      "scripts/tests/test_distributed_budget.py"
+    ],
+    "retained_teaching_files": [
+      "docs/acceptance/phase-1-distributed-diagnostic-r01/cases.json",
+      "docs/acceptance/phase-1-distributed-diagnostic-r01/human-review.md",
+      "docs/acceptance/phase-1-distributed-budget-r01/cases.json",
+      "docs/acceptance/phase-1-distributed-budget-r01/human-review.md"
     ]
   }
 }
