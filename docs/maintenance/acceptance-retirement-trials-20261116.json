@@ -3319,11 +3319,30 @@
       "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/maintenance/worktree-cleanup-20261003.md",
       "sha256": "12658c5608216bf297fe8aa807a43954e087d556694ed96e2548244da0376185",
       "bytes": 3981
+    },
+    {
+      "original_path": "docs/phase-1.5-task-plan.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/phase-1.5-task-plan.md",
+      "sha256": "fc571c18e2be90bb4d33905edfefbc595c38b4d46d4ba4ebbcf03685b8886ef3",
+      "bytes": 6470
+    },
+    {
+      "original_path": "docs/compose-recovery.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/compose-recovery.md",
+      "sha256": "8fe7f95c7472b82ae3593c03aa0d382fa6083b9a1e21c698bc0472f3d0c91b25",
+      "bytes": 1742
     }
   ],
   "supplement_20261117": {
     "task": "PHASE-2-T005",
     "files": 48,
     "reason": "历史页面验收包42文件及维护Markdown6文件；复用同一准确来源，非旧试验脚本清理。"
+  },
+  "supplement_stage_docs_20261118": {
+    "task": "PHASE-2-T011",
+    "files": [
+      "docs/phase-1.5-task-plan.md",
+      "docs/compose-recovery.md"
+    ]
   }
 }

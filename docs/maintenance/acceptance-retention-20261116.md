@@ -345,3 +345,5 @@ T004实际执行：
 删除 `docs/design` T022–T034、T043–T045 的42份旧记录、结果与专属检查器，以及6份历史维护Markdown；逐文件路径复用[原恢复索引](acceptance-retirement-trials-20261116.json)的补充记录，总索引482文件，来源仍为787436a。批准JSON、绑定规范与原型、恢复工具/索引及本清单保留；本次未发现目标文件的外部执行依赖，旧账本链接按Git来源解释。未处理旧试验脚本组、回放链或业务夹具。详细检查与交接见根process.txt的T005记录。
 
 2026-11-18 T007：review-suite/evidence-v45/replacement及相关Qwen链退役125文件，准确范围和恢复见[索引](review-chain-retirement-20261118.json)。两组有效混合回归已改合成输入；兼容传输支持及其他独立路线保留。旧清单分类由本补充覆盖，非恢复旧调用授权。
+
+2026-11-18 T011：阶段任务规划由PRD§0.5、ADR0023及只读phase-1.5账本承载；Compose通用注意事项并入DEPLOYMENT，两原文件按[现有索引](acceptance-retirement-trials-20261116.json)退役。受限补充的判据由ADR0020承载，但原字节仍被run_five_hour_acceptance.py/run_generation_mini.py的manifest校验；需求稿保留细粒度用户旅程/视觉要求，旧课程方向保留共享事实职责与教学证据层次，均作历史参考。精简交付由AGENTS承载、停止边界由ADR0066承载，T038阈值仍以原批准契约为准。无新执行授权。

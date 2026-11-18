@@ -94,3 +94,11 @@ T034验收工作树中仍保留未提交的旧T033代码和证据；它们未纳
 ## T028 DSL Job开发实现
 
 [DSL Job v1](agents/animation-dsl-jobs-v1.md)新增API准备/SSE和owner私有Job/media来源；默认catalog_only拒绝动态路由，服务端DSL模型预算默认拒绝。临时凭据仅API内存，Worker无Provider权限，显式pg_poll/celery切换仍用旧运维函数名route_queued_template_jobs并兼容DSL资格。私有DSL缓存部署目录必须持久保存且只由API/Worker维护；显式GC以同namespace/key锁及非锁定PG引用检查保留正式文件，旧孤儿最短24h。0024/0025有保留新来源时拒绝降级；生产迁移/清理/部署未执行。T028验收为隔离PG、Redis、实际Linux容器和mock模型，不能替代真实模型画面/开放验收。
+
+## 本地重启与历史恢复检查的区别
+
+获准维护现有本地环境时，`docker compose restart postgres`及`docker compose restart api`保留现有容器与命名卷；每次重启后用`docker compose ps`观察状态，确认数据库就绪后再检查API。健康状态不证明课程、权限或媒体恢复正确，仍需按实际影响核对既有批准内容和owner读取。不要用`down -v`代替重启；数据库与媒体备份操作沿用[README](../README.md#本地数据备份与恢复)。
+
+原`compose-recovery.md`记录MVP 0.1-T033在当时OrbStack环境对已发布资源的重启读取验证，不证明当前版本、在途生成、课堂或动画Job恢复，也不替代生产备份演练。原文和完整命令可从[恢复索引](acceptance/ARCHIVE.md)按原路径取得。
+
+其`backend/tests/compose_recovery_check.py seed/check`是写入合成审核资源的历史实验工具，不是通用运维预检，本轮不执行、不修改。它在API容器`/tmp`保存一次性测试状态，不输出会话token；状态只适用于同一容器的restart，重建或down后不能据旧状态声称恢复通过。若另行授权复现实验，只在隔离环境重新seed；不要在真实学习数据库写入这些夹具。原验证保留测试资源以证明持久化，不能把删数据当作恢复成功。

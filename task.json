@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T010路径规则合并完成，停止；T001未领取，Provider0。"
+    "phase_gate": "T011历史阶段材料整理完成，停止；T001未领取，无Provider/部署授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -335,6 +335,36 @@
           "command": "Python共用算法/v2独有段落原文保留及链接检查；rg旧文件引用；git diff --check",
           "result": "通过；旧文件删除，新文件保留全部规则语义；无执行依赖。",
           "evidence": "process.txt PHASE-2-T010"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T011",
+      "phase": "Phase 2",
+      "title": "退出过期阶段规划与Compose恢复记录",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T010"
+      ],
+      "scope": [
+        "处理四份历史阶段材料与compose-recovery；独有历史与摘要依赖暂留，通用操作并入部署说明。"
+      ],
+      "acceptance_criteria": [
+        "独有约束有承载或明确历史保留，删除项无执行依赖且可恢复。",
+        "通用恢复操作与历史实验结果分开，不修改批准或失败结论。"
+      ],
+      "verification": [
+        "静态消费者/内容对应、Git来源与恢复抽查、链接和diff检查。"
+      ],
+      "started_at": "2026-11-18T09:55:12",
+      "completed_at": "2026-11-18T09:55:36",
+      "commit_lookup": "Task-Completed: PHASE-2-T011",
+      "verification_results": [
+        {
+          "command": "manage_acceptance_archive.py check-source --index docs/maintenance/acceptance-retirement-trials-20261116.json；同索引--path docs/compose-recovery.md restore/check；静态消费者/链接/保留原字节/账本核对；git diff --check",
+          "result": "484来源摘要及单文件恢复通过；执行引用、现行链接、保留摘要与旧任务检查通过；无服务/DB/Provider运行。",
+          "evidence": "process.txt PHASE-2-T011；现有恢复索引supplement_stage_docs_20261118"
         }
       ]
     }

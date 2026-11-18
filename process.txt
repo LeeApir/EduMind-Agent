@@ -3448,3 +3448,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-18T09:51:20] [PHASE-2-T010] VERIFIED | executor=Lee
 改动摘要：新增统一path-rules.md、删除path-rules-v1/v2.md并更新掌握度链接 | 验证结果：共用算法与v2独有段落原文保留、链接/引用/diff通过 | 遗留问题：无产品语义变化；原文可由af1deb59f8adaa9688fa251229e271000cb9e6a8追溯 | 下一步：本地提交并停止
+
+[2026-11-18T09:55:12] [PHASE-2-T011] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：核对五份历史文件，任务计划与Compose记录可退役，三份独有历史/摘要依赖保留 | 验证结果：两删除项与现有787436a索引来源一致；有限验收补充被five_hour/generation_mini清单校验 | 遗留问题：操作承载、恢复与链接检查 | 下一步：更新现有记录并提交
+
+[2026-11-18T09:55:36] [PHASE-2-T011] VERIFIED | executor=Lee
+改动摘要：删除任务规划和Compose历史记录；恢复操作注意事项并入DEPLOYMENT；需求稿明确历史；有限验收补充与旧方向原字节保留，现有分类/恢复入口说明三项暂留理由 | 验证结果：现有恢复工具484来源摘要、compose单文件restore/check、静态执行引用/现行链接/两保留文件字节/旧任务一致及diff通过 | 遗留问题：五小时/generation-mini仍需有限补充原摘要，其他两份保留独有历史细则；旧ADR链接按恢复索引追溯，不改冻结原件；Provider/DB/测试/部署0，用户改动不动 | 下一步：本地提交并停止
