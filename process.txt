@@ -3442,3 +3442,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-18T09:36:00] [PHASE-2-T009] VERIFIED | executor=Lee
 改动摘要：六份规则保留；动画机制归ANIMATION_QUEUE、模板边界归animation-templates、启动命令移到现有DEPLOYMENT；mastery补提示衰减，评分补目录/自由课程区别；path-v2当前默认与v1兼容明确，教学绑定规则改引用 | 验证结果：对照mastery_rules/path_rules/path_versions/quiz_scoring/catalog_assessment/free_course_answers及evidence、模板边界和启动入口；本地链接、旧任务一致与git diff --check通过；未运行测试/Provider/数据库/部署 | 遗留问题：历史故障矩阵仅按原范围解释，不改质量结论，其他历史阶段文档未处理，用户修改不动 | 下一步：本地提交并停止
+
+[2026-11-18T09:51:20] [PHASE-2-T010] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：合并两版路径规则并更新现行链接 | 验证结果：仅掌握度文档存在组外现行链接，未发现执行依赖 | 遗留问题：合并与链接检查 | 下一步：本地文档提交
+
+[2026-11-18T09:51:20] [PHASE-2-T010] VERIFIED | executor=Lee
+改动摘要：新增统一path-rules.md、删除path-rules-v1/v2.md并更新掌握度链接 | 验证结果：共用算法与v2独有段落原文保留、链接/引用/diff通过 | 遗留问题：无产品语义变化；原文可由af1deb59f8adaa9688fa251229e271000cb9e6a8追溯 | 下一步：本地提交并停止
