@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T008四份主说明整理完成，停止；其余11份未处理，T001未领取，Provider0。"
+    "phase_gate": "T009规则文档整理完成，停止；T001未领取，Provider0。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -275,6 +275,36 @@
           "command": "Python四文档本地链接/启动入口存在/旧任务一致核对；源码与Compose/Dockerfile/0050迁移静态对照；git diff --check",
           "result": "通过；仅文档与治理记录，无运行测试、迁移、部署或Provider调用。",
           "evidence": "process.txt PHASE-2-T008"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T009",
+      "phase": "Phase 2",
+      "title": "整理动画与学习规则的现行适用范围",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T008"
+      ],
+      "scope": [
+        "核对六份功能规则，运行步骤集中现有DEPLOYMENT，重复规则引用唯一承载位置。"
+      ],
+      "acceptance_criteria": [
+        "规则版本及兼容语义与实现一致，无代码或数据修改。",
+        "机制、操作与共享教学资格职责明确，链接可用。"
+      ],
+      "verification": [
+        "静态实现/版本/入口与文档链接检查，git diff --check。"
+      ],
+      "started_at": "2026-11-18T09:35:16",
+      "completed_at": "2026-11-18T09:36:00",
+      "commit_lookup": "Task-Completed: PHASE-2-T009",
+      "verification_results": [
+        {
+          "command": "静态规则常量/兼容分支/准入/启动入口对照；Python本地文档链接与旧账本一致检查；git diff --check",
+          "result": "通过；未改实现/测试/数据或运行服务、数据库和Provider。",
+          "evidence": "process.txt PHASE-2-T009"
         }
       ]
     }

@@ -42,6 +42,27 @@ uv run --env-file ../.env.worker python scripts/run_animation_worker.py
 
 Phase 1 T020增加固定Celery消费者与独立宿主控制器，运行接口、共享token锁目录、账本迁移和故障恢复边界见[动画队列说明](ANIMATION_QUEUE.md#t020消费者与宿主恢复)。消费者复用现有模板/容器限制，PG仍是任务事实来源；Worker父进程或子进程死亡后由独立控制器回收过期租约与残留容器。默认pg_poll及catalog_only不变，未执行生产切换。启用Celery时必须分别监管publisher、消费者和控制器；不能只启动Redis/消费者而遗漏宿主清理。
 
+### Celery操作步骤
+
+仅在另行获准、当前源码迁移完成、固定镜像就绪及私有ACL/broker配置存在后运行。默认仍为`pg_poll`，以下命令不自动授权切换现有Job。事务投递、租约、取消、路由切换与回滚机制统一见[动画队列](ANIMATION_QUEUE.md)。
+
+publisher可由Compose的`animation-queue` profile监管，或从后端目录显式运行（`--once`只执行一轮巡检/投递）：
+
+```bash
+cd backend
+uv run --frozen python scripts/run_animation_dispatcher.py
+```
+
+消费者与宿主控制器需两个独立终端或进程服务，在同一可信POSIX宿主及Docker daemon运行，使用同一私有媒体目录和`EDUMIND_RENDER_LOCK_ROOT`：
+
+```bash
+cd backend
+uv run --frozen --env-file ../.env.worker python scripts/run_animation_host_controller.py
+uv run --frozen --env-file ../.env.worker python -m app.workers.animation_consumer
+```
+
+publisher提供专用broker URL与数据库配置；消费者使用worker专用broker凭据，控制器只需数据库、Docker及目录配置，不复制API/Provider密钥环境。Compose不自动启动宿主消费者和控制器，不能只启动Redis和publisher就认为渲染链可用。
+
 ## Phase 1 审核 DSL 的隔离渲染（T027）
 
 `app.workers.dsl_render.render_dsl_job` 是已持久化 DSL 候选的内部渲染步骤。T028 接续 Job 创建、调度及正式媒体发布；T027 不提供学生调用入口，也不将渲染成功直接标记为 Job 成功。目录模式与真实 Provider 零预算保持有效。

@@ -3436,3 +3436,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-18T09:25:06] [PHASE-2-T008] VERIFIED | executor=Lee
 改动摘要：四份主说明对齐Phase 2待设计及P1.5收敛；架构区分现有工程/未验质量/后续设计；部署修正0050源码迁移末端和通用预检；Provider区分默认DeepSeek与所选连接适配、真实接入延期，历史断链转恢复导航 | 验证结果：源码/Compose/Dockerfile/迁移静态核对，四文档本地链接及入口存在、旧任务不变、git diff --check通过；未运行测试/数据库/浏览器/部署/Provider | 遗留问题：历史任务描述按当时范围解释，原失败与批准未改；其余11份未处理，用户改动不动 | 下一步：本地提交后停止
+
+[2026-11-18T09:35:16] [PHASE-2-T009] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：核对六份功能规则并集中操作步骤到现有部署说明 | 验证结果：path默认v2兼容v1，mastery与quiz版本仍v1，目录/自由课程资格分别处理 | 遗留问题：修订与静态检查 | 下一步：仅文档提交并停止
+
+[2026-11-18T09:36:00] [PHASE-2-T009] VERIFIED | executor=Lee
+改动摘要：六份规则保留；动画机制归ANIMATION_QUEUE、模板边界归animation-templates、启动命令移到现有DEPLOYMENT；mastery补提示衰减，评分补目录/自由课程区别；path-v2当前默认与v1兼容明确，教学绑定规则改引用 | 验证结果：对照mastery_rules/path_rules/path_versions/quiz_scoring/catalog_assessment/free_course_answers及evidence、模板边界和启动入口；本地链接、旧任务一致与git diff --check通过；未运行测试/Provider/数据库/部署 | 遗留问题：历史故障矩阵仅按原范围解释，不改质量结论，其他历史阶段文档未处理，用户修改不动 | 下一步：本地提交并停止

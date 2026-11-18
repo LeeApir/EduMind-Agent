@@ -1,6 +1,6 @@
-# 动画投递与恢复运行说明（T019–T021）
+# 动画投递、租约与恢复机制
 
-依据已批准[ADR-0009](ADR/0009-durable-animation-queue.md)。T019交付PG事务outbox和独立publisher/reconciler；T020交付固定Celery消费者、持久尝试账本和独立宿主清理器，T021接入同事务取消与既有SSE恢复语义。此文不表示队列阶段验收或生产部署完成。默认`EDUMIND_ANIMATION_DISPATCH=pg_poll`与`catalog_only`继续有效。
+依据已批准[ADR-0009](ADR/0009-durable-animation-queue.md)。T019交付PG事务outbox和独立publisher/reconciler；T020交付固定Celery消费者、持久尝试账本和独立宿主清理器，T021接入同事务取消与既有SSE恢复语义。历史验收范围查Phase 1只读账本及交接；此文不表示当前环境或生产部署完成。默认`EDUMIND_ANIMATION_DISPATCH=pg_poll`与`catalog_only`继续有效。
 
 ## 事务与故障语义
 
@@ -14,13 +14,13 @@
 
 Python锁定Celery5.6.3、Kombu5.6.2、redis-py6.4.0，所有传递依赖/hash在uv.lock。Redis7.4.7-alpine的官方manifest摘要为`sha256:02f2cc4882f8bf87c79a220ac958f58c700bdec0dfb9b9ea61b62fb0e8f1bfcf`，compose按摘要引用。配置依据[Celery Redis文档](https://docs.celeryq.dev/en/stable/getting-started/backends-and-brokers/redis.html)、[Celery配置](https://docs.celeryq.dev/en/stable/userguide/configuration.html)、[Redis ACL](https://redis.io/docs/latest/manual/security/acl/)及[内存策略](https://redis.io/docs/latest/develop/reference/eviction/)。visibility_timeout=300仅是运输重送参数；业务恢复依赖PG。
 
-compose新增可选`animation-queue` profile，Redis只连接私有internal网络、不绑定宿主端口，独立持久卷/AOF/everysec、128MiB/noeviction，容器256MiB；publisher只连接PG与broker，不注入Provider配置。启用前部署者提供私有ACL文件`EDUMIND_REDIS_ACL_FILE`（默认路径local-materials/redis/users.acl并被Git忽略）和publisher专用broker URL，不在命令输出、Git或公开文档放真实密码。ACL必须禁用default用户，为publisher与worker分别设置密码及`~edumind.animation:*`键域，授予实际broker所需命令，拒绝管理/flush命令；文件缺失时Redis不得启动。只启publisher而未启动消费者会持续保留queued并重投。实际生产切换仍须另行授权及完成T036故障矩阵。
+compose新增可选`animation-queue` profile，Redis只连接私有internal网络、不绑定宿主端口，独立持久卷/AOF/everysec、128MiB/noeviction，容器256MiB；publisher只连接PG与broker，不注入Provider配置。启用前部署者提供私有ACL文件`EDUMIND_REDIS_ACL_FILE`（默认路径local-materials/redis/users.acl并被Git忽略）和publisher专用broker URL，不在命令输出、Git或公开文档放真实密码。ACL必须禁用default用户，为publisher与worker分别设置密码及`~edumind.animation:*`键域，授予实际broker所需命令，拒绝管理/flush命令；文件缺失时Redis不得启动。只启publisher而未启动消费者会持续保留queued并重投。实际生产切换须另行授权并核对目标环境；T036结果仅按原故障矩阵范围解释。
 
-本地显式运行接口（仅在迁移完成和私有broker配置存在后）：`cd backend && uv run --frozen python scripts/run_animation_dispatcher.py`；`--once`执行一次巡检/投递。publisher/reconciler是单独进程，API lifespan不启动隐式工作。默认compose不用新profile。
+启动命令统一见[部署说明的Celery操作步骤](DEPLOYMENT.md#celery操作步骤)。publisher/reconciler是独立进程，API lifespan不启动隐式工作；默认Compose不启用该profile。
 
 ## 操作回滚与验证
 
-管理员先设新Job默认pg_poll、暂停Celery消费者、排空当前lease及容器，再使用内部`route_queued_template_jobs(sessions, ids, backend='pg_poll')`迁移最多100个queued模板Job。它锁Job后锁outbox，改backend/epoch并obsolete旧行；反向切换celery同事务新增outbox。running/终态不改写、审核目标失效拒绝、不把DSL交给旧模板执行器。切换函数没有HTTP入口，不以清空Redis作为正确性条件。实际在途容器与尝试账本迁移由T020/T036核验。
+管理员先设新Job默认pg_poll、暂停Celery消费者、排空当前lease及容器，再使用内部`route_queued_template_jobs(sessions, ids, backend='pg_poll')`迁移最多100个queued模板Job。它锁Job后锁outbox，改backend/epoch并obsolete旧行；反向切换celery同事务新增outbox。running/终态不改写、审核目标失效拒绝、当前内部函数名仍为`route_queued_template_jobs`，但已兼容DSL资格检查，不将DSL交给模板执行器。切换函数没有HTTP入口，不以清空Redis作为正确性条件。实际在途容器与尝试账本迁移由T020/T036核验。
 
 Alembic0021只在开发/隔离数据库验证upgrade/down0020/upgrade；存在活跃celery Job时downgrade明确拒绝，避免删除已接受任务的投递信息。常规功能回滚保持增量schema，不能以downgrade替代运行回滚。专用`scripts/run_queue_storage_tests.py`只接受新隔离DB名；旧合成动画fixture使用测试子进程dynamic、无Provider/KEK/broker配置，实际服务器和compose仍默认catalog_only。Mock、隔离PG、实际broker及真实渲染证据须分别记录；T036负责完整Redis/Celery/渲染故障矩阵。
 
@@ -29,15 +29,7 @@ Alembic0021只在开发/隔离数据库验证upgrade/down0020/upgrade；存在�
 
 在同一可信POSIX宿主、同一Docker daemon启动三个独立常驻进程：publisher、消费者、宿主控制器。消费者与控制器都使用本地PG连接及相同的私有媒体目录、`EDUMIND_RENDER_LOCK_ROOT`（默认`data/videos/cache/host-locks`）。锁目录只能由受信运行用户写入，不得为不同进程配置不同目录。控制器不依赖Redis或Worker父进程；由运行环境独立监管和重启。现有compose不自动启动它们，也不向API/publisher挂载Docker socket。
 
-在迁移到0022、预先拉取固定Manim镜像、核对既有容器与账本后，分别运行：
-
-```bash
-cd backend
-uv run --frozen --env-file ../.env.worker python scripts/run_animation_host_controller.py
-uv run --frozen --env-file ../.env.worker python -m app.workers.animation_consumer
-```
-
-以上两行需要两个终端或独立进程服务。消费者默认prefork/concurrency1，`--pool=solo`只用于明确的本地隔离演练；固定任务注册表仅有`edumind.render_animation.v1`，late ACK、worker lost重送、prefetch1，仍由PG领取去重。worker环境拒绝Provider/凭据保护配置；`.env.worker`仅提供数据库、worker专用私有broker及共享目录设置，不复制API的密钥环境。控制器只需PG、Docker及目录配置。保持API默认pg_poll与catalog_only，文中命令不表示已启用生产Celery路由。
+消费者与控制器启动步骤见[部署说明](DEPLOYMENT.md#celery操作步骤)；实际源码迁移head也由该文说明，不能以历史0022代替当前迁移。消费者默认prefork/concurrency1，`--pool=solo`只用于明确的本地隔离演练；固定任务注册表仅有`edumind.render_animation.v1`，late ACK、worker lost重送、prefetch1，仍由PG领取去重。worker环境拒绝Provider/凭据保护配置；`.env.worker`仅提供数据库、worker专用私有broker及共享目录设置，不复制API的密钥环境。控制器只需PG、Docker及目录配置。保持API默认pg_poll与catalog_only，文中命令不表示已启用生产Celery路由。
 
 领取同时记录token/attempt/backend/epoch；心跳10秒、租约30秒，所有续租、进度和发布核对未过期的同一token/attempt/backend/epoch。控制器每5秒回收最多100个过期租约，先持久化清理意图再失效token，最多两次尝试；Celery恢复同事务生成新epoch/outbox。旧消息、重复消息和迟到结果不能增加有效尝试或正式媒体绑定。已有PG轮询Worker也复用同一宿主协调器。
 
@@ -51,3 +43,7 @@ Docker启动/停止按token文件锁跨进程串行，所有账本变更在宿�
 取消queued/running任务时，同一PG事务先登记当前尝试的清理意图、将所有旧投递置obsolete并清除publisher租约，再清Job租约、写cancelled事件并提交；数据库提交失败时这些变化全部回滚。已在锁外发送的消息仍可能到达，消费者按PG终态拒绝，不声称broker消息已被网络原子撤回。重复取消保留原事件游标。显式重试仍创建新Job/retry_of/幂等回执及唯一新outbox，原cancelled/failed回执不改写。
 
 GET/SSE继续只读PG：Last-Event-ID优先于after、逐轮owner/会话校验、单调事件重放、过期游标410后取快照恢复。连接断开或会话到期不取消后台任务；broker失败只影响投递，不能生成succeeded事件或媒体引用。T021将既有五组SSE契约在Celery路由下原断言重跑，覆盖跨owner、客户端重启、游标缺口、活跃进度/终态、连接上限与会话到期；另核验queued/running取消、在途发送确认迟到、显式重试及提交/发送故障注入。完整实际DB失联、取消/发布并发及课程撤回矩阵仍由T036完成。
+
+## 文档职责
+
+本页为运行机制与路由回滚语义的主要说明；通用启动、环境配置与进程启动命令见[DEPLOYMENT](DEPLOYMENT.md)，模板输入与审核身份见[模板规则](animation-templates.md)。历史T编号不作为当前待办，工程实现不授予真实模型调用或部署许可。
