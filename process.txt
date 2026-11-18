@@ -3478,3 +3478,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-18T10:48:51] [PHASE-2-T015] VERIFIED | executor=Codex
 改动摘要：删除分散覆盖diagnostic/budget两组22历史记录、4专属脚本、2专属测试；各组cases.json/human-review.md共4教学文件及共享模块保持；现有trials索引追加28项至512项 | 验证结果：manage_acceptance_archive.py check-source全512项通过；run_distributed_budget.py及distributed-low-01.json各restore/check通过；当前源码无剩余引用，4教学文件及5共享/组外模块与HEAD字节一致，准确删除范围/账本/diff通过；不跑旧试验、数据库或Provider | 遗留问题：Luna过程/Schema/准入、计划边界、最终审核/last-candidate及review-remaining历史清单仍保留摘要引用；这些组外旧入口须按准确Git来源恢复清单绑定原件才可运行，不能宣称删除后直接可运行。恢复工具写入忽略归档区，不自动补原路径或授予运行权限；历史结论、课程、用户修改不动 | 下一步：本地提交后停止
+
+[2026-11-18T10:56:04] [PHASE-2-T016] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：核对review-config，22删除候选及混合诊断测试旧原件可复用787436a索引；保留2教学材料及共享实现 | 验证结果：组外Python消费者仅混合test_failure_observation，旧清单摘要引用不作为产品依赖；产品adapter已有错误/用量/脱敏覆盖 | 遗留问题：直接共享诊断回归替换旧批次装配后验证 | 下一步：定向Mock及来源恢复检查
+
+[2026-11-18T10:58:05] [PHASE-2-T016] VERIFIED | executor=Codex
+改动摘要：review-config-r01退役18记录、prepare/run comparison及observed共3脚本、1专属测试；保留cases.json/human-review.md及所有课程；test_failure_observation改直接共享诊断与最小合成输入，保留脱敏/未知用量/来源与完整或部分响应摘要/流取消完成边界，旧固定请求/预算/批准/账本停止协议退役；adapter实际错误回归复用现有产品测试 | 验证结果：定向pytest三个文件79 passed/0 skipped；初次枚举名收集错误已按现有枚举修正；来源535项、旧混合测试与失败结果2项restore/check通过；剩余源码无删除项引用，2教学材料/5共享模块字节不变，ruff/diff通过；无DB/真实Provider/历史试验 | 遗留问题：Luna、计划边界、最终审核、last-candidate与review-remaining旧清单保留摘要，旧入口需先恢复准确原件（包括旧混合测试版本）才能运行；当前混合测试不可冒充冻结旧字节。原件恢复复用trials索引787436a，组外旧路线/用户修改不动 | 下一步：本地提交后停止，不继续扩大清理

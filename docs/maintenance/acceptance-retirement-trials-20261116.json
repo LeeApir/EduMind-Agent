@@ -3499,6 +3499,144 @@
       "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/scripts/tests/test_distributed_budget.py",
       "sha256": "589c827c056e5e9202e3b1229994b31eee0c18c74b5a3cf58b1801cbc4250f02",
       "bytes": 17745
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/README.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/README.md",
+      "sha256": "5b78f49a65f55ce5c58106bf5b79ce896f3eb4e9e3ebce45c1c8f55d80957714",
+      "bytes": 5493
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/labels-human.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/labels-human.json",
+      "sha256": "a754b57f27426d0364a6910bff0643c115fcc10dcc2e5717e35e1184f27b60ee",
+      "bytes": 1882
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/proposal.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/proposal.json",
+      "sha256": "cecb023e1c7646c283fdc56b4864cc96d67f1bc2a3092be89c17b54806d54285",
+      "bytes": 72590
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/proposed-labels.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/proposed-labels.json",
+      "sha256": "e22b2b5d71aaca37005b14ca099be242be68c49bc9118c758a73b0b874bbb2dd",
+      "bytes": 3744
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/results/trace-complete-baseline-02-human.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/results/trace-complete-baseline-02-human.json",
+      "sha256": "32cf0e42e36bdebd0e93a946777bc22c636c3aff0c3c388f1fbe60a3198682d1",
+      "bytes": 644
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/results/trace-complete-baseline-02-review.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/results/trace-complete-baseline-02-review.md",
+      "sha256": "ddb50b3e596bcfb5f830e372787ec7fb880f86dcace3400907a960292a9879d5",
+      "bytes": 3816
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/results/trace-complete-baseline-02-validation.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/results/trace-complete-baseline-02-validation.json",
+      "sha256": "dbc82a8032bf2ff57bbd29216861b9d00d4c75940dc14c42685ca473d595f3b9",
+      "bytes": 2121
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/results/trace-complete-baseline-02.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/results/trace-complete-baseline-02.json",
+      "sha256": "292f690c107a022a9bb0aedf69b11d38c96c5bdd09cec0b4fa9a8978a90d6fd1",
+      "bytes": 3088
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/results/trace-complete-candidate-01-human.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/results/trace-complete-candidate-01-human.json",
+      "sha256": "4f4f4ecf678827251940e6090d90f443a4791cd80314282a92426a95ad17d6a0",
+      "bytes": 663
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/results/trace-complete-candidate-01-review.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/results/trace-complete-candidate-01-review.md",
+      "sha256": "09a3a09f6b4b43b7313a09de774a85c7d7567a75c88205ae818faa76c00e1a00",
+      "bytes": 3550
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/results/trace-complete-candidate-01-validation.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/results/trace-complete-candidate-01-validation.json",
+      "sha256": "f54303988e2a23471e907eb8fe448f7bdd678c6cf77c692b6f1be5f5e2da0591",
+      "bytes": 2317
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/results/trace-complete-candidate-01.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/results/trace-complete-candidate-01.json",
+      "sha256": "587130f31f2d275fd05ff546f74095f76d358bc88db803db9c64d4c81086b7c6",
+      "bytes": 2683
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/results/trace-distributed-candidate-03-failure.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/results/trace-distributed-candidate-03-failure.json",
+      "sha256": "bab8cc1d5cd93c6102a369a1212c2f06e49b1e8fe501343a2d1c2363c6ed202c",
+      "bytes": 2939
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/results/trace-distributed-candidate-03-review.md",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/results/trace-distributed-candidate-03-review.md",
+      "sha256": "4fde3ee800e05a590582a2e7f8bbf13b372804bdfcb031f7b7898a960fb94610",
+      "bytes": 3422
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/results/trace-distributed-candidate-03-validation.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/results/trace-distributed-candidate-03-validation.json",
+      "sha256": "9e80e8dc40351df2b0179764e51e911b7973f9c3aa6710de6bb7fecc069c1d44",
+      "bytes": 1944
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/run-approval.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/run-approval.json",
+      "sha256": "e19252793b5192d8698882ad7dbcd18c7abf5ab5370a7bc56bc51021a043d837",
+      "bytes": 457
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/token-cost-proof.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/token-cost-proof.json",
+      "sha256": "dc0acc9c2561e92992e91047095b85d5ba63ef36efa7bd2e59a1de37bd8bbbda",
+      "bytes": 1924
+    },
+    {
+      "original_path": "docs/acceptance/phase-1-review-config-r01/validation.json",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/docs/acceptance/phase-1-review-config-r01/validation.json",
+      "sha256": "8eaa99c625dceb67224ef1eb7d2e3e7fca617b2024fce45ee755186269a93d4a",
+      "bytes": 3297
+    },
+    {
+      "original_path": "scripts/prepare_review_config_comparison.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/scripts/prepare_review_config_comparison.py",
+      "sha256": "a0ed4c240080772a359a11785255a6ac6a396d317c74e942ffc2f0e1dc47c0a4",
+      "bytes": 11169
+    },
+    {
+      "original_path": "scripts/run_review_config_comparison.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/scripts/run_review_config_comparison.py",
+      "sha256": "ec75e8fe554414c0c7395f5aea5fed340bbef2aa089863f88b61977864eb9d61",
+      "bytes": 18690
+    },
+    {
+      "original_path": "scripts/run_review_config_observed.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/scripts/run_review_config_observed.py",
+      "sha256": "f187a50bd12e8c0af71d3277be8c9d5f5f56d59183482fa602fa53a7e784bef8",
+      "bytes": 20065
+    },
+    {
+      "original_path": "scripts/tests/test_review_config_comparison.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/scripts/tests/test_review_config_comparison.py",
+      "sha256": "81ef708272fbdbe4e14cd9860da0f3998858b37033bb629ed13b646ef6468ea9",
+      "bytes": 13026
+    },
+    {
+      "original_path": "scripts/tests/test_failure_observation.py",
+      "archive_path": "local-materials/acceptance-retired-trials-20261116/snapshot/scripts/tests/test_failure_observation.py",
+      "sha256": "13633278e149cd8c1f0f4d7795157602cff443222739f4a81c60c6e6c99e7a69",
+      "bytes": 17159
     }
   ],
   "supplement_20261117": {
@@ -3550,6 +3688,38 @@
       "docs/acceptance/phase-1-distributed-diagnostic-r01/human-review.md",
       "docs/acceptance/phase-1-distributed-budget-r01/cases.json",
       "docs/acceptance/phase-1-distributed-budget-r01/human-review.md"
+    ]
+  },
+  "supplement_review_config_20261118": {
+    "task": "PHASE-2-T016",
+    "deleted_files": [
+      "docs/acceptance/phase-1-review-config-r01/README.md",
+      "docs/acceptance/phase-1-review-config-r01/labels-human.json",
+      "docs/acceptance/phase-1-review-config-r01/proposal.json",
+      "docs/acceptance/phase-1-review-config-r01/proposed-labels.json",
+      "docs/acceptance/phase-1-review-config-r01/results/trace-complete-baseline-02-human.json",
+      "docs/acceptance/phase-1-review-config-r01/results/trace-complete-baseline-02-review.md",
+      "docs/acceptance/phase-1-review-config-r01/results/trace-complete-baseline-02-validation.json",
+      "docs/acceptance/phase-1-review-config-r01/results/trace-complete-baseline-02.json",
+      "docs/acceptance/phase-1-review-config-r01/results/trace-complete-candidate-01-human.json",
+      "docs/acceptance/phase-1-review-config-r01/results/trace-complete-candidate-01-review.md",
+      "docs/acceptance/phase-1-review-config-r01/results/trace-complete-candidate-01-validation.json",
+      "docs/acceptance/phase-1-review-config-r01/results/trace-complete-candidate-01.json",
+      "docs/acceptance/phase-1-review-config-r01/results/trace-distributed-candidate-03-failure.json",
+      "docs/acceptance/phase-1-review-config-r01/results/trace-distributed-candidate-03-review.md",
+      "docs/acceptance/phase-1-review-config-r01/results/trace-distributed-candidate-03-validation.json",
+      "docs/acceptance/phase-1-review-config-r01/run-approval.json",
+      "docs/acceptance/phase-1-review-config-r01/token-cost-proof.json",
+      "docs/acceptance/phase-1-review-config-r01/validation.json",
+      "scripts/prepare_review_config_comparison.py",
+      "scripts/run_review_config_comparison.py",
+      "scripts/run_review_config_observed.py",
+      "scripts/tests/test_review_config_comparison.py"
+    ],
+    "replaced_test_original": "scripts/tests/test_failure_observation.py",
+    "retained_teaching_files": [
+      "docs/acceptance/phase-1-review-config-r01/cases.json",
+      "docs/acceptance/phase-1-review-config-r01/human-review.md"
     ]
   }
 }

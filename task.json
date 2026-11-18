@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T015确认28文件退役完成并停止；T001未领取，Provider0，无部署授权。"
+    "phase_gate": "T016 review-config成组退役完成并停止；T001未领取，Provider0，无部署授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -485,6 +485,36 @@
           "command": "manage_acceptance_archive.py check-source --index docs/maintenance/acceptance-retirement-trials-20261116.json；同索引对scripts/run_distributed_budget.py及distributed-diagnostic-r01/results/distributed-low-01.json各执行restore/check；剩余源码引用/保留字节/准确删除范围；git diff --check",
           "result": "512项准确Git来源通过，2项恢复抽查通过；仅删除授权28文件，4教学文件及5共享/组外模块字节不变，源码无剩余引用。未跑旧试验、测试、数据库或Provider。",
           "evidence": "process.txt PHASE-2-T015；现有索引supplement_distributed_20261118"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T016",
+      "phase": "Phase 2",
+      "title": "退役review-config旧试验并保留共享诊断回归",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T015"
+      ],
+      "scope": [
+        "核对review-config消费者，退役18历史记录/3专属脚本/1专属测试，保留教学材料；混合测试仅保留共享诊断行为。"
+      ],
+      "acceptance_criteria": [
+        "共享脱敏/未知用量/完整响应回归不依赖旧执行器，定向检查通过。",
+        "退役与旧测试原件可从既有Git索引恢复；课程与用户修改不变。"
+      ],
+      "verification": [
+        "定向Mock回归；准确来源、恢复抽查、剩余引用、保留字节和diff核对。"
+      ],
+      "started_at": "2026-11-18T10:56:04",
+      "completed_at": "2026-11-18T10:58:05",
+      "commit_lookup": "Task-Completed: PHASE-2-T016",
+      "verification_results": [
+        {
+          "command": "PYTHONPATH=backend:scripts backend/.venv/bin/python -m pytest -q scripts/tests/test_failure_observation.py scripts/tests/test_schema_failure_observation.py backend/tests/test_deepseek_responses.py --tb=short；manage_acceptance_archive.py check-source及两项restore/check；ruff check；剩余引用/保留字节/diff核对",
+          "result": "79 passed/0 skipped；535索引来源及旧混合测试/失败结果2项恢复通过；源码无剩余删除项引用，2教学材料及5共享模块字节保持。初次新增测试误用枚举名导致收集失败，改为现有STRUCTURED_JSON_INVALID后通过。无真实Provider/DB/历史试验。",
+          "evidence": "process.txt PHASE-2-T016；现有索引supplement_review_config_20261118"
         }
       ]
     }
