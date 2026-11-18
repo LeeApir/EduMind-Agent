@@ -8,6 +8,24 @@ Phase 1.5 已按 ADR0066 收敛退出，**原开发质量、独立质量与性�
 
 统一遵守 [AGENTS.md 精简交付与验收规则](../../AGENTS.md#精简交付与验收2026-11-17用户明确要求)，本页只保留能力与证据导航。
 
+## 打开四主题历史课程
+
+在项目根目录执行。专用 PostgreSQL 容器 `edumind-phase1-t037-pg` 需要已启动。
+
+```sh
+backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --start --open-courses
+```
+
+启动器打开一个带原访客身份的独立 Chromium，集中显示「学习记录」，并打开头插、栈、队列和二分查找四个准确 v2 课程标签。使用该窗口内的 [学习入口](http://127.0.0.1:5217/) 阅读和切换。课程来自专用库 `edumind_catalog_p15_t127_reuse`，会话沿用原访客的两小时期限。另一个浏览器的新访客无法读取这些私有课程。
+
+API 和前端已运行时，仅重新打开课程窗口或续会话。
+
+```sh
+backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --open-courses
+```
+
+前三课采用 T127 的已验收版本，二分采用 T131 程序帧说明版。启动器按原版本及候选摘要核对，只新增登录会话，保留课程、原作答及停止记录，Provider 调用为 0。浏览器启动记录在 `/tmp/edumind-t127/browser.log`，关闭该课程浏览器会结束对应本机浏览进程。
+
 <details>
 <summary>已有能力、契约与历史依据（按需查阅，不是开发前置）</summary>
 

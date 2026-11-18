@@ -6,9 +6,125 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "backend"))
 WORK = Path("/tmp/edumind-t108")
+
+
+def saved_course_bindings():
+    package = ROOT / "docs/acceptance"
+    return [
+        json.loads((package / path).read_bytes())["binding"]
+        for path in (
+            "phase-1.5-shared-live-reuse-t127/head-browser-verification.json",
+            "phase-1.5-shared-live-reuse-t127/stack-browser-verification.json",
+            "phase-1.5-shared-live-reuse-t127/queue-browser-verification.json",
+            "phase-1.5-binary-search-program-frames-t130/browser-verification.json",
+        )
+    ]
+
+
+def open_saved_courses(env, *, headless=False):
+    """Local OS access restores the original guest only for four fixed saved versions."""
+    import asyncio
+    from datetime import datetime, timedelta, timezone
+    from secrets import token_urlsafe
+    from uuid import UUID
+
+    from playwright.sync_api import expect, sync_playwright
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from app.core.auth import COOKIE_NAME, SESSION_LIFETIME_SECONDS, token_hash
+    from app.models.auth import GuestSessionRecord, User
+    from app.models.free_course import FreeCourse
+    from app.services.free_scene_availability import read_ready_scene
+    from scripts.head_course_goal import raw_io_audit
+
+    sys.addaudithook(raw_io_audit)
+    bindings = saved_course_bindings()
+
+    async def restore():
+        engine = create_async_engine(env["EDUMIND_DATABASE_URL"])
+        try:
+            async with async_sessionmaker(engine).begin() as db:
+                owner = None
+                titles = []
+                for binding in bindings:
+                    course = await db.get(FreeCourse, UUID(binding["course_id"]))
+                    if course is None or (owner is not None and course.user_id != owner):
+                        raise RuntimeError("Saved courses missing or owners differ")
+                    owner = course.user_id
+                    titles.append(course.original_goal)
+                    scene = await read_ready_scene(
+                        db, owner, course.id, version=binding["version"],
+                        scene_id=UUID(binding["scene_id"]),
+                    )
+                    if (
+                        scene["scene_version_id"] != binding["scene_version_id"]
+                        or scene["generation_source"]["candidate_digest"] != binding["candidate_digest"]
+                    ):
+                        raise RuntimeError("Saved course version changed")
+                user = await db.get(User, owner)
+                if user is None or not user.is_guest:
+                    raise RuntimeError("Original development guest required")
+                now = datetime.now(timezone.utc)
+                token = token_urlsafe(32)
+                db.add(GuestSessionRecord(
+                    token_hash=token_hash(token), user_id=owner, created_at=now,
+                    expires_at=now + timedelta(seconds=SESSION_LIFETIME_SECONDS),
+                ))
+            return str(owner), token, titles
+        finally:
+            await engine.dispose()
+
+    owner, token, titles = asyncio.run(restore())
+    entry = "http://127.0.0.1:5217/"
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=headless)
+        context = browser.new_context()
+        context.add_cookies([dict(
+            name=COOKIE_NAME, value=token, url=entry, httpOnly=True, sameSite="Lax",
+        )])
+        pages = []
+        for binding in bindings:
+            page = context.new_page()
+            page.goto(entry)
+            page.wait_for_load_state("networkidle")
+            page.evaluate(
+                """({owner,b}) => sessionStorage.setItem('edumind:free:location:'+owner,
+                JSON.stringify({page:'course',course:b.course_id,operation:b.operation_id,
+                    version:b.version,scene:b.scene_id}))""",
+                dict(owner=owner, b=binding),
+            )
+            page.reload()
+            expect(page.locator(".course-workspace .scene-content")).to_be_visible()
+            first_frame = "f00" if binding.get("topic") == "head" else "f0"
+            expect(page.locator(".head-replay-frame")).to_have_attribute("data-frame", first_frame)
+            expect(page.get_by_role("region", name="随堂练习").get_by_role("textbox")).to_have_count(4)
+            pages.append(page)
+        history = context.new_page()
+        history.goto(entry)
+        history.get_by_role("button", name="学习记录", exact=True).click()
+        for title in titles:
+            expect(history.get_by_role("button", name=title, exact=True).first).to_be_visible()
+        history.bring_to_front()
+        if headless:
+            print("Four exact saved courses opened with the original guest; four exercises each.")
+            browser.close()
+        else:
+            print("Four courses are open. Use 学习记录 to switch. Close this browser to end.", flush=True)
+            while browser.is_connected() and context.pages:
+                try:
+                    context.pages[0].wait_for_timeout(1000)
+                except Exception:
+                    if not browser.is_connected() or not context.pages:
+                        break
+                    raise
+            browser.close()
 
 
 def environment(database_name="edumind_catalog_p15_t108_dev", api_port=8178):
@@ -58,8 +174,11 @@ def main():
     p.add_argument("--start", action="store_true")
     p.add_argument("--test", action="store_true")
     p.add_argument("--check-migration", action="store_true")
+    p.add_argument("--open-courses", action="store_true", help="Open the four saved live-reuse courses")
     a = p.parse_args()
-    if not any((a.prepare, a.start, a.test, a.check_migration)):
+    if a.open_courses and (a.profile != "live-reuse" or a.prepare or a.test or a.check_migration):
+        p.error("--open-courses requires --profile live-reuse and supports only --start")
+    if not any((a.prepare, a.start, a.test, a.check_migration, a.open_courses)):
         p.error("Choose action")
     if a.profile == "fixed":
         if a.check_migration or a.test:
@@ -196,6 +315,25 @@ def main():
         print(
             f"{a.profile} development entry http://127.0.0.1:{web_port}; API{api_port}; zero Provider/worker"
         )
+    if a.open_courses:
+        for port in (api_port, web_port):
+            for _ in range(50):
+                with socket.socket() as probe:
+                    if probe.connect_ex(("127.0.0.1", port)) == 0:
+                        break
+                time.sleep(0.2)
+            else:
+                p.error("Start the live-reuse environment with --start first")
+        with (WORK / "browser.log").open("a") as log:
+            proc = subprocess.Popen(
+                [python, "-c",
+                 "import json; from pathlib import Path; "
+                 "from scripts.run_head_course_goal_dev import open_saved_courses; "
+                 f"open_saved_courses(json.loads(Path({str(WORK / 'env.json')!r}).read_text()))"],
+                cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+            )
+        (WORK / "browser.pid").write_text(str(proc.pid))
+        print("Opening head insertion, stack, queue and binary search in one private browser.")
     if a.check_migration:
         import run_catalog_db_tests as database
 

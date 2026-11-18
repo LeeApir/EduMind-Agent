@@ -547,6 +547,37 @@
           "evidence": "process.txt PHASE-2-T017"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T018",
+      "phase": "Phase 2",
+      "title": "恢复四主题历史私有课程统一浏览入口",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T017"
+      ],
+      "scope": [
+        "复用 live-reuse 启动器，在本机恢复原访客会话并集中打开四份准确历史课程。",
+        "课程和原作答保持原版，新增 Provider 调用 0。"
+      ],
+      "acceptance_criteria": [
+        "四份已验收版本可在同一原访客浏览器打开并通过学习记录切换。",
+        "提供稳定的项目内重开命令并验证实际页面，密钥与会话不进入聊天、日志或 Git。"
+      ],
+      "verification": [
+        "只核对原版本、会话及实际四课浏览入口，检查源码和记录差异。"
+      ],
+      "started_at": "2026-11-18T15:43:56+08:00",
+      "completed_at": "2026-11-18T15:45:49+08:00",
+      "commit_lookup": "Task-Completed: PHASE-2-T018",
+      "verification_results": [
+        {
+          "command": "live-reuse 实际启动；open_saved_courses(headless=True) 四课版本及页面读取；--open-courses 用户可见 Chromium；Ruff、账本和diff",
+          "result": "四课准确候选和场景版本匹配，共用原访客会话；各页面初帧和四题可见，集中学习记录包含四主题。已打开用户浏览器，Provider 0，课程和旧作答无变更。",
+          "evidence": "docs/acceptance/README.md#打开四主题历史课程"
+        }
+      ]
     }
   ]
 }

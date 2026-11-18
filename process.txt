@@ -3490,3 +3490,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-18T11:06:31] [PHASE-2-T017] VERIFIED | executor=Codex
 改动摘要：T021混合测试移除历史账本字节/旧blocked状态断言，批准附件30份仍校验；T035 integrity保留41批准文件与46迁移源码，退出4历史账本摘要；--check只声明完整性通过且明确产品回归未运行/旧成绩未验证；run仅写并验证本次output/summary.json，保留隔离执行及全部失败拒绝，历史EVIDENCE读写退出；DEPLOYMENT同步入口语义 | 验证结果：PYTHONPATH=backend:scripts backend/.venv/bin/python -m pytest -q backend/tests/test_p15_integration_checker.py --tb=short为23 passed；/tmp/edumind-t017-check.py按既有模块级夹具在edumind_catalog_p15_t021_t017库执行批准测试1 passed；均0 skipped；实际--check批准41/迁移46通过，ruff/diff/7历史原件字节及其他产品函数AST核对通过 | 遗留问题：run执行能力仅合成子进程接线验证，未执行整套T035/真实Provider/旧批次；T021 run_checks及legacy archive恢复回归保留；历史原件/课程/用户修改不动 | 下一步：本地提交后停止
+
+[2026-11-18T15:43:56] [PHASE-2-T018] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：恢复四主题历史浏览入口 | 验证结果：四课属于同一原访客且原件索引在位 | 遗留问题：会话恢复与实际页面核对 | 下一步：复用启动器打开四课
+
+[2026-11-18T15:45:49] [PHASE-2-T018] VERIFIED | executor=Lee
+改动摘要：现有启动器增加 --open-courses，原访客登录与四主题入口集中 | 验证结果：四课候选/版本、页面初帧/四题、学习记录通过，实际有界本机浏览窗口已打开；Ruff/账本/diff通过，Provider0 | 遗留问题：本机会话标准有效期两小时，过期可用同命令重开 | 下一步：本地提交后停止
