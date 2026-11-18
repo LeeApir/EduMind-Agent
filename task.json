@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T012回放执行链解耦完成，停止；T001未领取，Provider0，无部署授权。"
+    "phase_gate": "T013批准附件校验解耦完成并停止；T001未领取，Provider0，无部署授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -395,6 +395,36 @@
           "command": "backend/.venv/bin/python /tmp/edumind-t012-check.py（复用run_catalog_db_tests.test_environment；隔离库edumind_catalog_p15_t107_t012迁移head；pytest -q tests/test_head_course_replay.py --tb=short）；ruff check；映射/AST/原件比较；git diff --check",
           "result": "22 passed、0 skipped；C01/C02完整映射一致、7个迁移函数AST一致、68历史原件字节不变。首次收集因旧脚本隐式sys.path副作用消失失败，显式开发入口PYTHONPATH修正后通过。",
           "evidence": "process.txt PHASE-2-T012"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T013",
+      "phase": "Phase 2",
+      "title": "批准附件校验脱离已退役原路径",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T012"
+      ],
+      "scope": [
+        "复用恢复工具及测试，只修正两处消费者的批准附件读取，不改批准、历史原件或课程。"
+      ],
+      "acceptance_criteria": [
+        "原件存在时摘要不符立即失败；仅缺失时查索引与准确Git来源，Git不可用明确失败。",
+        "两处消费者定向验证通过；核对测试环境历史来源及浅克隆失败边界。"
+      ],
+      "verification": [
+        "恢复读取定向测试、兼容性冻结校验测试、集成integrity只读调用；Git来源、格式与diff检查。"
+      ],
+      "started_at": "2026-11-18T10:17:36",
+      "completed_at": "2026-11-18T10:20:15",
+      "commit_lookup": "Task-Completed: PHASE-2-T013",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python -m pytest -q scripts/tests/test_archive_paths.py --tb=short；backend/.venv/bin/python /tmp/edumind-t013-check.py；PYTHONPATH=scripts backend/.venv/bin/python -c \"from check_p15_free_course_integration import integrity; print(integrity())\"；ruff check；git diff --check",
+          "result": "恢复读取9 passed；专用edumind_catalog_p15_t021_t013库下兼容性冻结校验1 passed/0 skipped；integrity批准41/历史50全部通过；真实浅克隆拒绝、完整克隆通过，现有Git批准来源读取通过。首次未设DB的兼容性夹具报错，按原隔离规则补跑后通过。",
+          "evidence": "process.txt PHASE-2-T013"
         }
       ]
     }

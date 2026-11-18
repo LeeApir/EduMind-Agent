@@ -40,6 +40,9 @@ from app.services.planned_learning_flow import run_planned_operation
 from app.services.resource_publication import ResourcePublicationError, record_reviewed_resource
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from acceptance_support.archive_paths import verified_evidence_bytes  # noqa: E402
+
 SECRET = "TEST_ONLY_T021_IN_MEMORY_SECRET"
 
 
@@ -729,12 +732,11 @@ def test_archived_ledgers_and_approved_contract_bytes_stay_frozen(record_propert
     files = 0
     for relative in records:
         record = json.loads((ROOT / relative).read_text())
-        assert (
-            hashlib.sha256((ROOT / record["proposal_manifest"]).read_bytes()).hexdigest()
-            == record["proposal_manifest_sha256"]
+        verified_evidence_bytes(
+            ROOT / record["proposal_manifest"], record["proposal_manifest_sha256"]
         )
         for f in record["files"]:
-            assert hashlib.sha256((ROOT / f["path"]).read_bytes()).hexdigest() == f["sha256"]
+            verified_evidence_bytes(ROOT / f["path"], f["sha256"])
             files += 1
     assert files == 30
     record_property("archive_sha256", json.dumps(archives, sort_keys=True))

@@ -9,6 +9,8 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from acceptance_support.archive_paths import verified_evidence_bytes
+
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "docs/acceptance/phase-1.5-integration-t035/results.json"
 GROUPS = [
@@ -56,7 +58,9 @@ def integrity():
             / "docs/acceptance/phase-1.5-compatibility-t021/baseline-integrity.json"
         ).read_text()
     )["sha256"]
-    for path, value in {**expected, **historical}.items():
+    for path, value in expected.items():
+        verified_evidence_bytes(ROOT / path, value)
+    for path, value in historical.items():
         assert sha(ROOT / path) == value, path
     return {"approved": len(expected), "historical": len(historical)}
 

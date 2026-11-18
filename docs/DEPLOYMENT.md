@@ -12,6 +12,12 @@
 
 Compose的API启动先执行 `alembic upgrade head`；目录版退出时的 `0017_catalog_immutability` 与Phase 1的 `0025_animation_dsl_media` 是历史节点。2026-11-18源码迁移末端为 `0050_head_goal_generation`；实际运行应从锁定发布版本执行 `alembic heads` 核对，再对获准目标库升级，不能把源码head当成目标库已迁移。API、Web、PostgreSQL只绑定 `127.0.0.1` 的8000、5173、15432，可用配置覆盖端口。数据目录和媒体只读挂给API；学生无上传课程或在线发布接口。健康检查只表示服务活着，不表示已登记课程。
 
+## 批准附件回归的 Git 历史前提
+
+`test_free_course_compatibility.py` 的冻结附件检查及 `check_p15_free_course_integration.py::integrity` 通过现有恢复索引读取已退役原件。现存文件摘要不符立即失败；只有文件缺失才读取 `acceptance-retirement-trials-20261116.json` 中准确提交的原始字节，不自动恢复或联网获取。当前来源为 `787436a2c3a1b7806dada148c702374f771f536e`。
+
+运行这些检查的本地或 CI checkout 必须包含该提交及对应 blob；使用完整历史（如 GitHub Actions checkout 的 `fetch-depth: 0`），不要只复制工作区或使用 depth=1。仓库目前没有已配置的 CI 工作流，不能据本机结果声称远端 CI 已验证。可先从仓库根目录执行 `backend/.venv/bin/python -m pytest -q scripts/tests/test_archive_paths.py`，其中实际读取 UI／ADR0028 批准来源，并验证浅克隆明确失败、完整历史成功。缺少 Git 来源时报 `EVIDENCE_GIT_SOURCE_UNAVAILABLE`，不得跳过或用当前文件重新生成批准摘要。
+
 ## 人工签核和受信登记
 
 课程包是 `data/course_catalog/linear-v1`，当前批准版本 `linear-course v0.1.0`，摘要 `92bb0dd4778391e23aae978b8a411b466d8b5988d1cff61cff01654604af21a1`。Lee实际签核记录见[授权原文](acceptance/mvp-0.3-catalog-human-signoff-20261003.json)，受信部署输入是[allowlist](../data/course_catalog/release-allowlist.json)和[独立approval](../data/course_catalog/approvals/linear-course-v0.1.0.json)。原包内pending状态及旧HTML是冻结的审核前快照，不覆盖；当前批准以独立记录为准。

@@ -3460,3 +3460,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-18T10:07:25] [PHASE-2-T012] VERIFIED | executor=Codex
 改动摘要：T107映射及T104所需纯校验/装配函数迁入head_course_replay_mapping.py，普通延迟导入；开发入口显式包含仓库根导入路径，不再依赖历史脚本sys.path副作用；原件全部保留 | 验证结果：backend/.venv/bin/python /tmp/edumind-t012-check.py复用既有隔离环境在edumind_catalog_p15_t107_t012升至head并执行pytest -q tests/test_head_course_replay.py --tb=short：22 passed/0 skipped，涵盖禁执行acceptance Python、篡改来源拒绝及PG/ASGI权限答题幂等；首次收集缺scripts包路径失败已修正；C01/C02完整公共私有映射一致，7函数AST一致、68原件字节不变，ruff check及git diff --check通过 | 遗留问题：保留p15_minimal_contract/p15_agent_pilot/p15_head_insertion_engine共享源码及冻结schemas、T106候选/清单、T107批准清单与样例；旧prepare_mapping.py仍只读校验摘要、不执行；未运行浏览器/真实Provider/历史试验，用户修改不动 | 下一步：本地提交后停止，不处理其他路线
+
+[2026-11-18T10:17:36] [PHASE-2-T013] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：批准附件只读恢复与两处消费者接线 | 验证结果：当前仓库非浅克隆，无已跟踪CI工作流；原用户修改保持 | 遗留问题：严格失败分支及消费者验证 | 下一步：复用现有工具与测试，不恢复整包
+
+[2026-11-18T10:20:15] [PHASE-2-T013] VERIFIED | executor=Codex
+改动摘要：archive_paths新增严格批准字节读取，两处消费者接线；现存原件摘要错误立即失败，仅缺失可用现有trials索引与固定Git原件，禁隐式懒加载/自动fetch；DEPLOYMENT补测试完整历史要求 | 验证结果：pytest scripts/tests/test_archive_paths.py 9 passed；/tmp/edumind-t013-check.py复用专用隔离库edumind_catalog_p15_t021_t013验证test_archived_ledgers_and_approved_contract_bytes_stay_frozen 1 passed/0 skipped；integrity()批准41/历史50通过；真实depth1克隆失败、完整克隆成功，实际UI/ADR0028来源可读；ruff及diff通过。初次兼容性未设DB导致夹具错误，已按原规则补跑 | 遗留问题：无仓库CI工作流，未验证远端CI；必须提供索引源提交与blob，缺失明确失败；仅支持本轮trials索引，历史T035整批结果/临时日志未重跑；所有课程、批准原件及用户改动保留 | 下一步：本地提交并停止，不扩展其他路线
