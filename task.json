@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T016 review-config成组退役完成并停止；T001未领取，Provider0，无部署授权。"
+    "phase_gate": "T017混合校验拆分完成并停止；T001未领取，无Provider/部署授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -515,6 +515,36 @@
           "command": "PYTHONPATH=backend:scripts backend/.venv/bin/python -m pytest -q scripts/tests/test_failure_observation.py scripts/tests/test_schema_failure_observation.py backend/tests/test_deepseek_responses.py --tb=short；manage_acceptance_archive.py check-source及两项restore/check；ruff check；剩余引用/保留字节/diff核对",
           "result": "79 passed/0 skipped；535索引来源及旧混合测试/失败结果2项恢复通过；源码无剩余删除项引用，2教学材料及5共享模块字节保持。初次新增测试误用枚举名导致收集失败，改为现有STRUCTURED_JSON_INVALID后通过。无真实Provider/DB/历史试验。",
           "evidence": "process.txt PHASE-2-T016；现有索引supplement_review_config_20261118"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T017",
+      "phase": "Phase 2",
+      "title": "分离T021/T035历史成绩校验与当前执行验证",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T016"
+      ],
+      "scope": [
+        "只调整三个混合代码/测试文件及现有入口说明；历史原件与当前产品行为保持。"
+      ],
+      "acceptance_criteria": [
+        "--check仅报告批准附件及迁移完整性，不读取历史成绩或账本。",
+        "run只验证本次输出，不写历史验收包；缺失/篡改/失败/skip/非零退出/计数不符拒绝。"
+      ],
+      "verification": [
+        "当前结果检查器合成测试、批准校验定向测试、--check、历史字节/源码引用及diff检查，不执行T035整批。"
+      ],
+      "started_at": "2026-11-18T11:04:24",
+      "completed_at": "2026-11-18T11:06:31",
+      "commit_lookup": "Task-Completed: PHASE-2-T017",
+      "verification_results": [
+        {
+          "command": "PYTHONPATH=backend:scripts backend/.venv/bin/python -m pytest -q backend/tests/test_p15_integration_checker.py --tb=short；backend/.venv/bin/python /tmp/edumind-t017-check.py；backend/.venv/bin/python scripts/check_p15_free_course_integration.py --check；ruff check；历史字节/产品函数AST及git diff --check",
+          "result": "检查器合成23 passed；专用隔离库批准测试1 passed，均0 skipped。--check仅批准41/迁移46完整性通过，明确产品回归未运行/历史成绩未验证。7份历史原件及其他产品函数AST不变。run仅Mock子进程验证接线，未执行整套T035。",
+          "evidence": "process.txt PHASE-2-T017"
         }
       ]
     }

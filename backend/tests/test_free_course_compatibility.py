@@ -709,19 +709,7 @@ def test_old_unbound_planned_reads_but_does_not_requalify_new_score(compat):
     assert client.get(f"/api/free-courses/{cid}").status_code == 200
 
 
-def test_archived_ledgers_and_approved_contract_bytes_stay_frozen(record_property):
-    archives = {}
-    for p in sorted((ROOT / "docs/tasks").glob("*.json")):
-        relative = p.relative_to(ROOT).as_posix()
-        assert p.read_bytes() == subprocess.check_output(
-            ["git", "show", f"HEAD:{relative}"], cwd=ROOT
-        )
-        archives[relative] = hashlib.sha256(p.read_bytes()).hexdigest()
-    old = json.loads((ROOT / "docs/tasks/phase-1.json").read_text())
-    for tid in ["PHASE-1-T040", "PHASE-1-T041"]:
-        assert next(t for t in old["tasks"] if t["id"] == tid)["status"] == "blocked"
-    mvp = json.loads((ROOT / "docs/tasks/mvp-0.3.json").read_text())
-    assert next(t for t in mvp["tasks"] if t["id"] == "MVP-0.3-T033")["status"] == "blocked"
+def test_approved_contract_bytes_stay_frozen(record_property):
     records = [
         "docs/ADR/0024-approval-20261021.json",
         "docs/ADR/0025-approval-20261021.json",
@@ -739,5 +727,4 @@ def test_archived_ledgers_and_approved_contract_bytes_stay_frozen(record_propert
             verified_evidence_bytes(ROOT / f["path"], f["sha256"])
             files += 1
     assert files == 30
-    record_property("archive_sha256", json.dumps(archives, sort_keys=True))
     record_property("frozen_contract_files", files)

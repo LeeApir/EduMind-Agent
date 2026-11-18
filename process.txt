@@ -3484,3 +3484,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-18T10:58:05] [PHASE-2-T016] VERIFIED | executor=Codex
 改动摘要：review-config-r01退役18记录、prepare/run comparison及observed共3脚本、1专属测试；保留cases.json/human-review.md及所有课程；test_failure_observation改直接共享诊断与最小合成输入，保留脱敏/未知用量/来源与完整或部分响应摘要/流取消完成边界，旧固定请求/预算/批准/账本停止协议退役；adapter实际错误回归复用现有产品测试 | 验证结果：定向pytest三个文件79 passed/0 skipped；初次枚举名收集错误已按现有枚举修正；来源535项、旧混合测试与失败结果2项restore/check通过；剩余源码无删除项引用，2教学材料/5共享模块字节不变，ruff/diff通过；无DB/真实Provider/历史试验 | 遗留问题：Luna、计划边界、最终审核、last-candidate与review-remaining旧清单保留摘要，旧入口需先恢复准确原件（包括旧混合测试版本）才能运行；当前混合测试不可冒充冻结旧字节。原件恢复复用trials索引787436a，组外旧路线/用户修改不动 | 下一步：本地提交后停止，不继续扩大清理
+
+[2026-11-18T11:04:24] [PHASE-2-T017] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：退出旧账本与旧成绩复核，保留批准/迁移完整性及当次执行能力 | 验证结果：确认旧check混合读取固定results，run会覆盖原件；本次仅改入口与定向测试 | 遗留问题：本次输出验证及拒绝分支 | 下一步：不执行整套T035，保留历史原件
+
+[2026-11-18T11:06:31] [PHASE-2-T017] VERIFIED | executor=Codex
+改动摘要：T021混合测试移除历史账本字节/旧blocked状态断言，批准附件30份仍校验；T035 integrity保留41批准文件与46迁移源码，退出4历史账本摘要；--check只声明完整性通过且明确产品回归未运行/旧成绩未验证；run仅写并验证本次output/summary.json，保留隔离执行及全部失败拒绝，历史EVIDENCE读写退出；DEPLOYMENT同步入口语义 | 验证结果：PYTHONPATH=backend:scripts backend/.venv/bin/python -m pytest -q backend/tests/test_p15_integration_checker.py --tb=short为23 passed；/tmp/edumind-t017-check.py按既有模块级夹具在edumind_catalog_p15_t021_t017库执行批准测试1 passed；均0 skipped；实际--check批准41/迁移46通过，ruff/diff/7历史原件字节及其他产品函数AST核对通过 | 遗留问题：run执行能力仅合成子进程接线验证，未执行整套T035/真实Provider/旧批次；T021 run_checks及legacy archive恢复回归保留；历史原件/课程/用户修改不动 | 下一步：本地提交后停止

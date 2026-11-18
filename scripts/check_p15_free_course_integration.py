@@ -1,4 +1,4 @@
-"""Explicit isolated PG integration run, or strictly offline evidence verification."""
+"""Isolated PG regression runner, or approval and migration integrity checks only."""
 
 import argparse
 import hashlib
@@ -12,7 +12,6 @@ from pathlib import Path
 from acceptance_support.archive_paths import verified_evidence_bytes
 
 ROOT = Path(__file__).resolve().parents[1]
-EVIDENCE = ROOT / "docs/acceptance/phase-1.5-integration-t035/results.json"
 GROUPS = [
     ("test_p15_free_course_integration.py", "t020"),
     ("test_free_course_scheduler.py", "t014"),
@@ -60,9 +59,15 @@ def integrity():
     )["sha256"]
     for path, value in expected.items():
         verified_evidence_bytes(ROOT / path, value)
-    for path, value in historical.items():
+    migrations = {
+        path: value
+        for path, value in historical.items()
+        if path.startswith("backend/alembic/versions/")
+    }
+    assert len(migrations) == 46
+    for path, value in migrations.items():
         assert sha(ROOT / path) == value, path
-    return {"approved": len(expected), "historical": len(historical)}
+    return {"approved": len(expected), "migrations": len(migrations)}
 
 
 def counts(xml):
@@ -74,8 +79,19 @@ def counts(xml):
 
 
 def check():
-    # No Docker, database, subprocess, imports of application settings, .env or network.
-    data = json.loads(EVIDENCE.read_text())
+    # Only approved bytes (possibly from local Git) and immutable migration sources.
+    result = integrity()
+    print(
+        f"PASS approval attachments ({result['approved']}) and migration integrity "
+        f"({result['migrations']}) ONLY; product regressions NOT RUN; "
+        "historical batch results NOT VERIFIED"
+    )
+
+
+def check_run(output: Path, run_id: str):
+    """Validate this invocation's summary and evidence, never a historical package."""
+    data = json.loads((output / "summary.json").read_text())
+    assert data["run_id"] == run_id
     assert (
         data["real_provider_calls"] == 0 and data["production_mode"] == "catalog_only"
     )
@@ -83,15 +99,17 @@ def check():
     assert data["transport"] == "synthetic FakeAdapter; real ASGI HTTP and PostgreSQL"
     assert data["integrity"] == integrity()
     assert [(g["test"], g["prefix"]) for g in data["groups"]] == GROUPS
-    for group in data["groups"]:
+    for i, group in enumerate(data["groups"]):
         assert group["exit_code"] == 0 and group["counts"]["tests"] > 0
         assert all(group["counts"][k] == 0 for k in ["failures", "errors", "skipped"])
-        assert group["database"].startswith(
-            "edumind_catalog_p15_" + group["prefix"] + "_t035_"
+        assert (
+            group["database"]
+            == f"edumind_catalog_p15_{group['prefix']}_t035_{run_id}_{i}"
         )
         for kind in ["xml", "log"]:
             path = Path(group[kind])
-            assert path.is_relative_to(Path("/tmp/edumind-p15-t035-" + data["run_id"]))
+            assert path == output / f"group-{i}.{kind}"
+            assert path.resolve().is_relative_to(output.resolve())
             assert sha(path) == group[kind + "_sha256"], str(path)
         assert counts(Path(group["xml"])) == group["counts"]
         cases = ET.parse(group["xml"]).getroot().findall(".//testcase")
@@ -101,7 +119,8 @@ def check():
         )
     assert data["passed"] == sum(g["counts"]["tests"] for g in data["groups"])
     print(
-        f"PASS offline exact evidence: {data['passed']} tests, {len(GROUPS)} fresh databases, Provider0/catalog_only, no calls made by --check"
+        f"PASS current run {run_id}: {data['passed']} tests in {len(GROUPS)} groups; "
+        f"verified output: {output}"
     )
 
 
@@ -184,9 +203,8 @@ def run(run_id, output):
         ):
             raise SystemExit("Failed or skipped: inspect preserved exact raw evidence")
     result["passed"] = sum(g["counts"]["tests"] for g in result["groups"])
-    EVIDENCE.parent.mkdir(exist_ok=True)
-    EVIDENCE.write_text(json.dumps(result, indent=2) + "\n")
-    check()
+    (output / "summary.json").write_text(json.dumps(result, indent=2) + "\n")
+    check_run(output, run_id)
 
 
 def main():

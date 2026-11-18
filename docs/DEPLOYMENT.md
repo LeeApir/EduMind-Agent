@@ -18,6 +18,10 @@ Compose的API启动先执行 `alembic upgrade head`；目录版退出时的 `001
 
 运行这些检查的本地或 CI checkout 必须包含该提交及对应 blob；使用完整历史（如 GitHub Actions checkout 的 `fetch-depth: 0`），不要只复制工作区或使用 depth=1。仓库目前没有已配置的 CI 工作流，不能据本机结果声称远端 CI 已验证。可先从仓库根目录执行 `backend/.venv/bin/python -m pytest -q scripts/tests/test_archive_paths.py`，其中实际读取 UI／ADR0028 批准来源，并验证浅克隆明确失败、完整历史成功。缺少 Git 来源时报 `EVIDENCE_GIT_SOURCE_UNAVAILABLE`，不得跳过或用当前文件重新生成批准摘要。
 
+`python3 scripts/check_p15_free_course_integration.py --check` 仅核对批准附件和 T021 baseline 中的46份迁移源码完整性，不验证历史任务状态、旧日志、旧测试成绩或当前产品行为。输出中的通过只限这两类完整性检查。
+
+该脚本的 `--run rNN --output /tmp/edumind-p15-t035-rNN` 保留隔离分组执行能力；须另行获准后运行。汇总只写本次输出目录的 `summary.json`，并校验该次日志/XML摘要、退出码、失败/错误/跳过、测试数及实际case状态，不再覆盖或回读历史T035结果。T021/T035原件保持原范围，仅供追溯；本次入口调整未执行整套T035。
+
 ## 人工签核和受信登记
 
 课程包是 `data/course_catalog/linear-v1`，当前批准版本 `linear-course v0.1.0`，摘要 `92bb0dd4778391e23aae978b8a411b466d8b5988d1cff61cff01654604af21a1`。Lee实际签核记录见[授权原文](acceptance/mvp-0.3-catalog-human-signoff-20261003.json)，受信部署输入是[allowlist](../data/course_catalog/release-allowlist.json)和[独立approval](../data/course_catalog/approvals/linear-course-v0.1.0.json)。原包内pending状态及旧HTML是冻结的审核前快照，不覆盖；当前批准以独立记录为准。
