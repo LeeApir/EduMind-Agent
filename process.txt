@@ -3496,3 +3496,8 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-18T15:45:49] [PHASE-2-T018] VERIFIED | executor=Lee
 改动摘要：现有启动器增加 --open-courses，原访客登录与四主题入口集中 | 验证结果：四课候选/版本、页面初帧/四题、学习记录通过，实际有界本机浏览窗口已打开；Ruff/账本/diff通过，Provider0 | 遗留问题：本机会话标准有效期两小时，过期可用同命令重开 | 下一步：本地提交后停止
+
+[2026-11-19T14:03:29] [PHASE-2-T019] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：制作栈 v2 静态原型 | 验证结果：核对封存课程 | 遗留问题：待交互验证 | 下一步：完成课堂与练习
+[2026-11-19T14:05:56] [PHASE-2-T019] VERIFIED | executor=Lee
+改动摘要：五帧、七块与四题共享课堂状态 | 验证结果：Chromium 走通 pop、解释、返回及四题提交，截图见 docs/design/prototypes/stack-v2/screenshots | 遗留问题：作答限当前页面会话 | 下一步：用户体验原型

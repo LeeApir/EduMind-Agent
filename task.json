@@ -578,6 +578,37 @@
           "evidence": "docs/acceptance/README.md#打开四主题历史课程"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T019",
+      "phase": "Phase 2",
+      "title": "栈 v2 三标签独立交互原型",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T018"
+      ],
+      "scope": [
+        "使用封存课程设计本地 HTML 学习体验。"
+      ],
+      "acceptance_criteria": [
+        "五帧同步演示并可从讲解返回同一步。",
+        "四道原题提供反馈并保留跨标签作答状态。",
+        "入口平铺三视图，附真实截图。"
+      ],
+      "verification": [
+        "从入口步进到 pop，查看解释、返回、提交练习。"
+      ],
+      "started_at": "2026-11-19T14:03:29",
+      "completed_at": "2026-11-19T14:05:56",
+      "commit_lookup": "Task-Completed: PHASE-2-T019",
+      "verification_results": [
+        {
+          "command": "node /tmp/verify-edumind-stack.cjs",
+          "result": "Chromium 实测三个 iframe、播放暂停、步进至 L26、阅读返回、草稿保留及四题正确反馈。",
+          "evidence": "docs/design/prototypes/stack-v2/screenshots"
+        }
+      ]
     }
   ]
 }
