@@ -640,6 +640,37 @@
           "evidence": "docs/design/prototypes/stack-v2/screenshots"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T021",
+      "phase": "Phase 2",
+      "title": "栈 v2 单画面授课与幕内步进",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T020"
+      ],
+      "scope": [
+        "迭代本地栈课原型的课堂界面与演示顺序。"
+      ],
+      "acceptance_criteria": [
+        "课堂首屏静止，动画、短讲稿和控制位于同一区域。",
+        "点击开始后连续授课，可在当前幕内前后步进。",
+        "出栈与入栈讲完后出现对应代码入口，作答在随堂练习。"
+      ],
+      "verification": [
+        "浏览器核对首屏、播放、幕内步进、动作时序、代码定位和随堂练习。"
+      ],
+      "started_at": "2026-11-24T16:59:56",
+      "completed_at": "2026-11-24T17:02:33",
+      "commit_lookup": "Task-Completed: PHASE-2-T021",
+      "verification_results": [
+        {
+          "command": "node /tmp/verify-edumind-stack-single-stage.cjs；node --check studio.js / lesson.js（分别执行）；git diff --check",
+          "result": "Chromium 核对首幕静止、单卡片上下布局、幕内步进、暂停、出栈接入栈、动作后的 L26/L27 往返、作答回看与三入口 390px 宽度。页面异常 0。",
+          "evidence": "docs/design/prototypes/stack-v2/screenshots"
+        }
+      ]
     }
   ]
 }

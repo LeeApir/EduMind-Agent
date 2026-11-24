@@ -3,9 +3,9 @@ const tabs = { classroom: '课堂', reading: '讲解详解', practice: '随堂�
 const keys = ['first_pop', 'after_push', 'pop_order', 'final_top'];
 const titles = ['第一次出栈', '再次入栈', '出栈顺序', '最后的栈顶'];
 const submissions = keys.map(() => ({ draft: '', submitted: false }));
-const predictions = new Map();
-
-const initialScene = lesson.scenes.findIndex(item => item.id === params.get('scene'));
+const sceneParam = params.get('scene');
+const sceneAliases = { 'predict-pop': 'pop', 'predict-push': 'push' };
+const initialScene = lesson.scenes.findIndex(item => item.id === (sceneAliases[sceneParam] ?? sceneParam));
 let sceneIndex = Math.max(0, initialScene);
 let cueIndex = Math.min(
   lesson.scenes[sceneIndex].cues.length - 1,
@@ -18,7 +18,8 @@ let question = 0;
 let timer = null;
 let deadline = 0;
 let remaining = null;
-let lastPlotCue = null;
+let hasStarted = false;
+let animateCue = false;
 
 const tabsElement = document.querySelector('#tabs');
 const view = document.querySelector('#view');
@@ -77,7 +78,7 @@ function stackDiagram(frame, beat = {}) {
         <text x="-12" y="27" text-anchor="end" class="plot-index">[${index}]</text>
         <text x="74" y="30" text-anchor="middle" class="plot-value">${value ?? ''}</text>
       </g>
-      ${isTop ? '<path d="M148 22h24" stroke="#495ed7"/><text x="180" y="27" class="plot-label">栈顶</text>' : ''}
+      ${isTop ? '<path d="M148 22h24" stroke="#495ed7"/><text x="180" y="27" class="plot-label">栈顶 ' + frame.top + '</text>' : ''}
       ${isLeaving ? '<path d="M150 5q28-32 65-36" stroke="#a0652c" stroke-dasharray="4 4" fill="none"/>' : ''}
     </g>`;
   }).join('');
@@ -103,62 +104,37 @@ function lessonNav() {
   </aside>`;
 }
 
-function predictionForm(beat) {
-  const record = predictions.get(scene().id);
-  if (!beat.check) {
-    if (!beat.reveal || !record?.fields) return '';
-    return `<div class="prediction-result" role="status" tabindex="-1">
-      <strong>${record.correct ? '预测正确' : '对照画面再想一步'}</strong>
-      <dl>${record.fields.map((field, index) => `<div><dt>${field.label}</dt><dd>${escapeText(record.values[index])} ${record.matches[index] ? '✓' : '→ ' + field.answer}</dd></div>`).join('')}</dl>
-    </div>`;
-  }
-  return `<form id="prediction" class="prediction">
-    ${beat.check.map((field, index) => `<label for="prediction-${index}">${field.label}</label>
-      <input id="prediction-${index}" name="prediction-${index}" value="${escapeText(record?.values[index] ?? '')}" required autocomplete="off">`).join('')}
-    <button class="primary" type="submit">提交并揭晓</button>
-  </form>`;
-}
-
 function classroom() {
   const current = scene();
   const beat = cue();
   const frame = course.frames[beat.frame];
-  const animation = beat === lastPlotCue ? { ...beat, motion: null } : beat;
-  lastPlotCue = beat;
-  const canPlay = !beat.check && !(sceneIndex === lesson.scenes.length - 1 && cueIndex === current.cues.length - 1);
+  const animation = animateCue ? beat : { ...beat, motion: null };
+  const stepCount = current.cues.length;
+  const playLabel = timer !== null ? '暂停' : hasStarted ? '继续讲解' : '开始讲解';
+  const stageLabel = beat.tag ?? frame?.operation;
   return `<div class="view-title"><div><small>数据结构 / 线性结构</small><h1>栈与后进先出</h1></div></div>
     <div class="class-layout">
       ${lessonNav()}
-      <div class="class-main">
-        <div class="class-content">
-          <section class="stage-card">
-            <div class="stage-title"><span>第 ${sceneIndex + 1} 幕</span><h2>${current.title}</h2></div>
-            <div class="stage-plot" data-scene="${current.id}" data-cue="${cueIndex}">
-              ${current.material === 'plates' ? plateDiagram(animation) : stackDiagram(frame, animation)}
-            </div>
-            <div class="stage-caption">${beat.tag ? `<span class="term">${beat.tag}</span>` : ''}
-              ${frame ? `<span class="term mono">${beat.check ? (current.id === 'predict-pop' ? 'pop() 前' : 'push(5) 前') : frame.operation}</span>
-                <span class="mono">count = ${frame.values.length}</span>` : ''}
-            </div>
-          </section>
-          <aside class="teacher">
-            <div class="teacher-name"><span class="teacher-icon">${icon('layers')}</span><strong>启智导师</strong><span class="speech-status">${beat.check ? '等你预测' : beat.practice ? '本课结束' : timer ? '讲解中' : '已停留'}</span></div>
-            <p class="speech" aria-live="polite">${beat.say}</p>
-            ${predictionForm(beat)}
-            <div class="teacher-links">
-              ${current.topic ? button('class-code', '查看这一步的代码 <span aria-hidden="true">↗</span>', 'class="plain"') : ''}
-              ${beat.practice ? button('practice', '进入变式练习 →', 'class="primary"') : ''}
-            </div>
-          </aside>
+      <section class="stage-card" aria-labelledby="scene-title">
+        <div class="stage-title"><span>第 ${sceneIndex + 1} 幕</span><h2 id="scene-title">${current.title}</h2></div>
+        <div class="stage-plot" data-scene="${current.id}" data-cue="${cueIndex}">
+          ${stageLabel ? `<div class="stage-caption"><span class="term ${frame ? 'mono' : ''}">${stageLabel}</span>
+            ${frame ? `<span class="mono">count = ${frame.values.length}</span>` : ''}</div>` : ''}
+          ${current.material === 'plates' ? plateDiagram(animation) : stackDiagram(frame, animation)}
+        </div>
+        <div class="teacher">
+          <span class="teacher-name"><span class="teacher-icon">${icon('layers')}</span>启智导师</span>
+          <p class="speech" aria-live="polite">${beat.say}</p>
         </div>
         <div class="player" aria-label="课堂播放控制">
-          ${button('prev-scene', icon('back') + '上一幕', disabled(sceneIndex === 0))}
-          ${button('play', icon(timer ? 'pause' : 'play') + (timer ? '暂停' : '播放'), `class="primary" ${disabled(!canPlay)}`)}
-          ${button('next-scene', '下一幕' + icon('next'), disabled(sceneIndex === lesson.scenes.length - 1))}
-          <div class="cue-progress" aria-label="本幕讲解 ${cueIndex + 1} / ${current.cues.length}">${current.cues.map((_, index) => `<span class="${index <= cueIndex ? 'seen' : ''}"></span>`).join('')}</div>
-          <span class="player-position">第 ${sceneIndex + 1} / ${lesson.scenes.length} 幕</span>
+          ${button('prev-cue', icon('back') + '上一步', disabled(cueIndex === 0))}
+          ${beat.practice ? button('practice', '进入随堂练习 ' + icon('next'), 'class="primary"') :
+            button('play', icon(timer !== null ? 'pause' : 'play') + playLabel, 'class="primary"')}
+          ${button('next-cue', '下一步' + icon('next'), disabled(cueIndex === stepCount - 1))}
+          <span class="player-position">本幕 ${cueIndex + 1} / ${stepCount} 步</span>
+          ${beat.code ? button('class-code', '查看这一步的代码 <span aria-hidden="true">↗</span>', 'class="plain"') : ''}
         </div>
-      </div>
+      </section>
     </div>`;
 }
 
@@ -290,6 +266,7 @@ function render() {
   tabsElement.innerHTML = Object.entries(tabs).map(([id, label]) => button(id, label, active(id === tab))).join('');
   view.dataset.tab = tab;
   view.innerHTML = tab === 'classroom' ? classroom() : tab === 'reading' ? explanation() : practice();
+  animateCue = false;
   if (oldTab === tab) view.querySelectorAll('details').forEach(item => { item.open = openPanels.includes(item.dataset.panel); });
   if (previous?.dataset.action && previous !== document.activeElement) {
     const root = previous.closest('#tabs') ? tabsElement : view;
@@ -313,15 +290,21 @@ function selectScene(index) {
 }
 
 function schedule() {
-  if (cue().check) return;
   const duration = remaining ?? cue().ms;
   if (duration === undefined) return;
   deadline = performance.now() + duration;
   timer = setTimeout(() => {
     timer = null;
     remaining = null;
-    if (cueIndex + 1 < scene().cues.length) cueIndex++;
-    else if (sceneIndex + 1 < lesson.scenes.length) selectScene(sceneIndex + 1);
+    if (cueIndex + 1 < scene().cues.length) {
+      cueIndex++;
+      animateCue = true;
+    } else if (sceneIndex + 1 < lesson.scenes.length) {
+      selectScene(sceneIndex + 1);
+    } else {
+      render();
+      return;
+    }
     schedule();
     render();
   }, duration);
@@ -341,12 +324,17 @@ document.addEventListener('click', event => {
     pause();
     tab = action;
   } else if (action === 'play') {
-    if (timer !== null) pause();
-    else schedule();
-  } else if (action === 'prev-scene' || action === 'next-scene') {
-    const wasPlaying = timer !== null;
-    selectScene(sceneIndex + (action === 'prev-scene' ? -1 : 1));
-    if (wasPlaying) schedule();
+    if (timer !== null) {
+      pause();
+    } else {
+      hasStarted = true;
+      schedule();
+    }
+  } else if (action === 'prev-cue' || action === 'next-cue') {
+    pause();
+    remaining = null;
+    animateCue = action === 'next-cue';
+    cueIndex += animateCue ? 1 : -1;
   } else if (action.startsWith('scene-')) {
     selectScene(Number(action.slice(6)));
   } else if (action === 'class-code') {
@@ -374,46 +362,25 @@ document.addEventListener('input', event => {
     view.querySelector('.feedback')?.remove();
     view.querySelector('.field-error').textContent = '';
     view.querySelector('[data-action="q-' + question + '"] span:last-child').textContent = titles[question];
-  } else if (input.form?.id === 'prediction') {
-    const record = predictions.get(scene().id) ?? { values: [] };
-    record.values[Number(input.id.split('-')[1])] = input.value;
-    predictions.set(scene().id, record);
   }
 });
 
 document.addEventListener('submit', event => {
+  if (event.target.id !== 'attempt') return;
   event.preventDefault();
-  if (event.target.id === 'prediction') {
-    const fields = cue().check;
-    const values = Array.from(new FormData(event.target).values(), value => value.trim());
-    const outcomes = fields.map(({ answer }, index) => {
-      try {
-        const expected = JSON.parse(answer);
-        return matches(parseAnswer(values[index], expected), expected);
-      } catch {
-        return false;
-      }
-    });
-    predictions.set(scene().id, { values, matches: outcomes, correct: outcomes.every(Boolean), fields });
-    cueIndex++;
-    render();
-    view.querySelector('.prediction-result')?.focus({ preventScroll: true });
-  } else if (event.target.id === 'attempt') {
-    const record = submissions[question];
-    const expected = course.transfer.questions[keys[question]].private_answer;
-    try {
-      record.answer = parseAnswer(record.draft, expected);
-    } catch {
-      view.querySelector('.field-error').textContent = Array.isArray(expected) ? '请输入 JSON 整数数组，例如 [1,2]。' : '请输入一个整数。';
-      event.target.querySelector('input').focus();
-      return;
-    }
-    record.correct = matches(record.answer, expected);
-    record.submitted = true;
-    render();
-    view.querySelector('.feedback').focus({ preventScroll: true });
+  const record = submissions[question];
+  const expected = course.transfer.questions[keys[question]].private_answer;
+  try {
+    record.answer = parseAnswer(record.draft, expected);
+  } catch {
+    view.querySelector('.field-error').textContent = Array.isArray(expected) ? '请输入 JSON 整数数组，例如 [1,2]。' : '请输入一个整数。';
+    event.target.querySelector('input').focus();
+    return;
   }
+  record.correct = matches(record.answer, expected);
+  record.submitted = true;
+  render();
+  view.querySelector('.feedback').focus({ preventScroll: true });
 });
 
-if (tab === 'classroom' && !params.has('scene') && !params.has('cue')) schedule();
 render();
