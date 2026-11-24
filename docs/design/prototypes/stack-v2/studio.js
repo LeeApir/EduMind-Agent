@@ -25,6 +25,8 @@ const tabsElement = document.querySelector('#tabs');
 const view = document.querySelector('#view');
 const scene = () => lesson.scenes[sceneIndex];
 const cue = () => scene().cues[cueIndex];
+const atSceneEnd = () => cueIndex === scene().cues.length - 1;
+const hasNextScene = () => sceneIndex + 1 < lesson.scenes.length;
 const escapeText = value => String(value).replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
@@ -36,6 +38,7 @@ const icons = {
   pause: '<path d="M8 5v14m8-14v14"/>',
   back: '<path d="m15 5-7 7 7 7"/>',
   next: '<path d="m9 5 7 7-7 7"/>',
+  arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5zm9 10-9 5-9-5m18 5-9 5-9-5"/>',
 };
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
@@ -104,13 +107,31 @@ function lessonNav() {
   </aside>`;
 }
 
+function player() {
+  const beat = cue();
+  const playing = timer !== null;
+  const playLabel = beat.practice ? '讲解已结束' : playing ? '暂停' : hasStarted ? '继续讲解' : '开始讲解';
+  const nextScene = atSceneEnd() && hasNextScene();
+  const nextLabel = beat.practice ? '进入随堂练习' : nextScene ? '下一幕' : '下一步';
+  const labelled = label => `aria-label="${label}" title="${label}"`;
+  return `<div class="player" role="group" aria-label="课堂播放控制">
+    <span class="player-position">本幕 ${cueIndex + 1} / ${scene().cues.length} 步</span>
+    <div class="player-steps">
+      ${button('prev-cue', icon('back'), `class="player-icon previous" ${labelled('上一步')} ${disabled(cueIndex === 0)}`)}
+      ${button('play', icon(playing ? 'pause' : 'play'), `class="player-icon play-toggle" ${labelled(playLabel)} ${disabled(beat.practice)}`)}
+      ${button('next-cue', beat.practice || nextScene ? nextLabel + icon('arrow') : icon('next'),
+        `class="${beat.practice || nextScene ? 'player-next' : 'player-icon'}" ${labelled(nextLabel)}
+          ${disabled(atSceneEnd() && !nextScene && !beat.practice)}`)}
+    </div>
+    ${beat.code ? button('class-code', '查看这一步的代码 <span aria-hidden="true">↗</span>', 'class="plain"') : ''}
+  </div>`;
+}
+
 function classroom() {
   const current = scene();
   const beat = cue();
   const frame = course.frames[beat.frame];
   const animation = animateCue ? beat : { ...beat, motion: null };
-  const stepCount = current.cues.length;
-  const playLabel = timer !== null ? '暂停' : hasStarted ? '继续讲解' : '开始讲解';
   const stageLabel = beat.tag ?? frame?.operation;
   return `<div class="view-title"><div><small>数据结构 / 线性结构</small><h1>栈与后进先出</h1></div></div>
     <div class="class-layout">
@@ -126,14 +147,7 @@ function classroom() {
           <span class="teacher-name"><span class="teacher-icon">${icon('layers')}</span>启智导师</span>
           <p class="speech" aria-live="polite">${beat.say}</p>
         </div>
-        <div class="player" aria-label="课堂播放控制">
-          ${button('prev-cue', icon('back') + '上一步', disabled(cueIndex === 0))}
-          ${beat.practice ? button('practice', '进入随堂练习 ' + icon('next'), 'class="primary"') :
-            button('play', icon(timer !== null ? 'pause' : 'play') + playLabel, 'class="primary"')}
-          ${button('next-cue', '下一步' + icon('next'), disabled(cueIndex === stepCount - 1))}
-          <span class="player-position">本幕 ${cueIndex + 1} / ${stepCount} 步</span>
-          ${beat.code ? button('class-code', '查看这一步的代码 <span aria-hidden="true">↗</span>', 'class="plain"') : ''}
-        </div>
+        ${player()}
       </section>
     </div>`;
 }
@@ -289,6 +303,15 @@ function selectScene(index) {
   remaining = null;
 }
 
+function advance() {
+  if (!atSceneEnd()) {
+    cueIndex++;
+    animateCue = true;
+  } else if (hasNextScene()) {
+    selectScene(sceneIndex + 1);
+  }
+}
+
 function schedule() {
   const duration = remaining ?? cue().ms;
   if (duration === undefined) return;
@@ -296,16 +319,10 @@ function schedule() {
   timer = setTimeout(() => {
     timer = null;
     remaining = null;
-    if (cueIndex + 1 < scene().cues.length) {
-      cueIndex++;
-      animateCue = true;
-    } else if (sceneIndex + 1 < lesson.scenes.length) {
-      selectScene(sceneIndex + 1);
-    } else {
-      render();
-      return;
+    if (!atSceneEnd() || hasNextScene()) {
+      advance();
+      schedule();
     }
-    schedule();
     render();
   }, duration);
 }
@@ -320,9 +337,10 @@ function openTopic(id, index) {
 document.addEventListener('click', event => {
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (!action) return;
-  if (Object.hasOwn(tabs, action)) {
+  const enterPractice = action === 'next-cue' && cue().practice;
+  if (enterPractice || Object.hasOwn(tabs, action)) {
     pause();
-    tab = action;
+    tab = enterPractice ? 'practice' : action;
   } else if (action === 'play') {
     if (timer !== null) {
       pause();
@@ -333,8 +351,8 @@ document.addEventListener('click', event => {
   } else if (action === 'prev-cue' || action === 'next-cue') {
     pause();
     remaining = null;
-    animateCue = action === 'next-cue';
-    cueIndex += animateCue ? 1 : -1;
+    if (action === 'next-cue') advance();
+    else cueIndex--;
   } else if (action.startsWith('scene-')) {
     selectScene(Number(action.slice(6)));
   } else if (action === 'class-code') {
@@ -351,6 +369,7 @@ document.addEventListener('click', event => {
     question = Number(action.slice(2));
   }
   render();
+  if (enterPractice) tabsElement.querySelector('[data-action=practice]').focus();
 });
 
 document.addEventListener('input', event => {

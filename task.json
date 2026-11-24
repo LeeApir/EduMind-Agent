@@ -671,6 +671,37 @@
           "evidence": "docs/design/prototypes/stack-v2/screenshots"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T022",
+      "phase": "Phase 2",
+      "title": "栈 v2 课堂播放器底栏与手动跨幕",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T021"
+      ],
+      "scope": [
+        "调整课堂播放器工具栏及导航，复用现有讲稿和动作。"
+      ],
+      "acceptance_criteria": [
+        "底栏三按钮居中，图标有悬停提示和无障碍名称。",
+        "幕尾可立即进入下一幕，原自动接续与目录跳幕可用。",
+        "末幕引导进入随堂练习。"
+      ],
+      "verification": [
+        "浏览器核对键盘操作、悬停提示、手动与自动跨幕及末幕跳转。"
+      ],
+      "started_at": "2026-11-24T17:26:53",
+      "completed_at": "2026-11-24T17:28:03",
+      "commit_lookup": "Task-Completed: PHASE-2-T022",
+      "verification_results": [
+        {
+          "command": "node /tmp/verify-edumind-stack-toolbar.cjs；node --check docs/design/prototypes/stack-v2/studio.js；git diff --check",
+          "result": "Chromium 核对图标居中、提示和可访问名称、键盘与鼠标操作、手动即时切幕与自动接续、目录跳幕、末幕进入练习和焦点回归。320px 与 390px 无横向溢出，页面异常 0。",
+          "evidence": "docs/design/prototypes/stack-v2/screenshots"
+        }
+      ]
     }
   ]
 }
