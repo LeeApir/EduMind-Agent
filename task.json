@@ -731,6 +731,37 @@
           "evidence": "docs/design/prototypes/stack-v2/screenshots"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T024",
+      "phase": "Phase 2",
+      "title": "栈 v2 连续阅读讲义与案例定位",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T023"
+      ],
+      "scope": [
+        "用原课材料调整讲解详解及课堂往返。"
+      ],
+      "acceptance_criteria": [
+        "连续展示核心知识、详细案例与小结，右侧按问题可跳转。",
+        "案例直接显示 C 片段，完整程序及逐帧演示默认收起。",
+        "课堂定位到案例并高亮代码，返回原位置且保持暂停。"
+      ],
+      "verification": [
+        "浏览器走通直接阅读和课堂出栈往返两条路径。"
+      ],
+      "started_at": "2026-11-24T18:24:10",
+      "completed_at": "2026-11-24T18:27:05",
+      "commit_lookup": "Task-Completed: PHASE-2-T024",
+      "verification_results": [
+        {
+          "command": "node /tmp/verify-edumind-stack-handout.cjs；node --check studio.js / lesson.js（分别执行）；git diff --check",
+          "result": "Chromium 核对连续正文与原课一致，右侧问题跳转、完整程序折叠及五帧演示通过。由播放中的出栈定位到 L16/L17/L26，返回后仍暂停在原句；入栈与练习回看也通过。HTTP 请求及页面异常均为 0。",
+          "evidence": "docs/design/prototypes/stack-v2/screenshots/reading.png"
+        }
+      ]
     }
   ]
 }

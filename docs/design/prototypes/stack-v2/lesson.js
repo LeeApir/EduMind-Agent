@@ -48,8 +48,8 @@ const lesson = {
 };
 
 const explanationTopics = [
-  { id: 'top', title: '怎么知道哪个值是栈顶？', frame: 2, blocks: [0, 3] },
-  { id: 'pop', title: '为什么出栈后，数组里还留着 8？', frame: 3, blocks: [4, 5] },
-  { id: 'push', title: '5 入栈时写到哪个槽位？', frame: 4, blocks: [1] },
-  { id: 'limits', title: '空栈和满栈时，会发生什么？', frame: 0, blocks: [2, 6] },
+  { id: 'top', title: '怎么知道哪个值是栈顶？' },
+  { id: 'limits', title: '空栈和满栈时，会发生什么？' },
+  { id: 'pop', title: '为什么出栈后，数组里还留着 8？', frame: 3, range: [14, 19], highlights: [16, 17] },
+  { id: 'push', title: '5 入栈时写到哪个槽位？', frame: 4, range: [7, 12], highlights: [9, 10] },
 ];

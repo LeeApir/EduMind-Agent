@@ -12,8 +12,13 @@ let cueIndex = Math.min(
   Math.max(0, Number.parseInt(params.get('cue'), 10) || 0),
 );
 let tab = Object.hasOwn(tabs, params.get('view')) ? params.get('view') : 'classroom';
-let topic = explanationTopics.find(item => item.id === params.get('topic')) ?? explanationTopics[0];
-let frameIndex = params.has('step') ? Math.min(course.frames.length - 1, Math.max(0, Number.parseInt(params.get('step'), 10) || 0)) : topic.frame;
+const initialTopic = explanationTopics.find(item => item.id === params.get('topic'));
+let highlightedCase = initialTopic?.id;
+const traceFrames = new Map();
+if (initialTopic?.frame !== undefined && params.has('step')) {
+  const requestedFrame = Number.parseInt(params.get('step'), 10) || 0;
+  traceFrames.set(initialTopic.id, Math.min(course.frames.length - 1, Math.max(0, requestedFrame)));
+}
 let question = 0;
 let timer = null;
 let deadline = 0;
@@ -178,48 +183,104 @@ function arrayRow(index, label) {
   </div>`;
 }
 
-function explanation() {
-  const frame = course.frames[frameIndex];
-  const isPop = topic.id === 'pop';
-  const isPush = topic.id === 'push';
-  const readings = [...course.paragraphs.map(item => item.text), course.summary];
-  const overview = {
-    top: 'count 只数有效元素。从下标 0 开始数，最后一个有效下标就是 count − 1。',
-    pop: '第 16 行把 count 从 2 减到 1，第 17 行把 data[1] 的 8 交给 value。两行都没有改写数组槽位。此时有效范围只剩 data[0]，所以逻辑栈里只剩 3。',
-    push: '入栈先写 data[count]，再把 count 加一。此时 count 原来是 1，5 覆盖 data[1] 的旧值 8，成为新栈顶。',
-    limits: '满栈入栈、空栈出栈都会在守卫处返回 false，count 和数组保持原样。',
-  }[topic.id];
-  const fnRange = isPop ? [14, 19] : isPush ? [7, 12] : (topic.id === 'limits' ? [7, 19] : null);
-  const highlights = [frame.line, ...(isPop ? [16, 17] : isPush ? [9, 10] : topic.id === 'limits' ? [8, 15] : [])];
-  return `<div class="view-title"><div><small>栈与后进先出</small><h1>讲解详解</h1></div>${button('classroom', '← 返回课堂')}</div>
-    <div class="study-layout">
-      <aside class="rail"><div class="rail-heading">按问题查看</div><ul class="rail-list">${explanationTopics.map(
-        item => `<li>${button('topic-' + item.id, item.title, active(item.id === topic.id))}</li>`,
-      ).join('')}</ul></aside>
-      <article class="study-card">
-        <h2>${topic.title}</h2><p class="lead-text">${overview}</p>
-        <div class="analysis-grid">
-          <section class="array-panel" aria-label="底层数组">
-            ${isPop ? arrayRow(2, 'pop() 前') + arrayRow(3, 'pop() 后') : isPush ? arrayRow(3, 'push(5) 前') + arrayRow(4, 'push(5) 后') : arrayRow(frameIndex, frame.operation)}
-          </section>
-          <section class="code-panel"><div class="code-title"><strong>对应 C 代码</strong><small>当前帧 · L${frame.line}</small></div>
-            ${listing(course.source, [...(fnRange ? [fnRange] : []), [22, 27]], highlights)}
-          </section>
+function traceContent(example) {
+  const index = traceFrames.get(example.id) ?? example.frame;
+  const frame = course.frames[index];
+  const lastIndex = course.frames.length - 1;
+  return `<div class="trace-controls" aria-label="选择演示帧">
+      ${button('prev-frame', '上一步', disabled(index === 0))}
+      ${course.frames.map((item, step) => button('frame-' + step, step === 0 ? '空栈' : item.operation, active(step === index))).join('')}
+      ${button('next-frame', '下一步', disabled(index === lastIndex))}
+      ${button('reset-frame', '重置')}
+    </div>
+    ${arrayRow(index, frame.operation)}
+    <p aria-live="polite">${escapeText(course.step_notes[index].note)}</p>`;
+}
+
+function readingCase(example, text) {
+  const before = course.frames[example.frame - 1];
+  const after = course.frames[example.frame];
+  const highlights = highlightedCase === example.id ? [...example.highlights, after.line] : [];
+  return `<section class="handout-topic" id="explain-${example.id}" tabindex="-1">
+    <h3>${example.title}</h3>
+    <p>${escapeText(text)}</p>
+    <div class="case-grid">
+      <div class="case-code">
+        <div class="code-panel">
+          <div class="code-title"><strong>${after.operation}</strong><small>C · L${after.line}</small></div>
+          ${listing(course.source, [example.range, [after.line, after.line]], highlights)}
         </div>
-        <section class="trace"><div class="trace-heading"><strong>逐帧演示</strong><span class="mono">${frameIndex + 1} / ${course.frames.length} · L${frame.line}</span></div>
-          <div class="trace-controls">
-            ${button('prev-frame', '上一步', disabled(frameIndex === 0))}
-            ${course.frames.map((item, index) => button('frame-' + index, index === 0 ? '空栈' : item.operation, active(index === frameIndex))).join('')}
-            ${button('next-frame', '下一步', disabled(frameIndex === course.frames.length - 1))}
-            ${button('reset-frame', '重置')}
-          </div>
-          <p aria-live="polite">${escapeText(course.step_notes[frameIndex].note)}</p>
-          ${(isPop || isPush) && frameIndex !== topic.frame ? arrayRow(frameIndex, '当前选中帧') : ''}
+        <details class="trace-disclosure" data-panel="trace-${example.id}">
+          <summary>查看逐帧演示</summary>
+          <div class="trace" data-trace="${example.id}">${traceContent(example)}</div>
+        </details>
+      </div>
+      <div class="array-panel" aria-label="${after.operation} 前后的底层数组">
+        ${arrayRow(example.frame - 1, '操作前 · ' + before.operation)}
+        ${arrayRow(example.frame, '操作后')}
+      </div>
+    </div>
+  </section>`;
+}
+
+function explanation() {
+  const [top, limits, pop, push] = explanationTopics;
+  const paragraphs = course.paragraphs.map(item => item.text);
+  const pushStart = paragraphs[4].indexOf('帧 f4');
+  return `<div class="view-title reading-heading"><div><small>栈与后进先出</small><h1>讲解详解</h1></div>${button('classroom', '← 返回课堂')}</div>
+    <div class="handout-layout">
+      <article class="study-card handout">
+        <section class="handout-section" aria-labelledby="knowledge">
+          <h2 id="knowledge">核心知识</h2>
+          <section class="handout-topic" id="explain-top" tabindex="-1">
+            <h3>${top.title}</h3><p>${escapeText(paragraphs[0])}</p>
+          </section>
+          <section class="handout-topic" id="explain-limits" tabindex="-1">
+            <h3>${limits.title}</h3><p>${escapeText(paragraphs[1])}</p><p>${escapeText(paragraphs[2])}</p>
+          </section>
         </section>
-        <details data-panel="reading"><summary>展开原课讲解</summary>${topic.blocks.map(index => `<p>${escapeText(readings[index])}</p>`).join('')}</details>
-        <details data-panel="code"><summary>查看完整 C 程序</summary><div class="code-panel">${listing(course.source, [[1, 29]], [frame.line])}</div></details>
+        <section class="handout-section" aria-labelledby="case-study">
+          <h2 id="case-study">详细案例</h2>
+          <section class="handout-topic">
+            <h3>从空栈放入 3 和 8</h3><p>${escapeText(paragraphs[3])}</p>
+            <div class="code-panel">
+              <div class="code-title"><strong>初始化与入栈</strong><small>C · L22–25</small></div>
+              ${listing(course.source, [[22, 25]])}
+            </div>
+          </section>
+          ${readingCase(pop, paragraphs[4].slice(0, pushStart))}
+          ${readingCase(push, paragraphs[4].slice(pushStart))}
+          <p>${escapeText(paragraphs[5])}</p>
+          <details class="program-disclosure" data-panel="program">
+            <summary>查看完整 C 程序</summary>
+            <div class="code-panel">${listing(course.source, [[1, course.source.trimEnd().split('\n').length]])}</div>
+          </details>
+        </section>
+        <section class="handout-section handout-summary" aria-labelledby="lesson-summary">
+          <h2 id="lesson-summary">小结</h2><p>${escapeText(course.summary)}</p>
+        </section>
       </article>
+      <nav class="rail handout-nav" aria-labelledby="handout-nav-title">
+        <h2 id="handout-nav-title" class="rail-heading">按问题查看</h2>
+        <ul class="rail-list">${explanationTopics.map(item => `<li><a href="#explain-${item.id}">${item.title}</a></li>`).join('')}</ul>
+      </nav>
     </div>`;
+}
+
+function jumpToReading(id) {
+  const section = document.getElementById('explain-' + id);
+  section?.focus({ preventScroll: true });
+  section?.scrollIntoView({ block: 'start', behavior: 'instant', container: 'nearest' });
+}
+
+function stepTrace(trace, action) {
+  const example = explanationTopics.find(item => item.id === trace.dataset.trace);
+  const index = traceFrames.get(example.id) ?? example.frame;
+  const steps = { 'prev-frame': index - 1, 'next-frame': index + 1, 'reset-frame': 0 };
+  traceFrames.set(example.id, steps[action] ?? Number(action.slice(6)));
+  trace.innerHTML = traceContent(example);
+  const replacement = trace.querySelector(`[data-action="${action}"]:not(:disabled)`) ?? trace.querySelector('[aria-current=true]');
+  replacement?.focus({ preventScroll: true });
 }
 
 function parseAnswer(value, expected) {
@@ -326,20 +387,35 @@ function schedule() {
   }, duration);
 }
 
-function openTopic(id, index) {
+function openCase(id) {
   pause();
-  topic = explanationTopics.find(item => item.id === id);
-  frameIndex = index ?? topic.frame;
+  highlightedCase = id;
+  traceFrames.delete(id);
   tab = 'reading';
 }
 
 document.addEventListener('click', event => {
-  const action = event.target.closest('[data-action]')?.dataset.action;
-  if (!action) return;
+  const readingLink = event.target.closest('.handout-nav a');
+  if (readingLink) {
+    event.preventDefault();
+    jumpToReading(readingLink.hash.slice('#explain-'.length));
+    return;
+  }
+  const control = event.target.closest('[data-action]');
+  if (!control) return;
+  const action = control.dataset.action;
+  const trace = control.closest('[data-trace]');
+  if (trace) {
+    stepTrace(trace, action);
+    return;
+  }
+  const oldTab = tab;
+  let targetCase;
   const enterPractice = action === 'next-cue' && cue().practice;
   if (enterPractice || Object.hasOwn(tabs, action)) {
     pause();
     tab = enterPractice ? 'practice' : action;
+    if (tab === 'reading' && oldTab !== 'reading') highlightedCase = undefined;
   } else if (action === 'play') {
     if (timer !== null) {
       pause();
@@ -354,20 +430,19 @@ document.addEventListener('click', event => {
     else cueIndex--;
   } else if (action.startsWith('scene-')) {
     selectScene(Number(action.slice(6)));
-  } else if (action === 'class-code') {
-    openTopic(scene().topic, cue().frame);
-  } else if (action.startsWith('topic-') || action.startsWith('review-')) {
-    openTopic(action.split('-')[1]);
-  } else if (action === 'reset-frame') {
-    frameIndex = 0;
-  } else if (action.startsWith('frame-')) {
-    frameIndex = Number(action.slice(6));
-  } else if (action === 'prev-frame' || action === 'next-frame') {
-    frameIndex += action === 'prev-frame' ? -1 : 1;
+  } else if (action === 'class-code' || action.startsWith('review-')) {
+    targetCase = action === 'class-code' ? scene().topic : action.slice('review-'.length);
+    openCase(targetCase);
   } else if (action.startsWith('q-')) {
     question = Number(action.slice(2));
   }
   render();
+  if (targetCase) {
+    jumpToReading(targetCase);
+  } else if (oldTab !== tab) {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (tab === 'classroom') view.querySelector('[data-action=class-code]')?.focus({ preventScroll: true });
+  }
   if (enterPractice) tabsElement.querySelector('[data-action=practice]').focus();
 });
 
@@ -402,3 +477,4 @@ document.addEventListener('submit', event => {
 });
 
 render();
+if (tab === 'reading' && initialTopic) jumpToReading(initialTopic.id);
