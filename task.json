@@ -609,6 +609,37 @@
           "evidence": "docs/design/prototypes/stack-v2/screenshots"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T020",
+      "phase": "Phase 2",
+      "title": "栈 v2 四幕连续授课交互原型",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T019"
+      ],
+      "scope": [
+        "迭代本地栈 v2 原型，复用封存内容与练习。"
+      ],
+      "acceptance_criteria": [
+        "四幕按讲稿与动作推进，预测停播并可揭晓。",
+        "按问题并排查看轨迹、数组和代码，返回课堂原位置。",
+        "四题独立作答，混淆反馈可回看相应步骤。"
+      ],
+      "verification": [
+        "浏览器走通播放、预测、跨页定位、练习反馈与预览。"
+      ],
+      "started_at": "2026-11-24T09:12:01",
+      "completed_at": "2026-11-24T09:18:47",
+      "commit_lookup": "Task-Completed: PHASE-2-T020",
+      "verification_results": [
+        {
+          "command": "node /tmp/verify-edumind-stack-scenes.cjs；node --check studio.js / lesson.js（分别执行）；git diff --check",
+          "result": "实测三预览、自动播放/暂停、场景切换、两处预测、原帧回跳、逐帧代码、错因回看和四题正确反馈。390px 三页无横向溢出，页面异常 0。",
+          "evidence": "docs/design/prototypes/stack-v2/screenshots"
+        }
+      ]
     }
   ]
 }
