@@ -115,7 +115,6 @@ function player() {
   const nextLabel = beat.practice ? '进入随堂练习' : nextScene ? '下一幕' : '下一步';
   const labelled = label => `aria-label="${label}" title="${label}"`;
   return `<div class="player" role="group" aria-label="课堂播放控制">
-    <span class="player-position">本幕 ${cueIndex + 1} / ${scene().cues.length} 步</span>
     <div class="player-steps">
       ${button('prev-cue', icon('back'), `class="player-icon previous" ${labelled('上一步')} ${disabled(cueIndex === 0)}`)}
       ${button('play', icon(playing ? 'pause' : 'play'), `class="player-icon play-toggle" ${labelled(playLabel)} ${disabled(beat.practice)}`)}

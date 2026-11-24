@@ -702,6 +702,35 @@
           "evidence": "docs/design/prototypes/stack-v2/screenshots"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T023",
+      "phase": "Phase 2",
+      "title": "移除课堂播放器步数提示",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T022"
+      ],
+      "scope": [
+        "移除课堂底栏当前步与总步数。"
+      ],
+      "acceptance_criteria": [
+        "课堂各步骤均无步数提示，播放器仍然居中。"
+      ],
+      "verification": [
+        "浏览器检查首屏、步进、跨幕和移动端。"
+      ],
+      "started_at": "2026-11-24T17:32:02",
+      "completed_at": "2026-11-24T17:32:29",
+      "commit_lookup": "Task-Completed: PHASE-2-T023",
+      "verification_results": [
+        {
+          "command": "node /tmp/verify-edumind-stack-toolbar.cjs；node --check docs/design/prototypes/stack-v2/studio.js；git diff --check",
+          "result": "Chromium 核对逐步与跨幕期间底栏无步数提示，桌面和移动端控件居中，播放及练习入口通过。",
+          "evidence": "docs/design/prototypes/stack-v2/screenshots"
+        }
+      ]
     }
   ]
 }
