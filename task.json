@@ -1110,7 +1110,7 @@
       "id": "PHASE-2-T035",
       "phase": "Phase 2",
       "title": "在课堂按讲稿播放和步进六个程序帧",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T034"
@@ -1127,9 +1127,16 @@
       "verification": [
         "组件用可控时钟走完三幕，核对每步图、句子、前后步、跨幕和暂停；浏览器从首页单步到 f2。"
       ],
-      "started_at": null,
-      "completed_at": null,
-      "commit_lookup": "Task-Completed: PHASE-2-T035"
+      "started_at": "2026-11-25T10:09:44",
+      "completed_at": "2026-11-25T10:11:05",
+      "commit_lookup": "Task-Completed: PHASE-2-T035",
+      "verification_results": [
+        {
+          "command": "vue-tsc -b；vitest run tests/binary-classroom.spec.ts tests/t131.spec.ts",
+          "result": "时钟验证停播、继续、手动及自动跨幕、终帧，3 项通过",
+          "evidence": "web/tests/binary-classroom.spec.ts"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T036",

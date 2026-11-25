@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue';
 import { FreeCourseError, listVersions, readManifest, readScene, readStored, terminalOperation, writeStored, type Manifest, type SceneProjection } from '../api/freeCourses';
 import { useCourseFeed } from '../composables/useCourseFeed';
+import BinaryClassroom from './BinaryClassroom.vue';
+import { bindLesson } from '../lessons/t131';
 import CourseFeedback from './CourseFeedback.vue';
 import CourseRevision from './CourseRevision.vue';
 import CourseTutor from './CourseTutor.vue';
@@ -12,6 +14,7 @@ const props = withDefaults(defineProps<{courseId:string;operationId:string;initi
 const emit = defineEmits<{ outline:[]; home:[]; position:[version:number,scene:string];operation:[id:string] }>();
 const {course,operation,owner,error,loading,reload,inaccessible}=useCourseFeed(toRef(props,'courseId'),toRef(props,'operationId'),toRef(props,'active'));
 const manifest=ref<Manifest>();const scene=ref<SceneProjection>();const selectedScene=ref(props.initialScene);const version=ref(props.initialVersion);
+const binaryLesson = computed(() => scene.value && bindLesson(scene.value));
 const following=ref(true);const sceneLoading=ref(false);const sceneError=ref('');const sceneErrorKind=ref<'error'|'invalid'|'forbidden'>('error');const manifestError=ref('');const invalid=ref(false);
 const highlightedAnchor=ref('');
 const directoryOpen=ref(false);const tutorOpen=ref(false);const tutorTrigger=ref<HTMLButtonElement>();const tutorQuestion=ref('');
@@ -64,7 +67,7 @@ watch(()=>course.value?.head,async head=>{
     if(saved && saved.version===props.initialVersion && saved.scene===props.initialScene){following.value=saved.following!==false;scroll=Number.isFinite(saved.scroll)?Math.max(0,saved.scroll):0;visited.value=Array.isArray(saved.visited)?saved.visited.filter(s=>typeof s==='string'):[];tutorQuestion.value=typeof saved.tutorQuestion==='string'?saved.tutorQuestion:'';}
     await loadVersion(props.initialVersion,props.initialScene,false);await nextTick();courseTitle.value?.focus({preventScroll:true});return;
   }
-  if(manifest.value && following.value && head.version>manifest.value.version && additive(head,manifest.value)){
+  if(manifest.value && !binaryLesson.value && following.value && head.version>manifest.value.version && additive(head,manifest.value)){
     // A revision is never adopted implicitly; ordinary ready additions retain the selected scene.
     manifest.value=head;version.value=head.version;save();emit('position',version.value,selectedScene.value);await loadScene();
   }else if(manifest.value){await loadScene();}
@@ -210,9 +213,10 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
       />
       <div
         v-if="manifest"
-        class="course-columns"
+        :class="binaryLesson ? 'binary-course' : 'course-columns'"
       >
         <aside
+          v-if="!binaryLesson"
           id="scene-directory"
           class="scene-directory surface"
           :class="{'directory-open':directoryOpen}"
@@ -237,9 +241,9 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
           ref="readingPane"
           class="lesson-sheet surface"
         >
-          <p class="page-eyebrow">
+          <p v-if="!binaryLesson" class="page-eyebrow">
             {{ manifest.scenes.findIndex(s=>s.scene_id===selectedScene)+1 }} / {{ manifest.scenes.length }} · 场景阅读
-          </p><h2 tabindex="-1">
+          </p><h2 v-if="!binaryLesson" tabindex="-1">
             {{ selected?.title ?? '选择一个场景' }}
           </h2>
           <WorkspaceState
@@ -259,8 +263,9 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
             :kind="stateOf(selectedScene,null) === '内容失效' ? 'invalid':'empty'"
             :detail="`${stateOf(selectedScene,null)}。已有场景仍可从目录打开；此处不会自动重试生成。`"
           />
+          <BinaryClassroom v-if="binaryLesson" :key="scene!.scene_version_id" :lesson="binaryLesson" />
           <div
-            v-if="scene"
+            v-else-if="scene"
             class="scene-content"
           >
             <aside
