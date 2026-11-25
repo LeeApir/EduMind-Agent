@@ -962,6 +962,42 @@
           "evidence": "docs/design/prototypes/phase-1.5-learning/index.html"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T031",
+      "phase": "Phase 2",
+      "title": "统一学习首页与工作区侧栏和视觉",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T030"
+      ],
+      "scope": [
+        "首页和 from=home 工作区共用图谱页结构的侧栏，工作区沿用课程首页配色。"
+      ],
+      "acceptance_criteria": [
+        "首页与工作区的品牌、导航顺序、活跃项样式和链接来源一致。",
+        "图谱、画像、记录、目录、两项设置和大纲使用同一主题，动态入口可按原条件显示。",
+        "跨页导航、大纲返回和两门课堂续学仍可操作。"
+      ],
+      "verification": [
+        "Chromium 比较共享侧栏几何与主题颜色，实际点击工作区入口、返回、续学并回归旧预览。"
+      ],
+      "started_at": "2026-11-25T09:40:35",
+      "completed_at": "2026-11-25T09:44:11",
+      "commit_lookup": "Task-Completed: PHASE-2-T031",
+      "verification_results": [
+        {
+          "command": "node /tmp/verify-edumind-shared-sidebar.cjs；node /tmp/verify-edumind-workspace-home.cjs；node --check；git diff --check",
+          "result": "Chromium 对比各页共享侧栏的位置、品牌、链接、当前项和底部设置区，首页与工作区配色和字体一致。导航、动态入口、学习目标返回、两门课续学通过；850/390/320px 无横向溢出。",
+          "evidence": "docs/design/prototypes/home/index.html"
+        },
+        {
+          "command": "backend/.venv/bin/python docs/design/prototypes/phase-1.5-learning/check_preview.py --output /tmp/edumind-p15-shared-sidebar；node /tmp/verify-edumind-stack-theme-regression.cjs；node /tmp/verify-edumind-binary-search-three-views.cjs",
+          "result": "旧原型 42 组响应式、70 组状态和两门课播放、讲义往返回归通过。无页面错误或远程请求。",
+          "evidence": "docs/design/prototypes/phase-1.5-learning/index.html"
+        }
+      ]
     }
   ]
 }

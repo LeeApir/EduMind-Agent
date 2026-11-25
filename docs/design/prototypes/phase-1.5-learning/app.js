@@ -8,13 +8,16 @@ const [entryView, entryFragment] = location.hash.slice(1).split('?');
 const planInput = new URLSearchParams(entryFragment);
 const transferredGoal = fromLearningHome && entryView === 'plan' ? (planInput.get('goal') ?? '').trim().slice(0, 4000) : '';
 const codeLanguage = planInput.get('language') === '' ? '' : 'c';
+const dynamicWorkspace = entryParams.get('mode') === 'dynamic';
 
 function learningHomeUrl() {
   const url = new URL('../home/index.html', location.href);
-  if (entryParams.get('mode') === 'dynamic') url.searchParams.set('mode', 'dynamic');
+  if (dynamicWorkspace) url.searchParams.set('mode', 'dynamic');
   if (transferredGoal) url.hash = new URLSearchParams({ goal: transferredGoal, language: codeLanguage }).toString();
   return url.href;
 }
+
+let selectWorkspacePage;
 
 const lessons = [
   ['指针，是找到结点的线索', '用 head 和 next 建立一个直观的认识', '讲解', '2 分钟'],
@@ -55,6 +58,8 @@ function showView(name, direct = false) {
     if (selected) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
+  const workspacePage = ['plan', 'course'].includes(name) ? 'home' : name;
+  selectWorkspacePage?.(name === 'home' && dynamicWorkspace ? 'legacy' : workspacePage);
   $('page-state').hidden = true;
   $('page-fixture').value = 'normal';
   $('global-nav').classList.remove('open');
@@ -76,6 +81,13 @@ function showView(name, direct = false) {
   window.dispatchEvent(new CustomEvent('prototype:view', { detail: name }));
 }
 if (fromLearningHome) {
+  document.body.classList.add('workspace-linked');
+  document.querySelector('.shell').classList.add('learning-shell');
+  document.querySelector('.topline').classList.add('learning-topline');
+  selectWorkspacePage = mountWorkspaceSidebar($('workspace-sidebar'), {
+    homeUrl: learningHomeUrl(),
+    dynamic: dynamicWorkspace,
+  });
   $('preview-subtitle').hidden = true;
   $('linked-home').hidden = false;
   $('linked-home').href = learningHomeUrl();

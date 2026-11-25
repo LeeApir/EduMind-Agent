@@ -6,6 +6,9 @@
 <meta name="color-scheme" content="light">
 <title>启智学伴 · 学习体验设计预览</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../stack-v2/theme.css">
+<link rel="stylesheet" href="../home/workspace-shell.css">
+<link rel="stylesheet" href="workspace-theme.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">跳到主要内容</a>
@@ -15,6 +18,7 @@
   <label class="preview-state-label">状态预览<select id="page-fixture"><option value="normal">正常示例</option><option value="loading">读取中</option><option value="empty">暂无记录</option><option value="error">读取失败</option><option value="forbidden">无访问权限</option><option value="invalid">版本已失效</option></select></label>
 </header>
 <div class="shell">
+  <aside class="learning-sidebar" id="workspace-sidebar" hidden></aside>
   <aside class="sidebar" id="global-nav" aria-label="主导航">
     <button id="close-menu" class="quiet mobile-menu">关闭菜单 ×</button><a href="#home" class="brand"><span class="brand-mark">启</span><span>启智学伴<small>EduMind</small></span></a>
     <div class="workspace-label">我的学习空间</div>
@@ -133,6 +137,6 @@
 <dialog id="detail-dialog" aria-labelledby="detail-title"><div class="sheet-heading"><h2 id="detail-title">示例详情</h2><button id="close-detail" class="quiet" aria-label="关闭详情">×</button></div><div id="detail-body"></div><button id="detail-confirm" class="primary">完成预览</button></dialog>
 <dialog id="revision-dialog" aria-labelledby="revision-title"><div class="sheet-heading"><h2 id="revision-title">调整这一节</h2><button id="close-revision" class="quiet" aria-label="关闭修订">×</button></div><label for="revision-note">希望怎样改？</label><textarea id="revision-note" rows="3" placeholder="例如：用更简单的话解释 next"></textarea><div class="impact-list"><strong>会影响的示例内容</strong><p>当前头插讲解、代码对照及对应题组。修改共享例子需重新预览全课影响。</p><p>普通调整期间保留旧版；已确认错误继续停用。受影响评分贡献会在替换时撤销，不以新答案评价旧作答。</p></div><label class="check-label"><input id="revision-confirm" type="checkbox">确认影响范围，开始一次新的生成操作</label><button id="start-revision" class="primary">预览开始调整</button><p id="revision-status" role="status"></p><button id="complete-revision" class="secondary" hidden>预览全部修订就绪</button></dialog>
 <dialog id="profile-edit-dialog" aria-labelledby="profile-edit-title"><div class="sheet-heading"><h2 id="profile-edit-title">纠正自己的描述</h2><button id="close-profile-edit" class="quiet" aria-label="关闭自述编辑">×</button></div><p>只修改自述来源，不会改题目成绩或正式掌握度。此处仅本页预览，刷新后重置。</p><label for="profile-self-edit">C 语言基础</label><textarea id="profile-self-edit" rows="3" maxlength="200">会基本语法</textarea><button id="save-profile-edit" class="primary">预览保存自述</button></dialog>
-<script src="app.js"></script><script src="pages.js"></script>
+<script src="../home/workspace-shell.js"></script><script src="app.js"></script><script src="pages.js"></script>
 </body>
 </html>

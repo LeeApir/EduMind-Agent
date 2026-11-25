@@ -36,9 +36,13 @@ function withMode(href) {
   return url;
 }
 
-document.querySelector('#legacy-entry').hidden = !dynamic;
+const selectWorkspacePage = mountWorkspaceSidebar(document.querySelector('#workspace-sidebar'), {
+  homeUrl: withMode(location.href.split('#')[0]).href,
+  dynamic,
+});
+selectWorkspacePage('home');
 if (dynamic) {
-  document.querySelectorAll('[data-workspace-link], .course-entry, .home-rail [aria-current="page"], .brand').forEach(link => {
+  document.querySelectorAll('[data-workspace-link], .course-entry').forEach(link => {
     link.href = withMode(link.href).href;
   });
 }

@@ -1,11 +1,13 @@
+@import url("theme.css");
+
 :root {
-  --ink: #222e46;
-  --muted: #536078;
-  --blue: #354ab7;
-  --accent: #465bd1;
-  --tint: #edf0ff;
-  --line: #dce2ed;
-  --canvas: #f5f7fb;
+  --ink: var(--edumind-ink);
+  --muted: var(--edumind-muted);
+  --blue: var(--edumind-blue);
+  --accent: var(--edumind-focus);
+  --tint: var(--edumind-tint);
+  --line: var(--edumind-line);
+  --canvas: var(--edumind-canvas);
   --mono: "SFMono-Regular", Consolas, monospace;
   color-scheme: light;
 }
@@ -13,7 +15,7 @@ body {
   margin: 0;
   color: var(--ink);
   background: var(--canvas);
-  font: 15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font: 15px/1.6 var(--edumind-font);
 }
 .masthead {
   display: flex;
@@ -58,7 +60,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visibl
   outline-offset: 3px;
 }
 .primary, .primary:hover { background: var(--blue); color: white; border-color: var(--blue); }
-.primary:hover:not(:disabled) { background: #283d9b; }
+.primary:hover:not(:disabled) { background: var(--edumind-blue-hover); }
 #tabs button {
   padding: 10px 18px;
   border: 0;
