@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T001 设计验收完成。首轮生产前端仅获准拆分任务，清单经用户确认后才开始编码。"
+    "phase_gate": "T001 设计已确认。T033–T039 为首轮生产前端任务清单，待用户确认本清单后从 T033 开始。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -1041,6 +1041,183 @@
           "evidence": "docs/design/prototypes/phase-1.5-learning/index.html"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T033",
+      "phase": "Phase 2",
+      "title": "把 T131 v2 的同版材料绑定到三幕讲解",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T001"
+      ],
+      "scope": [
+        "在 Vue 侧从既有场景投影解析已确认的课堂编排，复用动作和帧校验。"
+      ],
+      "prd_source": "PRD §9.1 T001 确认记录；fffc263 迁移设计",
+      "acceptance_criteria": [
+        "按来源、候选摘要、课程／场景版本、代码与状态锚点识别可用编排。",
+        "三幕六步各有稳定 cue ID，讲稿、动作目标、程序帧和源码行一一可查；f2 沿用 f1 的 mid=2，行号为 13。",
+        "材料缺失、绑定不匹配和未适配课程沿用现有阅读或文字替代；客户端仅消费公开投影。"
+      ],
+      "verification": [
+        "用 T131 已有绑定记录核对 f0–f5、三幕顺序与讲稿。用错版、缺帧和越界行验证回退。"
+      ],
+      "started_at": null,
+      "completed_at": null,
+      "commit_lookup": "Task-Completed: PHASE-2-T033"
+    },
+    {
+      "id": "PHASE-2-T034",
+      "phase": "Phase 2",
+      "title": "从学习首页打开原访客已有的二分 v2",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T033"
+      ],
+      "scope": [
+        "在 LearningHome、ProductApp 与既有大纲／工作区间传递首次进入的意图。"
+      ],
+      "prd_source": "PRD §9.1 T001 确认记录；fffc263 迁移设计",
+      "acceptance_criteria": [
+        "原访客在自己的课程列表中点「进入课堂」，能进入同一 T131 v2 工作区，保留草稿标识。",
+        "只按当前身份的可访问记录和已就绪版本显示入口；未就绪回大纲，无权限显示既有状态。",
+        "其他课程、分页、原目标输入与签核目录沿用原路径，打开已有课程不触发生成。"
+      ],
+      "verification": [
+        "通过首页点击课程卡核对请求、课程及场景版本，再走其他访客、分页、未就绪和旧课程路径。"
+      ],
+      "started_at": null,
+      "completed_at": null,
+      "commit_lookup": "Task-Completed: PHASE-2-T034"
+    },
+    {
+      "id": "PHASE-2-T035",
+      "phase": "Phase 2",
+      "title": "在课堂按讲稿播放和步进六个程序帧",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T034"
+      ],
+      "scope": [
+        "在工作区课堂标签接入受控播放器与固定数组图，复用固定上游的暂停／取消计时模块并保留 MIT 许可。"
+      ],
+      "prd_source": "PRD §9.1 T001 确认记录；fffc263 迁移设计",
+      "acceptance_criteria": [
+        "默认在 f0 暂停。场景目录、讲稿和居中的控件同步，支持键盘和减少动态效果。",
+        "每步同步显示讲稿与图，f2 为 [0,1]、right=1、mid=2；直到下一轮才重算 mid，终幕命中并返回 1。",
+        "手动幕尾下一幕立即切换，自动播放只推进一次；暂停、跳幕、离开标签、后台和卸载均处理旧计时器，重入课堂保持暂停。"
+      ],
+      "verification": [
+        "组件用可控时钟走完三幕，核对每步图、句子、前后步、跨幕和暂停；浏览器从首页单步到 f2。"
+      ],
+      "started_at": null,
+      "completed_at": null,
+      "commit_lookup": "Task-Completed: PHASE-2-T035"
+    },
+    {
+      "id": "PHASE-2-T036",
+      "phase": "Phase 2",
+      "title": "从课堂查看对应代码并返回原句",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T035"
+      ],
+      "scope": [
+        "接入三章讲义、案例代码高亮和按需创建的独立逐帧播放器。"
+      ],
+      "prd_source": "PRD §9.1 T001 确认记录；fffc263 迁移设计",
+      "acceptance_criteria": [
+        "直接打开讲义从核心知识开始，左栏三章可跳转，同版代码可读。",
+        "从课堂 f2 进入案例 2.1，第 13 行 right = mid - 1; 高亮；点击逐帧入口前不创建播放器，展开读取原六帧。",
+        "讲义步进到 f5 后返回，课堂仍在原 cue，显示 f2 原句并暂停，键盘焦点回到原按钮。"
+      ],
+      "verification": [
+        "从首页走到 f2，记下讲稿，检查讲义定位、高亮及惰性创建；将讲义进至 f5 后返回并等待超过本句时长，核对原句、图和暂停状态。"
+      ],
+      "started_at": null,
+      "completed_at": null,
+      "commit_lookup": "Task-Completed: PHASE-2-T036"
+    },
+    {
+      "id": "PHASE-2-T037",
+      "phase": "Phase 2",
+      "title": "在随堂练习标签复用现有题组和权限",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T035"
+      ],
+      "scope": [
+        "终幕与练习标签接入 CourseExercise，同版题组、作答和反馈沿用现有组件与服务端契约；练习改造随画像和掌握度后续开发。"
+      ],
+      "prd_source": "PRD §9.1 T001 确认记录；fffc263 迁移设计",
+      "acceptance_criteria": [
+        "可从终幕和标签进入原四题，切换标签保留本来允许的输入与反馈。",
+        "catalog_only 下可读题及获准读取的已有反馈，新提交按原模式限制；历史版、题组版本和身份校验继续生效。",
+        "浏览题目、切换、刷新不会重放提交、提前显示答案或写入掌握度。"
+      ],
+      "verification": [
+        "用已有记录或隔离夹具核对新提交门禁、同身份读取反馈、跨身份不可读和网络请求；在已有允许写入的测试模式回归原组件。"
+      ],
+      "started_at": null,
+      "completed_at": null,
+      "commit_lookup": "Task-Completed: PHASE-2-T037"
+    },
+    {
+      "id": "PHASE-2-T038",
+      "phase": "Phase 2",
+      "title": "从首页继续到同一身份上次听到的讲稿",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T036"
+      ],
+      "scope": [
+        "保存经过校验的课堂位置，首页读取最近一门课并区分「继续学习」与「再次打开」。"
+      ],
+      "prd_source": "PRD §9.1 T001 确认记录；fffc263 迁移设计",
+      "acceptance_criteria": [
+        "按 owner 在同源持久存储中绑定课程／场景版本、编排版本、幕和稳定 cue ID，成功显示后才保存。讲义播放器独立，恢复时首帧不能覆盖原书签。",
+        "同一浏览器和身份分别刷新首页、关闭后重开首页，点「继续学习」均恢复 f2 的 [0,1]、right=1、mid=2 和确认记录中的完整原句，保持暂停。",
+        "旧记录缺 cue 或编排失效时显示「再次打开」；另一身份与撤权记录不恢复，临时读取失败可重试，可读取的旧版优先。"
+      ],
+      "verification": [
+        "用持久浏览器配置分别执行首页刷新与关闭重开，记录恢复前后的 cue、逐字讲稿、指针和暂停状态；检查旧书签、身份切换、版本失效和存储不可写。"
+      ],
+      "started_at": null,
+      "completed_at": null,
+      "commit_lookup": "Task-Completed: PHASE-2-T038"
+    },
+    {
+      "id": "PHASE-2-T039",
+      "phase": "Phase 2",
+      "title": "在真实 Vue 入口验收首次学习和原位续学",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T037",
+        "PHASE-2-T038"
+      ],
+      "scope": [
+        "使用有权读取 T131 v2 的原访客，集成验证已确认的生产前端路径，复用已有浏览器测试入口。"
+      ],
+      "prd_source": "PRD §9.1 T001 确认记录；fffc263 迁移设计",
+      "acceptance_criteria": [
+        "首页首次进入 f0，走到 f2，讲义 L13 → f5 → 返回仍为 f2；核对原句、数组和暂停。",
+        "回首页，分别刷新和关闭后同身份重开，点继续学习，两条路径均逐字匹配 PRD §9.1 的 f2 讲稿，区间与双指针正确，超过一句时长仍停在 f2。",
+        "读原四题和获准反馈，确认 catalog_only 新提交受限；核对旧课入口、键盘操作、窄屏目录，生成及模型调用为零。"
+      ],
+      "verification": [
+        "从实际 Vue 首页走上述路径。核对版本、可见文本、代码行、唯一活动播放器、访问权限及请求；记录实际入口和结果。原访客不可用时分别标注夹具覆盖和实测缺口。",
+        "运行受影响组件测试、Vue 类型检查和构建；记录真实路径与测试环境结果。"
+      ],
+      "started_at": null,
+      "completed_at": null,
+      "commit_lookup": "Task-Completed: PHASE-2-T039"
     }
   ]
 }
