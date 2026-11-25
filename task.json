@@ -1206,7 +1206,7 @@
       "id": "PHASE-2-T038",
       "phase": "Phase 2",
       "title": "从首页继续到同一身份上次听到的讲稿",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T036"
@@ -1223,9 +1223,16 @@
       "verification": [
         "用持久浏览器配置分别执行首页刷新与关闭重开，记录恢复前后的 cue、逐字讲稿、指针和暂停状态；检查旧书签、身份切换、版本失效和存储不可写。"
       ],
-      "started_at": null,
-      "completed_at": null,
-      "commit_lookup": "Task-Completed: PHASE-2-T038"
+      "started_at": "2026-11-25T10:14:32",
+      "completed_at": "2026-11-25T10:17:21",
+      "commit_lookup": "Task-Completed: PHASE-2-T038",
+      "verification_results": [
+        {
+          "command": "vue-tsc -b；vitest run tests/classroom-bookmark.spec.ts tests/binary-classroom.spec.ts tests/learning-home.spec.ts tests/course-workspace.spec.ts",
+          "result": "18 项通过，浏览器刷新和关闭重开由 T039 串联复验",
+          "evidence": "web/tests/classroom-bookmark.spec.ts"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T039",

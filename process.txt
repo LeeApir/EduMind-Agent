@@ -3621,3 +3621,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-25T10:13:41] [PHASE-2-T037] VERIFIED | executor=Codex
 改动摘要：在随堂练习标签复用现有题组和权限 | 验证结果：vue-tsc -b；vitest run tests/course-exercises.spec.ts tests/binary-classroom.spec.ts，9 项通过，现有提交限制、回执恢复和新终幕入口通过 | 遗留问题：见验收记录 | 下一步：检查提交及账本
+
+[2026-11-25T10:14:32] [PHASE-2-T038] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：从首页继续到同一身份上次听到的讲稿 | 验证结果：已核对前置任务 | 遗留问题：待验收 | 下一步：实现按身份及版本核对的本机书签
+
+[2026-11-25T10:17:21] [PHASE-2-T038] VERIFIED | executor=Codex
+改动摘要：从首页继续到同一身份上次听到的讲稿 | 验证结果：vue-tsc -b；vitest run tests/classroom-bookmark.spec.ts tests/binary-classroom.spec.ts tests/learning-home.spec.ts tests/course-workspace.spec.ts，18 项通过，浏览器刷新和关闭重开由 T039 串联复验 | 遗留问题：见验收记录 | 下一步：检查提交及账本

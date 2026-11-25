@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { cues, rounds, type BinaryLesson } from '../lessons/t131';
 import { PauseGate, pausableDelay } from '../vendor/openmaic/pause-gate';
 import BinaryHandout from './BinaryHandout.vue';
 import BinaryFrame from './BinaryFrame.vue';
-defineProps<{ lesson: BinaryLesson }>();
-const index = ref(0);
+const props = defineProps<{ lesson: BinaryLesson; initialIndex?: number }>();
+const emit = defineEmits<{ position:[index:number] }>();
+const index = ref(props.initialIndex ?? 0);
+onMounted(() => emit('position',index.value));
+watch(index, value => emit('position',value), {flush:'post'});
 const cue = computed(() => cues[index.value]!);
 const round = computed(() => rounds[cue.value.round]);
 const playing = ref(false);

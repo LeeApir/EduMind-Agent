@@ -25,20 +25,23 @@ function navigate(value: string): void { if (["connections","preferences"].inclu
 function persist(): void { if (owner.value) writeStored(`edumind:free:location:${owner.value}`, { page: page.value, course: selectedCourse.value, operation: selectedOperation.value, version: selectedVersion.value, scene: selectedScene.value,outlineAutoEnter:outlineAutoEnter.value,returnPage:settingsReturn.value }); }
 const mode = ref<"catalog_only" | "dynamic" | "">("");
 const error = ref("");
+const resumeCue = ref(true);
 const selectedCourse = ref("");
 const outlineAutoEnter=ref(true);
 function manageCourse(course:string,operation:string):void{if(selectedCourse.value!==course){selectedVersion.value=1;selectedScene.value='';}selectedCourse.value=course;selectedOperation.value=operation;outlineAutoEnter.value=false;navigate('outline');}
-function restoreAt(course:string,version:number,scene:string,operation:string):void{const old=readStored<{version:number;scene:string;scroll?:number;visited?:string[];tutorQuestion?:string}>(`edumind:free:reading:${owner.value}:${course}`);const same=old?.version===version&&old.scene===scene;writeStored(`edumind:free:reading:${owner.value}:${course}`,{version,scene,following:false,scroll:same?old.scroll??0:0,visited:same?old.visited??[]:[],tutorQuestion:same?old.tutorQuestion??'':''});selectedCourse.value=course;selectedOperation.value=operation;selectedVersion.value=version;selectedScene.value=scene;outlineAutoEnter.value=false;navigate('course');}
+function restoreAt(course:string,version:number,scene:string,operation:string):void{resumeCue.value=false;const old=readStored<{version:number;scene:string;scroll?:number;visited?:string[];tutorQuestion?:string}>(`edumind:free:reading:${owner.value}:${course}`);const same=old?.version===version&&old.scene===scene;writeStored(`edumind:free:reading:${owner.value}:${course}`,{version,scene,following:false,scroll:same?old.scroll??0:0,visited:same?old.visited??[]:[],tutorQuestion:same?old.tutorQuestion??'':''});selectedCourse.value=course;selectedOperation.value=operation;selectedVersion.value=version;selectedScene.value=scene;outlineAutoEnter.value=false;navigate('course');}
 const selectedOperation = ref("");
 const selectedVersion = ref(1); const selectedScene = ref("");
 function learn(version: number, scene: string): void { selectedVersion.value = version; selectedScene.value = scene; navigate("course"); }
-function openBinaryClassroom(operation: string): void {
+function openBinaryClassroom(operation: string, resume = false): void {
+  resumeCue.value = resume;
   selectedCourse.value = t131.course;
   selectedOperation.value = operation;
   learn(t131.version, t131.scene);
 }
 function setOperation(id: string): void { selectedOperation.value = id; persist(); }
 function openCourse(course: string, operation: string): void {
+  resumeCue.value = true;
   selectedCourse.value = course; selectedOperation.value = operation;outlineAutoEnter.value=true;selectedVersion.value=1;selectedScene.value='';
   const saved = readStored<{version:number;scene:string}>(`edumind:free:reading:${owner.value}:${course}`);
   if (saved && Number.isInteger(saved.version) && saved.version>0 && typeof saved.scene==='string' && saved.scene) { selectedVersion.value=saved.version;selectedScene.value=saved.scene;navigate('course'); } else navigate('outline');
@@ -93,6 +96,7 @@ onMounted(load);
           @clear-suggestion="goalSuggestion = ''"
           @open="openCourse"
           @classroom="openBinaryClassroom"
+          @manage="manageCourse"
           @catalog="navigate('catalog')"
         />
       </section>
@@ -112,6 +116,7 @@ onMounted(load);
           :key="selectedCourse"
           :mode="mode"
           :course-id="selectedCourse"
+          :resume-cue="resumeCue"
           :initial-version="selectedVersion"
           :initial-scene="selectedScene"
           :operation-id="selectedOperation"

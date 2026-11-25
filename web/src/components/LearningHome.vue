@@ -1,23 +1,60 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ensureCatalogSession, loadCatalog, type CatalogListing } from '../api/catalog';
-import { createCourse, listCourses, readStored, writeStored, type CourseSummary, type CreatedCourse, type CreateCourse } from '../api/freeCourses';
-import { t131 } from '../lessons/t131';
+import { createCourse, listCourses, readCourse, readManifest, readScene, FreeCourseError, readStored, writeStored, type CourseSummary, type CreatedCourse, type CreateCourse } from '../api/freeCourses';
+import { bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
+import { bindLesson, cues, rounds, t131 } from '../lessons/t131';
 import WorkspaceState from './WorkspaceState.vue';
 const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string }>(), {active:true,suggestedGoal:''});
-const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [operation: string]; catalog: [];clearSuggestion:[] }>();
+const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: [];clearSuggestion:[] }>();
 const goal = ref(''); const language = ref<'c' | ''>('c'); const owner = ref('');
 const loading = ref(true); const busy = ref(false); const error = ref(''); const listError = ref('');
 const courses = ref<CourseSummary[]>([]); const cursor = ref<string | null>(null); const catalog = ref<CatalogListing>();
+const recent = ref<{course:string;name:string;cue:number}>();
+const recentError = ref('');
+async function loadRecent(token:number) {
+  const id = owner.value;
+  const saved = readBookmark(id);
+  if (!saved) return;
+  let accessibleName: string | undefined;
+  try {
+    const course = await readCourse(saved.course, controller.signal);
+    accessibleName = course.original_goal;
+    const index = bookmarkIndex(saved);
+    let cue = -1;
+    if (index >= 0) {
+      const manifest = await readManifest(saved.course,t131.version,controller.signal);
+      if (manifest.scenes.some(item=>item.scene_id===t131.scene && item.scene_version_id===t131.sceneVersion)) {
+        const projection = await readScene(saved.course,t131.version,t131.scene,controller.signal);
+        if (bindLesson(projection)) cue = index;
+      }
+    }
+    if (token === epoch) recent.value = {course:saved.course,name:course.original_goal,cue};
+  } catch (failure) {
+    if (token !== epoch) return;
+    if (accessibleName && failure instanceof FreeCourseError && [404,409].includes(failure.status)) {
+      recent.value = {course:saved.course,name:accessibleName,cue:-1};
+    } else if (failure instanceof FreeCourseError && [401,403,404].includes(failure.status)) saveBookmark(id,null);
+    else recentError.value = '上次学习的位置暂时无法读取，请重新读取。';
+  }
+}
+function resumeRecent() {
+  const entry = recent.value;
+  if (!entry) return;
+  const op = readStored<string>(`edumind:free:operation:${owner.value}:${entry.course}`) ?? '';
+  if (entry.cue >= 0) emit('classroom',op,true);
+  else if (entry.course === t131.course) emit('manage',entry.course,op);
+  else emit('open',entry.course,op);
+}
 let epoch = 0; const controller = new AbortController();
 type Pending = { signature: string; key: string; body: CreateCourse; receipt?: CreatedCourse };
 watch([goal, language], () => { if (owner.value) writeStored(`edumind:free:goal:${owner.value}`, { goal: goal.value, language: language.value }); });
 async function initialize(): Promise<void> {
-  const token = ++epoch; loading.value = true; listError.value = '';
+  const token = ++epoch; loading.value = true; listError.value = ''; recent.value = undefined; recentError.value = '';
   try {
     const session = await ensureCatalogSession(); if (token !== epoch) return;
     if (owner.value !== session.owner) { courses.value = []; cursor.value = null; goal.value = ''; owner.value = session.owner; const saved = readStored<{goal: string; language: string}>(`edumind:free:goal:${owner.value}`); if (saved && typeof saved.goal === 'string') { goal.value = saved.goal; language.value = saved.language === '' ? '' : 'c'; } }
-    const results = await Promise.allSettled([listCourses('', controller.signal), loadCatalog()]);
+    const results = await Promise.allSettled([listCourses('', controller.signal), loadCatalog(), loadRecent(token)]);
     if (token !== epoch) return;
     const [drafts, signed] = results;
     if (drafts.status === 'fulfilled') { courses.value = drafts.value.items; cursor.value = drafts.value.next_cursor; } else listError.value = '暂时无法读取草稿记录。重新读取不会生成。';
@@ -129,10 +166,20 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
         {{ error }}
       </p>
     </form>
+    <section v-if="recent || recentError" class="surface" aria-label="继续学习">
+      <h2>继续学习</h2>
+      <template v-if="recent">
+        <h3>{{ recent.cue >= 0 ? '二分查找' : '上次打开 · '+recent.name }}</h3>
+        <p v-if="recent.cue >= 0">{{ rounds[cues[recent.cue]!.round].title }}</p>
+        <p v-else>仅有课程记录，将重新打开课程。</p>
+        <button class="primary" type="button" @click="resumeRecent">{{ recent.cue >= 0 ? '继续学习' : '再次打开' }}</button>
+      </template>
+      <p v-else role="status">{{ recentError }}</p>
+    </section>
     <section aria-labelledby="continue-title">
       <div class="section-heading">
         <h2 id="continue-title">
-          继续你的学习
+          {{ recent ? '已有课程' : '继续你的学习' }}
         </h2><button
           class="secondary"
           type="button"
