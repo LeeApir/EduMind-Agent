@@ -27,7 +27,7 @@
     <div class="nav-bottom"><button data-view="settings">模型设置</button><div class="user"><span class="avatar">李</span><div>小李<small>示例学习者</small></div></div></div>
   </aside>
   <main id="main-content" tabindex="-1">
-    <div class="topline"><button id="menu-button" class="mobile-menu" aria-expanded="false" aria-controls="global-nav">☰ 菜单</button><span id="breadcrumb">学习空间 / 学习</span><span class="topline-right">数据结构 · 自主学习</span></div>
+    <div class="topline"><button id="menu-button" class="mobile-menu" aria-expanded="false" aria-controls="global-nav">☰ 菜单</button><span id="breadcrumb">学习空间 / 学习</span><span class="topline-right" id="preview-subtitle">数据结构 · 自主学习</span><a class="topline-right" id="linked-home" href="../home/index.html" hidden>返回学习首页</a></div>
 
     <section id="page-state" class="workspace-view" hidden aria-labelledby="state-title"><div class="surface state-surface"><span class="small-label" id="state-context">学习空间</span><h1 id="state-title" tabindex="-1">正在读取</h1><p id="state-description"></p><button id="state-action" class="primary">恢复正常示例</button></div></section>
     <section id="home-view" class="view home-view" aria-labelledby="home-title">
@@ -47,14 +47,14 @@
 
     <section id="plan-view" class="view plan-view" hidden aria-labelledby="plan-title">
       <button class="back-link" data-view="home">← 返回学习目标</button>
-      <div class="course-design-controls"><label>生成状态预览<select id="plan-fixture"><option value="ready">首场景已就绪</option><option value="clarify">需要澄清</option><option value="unknown">调用结果待确认</option><option value="stopped">已停止生成</option></select></label></div><div id="plan-fixture-note" class="inline-note" role="status" hidden></div><div class="plan-heading"><div><div class="eyebrow">为这一次学习组织内容</div><h1 id="plan-title">把链表头插看明白</h1><p>从指针的直觉出发，走到一段你能解释的代码。</p></div><span class="badge">AI 生成草稿</span></div>
+      <div class="course-design-controls"><label>生成状态预览<select id="plan-fixture"><option value="ready">首场景已就绪</option><option value="clarify">需要澄清</option><option value="unknown">调用结果待确认</option><option value="stopped">已停止生成</option></select></label></div><div id="plan-fixture-note" class="inline-note" role="status" hidden></div><div class="plan-heading"><div><div class="eyebrow">为这一次学习组织内容</div><h1 id="plan-title">把链表头插看明白</h1><p id="plan-description">从指针的直觉出发，走到一段你能解释的代码。</p></div><span class="badge" id="plan-origin">AI 生成草稿</span></div>
       <div class="plan-grid"><div class="outline-sheet">
         <div class="sheet-heading"><h2>你的课程大纲</h2><button id="edit-plan" class="quiet">调整大纲</button></div>
-        <div class="outline-summary"><span id="plan-duration">约 15 分钟</span><span>6 个教学场景</span><span>C 语言</span></div>
+        <div class="outline-summary"><span id="plan-duration">约 15 分钟</span><span>6 个教学场景</span><span id="plan-language">C 语言</span></div>
         <ol id="outline-list" class="outline-list"></ol>
         <div id="outline-edit" hidden><label for="plan-note">希望怎样调整？</label><textarea id="plan-note" rows="2" placeholder="例如：多解释 next，少讲语法细节"></textarea><p>预览中仅保存调整文字，不调用模型修改大纲。</p><label class="check-label"><input id="plan-confirm" type="checkbox">确认重新规划全课；旧内容保留，开始新的生成操作</label><button id="save-plan" class="secondary">预览确认调整</button></div>
         <div class="sheet-bottom">大纲会保持你的原始目标，必要的基础解释穿插在课程中。</div>
-      </div><aside class="plan-context"><div class="context-title">这次学习的起点</div><blockquote id="goal-quote"></blockquote><div class="evidence-item"><span>你已说明</span><strong>有 C 语言语法基础</strong></div><div class="evidence-item"><span>这次重点</span><strong>指针关系与头插过程</strong></div><p class="context-note">这是对示例目标的整理，不代表已经测得你的掌握度。</p><hr><div class="status" role="status" id="plan-status">课程结构已准备好，第一节可开始预览。</div><button class="primary full" id="enter-course">开始学习第一节 →</button><button class="quiet full" id="stop-generation" hidden>停止本次模拟生成</button><small class="simulation-note">本页固定演示链表课程；输入与偏好仅用于界面预览。</small></aside></div>
+      </div><aside class="plan-context"><div class="context-title">这次学习的起点</div><blockquote id="goal-quote"></blockquote><div id="plan-example-evidence"><div class="evidence-item"><span>你已说明</span><strong>有 C 语言语法基础</strong></div><div class="evidence-item"><span>这次重点</span><strong>指针关系与头插过程</strong></div><p class="context-note">这是对示例目标的整理，不代表已经测得你的掌握度。</p></div><hr><div class="status" role="status" id="plan-status">课程结构已准备好，第一节可开始预览。</div><button class="primary full" id="enter-course">开始学习第一节 →</button><button class="quiet full" id="stop-generation" hidden>停止本次模拟生成</button><small class="simulation-note">本页固定演示链表课程；输入与偏好仅用于界面预览。</small></aside></div>
     </section>
 
     <section id="course-view" class="view course-view" hidden aria-labelledby="course-title">
@@ -106,6 +106,23 @@
       <div class="workspace-grid"><div class="stacked"><article class="surface"><div class="sheet-heading"><h2>当前连接</h2><span class="status-label warning" id="connection-state">真实接入未验证</span></div><div class="provider-name"><span class="provider-icon" aria-hidden="true">⇄</span><div><h3>OpenAI-compatible</h3><p>服务端连接 · 示例配置</p></div></div><dl class="fact-list"><div><dt>文本生成</dt><dd>设计支持，真实状态待读取</dd></div><div><dt>本地与其他厂商</dt><dd>真实接入延期未验，不作为可用选项</dd></div><div><dt>凭据</dt><dd>受保护，不在页面显示原值</dd></div></dl><div class="row-actions"><button class="secondary" id="preview-connection-test">预览连接检查状态</button><button class="quiet" id="preview-credential-remove">预览移除凭据</button></div></article>
         <form id="model-form" class="surface"><div class="sheet-heading"><h2>下一次生成的偏好</h2><span class="badge neutral">仅本页预览</span></div><div class="model-fields"><label>课程规划<select name="planning"><option>沿用服务端配置</option><option>示例文本模型 A</option></select></label><label>场景内容<select name="content"><option>沿用服务端配置</option><option>示例文本模型 A</option></select></label><label>导师提问<select name="tutor"><option>沿用服务端配置</option><option>示例文本模型 A</option></select></label><label>审核能力<select disabled aria-describedby="review-setting-note"><option>沿用既有配置</option></select></label></div><p class="section-note" id="review-setting-note">新自由课程不以全量语义审核作为草稿可学前提；此设置不改变旧课程的签核规则。</p><label class="check-label"><input id="fallback-choice" type="checkbox">允许使用我明确选择的回退连接</label><p class="section-note">示例中没有已验证的备用连接，勾选也不会触发回退或发送数据。</p><button class="primary" type="submit">预览保存偏好</button><p id="model-saved" class="inline-status" role="status" hidden></p></form></div>
         <aside class="stacked"><article class="surface"><span class="small-label">什么时候生效？</span><h2>运行中的课程保持原配置</h2><p class="section-note">修改用于下次新操作，不重启、不替换当前生成。恢复阅读不会调用模型。</p><dl class="fact-list"><div><dt>进行中的示例操作</dt><dd>配置已固定</dd></div><div><dt>下一次新操作</dt><dd>采用已保存且可用的选择</dd></div></dl></article><article class="surface"><h2>凭据操作</h2><p class="section-note">正式页面只展示是否已配置和可执行的管理动作。密钥不进入课程、日志或页面回显。</p><label class="credential-placeholder">API Key<input type="password" disabled placeholder="原型不收集凭据" autocomplete="off"></label><p class="caption">当前没有联网检查或真实凭据操作。</p></article></aside></div>
+    </section>
+
+    <section id="catalog-view" class="view workspace-view" hidden aria-labelledby="catalog-title">
+      <div class="workspace-heading"><div><h1 id="catalog-title">签核课程目录</h1><p>以下是签核课程目录的离线示例。</p></div></div>
+      <div id="catalog-sample"></div>
+    </section>
+
+    <section id="preferences-view" class="view workspace-view" hidden aria-labelledby="preferences-title">
+      <div class="workspace-heading"><div><h1 id="preferences-title">档位与数据去向</h1><p>查看不同任务使用的档位，以及调用前需要确认的数据类型。</p></div><button class="quiet" data-view="settings">模型设置 →</button></div>
+      <article class="surface">
+        <h2>任务档位</h2>
+        <p>快速、默认（用户默认连接）、质量、独立审核</p>
+        <dl class="fact-list">
+          <div><dt>数据类型</dt><dd>学习目标、画像与答题证据、有限课堂历史、待审核内容、连接探测数据</dd></div>
+          <div><dt>发送目标</dt><dd>由所选连接和模型决定。此离线预览没有配置发送目标。</dd></div>
+        </dl>
+      </article>
     </section>
 
     <footer class="prototype-footer">P1.5 全站设计预览 · 固定示例，无服务连接 · 刷新后重置</footer>

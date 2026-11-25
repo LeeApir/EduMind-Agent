@@ -18,6 +18,11 @@ function writeRecentCourse(record) {
 }
 
 function trackClassroomProgress(id, homeLink) {
+  if (new URLSearchParams(location.search).get('mode') === 'dynamic') {
+    const destination = new URL(homeLink.href);
+    destination.searchParams.set('mode', 'dynamic');
+    homeLink.href = destination.href;
+  }
   const saved = readRecentCourse();
   let current = saved?.course === id ? saved : { course: id };
   const remember = () => {

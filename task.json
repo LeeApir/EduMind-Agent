@@ -926,6 +926,42 @@
           "evidence": "docs/design/prototypes/binary-search/classroom.html"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T030",
+      "phase": "Phase 2",
+      "title": "校正学习首页和全站入口衔接",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T029"
+      ],
+      "scope": [
+        "沿用课程页视觉，恢复学习目标、大纲预览和工作区入口，复用旧全站原型。"
+      ],
+      "acceptance_criteria": [
+        "宽屏恢复左栏工作区导航；原学习入口只在动态模式预览出现。",
+        "离线提交学习目标和可选代码语言进入旧大纲，能够返回首页。",
+        "图谱、画像、记录、设置、签核目录均能往返，栈和二分保留独立入口和精确续学。"
+      ],
+      "verification": [
+        "Chromium 点击各个首页入口、核对可见标题和返回路径，复验课程进度、模式条件与零网络请求。"
+      ],
+      "started_at": "2026-11-25T09:27:42",
+      "completed_at": "2026-11-25T09:32:25",
+      "commit_lookup": "Task-Completed: PHASE-2-T030",
+      "verification_results": [
+        {
+          "command": "node /tmp/verify-edumind-workspace-home.cjs；node --check；git diff --check",
+          "result": "1440px Chromium 点通目标和语言到大纲再返回、图谱画像记录、两项设置、两个签核目录入口与两个记录入口。两门课均原位暂停续学，校验失效位置及原学习入口模式条件，320/390px 无横向溢出，HTTP 请求和页面错误均为 0。",
+          "evidence": "docs/design/prototypes/home/index.html"
+        },
+        {
+          "command": "backend/.venv/bin/python docs/design/prototypes/phase-1.5-learning/check_preview.py --output /tmp/edumind-p15-workspace-home-regression",
+          "result": "旧七页原型 42 组响应式和 70 组状态验证及键盘交互回归通过，无远程请求或页面错误。",
+          "evidence": "docs/design/prototypes/phase-1.5-learning/index.html"
+        }
+      ]
     }
   ]
 }

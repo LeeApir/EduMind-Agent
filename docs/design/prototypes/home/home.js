@@ -21,10 +21,27 @@ const catalog = [
   };
 });
 
-const search = document.querySelector('#goal-search');
-const input = document.querySelector('#learning-goal');
+const goalForm = document.querySelector('#goal-form');
+const goalInput = document.querySelector('#learning-goal');
+const language = document.querySelector('#code-language');
+const search = document.querySelector('#course-search');
+const input = document.querySelector('#course-keyword');
 const feedback = document.querySelector('.search-feedback');
 const recent = document.querySelector('#recent-course');
+const dynamic = new URLSearchParams(location.search).get('mode') === 'dynamic';
+
+function withMode(href) {
+  const url = new URL(href);
+  if (dynamic) url.searchParams.set('mode', 'dynamic');
+  return url;
+}
+
+document.querySelector('#legacy-entry').hidden = !dynamic;
+if (dynamic) {
+  document.querySelectorAll('[data-workspace-link], .course-entry, .home-rail [aria-current="page"], .brand').forEach(link => {
+    link.href = withMode(link.href).href;
+  });
+}
 
 for (const entry of catalog) {
   entry.card.querySelector('.course-preview').innerHTML = entry.preview();
@@ -43,8 +60,7 @@ function findCourses() {
     `找到 ${matches.length} 门相关课程。` : '暂时没有匹配的课程，可以从下面两门课开始。';
 }
 
-function incomingProgress() {
-  const params = new URLSearchParams(location.hash.slice(1));
+function incomingProgress(params) {
   const id = params.get('course');
   if (!catalog.some(entry => entry.id === id)) return null;
 
@@ -55,6 +71,10 @@ function incomingProgress() {
     record.cue = Number(rawCue);
   }
   writeRecentCourse(record);
+  return record;
+}
+
+function clearBridgeFragment() {
   const cleanUrl = new URL(location.href);
   cleanUrl.hash = '';
   try {
@@ -62,12 +82,12 @@ function incomingProgress() {
   } catch {
     // Some browsers restrict history updates for local files.
   }
-  return record;
 }
 
 function showRecentCourse(saved) {
   const entry = catalog.find(item => item.id === saved?.course);
   recent.hidden = !entry;
+  document.querySelector('#recent-empty').hidden = Boolean(entry);
   if (!entry) return;
 
   const scene = entry.lesson.scenes.find(item => item.id === saved.scene);
@@ -92,7 +112,34 @@ input.addEventListener('input', () => {
   if (!input.value.trim()) findCourses();
 });
 
-showRecentCourse(incomingProgress() ?? readRecentCourse());
+goalForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const goal = goalInput.value.trim();
+  if (!goal) {
+    goalInput.setCustomValidity('请先描述一个学习目标。');
+    goalInput.reportValidity();
+    return;
+  }
+  const destination = withMode(goalForm.action);
+  destination.hash = 'plan?' + new URLSearchParams({ goal, language: language.value });
+  location.assign(destination.href);
+});
+goalInput.addEventListener('input', () => goalInput.setCustomValidity(''));
+
+function restoreHomeState() {
+  const inbound = new URLSearchParams(location.hash.slice(1));
+  const position = incomingProgress(inbound);
+  if (inbound.has('goal')) {
+    goalInput.value = inbound.get('goal').slice(0, goalInput.maxLength);
+    language.value = inbound.get('language') === '' ? '' : 'c';
+    language.closest('details').open = language.value === '';
+  }
+  if (position || inbound.has('goal')) clearBridgeFragment();
+  showRecentCourse(position ?? readRecentCourse());
+}
+
+restoreHomeState();
+window.addEventListener('hashchange', restoreHomeState);
 window.addEventListener('pageshow', event => {
-  if (event.persisted) showRecentCourse(readRecentCourse());
+  if (event.persisted) restoreHomeState();
 });

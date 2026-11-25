@@ -1,6 +1,21 @@
 'use strict';
 // Local presentation fixture only. No requests, credentials, storage, or model calls.
 const $ = (id) => document.getElementById(id);
+const viewKeys = new Set(['home', 'plan', 'course', 'graph', 'profile', 'records', 'settings', 'catalog', 'preferences']);
+const entryParams = new URLSearchParams(location.search);
+const fromLearningHome = entryParams.get('from') === 'home';
+const [entryView, entryFragment] = location.hash.slice(1).split('?');
+const planInput = new URLSearchParams(entryFragment);
+const transferredGoal = fromLearningHome && entryView === 'plan' ? (planInput.get('goal') ?? '').trim().slice(0, 4000) : '';
+const codeLanguage = planInput.get('language') === '' ? '' : 'c';
+
+function learningHomeUrl() {
+  const url = new URL('../home/index.html', location.href);
+  if (entryParams.get('mode') === 'dynamic') url.searchParams.set('mode', 'dynamic');
+  if (transferredGoal) url.hash = new URLSearchParams({ goal: transferredGoal, language: codeLanguage }).toString();
+  return url.href;
+}
+
 const lessons = [
   ['指针，是找到结点的线索', '用 head 和 next 建立一个直观的认识', '讲解', '2 分钟'],
   ['一次头插，两个指针动作', '先连接原链表，再更新头指针', '演示', '3 分钟'],
@@ -24,7 +39,7 @@ function notice(message) {
 }
 function stopTimers() { clearTimeout(generationTimer); clearTimeout(transitionTimer); }
 function showView(name, direct = false) {
-  if (!['home', 'plan', 'course', 'graph', 'profile', 'records', 'settings'].includes(name)) name = 'home';
+  if (!viewKeys.has(name)) name = 'home';
   stopTimers();
   clearTimeout(notificationTimer);
   $('notice').hidden = true;
@@ -33,7 +48,7 @@ function showView(name, direct = false) {
     if (button.dataset.view === name) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  $('breadcrumb').textContent = { home: '学习空间 / 学习', plan: '学习 / 生成课程', course: '学习 / 把链表头插看明白', graph: '学习空间 / 图谱与路径', profile: '学习空间 / 画像与掌握度', records: '学习空间 / 学习记录', settings: '设置 / 模型设置' }[name];
+  $('breadcrumb').textContent = { home: '学习空间 / 学习', plan: transferredGoal ? '学习 / 大纲预览' : '学习 / 生成课程', course: '学习 / 把链表头插看明白', graph: '学习空间 / 图谱与路径', profile: '学习空间 / 画像与掌握度', records: '学习空间 / 学习记录', settings: '设置 / 模型设置', catalog: '学习空间 / 签核课程目录', preferences: '设置 / 档位与数据去向' }[name];
   document.querySelectorAll('.sidebar [data-view]').forEach((button) => {
     const selected = button.dataset.view === (['plan', 'course'].includes(name) ? 'home' : name);
     button.classList.toggle('selected', selected);
@@ -46,22 +61,43 @@ function showView(name, direct = false) {
   $('menu-button').setAttribute('aria-expanded', 'false');
   $('tutor').classList.remove('open');
   if (name === 'plan') {
-    $('goal-quote').textContent = $('goal').value;
+    $('goal-quote').textContent = transferredGoal || $('goal').value;
     $('plan-duration').textContent = `约 ${$('duration').value}`;
     $('enter-course').disabled = false;
     $('plan-status').textContent = '课程结构已准备好，第一节可开始预览。';
     $('stop-generation').hidden = true;
   }
   if (name === 'course' && direct) selectScene(1);
-  history.replaceState(null, '', `#${name}`);
+  history.replaceState(null, '', name === 'plan' && transferredGoal ? `#plan?${planInput}` : `#${name}`);
   window.scrollTo({ top: 0, behavior: 'instant' });
   const heading = document.querySelector(`#${name}-view h1`);
   heading?.setAttribute('tabindex', '-1');
   if (direct) heading?.focus({ preventScroll: true });
   window.dispatchEvent(new CustomEvent('prototype:view', { detail: name }));
 }
-document.querySelectorAll('[data-view]').forEach((button) => button.addEventListener('click', () => showView(button.dataset.view, true)));
-document.querySelector('.brand').addEventListener('click', (event) => { event.preventDefault(); showView('home'); });
+if (fromLearningHome) {
+  $('preview-subtitle').hidden = true;
+  $('linked-home').hidden = false;
+  $('linked-home').href = learningHomeUrl();
+  document.querySelector('.brand').href = learningHomeUrl();
+}
+if (transferredGoal) {
+  $('plan-title').textContent = '大纲预览';
+  $('plan-description').textContent = '示例课程 · 把链表头插看明白';
+  $('plan-origin').textContent = '固定示例';
+  $('plan-language').textContent = codeLanguage === 'c' ? 'C 语言' : '未指定代码语言';
+  $('plan-example-evidence').hidden = true;
+}
+$('catalog-sample').append(document.querySelector('#home-view .library').cloneNode(true));
+document.querySelectorAll('[data-view]').forEach((button) => button.addEventListener('click', () => {
+  if (fromLearningHome && button.dataset.view === 'home') location.assign(learningHomeUrl());
+  else showView(button.dataset.view, true);
+}));
+document.querySelector('.brand').addEventListener('click', (event) => {
+  if (fromLearningHome) return;
+  event.preventDefault();
+  showView('home');
+});
 $('menu-button').addEventListener('click', () => { const open = $('global-nav').classList.toggle('open'); $('menu-button').setAttribute('aria-expanded', String(open)); });
 $('preferences-button').addEventListener('click', () => { $('preferences').hidden = !$('preferences').hidden; $('preferences-button').setAttribute('aria-expanded', String(!$('preferences').hidden)); });
 $('goal-form').addEventListener('submit', (event) => {
@@ -197,11 +233,11 @@ $('report-issue').addEventListener('click', () => $('feedback-dialog').showModal
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { $('global-nav').classList.remove('open'); $('menu-button').setAttribute('aria-expanded', 'false'); $('tutor').classList.remove('open'); } });
 selectScene(1);
 setStep(0);
-showView(location.hash.slice(1) || 'home');
+showView(entryView || 'home');
 // Direct fragment links and browser navigation must resolve the displayed page.
 window.addEventListener('hashchange', () => {
-  const name = location.hash.slice(1) || 'home';
-  if (['home', 'plan', 'course', 'graph', 'profile', 'records', 'settings'].includes(name)) showView(name, true);
+  const name = location.hash.slice(1).split('?')[0] || 'home';
+  if (viewKeys.has(name)) showView(name, true);
 });
 document.querySelector('.skip-link').addEventListener('click', (event) => {
   event.preventDefault(); $('main-content').focus(); $('main-content').scrollIntoView({ block: 'start' });
