@@ -762,6 +762,37 @@
           "evidence": "docs/design/prototypes/stack-v2/screenshots/reading.png"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T025",
+      "phase": "Phase 2",
+      "title": "栈 v2 单栏讲义与按需逐帧演示",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T024"
+      ],
+      "scope": [
+        "优化宽屏讲义的信息顺序与演示创建时机。"
+      ],
+      "acceptance_criteria": [
+        "居中讲义可连续阅读，标题下只显示三个章节锚点。",
+        "课堂跳转到对应案例并高亮代码，可暂停返回。",
+        "点击后才创建五帧播放器和状态图，讲义打开时生成请求为零。"
+      ],
+      "verification": [
+        "Chromium 检查连续阅读、三个锚点、课堂往返和演示创建时机。"
+      ],
+      "started_at": "2026-11-25T08:40:10",
+      "completed_at": "2026-11-25T08:43:21",
+      "commit_lookup": "Task-Completed: PHASE-2-T025",
+      "verification_results": [
+        {
+          "command": "node /tmp/verify-edumind-stack-single-handout.cjs；node --check studio.js / lesson.js（分别执行）；git diff --check",
+          "result": "1440px Chromium 连读到小结、单行三锚点、出入栈代码高亮和暂停回跳通过。未点开时播放器及状态图 DOM 均不存在，点击后显示本地五帧。无轨迹夹具仅显示生成入口及离线提示，HTTP 请求和页面异常均为 0。",
+          "evidence": "docs/design/prototypes/stack-v2/screenshots/reading.png"
+        }
+      ]
     }
   ]
 }
