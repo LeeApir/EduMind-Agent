@@ -4,6 +4,7 @@ import { ensureCatalogSession, loadProductMode } from "./api/catalog";
 import WorkspaceShell from "./components/WorkspaceShell.vue";
 import WorkspaceState from "./components/WorkspaceState.vue";
 import { readStored, writeStored } from "./api/freeCourses";
+import { t131 } from './lessons/t131';
 import CourseOutline from "./components/CourseOutline.vue";
 import CourseWorkspace from "./components/CourseWorkspace.vue";
 import LearningHome from "./components/LearningHome.vue";
@@ -31,6 +32,11 @@ function restoreAt(course:string,version:number,scene:string,operation:string):v
 const selectedOperation = ref("");
 const selectedVersion = ref(1); const selectedScene = ref("");
 function learn(version: number, scene: string): void { selectedVersion.value = version; selectedScene.value = scene; navigate("course"); }
+function openBinaryClassroom(operation: string): void {
+  selectedCourse.value = t131.course;
+  selectedOperation.value = operation;
+  learn(t131.version, t131.scene);
+}
 function setOperation(id: string): void { selectedOperation.value = id; persist(); }
 function openCourse(course: string, operation: string): void {
   selectedCourse.value = course; selectedOperation.value = operation;outlineAutoEnter.value=true;selectedVersion.value=1;selectedScene.value='';
@@ -86,6 +92,7 @@ onMounted(load);
           :suggested-goal="goalSuggestion"
           @clear-suggestion="goalSuggestion = ''"
           @open="openCourse"
+          @classroom="openBinaryClassroom"
           @catalog="navigate('catalog')"
         />
       </section>

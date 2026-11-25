@@ -45,3 +45,20 @@ describe('goal-driven home', () => {
     await w.findAll('button').find(b => b.text().includes('继续学习'))!.trigger('click'); expect(w.emitted('open')?.[0]).toEqual(['c1','']);
   });
 });
+
+it('opens only the listed, ready T131 course as a classroom without generating', async () => {
+  const { t131 } = await import('../src/lessons/t131');
+  for (const version of [1, 2]) {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
+      items: [{course_id:t131.course,original_goal:'二分查找',course_kind:'ai_draft',endorsement:'unendorsed',head_version:version,created_at:''}],next_cursor:null
+    })));
+    const w = mount(Home,{props:{mode:'catalog_only'}});
+    await flushPromises();
+    const button = w.get('.course-cards article button');
+    expect(button.text()).toBe(version === 2 ? '进入课堂' : '继续学习 →');
+    await button.trigger('click');
+    expect(w.emitted(version === 2 ? 'classroom' : 'open')).toHaveLength(1);
+    w.unmount();
+  }
+  expect(state.posts).toHaveLength(0);
+});

@@ -2,9 +2,10 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ensureCatalogSession, loadCatalog, type CatalogListing } from '../api/catalog';
 import { createCourse, listCourses, readStored, writeStored, type CourseSummary, type CreatedCourse, type CreateCourse } from '../api/freeCourses';
+import { t131 } from '../lessons/t131';
 import WorkspaceState from './WorkspaceState.vue';
 const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string }>(), {active:true,suggestedGoal:''});
-const emit = defineEmits<{ open: [course: string, operation: string]; catalog: [];clearSuggestion:[] }>();
+const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [operation: string]; catalog: [];clearSuggestion:[] }>();
 const goal = ref(''); const language = ref<'c' | ''>('c'); const owner = ref('');
 const loading = ref(true); const busy = ref(false); const error = ref(''); const listError = ref('');
 const courses = ref<CourseSummary[]>([]); const cursor = ref<string | null>(null); const catalog = ref<CatalogListing>();
@@ -49,7 +50,14 @@ async function start(): Promise<void> {
   } catch (failure) { if (token === epoch) error.value = failure instanceof Error ? failure.message : '请求未能确认，输入已保留。'; }
   finally { if (token === epoch) busy.value = false; }
 }
-function openCourse(course: CourseSummary): void { emit('open', course.course_id, readStored<string>(`edumind:free:operation:${owner.value}:${course.course_id}`) ?? ''); }
+function hasClassroom(course: CourseSummary): boolean {
+  return course.course_id === t131.course && (course.head_version ?? 0) >= t131.version;
+}
+function openCourse(course: CourseSummary): void {
+  const operation = readStored<string>(`edumind:free:operation:${owner.value}:${course.course_id}`) ?? '';
+  if (hasClassroom(course)) emit('classroom', operation);
+  else emit('open', course.course_id, operation);
+}
 watch(() => props.active, value => { if (value) void initialize(); });
 onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); });
 </script>
@@ -155,12 +163,12 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
           :key="course.course_id"
           class="surface"
         >
-          <span class="badge warning">AI 生成草稿 · 未签核</span><h3>{{ course.original_goal }}</h3><p>生成版本：{{ course.head_version === null ? '尚无可学场景' : `v${course.head_version}` }}</p><p>学习进度：尚未提供课程内进度，打开后恢复本机阅读位置。</p><button
+          <span class="badge warning">AI 生成草稿 · 未签核</span><h3>{{ course.original_goal }}</h3><p>生成版本：{{ course.head_version === null ? '尚无可学场景' : `v${course.head_version}` }}</p><p v-if="hasClassroom(course)">二分查找 · 看懂每一轮为什么能排除一段区间。</p><p v-else>学习进度：尚未提供课程内进度，打开后恢复本机阅读位置。</p><button
             class="secondary"
             type="button"
             @click="openCourse(course)"
           >
-            继续学习 →
+            {{ hasClassroom(course) ? '进入课堂' : '继续学习 →' }}
           </button>
         </article>
       </div>

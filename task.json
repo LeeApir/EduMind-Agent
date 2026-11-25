@@ -1078,7 +1078,7 @@
       "id": "PHASE-2-T034",
       "phase": "Phase 2",
       "title": "从学习首页打开原访客已有的二分 v2",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T033"
@@ -1095,9 +1095,16 @@
       "verification": [
         "通过首页点击课程卡核对请求、课程及场景版本，再走其他访客、分页、未就绪和旧课程路径。"
       ],
-      "started_at": null,
-      "completed_at": null,
-      "commit_lookup": "Task-Completed: PHASE-2-T034"
+      "started_at": "2026-11-25T10:09:07",
+      "completed_at": "2026-11-25T10:09:25",
+      "commit_lookup": "Task-Completed: PHASE-2-T034",
+      "verification_results": [
+        {
+          "command": "vue-tsc -b；vitest run tests/learning-home.spec.ts tests/course-outline.spec.ts tests/course-workspace.spec.ts",
+          "result": "20 项通过；原访客浏览器整线在 T039 复核",
+          "evidence": "web/tests/learning-home.spec.ts"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T035",
