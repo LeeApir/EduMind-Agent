@@ -8,7 +8,6 @@ const workspaceNavigation = [
 ];
 const workspaceSettings = [
   ['settings', '模型设置', 'M4 7h16M4 17h16M8 4v6m8 4v6'],
-  ['preferences', '档位与数据去向', 'M4 6h16M4 12h16m-16 6h11M8 4v4m8 2v4m-5 2v4'],
 ];
 
 function mountWorkspaceSidebar(sidebar, { homeUrl, dynamic }) {

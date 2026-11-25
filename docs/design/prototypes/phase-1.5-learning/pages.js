@@ -3,7 +3,7 @@
 let activeView = location.hash.slice(1).split('?')[0] || 'home';
 let returnView = 'home';
 let detailOpener;
-const viewNames = { home: '学习首页', plan: '生成大纲', course: '课程学习', graph: '图谱与路径', profile: '画像与掌握度', records: '学习记录', settings: '模型设置', catalog: '签核课程目录', preferences: '档位与数据去向' };
+const viewNames = { home: '学习首页', plan: '生成大纲', course: '课程学习', graph: '图谱与路径', profile: '画像与掌握度', records: '学习记录', settings: '模型设置', catalog: '签核课程目录' };
 window.addEventListener('prototype:view', (event) => {
   if (event.detail === 'settings' && activeView !== 'settings') returnView = activeView;
   activeView = event.detail;

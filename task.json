@@ -998,6 +998,36 @@
           "evidence": "docs/design/prototypes/phase-1.5-learning/index.html"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T032",
+      "phase": "Phase 2",
+      "title": "合并原型中的模型设置入口",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T031"
+      ],
+      "scope": [
+        "将档位与数据去向的说明并入同一模型设置页。"
+      ],
+      "acceptance_criteria": [
+        "首页与工作区侧栏的设置区只有模型设置一个入口；设置页包含原有档位与数据去向说明。",
+        "旧档位链接进入合并后的设置页，设置页可返回首页。"
+      ],
+      "verification": [
+        "Chromium 点击首页及工作区的唯一设置入口，检查合并内容、返回路径和旧链接。"
+      ],
+      "started_at": "2026-11-25T09:48:25",
+      "completed_at": "2026-11-25T09:49:26",
+      "commit_lookup": "Task-Completed: PHASE-2-T032",
+      "verification_results": [
+        {
+          "command": "node /tmp/verify-edumind-settings-merge.cjs；backend/.venv/bin/python docs/design/prototypes/phase-1.5-learning/check_preview.py --output /tmp/edumind-p15-settings-merge；node --check；git diff --check",
+          "result": "Chromium 验证唯一设置入口、同页说明、旧链接及返回。首页流程、两门课续学和旧七页的 42 组响应式及 70 组状态回归通过，无页面错误或网络请求。",
+          "evidence": "docs/design/prototypes/phase-1.5-learning/index.html"
+        }
+      ]
     }
   ]
 }

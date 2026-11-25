@@ -1,7 +1,8 @@
 'use strict';
 // Local presentation fixture only. No requests, credentials, storage, or model calls.
 const $ = (id) => document.getElementById(id);
-const viewKeys = new Set(['home', 'plan', 'course', 'graph', 'profile', 'records', 'settings', 'catalog', 'preferences']);
+const viewKeys = new Set(['home', 'plan', 'course', 'graph', 'profile', 'records', 'settings', 'catalog']);
+const resolveView = (name) => name === 'preferences' ? 'settings' : name;
 const entryParams = new URLSearchParams(location.search);
 const fromLearningHome = entryParams.get('from') === 'home';
 const [entryView, entryFragment] = location.hash.slice(1).split('?');
@@ -51,7 +52,7 @@ function showView(name, direct = false) {
     if (button.dataset.view === name) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  $('breadcrumb').textContent = { home: '学习空间 / 学习', plan: transferredGoal ? '学习 / 大纲预览' : '学习 / 生成课程', course: '学习 / 把链表头插看明白', graph: '学习空间 / 图谱与路径', profile: '学习空间 / 画像与掌握度', records: '学习空间 / 学习记录', settings: '设置 / 模型设置', catalog: '学习空间 / 签核课程目录', preferences: '设置 / 档位与数据去向' }[name];
+  $('breadcrumb').textContent = { home: '学习空间 / 学习', plan: transferredGoal ? '学习 / 大纲预览' : '学习 / 生成课程', course: '学习 / 把链表头插看明白', graph: '学习空间 / 图谱与路径', profile: '学习空间 / 画像与掌握度', records: '学习空间 / 学习记录', settings: '设置 / 模型设置', catalog: '学习空间 / 签核课程目录' }[name];
   document.querySelectorAll('.sidebar [data-view]').forEach((button) => {
     const selected = button.dataset.view === (['plan', 'course'].includes(name) ? 'home' : name);
     button.classList.toggle('selected', selected);
@@ -245,10 +246,10 @@ $('report-issue').addEventListener('click', () => $('feedback-dialog').showModal
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { $('global-nav').classList.remove('open'); $('menu-button').setAttribute('aria-expanded', 'false'); $('tutor').classList.remove('open'); } });
 selectScene(1);
 setStep(0);
-showView(entryView || 'home');
+showView(resolveView(entryView) || 'home');
 // Direct fragment links and browser navigation must resolve the displayed page.
 window.addEventListener('hashchange', () => {
-  const name = location.hash.slice(1).split('?')[0] || 'home';
+  const name = resolveView(location.hash.slice(1).split('?')[0]) || 'home';
   if (viewKeys.has(name)) showView(name, true);
 });
 document.querySelector('.skip-link').addEventListener('click', (event) => {
