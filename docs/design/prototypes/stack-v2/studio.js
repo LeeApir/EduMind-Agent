@@ -6,8 +6,8 @@ const submissions = keys.map(() => ({ draft: '', submitted: false }));
 const sceneParam = params.get('scene');
 const sceneAliases = { 'predict-pop': 'pop', 'predict-push': 'push' };
 const initialScene = lesson.scenes.findIndex(item => item.id === (sceneAliases[sceneParam] ?? sceneParam));
-let sceneIndex = Math.max(0, initialScene);
-let cueIndex = Math.min(
+const sceneIndex = Math.max(0, initialScene);
+const cueIndex = Math.min(
   lesson.scenes[sceneIndex].cues.length - 1,
   Math.max(0, Number.parseInt(params.get('cue'), 10) || 0),
 );
@@ -21,33 +21,14 @@ if (traceAvailable && initialTopic?.frame !== undefined && params.has('step')) {
   traceFrames.set(initialTopic.id, Math.min(course.frames.length - 1, Math.max(0, requestedFrame)));
 }
 let question = 0;
-let timer = null;
-let deadline = 0;
-let remaining = null;
-let hasStarted = false;
-let animateCue = false;
+const player = createClassroomPlayer(lesson.scenes, sceneIndex, cueIndex, render);
 
 const tabsElement = document.querySelector('#tabs');
 const view = document.querySelector('#view');
-const scene = () => lesson.scenes[sceneIndex];
-const cue = () => scene().cues[cueIndex];
-const atSceneEnd = () => cueIndex === scene().cues.length - 1;
-const hasNextScene = () => sceneIndex + 1 < lesson.scenes.length;
+const { scene, cue } = player;
 const escapeText = value => String(value).replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
-const button = (action, label, attrs = '') => `<button type="button" data-action="${action}" ${attrs}>${label}</button>`;
-const active = selected => selected ? 'class="selected" aria-current="true"' : '';
-const disabled = condition => condition ? 'disabled' : '';
-const icons = {
-  play: '<path d="m6 4 12 8-12 8z"/>',
-  pause: '<path d="M8 5v14m8-14v14"/>',
-  back: '<path d="m15 5-7 7 7 7"/>',
-  next: '<path d="m9 5 7 7-7 7"/>',
-  arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
-  layers: '<path d="m12 3 9 5-9 5-9-5zm9 10-9 5-9-5m18 5-9 5-9-5"/>',
-};
-const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
 
 function plateShape(x, y, color, lit, movement = '') {
   return `<g transform="translate(${x} ${y})"><g class="${movement}">
@@ -107,43 +88,24 @@ function lessonNav() {
     <ol class="rail-list">${lesson.scenes.map((item, index) => `<li>${button(
       'scene-' + index,
       `<span class="rail-number">${String(index + 1).padStart(2, '0')}</span><span>${item.title}</span>`,
-      active(index === sceneIndex),
+      active(index === player.sceneIndex),
     )}</li>`).join('')}</ol>
     <div class="goal"><small>学习目标</small><p>${lesson.goal}</p></div>
   </aside>`;
-}
-
-function player() {
-  const beat = cue();
-  const playing = timer !== null;
-  const playLabel = beat.practice ? '讲解已结束' : playing ? '暂停' : hasStarted ? '继续讲解' : '开始讲解';
-  const nextScene = atSceneEnd() && hasNextScene();
-  const nextLabel = beat.practice ? '进入随堂练习' : nextScene ? '下一幕' : '下一步';
-  const labelled = label => `aria-label="${label}" title="${label}"`;
-  return `<div class="player" role="group" aria-label="课堂播放控制">
-    <div class="player-steps">
-      ${button('prev-cue', icon('back'), `class="player-icon previous" ${labelled('上一步')} ${disabled(cueIndex === 0)}`)}
-      ${button('play', icon(playing ? 'pause' : 'play'), `class="player-icon play-toggle" ${labelled(playLabel)} ${disabled(beat.practice)}`)}
-      ${button('next-cue', beat.practice || nextScene ? nextLabel + icon('arrow') : icon('next'),
-        `class="${beat.practice || nextScene ? 'player-next' : 'player-icon'}" ${labelled(nextLabel)}
-          ${disabled(atSceneEnd() && !nextScene && !beat.practice)}`)}
-    </div>
-    ${beat.code ? button('class-code', '查看这一步的代码 <span aria-hidden="true">↗</span>', 'class="plain"') : ''}
-  </div>`;
 }
 
 function classroom() {
   const current = scene();
   const beat = cue();
   const frame = course.frames[beat.frame];
-  const animation = animateCue ? beat : { ...beat, motion: null };
+  const animation = player.takeMotion() ? beat : { ...beat, motion: null };
   const stageLabel = beat.tag ?? frame?.operation;
   return `<div class="view-title"><div><small>数据结构 / 线性结构</small><h1>栈与后进先出</h1></div></div>
     <div class="class-layout">
       ${lessonNav()}
       <section class="stage-card" aria-labelledby="scene-title">
-        <div class="stage-title"><span>第 ${sceneIndex + 1} 幕</span><h2 id="scene-title">${current.title}</h2></div>
-        <div class="stage-plot" data-scene="${current.id}" data-cue="${cueIndex}">
+        <div class="stage-title"><span>第 ${player.sceneIndex + 1} 幕</span><h2 id="scene-title">${current.title}</h2></div>
+        <div class="stage-plot" data-scene="${current.id}" data-cue="${player.cueIndex}">
           ${stageLabel ? `<div class="stage-caption"><span class="term ${frame ? 'mono' : ''}">${stageLabel}</span>
             ${frame ? `<span class="mono">count = ${frame.values.length}</span>` : ''}</div>` : ''}
           ${current.material === 'plates' ? plateDiagram(animation) : stackDiagram(frame, animation)}
@@ -152,7 +114,7 @@ function classroom() {
           <span class="teacher-name"><span class="teacher-icon">${icon('layers')}</span>启智导师</span>
           <p class="speech" aria-live="polite">${beat.say}</p>
         </div>
-        ${player()}
+        ${renderClassroomControls(player, { finishLabel: beat.practice ? '进入随堂练习' : '', showCode: beat.code })}
       </section>
     </div>`;
 }
@@ -366,7 +328,6 @@ function render() {
   tabsElement.innerHTML = Object.entries(tabs).map(([id, label]) => button(id, label, active(id === tab))).join('');
   view.dataset.tab = tab;
   view.innerHTML = tab === 'classroom' ? classroom() : tab === 'reading' ? explanation() : practice();
-  animateCue = false;
   if (oldTab === tab) view.querySelectorAll('details').forEach(item => { item.open = openPanels.includes(item.dataset.panel); });
   if (previous?.dataset.action && previous !== document.activeElement) {
     const root = previous.closest('#tabs') ? tabsElement : view;
@@ -375,46 +336,8 @@ function render() {
   }
 }
 
-function pause() {
-  if (timer === null) return;
-  remaining = Math.max(0, deadline - performance.now());
-  clearTimeout(timer);
-  timer = null;
-}
-
-function selectScene(index) {
-  pause();
-  sceneIndex = index;
-  cueIndex = 0;
-  remaining = null;
-}
-
-function advance() {
-  if (!atSceneEnd()) {
-    cueIndex++;
-    animateCue = true;
-  } else if (hasNextScene()) {
-    selectScene(sceneIndex + 1);
-  }
-}
-
-function schedule() {
-  const duration = remaining ?? cue().ms;
-  if (duration === undefined) return;
-  deadline = performance.now() + duration;
-  timer = setTimeout(() => {
-    timer = null;
-    remaining = null;
-    if (!atSceneEnd() || hasNextScene()) {
-      advance();
-      schedule();
-    }
-    render();
-  }, duration);
-}
-
 function openCase(id) {
-  pause();
+  player.pause();
   highlightedCase = id;
   traceFrames.delete(id);
   tab = 'reading';
@@ -443,23 +366,15 @@ document.addEventListener('click', event => {
   let targetCase;
   const enterPractice = action === 'next-cue' && cue().practice;
   if (enterPractice || Object.hasOwn(tabs, action)) {
-    pause();
+    player.pause();
     tab = enterPractice ? 'practice' : action;
     if (tab === 'reading' && oldTab !== 'reading') highlightedCase = undefined;
   } else if (action === 'play') {
-    if (timer !== null) {
-      pause();
-    } else {
-      hasStarted = true;
-      schedule();
-    }
+    player.toggle();
   } else if (action === 'prev-cue' || action === 'next-cue') {
-    pause();
-    remaining = null;
-    if (action === 'next-cue') advance();
-    else cueIndex--;
+    player.step(action === 'next-cue' ? 1 : -1);
   } else if (action.startsWith('scene-')) {
-    selectScene(Number(action.slice(6)));
+    player.selectScene(Number(action.slice(6)));
   } else if (action === 'class-code' || action.startsWith('review-')) {
     targetCase = action === 'class-code' ? scene().topic : action.slice('review-'.length);
     openCase(targetCase);

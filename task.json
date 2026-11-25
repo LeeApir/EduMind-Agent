@@ -823,6 +823,43 @@
           "evidence": "docs/design/prototypes/stack-v2/screenshots/reading.png"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T027",
+      "phase": "Phase 2",
+      "title": "交付二分查找 v2 独立宽屏课程原型",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T026"
+      ],
+      "scope": [
+        "用 T131 既有讲解、程序和六帧制作课堂与讲义，复用栈课布局和播放器。"
+      ],
+      "acceptance_criteria": [
+        "连续步进显示闭区间 [0,4] → [0,1] → [1,1] 并返回下标 1；更新边界时保留本轮 mid。",
+        "课堂定位并高亮讲义案例，暂停返回同一步；讲义轨迹点击才创建。",
+        "独立本地 HTML 入口可打开，Provider 请求为 0。"
+      ],
+      "verification": [
+        "Chromium 逐步访问六帧，核对区间、排除段、指针和结果。",
+        "Chromium 验证第一次收缩的代码往返、三个讲义锚点、按需演示和栈课共享播放器回归。"
+      ],
+      "started_at": "2026-11-25T08:54:17",
+      "completed_at": "2026-11-25T09:00:59",
+      "commit_lookup": "Task-Completed: PHASE-2-T027",
+      "verification_results": [
+        {
+          "command": "node /tmp/verify-edumind-binary-search.cjs",
+          "result": "1440px Chromium 跑完六帧，固定数组位置、候选区间、保留本轮 mid 和返回下标 1 通过。第 1 次收缩跳到讲义 L13，点击创建六帧演示且暂停返回 f2，通过三个章节锚点、完整程序和暂停续播。HTTP 请求和页面错误均为 0。",
+          "evidence": "docs/design/prototypes/binary-search/classroom.html"
+        },
+        {
+          "command": "node /tmp/verify-edumind-stack-shared-player.cjs；node /tmp/verify-edumind-stack-shared-toolbar.cjs；node --check；cc -Wall -Wextra -pedantic；git diff --check",
+          "result": "栈课播放器、讲义、练习入口回归通过；JavaScript 语法和差异检查通过；T131 C 程序编译并输出 1。",
+          "evidence": "docs/design/prototypes/stack-v2/classroom.html"
+        }
+      ]
     }
   ]
 }
