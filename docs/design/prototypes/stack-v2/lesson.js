@@ -1,5 +1,5 @@
 // Each cue pairs one line of teaching with the material state it points to.
-const lesson = {
+const stackLesson = {
   goal: '看懂栈顶如何随入栈、出栈而变化。',
   scenes: [
     {

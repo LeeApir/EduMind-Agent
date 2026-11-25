@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>学习首页 · EduMind</title>
+  <link rel="stylesheet" href="../stack-v2/bootstrap.min.css">
+  <link rel="stylesheet" href="../stack-v2/studio.css">
+  <link rel="stylesheet" href="../binary-search/binary-search.css">
+  <link rel="stylesheet" href="home.css">
+</head>
+<body>
+  <header class="masthead">
+    <a href="index.html" class="brand" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      EduMind
+    </a>
+    <span class="course-path">学习首页</span>
+  </header>
+
+  <main class="workspace home">
+    <section class="study-card goal-card" aria-labelledby="goal-title">
+      <h1 id="goal-title">今天，你想弄懂什么？</h1>
+      <form id="goal-search" role="search" aria-label="按学习目标找课程">
+        <label class="visually-hidden" for="learning-goal">学习目标</label>
+        <input id="learning-goal" name="goal" type="search" placeholder="例如：为什么出栈时先取最后放进去的元素？" autocomplete="off">
+        <button class="primary" type="submit">找课程</button>
+      </form>
+      <p class="search-feedback" role="status"></p>
+    </section>
+
+    <section class="study-card recent-course" id="recent-course" aria-labelledby="recent-title" hidden>
+      <h2 id="recent-title">继续学习</h2>
+      <div class="recent-description">
+        <span id="recent-course-name"></span>
+        <span id="recent-scene"></span>
+      </div>
+      <a id="recent-link" class="btn primary" href="" aria-describedby="recent-course-name recent-scene"></a>
+    </section>
+
+    <section aria-labelledby="course-list-title">
+      <h2 id="course-list-title">数据结构课程</h2>
+      <div class="course-grid">
+        <article class="study-card course-card" data-course="stack-v2" aria-labelledby="stack-title">
+          <div class="stage-plot course-preview"></div>
+          <div class="course-details">
+            <h3 id="stack-title">栈与后进先出</h3>
+            <p>看懂栈顶如何随入栈、出栈而变化。</p>
+            <a class="btn primary course-entry" href="../stack-v2/classroom.html" aria-describedby="stack-title">进入课堂</a>
+          </div>
+        </article>
+        <article class="study-card course-card" data-course="binary-search" aria-labelledby="binary-title">
+          <div class="stage-plot binary-stage course-preview"></div>
+          <div class="course-details">
+            <h3 id="binary-title">二分查找</h3>
+            <p>用升序关系解释每次为什么能排除一段区间。</p>
+            <a class="btn primary course-entry" href="../binary-search/classroom.html" aria-describedby="binary-title">进入课堂</a>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+  <script src="../stack-v2/lesson.js"></script>
+  <script src="../stack-v2/plates.js"></script>
+  <script src="../binary-search/course.js"></script>
+  <script src="../binary-search/lesson.js"></script>
+  <script src="../binary-search/diagram.js"></script>
+  <script src="../stack-v2/progress.js"></script>
+  <script src="home.js"></script>
+</body>
+</html>

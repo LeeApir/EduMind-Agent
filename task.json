@@ -890,6 +890,42 @@
           "evidence": "docs/design/prototypes/binary-search/classroom.html"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T029",
+      "phase": "Phase 2",
+      "title": "交付宽屏学习首页与课堂续学原型",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T028"
+      ],
+      "scope": [
+        "新增本地学习首页，匹配两门现有课程并根据最近进度显示续学入口。"
+      ],
+      "acceptance_criteria": [
+        "首次直接显示目标输入和两个课程卡；搜索匹配课名，无结果保留两门课。",
+        "两门课的 EduMind 标识返回首页；记录可精确定位时复原原幕和步骤，只有课程记录时显示再次打开。",
+        "首页与课堂沿用同一套本地样式和示意图。"
+      ],
+      "verification": [
+        "Chromium 实测首页搜索、二分查找第一次收缩和原位续学，核对再次打开降级分支、存储跨页面和两门课入口。"
+      ],
+      "started_at": "2026-11-25T09:16:44",
+      "completed_at": "2026-11-25T09:21:40",
+      "commit_lookup": "Task-Completed: PHASE-2-T029",
+      "verification_results": [
+        {
+          "command": "node /tmp/verify-edumind-home.cjs；node --check；git diff --check",
+          "result": "1440px Chromium 本地文件路径首屏两卡、搜索查找、二分 f2 回首页再精确续学通过。栈课续学、独立再访、无匹配、仅课程及失效步骤的再次打开分支、320/390px 布局通过。HTTP 请求与页面错误为 0。",
+          "evidence": "docs/design/prototypes/home/index.html"
+        },
+        {
+          "command": "node /tmp/verify-edumind-stack-home-regression.cjs；node /tmp/verify-edumind-binary-search-three-views.cjs；node /tmp/verify-edumind-binary-search-practice.cjs",
+          "result": "两门课原有课堂、讲义定位和按需轨迹回归通过，二分查找四题与错题回看通过。",
+          "evidence": "docs/design/prototypes/binary-search/classroom.html"
+        }
+      ]
     }
   ]
 }

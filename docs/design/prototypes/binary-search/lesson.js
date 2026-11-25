@@ -1,5 +1,5 @@
 // Narration follows the six recorded program frames, grouped by comparison round.
-const lesson = {
+const binarySearchLesson = {
   goal: '用升序关系解释每次为什么能排除一段区间。',
   scenes: [
     {

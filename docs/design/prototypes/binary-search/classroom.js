@@ -1,7 +1,9 @@
+const lesson = binarySearchLesson;
 const params = new URLSearchParams(location.search);
 const tabs = { classroom: '课堂', reading: '讲解详解', practice: '随堂练习' };
 const tabsElement = document.querySelector('#tabs');
 const view = document.querySelector('#view');
+const recordProgress = trackClassroomProgress('binary-search', document.querySelector('.brand'));
 const initialView = params.get('view');
 let tab = Object.hasOwn(tabs, initialView) ? initialView : 'classroom';
 let selectedCase = null;
@@ -17,60 +19,6 @@ const chapters = [
   ['lesson-summary', '三、小结'],
 ];
 const frameLabels = ['初始区间', '比较 8', '更新 right', '比较 2', '更新 left', '命中并返回'];
-const escapeText = value => String(value).replace(/[&<>"']/g, char => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-})[char]);
-
-function diagram(index, animate = false) {
-  const frame = course.frames[index];
-  const { left, right, mid, target, phase, updated_endpoint: endpoint } = frame;
-  const range = `[${left},${right}]`;
-  const retained = phase === 'narrowed';
-  const compared = mid !== null;
-  const midState = retained ? 'retained' : phase;
-  const relation = { less: '<', greater: '>', equal: '==' }[frame.comparison];
-  const previous = index > 0 ? course.frames[index - 1] : frame;
-  const discarded = course.values.map((_, slot) => slot).filter(slot =>
-    retained && slot >= previous.left && slot <= previous.right && (slot < left || slot > right),
-  );
-  const discardedLabel = discarded.length > 1 ? `${discarded[0]}–${discarded.at(-1)}` : discarded[0];
-  const expression = {
-    initial: 'mid 尚未计算',
-    compare: compared ? `${course.values[mid]} ${relation} ${target}` : '',
-    narrowed: endpoint === 'right' ? `right = mid - 1 = ${right}` : `left = mid + 1 = ${left}`,
-    found: `return ${frame.returned}`,
-  }[phase];
-  const annotation = {
-    initial: '初始区间包含两端',
-    compare: `正在比较 values[${mid}]`,
-    narrowed: `排除下标 ${discardedLabel}，保留本轮 mid = ${mid}`,
-    found: `values[${mid}] 等于 ${target}，返回下标 ${frame.returned}`,
-  }[phase];
-  const endpointTag = (name, label) => `<span class="binary-endpoint ${endpoint === name ? 'updated' : ''}">${label}</span>`;
-  return `<div class="binary-array" data-frame="${frame.frame_id}" role="img"
-      aria-label="${escapeText(`目标 ${target}，闭区间 ${range}，left = ${left}，right = ${right}。${expression}。${annotation}。`)}">
-    <div class="binary-array-header">
-      <span class="mono">target = ${target}</span>
-      <strong class="binary-range">候选闭区间 <span class="mono">${range}</span></strong>
-    </div>
-    <div class="binary-grid" aria-hidden="true">
-      <div class="binary-mid" style="grid-column: ${(mid ?? 0) + 1}">${compared ? `
-        <span class="binary-mid-label ${midState}">mid = ${mid}</span>` : ''}</div>
-      ${course.values.map((value, slot) => {
-        const outside = slot < left || slot > right;
-        const style = outside ? 'excluded' : slot === mid ? midState : '';
-        return `<span class="binary-cell ${style} ${animate && discarded.includes(slot) ? 'newly-excluded' : ''}" data-slot="${slot}" style="grid-column: ${slot + 1}">${value}</span>
-          <span class="binary-index" style="grid-column: ${slot + 1}">[${slot}]</span>`;
-      }).join('')}
-      <div class="binary-bracket" style="grid-column: ${left + 1} / ${right + 2}"></div>
-      <div class="binary-endpoints" style="grid-column: ${left + 1}">
-        ${endpointTag('left', `left = ${left}`)}${left === right ? endpointTag('right', `right = ${right}`) : ''}
-      </div>
-      ${left === right ? '' : `<div class="binary-endpoints" style="grid-column: ${right + 1}">${endpointTag('right', `right = ${right}`)}</div>`}
-    </div>
-    <div class="binary-result"><strong class="binary-expression mono">${escapeText(expression)}</strong><span>${annotation}</span></div>
-  </div>`;
-}
 
 function title(reading = false) {
   const back = selectedCase?.fromPractice ? button('practice', '← 返回练习') : button('classroom', '← 返回课堂');
@@ -93,7 +41,7 @@ function classroom() {
       </aside>
       <section class="stage-card" aria-labelledby="scene-title">
         <div class="stage-title"><span>在升序数组中查找 5</span><h2 id="scene-title">${scene.title}</h2></div>
-        <div class="stage-plot binary-stage" data-scene="${scene.id}" data-cue="${player.cueIndex}">${diagram(cue.frame, player.takeMotion())}</div>
+        <div class="stage-plot binary-stage" data-scene="${scene.id}" data-cue="${player.cueIndex}">${binarySearchDiagram(course, cue.frame, player.takeMotion())}</div>
         <div class="teacher">
           <span class="teacher-name"><span class="teacher-icon">${icon('layers')}</span>启智导师</span>
           <p class="speech" aria-live="polite">${escapeText(cue.say)}</p>
@@ -217,7 +165,7 @@ function renderTrace(trace, index) {
       ${button('next-frame', '下一步', disabled(index === course.frames.length - 1))}
       ${button('reset-frame', '重置')}
     </div>
-    <div class="stage-plot binary-stage">${diagram(index)}</div>
+    <div class="stage-plot binary-stage">${binarySearchDiagram(course, index)}</div>
     <div class="code-panel">${listing([4, 14], frame.line)}</div>
     <p aria-live="polite">${escapeText(course.step_notes[index].note)}</p>`;
 }
@@ -226,6 +174,7 @@ function render() {
   const focused = document.activeElement;
   tabsElement.innerHTML = Object.entries(tabs).map(([id, label]) => button(id, label, active(id === tab))).join('');
   view.innerHTML = tab === 'classroom' ? classroom() : tab === 'reading' ? reading() : practice();
+  if (tab === 'classroom') recordProgress(player);
   if (!focused?.dataset.action) return;
   const root = focused.closest('#tabs') ? tabsElement : view;
   root.querySelector(`[data-action="${focused.dataset.action}"]:not(:disabled)`)?.focus({ preventScroll: true });
