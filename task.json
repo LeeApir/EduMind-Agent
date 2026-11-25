@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T001 设计已确认。T033–T039 为首轮生产前端任务清单，待用户确认本清单后从 T033 开始。"
+    "phase_gate": "用户已确认 T033–T039，按依赖串行完成本批生产前端及本地验收。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -25,7 +25,7 @@
     "model_trials_authorized": 0,
     "dynamic_release_authorized": false,
     "deployment_authorized": false,
-    "implementation_authorized": false,
+    "implementation_authorized": true,
     "H": "H01–H08继续封存；旧预算和开发样本不继承资格。"
   },
   "tasks": [
@@ -1046,7 +1046,7 @@
       "id": "PHASE-2-T033",
       "phase": "Phase 2",
       "title": "把 T131 v2 的同版材料绑定到三幕讲解",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T001"
@@ -1063,9 +1063,16 @@
       "verification": [
         "用 T131 已有绑定记录核对 f0–f5、三幕顺序与讲稿。用错版、缺帧和越界行验证回退。"
       ],
-      "started_at": null,
-      "completed_at": null,
-      "commit_lookup": "Task-Completed: PHASE-2-T033"
+      "started_at": "2026-11-25T10:07:52",
+      "completed_at": "2026-11-25T10:08:35",
+      "commit_lookup": "Task-Completed: PHASE-2-T033",
+      "verification_results": [
+        {
+          "command": "vue-tsc -b；vitest run tests/t131.spec.ts tests/course-visualization.spec.ts",
+          "result": "类型检查及 14 项通过",
+          "evidence": "web/tests/t131.spec.ts"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T034",

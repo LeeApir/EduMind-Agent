@@ -3591,3 +3591,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-25T10:03:42] [PHASE-2-T001] VERIFIED | executor=Codex
 改动摘要：设计完成提交 7eaf582 后拆分 T033–T039，原位续学按完整讲稿验收 | 验证结果：核对新增任务依赖、验收条件及待领取状态，既有任务记录逐值一致 | 遗留问题：清单待用户确认 | 下一步：确认后从 T033 开始
+
+[2026-11-25T10:07:52] [PHASE-2-T033] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：把 T131 v2 的同版材料绑定到三幕讲解 | 验证结果：已核对前置任务 | 遗留问题：待验收 | 下一步：绑定已确认的 T131 投影
+
+[2026-11-25T10:08:35] [PHASE-2-T033] VERIFIED | executor=Codex
+改动摘要：把 T131 v2 的同版材料绑定到三幕讲解 | 验证结果：vue-tsc -b；vitest run tests/t131.spec.ts tests/course-visualization.spec.ts，类型检查及 14 项通过 | 遗留问题：见验收记录 | 下一步：检查提交及账本
