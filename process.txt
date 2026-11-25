@@ -3633,3 +3633,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-25T10:25:58] [PHASE-2-T039] VERIFIED | executor=Codex
 改动摘要：在真实 Vue 入口验收首次学习和原位续学 | 验证结果：backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing 和 catalog-only；web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py，两个真实 Vue/API 模式以原访客完成 f2→L13→f5→f2、刷新及关闭浏览器重开后同句暂停；四题、旧反馈往返、窄屏目录、旧课入口通过，课程 API 写入 0。314 项测试通过，构建含许可，lint 0 错误、95 条警告。 | 遗留问题：见验收记录 | 下一步：检查提交及账本
+
+[2026-11-25T10:43:23] [PHASE-2-T040] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：接入私有栈 v2 的四幕授课 | 验证结果：已核对 T127 版本、五帧轨迹、十二句原型讲稿和现有二分入口 | 遗留问题：待实现与浏览器验证 | 下一步：共享播放器及原句续学
+
+[2026-11-25T10:50:56] [PHASE-2-T040] VERIFIED | executor=Codex
+改动摘要：T127 四幕和 T131 共用 Vue 播放器、讲义及按身份和原句恢复的书签 | 验证结果：真实首页 5217 及临时 catalog_only 5297，叠盘取盘、栈 f3 代码 L16/L17 与五帧、两组同帧不同句分别刷新恢复并暂停、二分 f2/L13/f5/f2 通过；课程 API 写入 0。实际命令及证据见 task.json T040。315 项测试通过，构建通过，lint 0 错误、95 条警告 | 遗留问题：私有课需使用有权原访客 | 下一步：后续练习与画像、掌握度另行开发

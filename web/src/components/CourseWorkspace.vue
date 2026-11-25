@@ -2,9 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue';
 import { FreeCourseError, listVersions, readManifest, readScene, readStored, terminalOperation, writeStored, type Manifest, type SceneProjection } from '../api/freeCourses';
 import { useCourseFeed } from '../composables/useCourseFeed';
-import BinaryClassroom from './BinaryClassroom.vue';
+import LessonClassroom from './LessonClassroom.vue';
 import { atCue, bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
-import { bindLesson } from '../lessons/t131';
+import { bindClassroom } from '../lessons/registry';
 import CourseFeedback from './CourseFeedback.vue';
 import CourseRevision from './CourseRevision.vue';
 import CourseTutor from './CourseTutor.vue';
@@ -15,10 +15,10 @@ const props = withDefaults(defineProps<{courseId:string;operationId:string;initi
 const emit = defineEmits<{ outline:[]; home:[]; position:[version:number,scene:string];operation:[id:string] }>();
 const {course,operation,owner,error,loading,reload,inaccessible}=useCourseFeed(toRef(props,'courseId'),toRef(props,'operationId'),toRef(props,'active'));
 const manifest=ref<Manifest>();const scene=ref<SceneProjection>();const selectedScene=ref(props.initialScene);const version=ref(props.initialVersion);
-const binaryLesson = computed(() => scene.value && bindLesson(scene.value));
-const restoredCue = computed(() => props.resumeCue ? bookmarkIndex(readBookmark(owner.value)) : -1);
+const classroomLesson = computed(() => scene.value && bindClassroom(scene.value));
+const restoredCue = computed(() => props.resumeCue ? bookmarkIndex(readBookmark(owner.value), props.courseId) : -1);
 function rememberCue(index:number) {
-  if (binaryLesson.value && owner.value && props.active && !invalid.value) saveBookmark(owner.value, atCue(index));
+  if (classroomLesson.value && owner.value && props.active && !invalid.value) saveBookmark(owner.value, atCue(classroomLesson.value.plan, index));
 }
 const exerciseBlock = computed(() => scene.value?.blocks.find(b => b.kind === 'exercise'));
 const following=ref(true);const sceneLoading=ref(false);const sceneError=ref('');const sceneErrorKind=ref<'error'|'invalid'|'forbidden'>('error');const manifestError=ref('');const invalid=ref(false);
@@ -48,7 +48,7 @@ async function loadScene(resetScroll=false):Promise<void>{
   try{
     const value=await readScene(cid,v,sid,controller.signal);if(token!==epoch || !props.active)return;
     if(value.scene_version_id!==expected)throw new FreeCourseError(502,'VERSION_MISMATCH');scene.value=value;unavailableVersions.value.delete(value.scene_version_id);
-    if (!binaryLesson.value && owner.value) saveBookmark(owner.value,{course:cid});
+    if (!classroomLesson.value && owner.value) saveBookmark(owner.value,{course:cid});
     if(!visited.value.includes(sid))visited.value.push(sid);emit('position',v,sid);save();
     await nextTick();if(token!==epoch || !props.active)return;
     if(resetScroll){readingPane.value?.querySelector<HTMLElement>('h2')?.focus();scroll=0;}else window.scrollTo({top:scroll,behavior:'instant'});
@@ -74,7 +74,7 @@ watch(()=>course.value?.head,async head=>{
     if(saved && saved.version===props.initialVersion && saved.scene===props.initialScene){following.value=saved.following!==false;scroll=Number.isFinite(saved.scroll)?Math.max(0,saved.scroll):0;visited.value=Array.isArray(saved.visited)?saved.visited.filter(s=>typeof s==='string'):[];tutorQuestion.value=typeof saved.tutorQuestion==='string'?saved.tutorQuestion:'';}
     await loadVersion(props.initialVersion,props.initialScene,false);await nextTick();courseTitle.value?.focus({preventScroll:true});return;
   }
-  if(manifest.value && !binaryLesson.value && following.value && head.version>manifest.value.version && additive(head,manifest.value)){
+  if(manifest.value && !classroomLesson.value && following.value && head.version>manifest.value.version && additive(head,manifest.value)){
     // A revision is never adopted implicitly; ordinary ready additions retain the selected scene.
     manifest.value=head;version.value=head.version;save();emit('position',version.value,selectedScene.value);await loadScene();
   }else if(manifest.value){await loadScene();}
@@ -133,7 +133,7 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
             <span class="badge warning">AI 生成草稿 · 未签核，内容可能有误</span><span class="badge">阅读版本 v{{ version }}</span>
           </div>
         </div><button
-          v-if="!binaryLesson"
+          v-if="!classroomLesson"
           class="secondary directory-toggle"
           type="button"
           :aria-expanded="directoryOpen"
@@ -221,10 +221,10 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
       />
       <div
         v-if="manifest"
-        :class="binaryLesson ? 'binary-course' : 'course-columns'"
+        :class="classroomLesson ? 'binary-course' : 'course-columns'"
       >
         <aside
-          v-if="!binaryLesson"
+          v-if="!classroomLesson"
           id="scene-directory"
           class="scene-directory surface"
           :class="{'directory-open':directoryOpen}"
@@ -249,9 +249,9 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
           ref="readingPane"
           class="lesson-sheet surface"
         >
-          <p v-if="!binaryLesson" class="page-eyebrow">
+          <p v-if="!classroomLesson" class="page-eyebrow">
             {{ manifest.scenes.findIndex(s=>s.scene_id===selectedScene)+1 }} / {{ manifest.scenes.length }} · 场景阅读
-          </p><h2 v-if="!binaryLesson" tabindex="-1">
+          </p><h2 v-if="!classroomLesson" tabindex="-1">
             {{ selected?.title ?? '选择一个场景' }}
           </h2>
           <WorkspaceState
@@ -271,7 +271,7 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
             :kind="stateOf(selectedScene,null) === '内容失效' ? 'invalid':'empty'"
             :detail="`${stateOf(selectedScene,null)}。已有场景仍可从目录打开；此处不会自动重试生成。`"
           />
-          <BinaryClassroom v-if="binaryLesson" :key="scene!.scene_version_id" :lesson="binaryLesson" :initial-index="Math.max(0,restoredCue)" @position="rememberCue">
+          <LessonClassroom v-if="classroomLesson" :key="scene!.scene_version_id" :lesson="classroomLesson" :initial-index="Math.max(0,restoredCue)" @position="rememberCue">
             <template #practice="{ active: practiceActive, review }">
               <CourseExercise v-if="exerciseBlock && scene" :key="exerciseBlock.exercise_version_id"
                 :course-id="courseId" :course-version="scene.course_version" :scene-id="scene.scene_id"
@@ -281,7 +281,7 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
               </CourseExercise>
               <WorkspaceState v-else kind="invalid" detail="这份题组暂不可用，课堂和讲义仍可阅读。" />
             </template>
-          </BinaryClassroom>
+          </LessonClassroom>
           <div
             v-else-if="scene"
             class="scene-content"

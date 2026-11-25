@@ -1,4 +1,5 @@
-import { cues, rounds, t131 } from './t131';
+import type { LessonPlan } from './lesson';
+import { planFor } from './registry';
 
 export interface Bookmark {
   course: string;
@@ -31,13 +32,17 @@ export function saveBookmark(owner:string, value:Bookmark | null) {
     unwritten.delete(owner);
   } catch { unwritten.add(owner); }
 }
-export function atCue(index:number): Bookmark {
-  const cue = cues[index]!;
-  return {course:t131.course,schema:1,version:t131.version,scene:t131.scene,sceneVersion:t131.sceneVersion,
-    edition:t131.edition,round:rounds[cue.round].id,cue:cue.id};
+export function atCue(plan: LessonPlan, index: number): Bookmark {
+  const cue = plan.cues[index]!;
+  return {
+    course: plan.course, schema: 1, version: plan.version, scene: plan.scene,
+    sceneVersion: plan.sceneVersion, edition: plan.edition,
+    round: plan.rounds[cue.round]!.id, cue: cue.id,
+  };
 }
-export function bookmarkIndex(saved:Bookmark | null):number {
-  if (!saved || saved.course !== t131.course || saved.schema !== 1 || saved.version !== t131.version ||
-      saved.scene !== t131.scene || saved.sceneVersion !== t131.sceneVersion || saved.edition !== t131.edition) return -1;
-  return cues.findIndex(cue=>cue.id===saved.cue && rounds[cue.round].id===saved.round);
+export function bookmarkIndex(saved: Bookmark | null, course: string): number {
+  const plan = planFor(course);
+  if (!plan || !saved || saved.course !== course || saved.schema !== 1 || saved.version !== plan.version ||
+      saved.scene !== plan.scene || saved.sceneVersion !== plan.sceneVersion || saved.edition !== plan.edition) return -1;
+  return plan.cues.findIndex(cue => cue.id === saved.cue && plan.rounds[cue.round]!.id === saved.round);
 }

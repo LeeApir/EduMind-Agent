@@ -65,7 +65,7 @@ it('opens only the listed, ready T131 course as a classroom without generating',
 
 it('offers a reopen for a course-only bookmark and removes a revoked one', async () => {
   const { saveBookmark, readBookmark, atCue } = await import('../src/lessons/bookmark');
-  const { t131 } = await import('../src/lessons/t131');
+  const { t131, binaryPlan } = await import('../src/lessons/t131');
   const course = {course_id:t131.course,original_goal:'二分查找',course_kind:'ai_draft',endorsement:'unendorsed',head:null};
   let accessible = true;
   vi.mocked(fetch).mockImplementation(async url => String(url).includes('?')
@@ -78,7 +78,7 @@ it('offers a reopen for a course-only bookmark and removes a revoked one', async
   expect(w.get('[aria-label="继续学习"]').text()).not.toContain('排除右段');
   w.unmount();
   accessible = false;
-  saveBookmark(state.owner,atCue(2));
+  saveBookmark(state.owner,atCue(binaryPlan, 2));
   w = mount(Home,{props:{mode:'catalog_only'}});
   await flushPromises();
   expect(w.find('[aria-label="继续学习"]').exists()).toBe(false);

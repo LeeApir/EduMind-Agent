@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { rounds, type BinaryLesson } from '../lessons/t131';
+import type { ClassroomLesson } from '../lessons/registry';
+import StackFrame from './StackFrame.vue';
 import BinaryFrame from './BinaryFrame.vue';
-defineProps<{ lesson: BinaryLesson; selectedCase: number | null; fromPractice?: boolean }>();
+const props = defineProps<{ lesson: ClassroomLesson; selectedCase: string | null; fromPractice?: boolean }>();
 defineEmits<{back:[]}>();
 const trace = ref<number | null>(null);
 const frameIndex = ref(0);
@@ -11,20 +12,20 @@ const chapters = [
 ];
 function toggleTrace(i:number) {
   trace.value = trace.value === i ? null : i;
-  frameIndex.value = rounds[i]!.end;
+  frameIndex.value = props.lesson.plan.cases[i]!.frame;
 }
 </script>
 <template>
   <section
     class="reading-layout"
-    aria-label="二分查找讲义"
+    :aria-label="lesson.plan.title+'讲义'"
   >
     <nav aria-label="讲义目录">
       <strong>讲义目录</strong>
       <a
         v-for="chapter in chapters"
         :key="chapter.id"
-        :href="'#binary-'+chapter.id"
+        :href="'#'+lesson.kind+'-'+chapter.id"
       >{{ chapter.title }}</a>
     </nav>
     <article>
@@ -35,33 +36,44 @@ function toggleTrace(i:number) {
       >
         {{ fromPractice ? '返回随堂练习' : '返回课堂' }}
       </button>
-      <section id="binary-knowledge">
+      <section :id="lesson.kind+'-knowledge'">
         <h2>{{ chapters[0]!.title }}</h2>
-        <h3>1.1 在闭区间里取中点</h3><p>{{ lesson.paragraphs[0] }}</p>
-        <h3>1.2 用升序关系排除候选</h3><p>{{ lesson.paragraphs[1] }}</p>
+        <template v-if="lesson.kind==='stack'">
+          <h3>1.1 从一摞盘子认识栈</h3>
+          <p>{{ lesson.plan.cues.slice(0,3).map(cue => cue.say).join('') }}</p>
+          <p>{{ lesson.paragraphs[0] }}</p>
+          <h3>1.2 在栈顶入栈和出栈</h3>
+          <p>{{ lesson.plan.cues.slice(3,6).map(cue => cue.say).join('') }}</p>
+          <p>{{ lesson.paragraphs[1] }}</p>
+          <details><summary>栈满或栈空时会怎样？</summary><p>{{ lesson.paragraphs[2] }}</p></details>
+        </template>
+        <template v-else>
+          <h3>1.1 在闭区间里取中点</h3><p>{{ lesson.paragraphs[0] }}</p>
+          <h3>1.2 用升序关系排除候选</h3><p>{{ lesson.paragraphs[1] }}</p>
+        </template>
       </section>
-      <section id="binary-examples">
+      <section :id="lesson.kind+'-examples'">
         <h2>{{ chapters[1]!.title }}</h2>
         <section
-          v-for="(round,i) in rounds"
-          :id="'case-'+round.id"
-          :key="round.id"
+          v-for="(example,i) in lesson.plan.cases"
+          :id="'case-'+example.id"
+          :key="example.id"
           tabindex="-1"
           class="reading-case"
         >
-          <h3>{{ round.question }}</h3><p v-if="i<2">
-            {{ lesson.paragraphs[2+i] }}
+          <h3>{{ example.question }}</h3><p v-if="example.paragraph !== undefined">
+            {{ lesson.paragraphs[example.paragraph] }}
           </p>
-          <p>{{ lesson.frames[round.end]!.note }}</p>
+          <p>{{ lesson.frames[example.frame]!.note }}</p>
           <pre
             class="code-lines"
             tabindex="0"
           ><code><span
-            v-for="(line,k) in lesson.lines.slice(round.lines[0]-1,round.lines[1])"
+            v-for="(line,k) in lesson.lines.slice(example.lines[0]-1,example.lines[1])"
             :key="k"
-            :data-line="k+round.lines[0]"
-            :class="{current:selectedCase===i && k+round.lines[0]===lesson.frames[round.end]!.line}"
-          ><small aria-hidden="true">{{ k+round.lines[0] }}</small>{{ line }}</span></code></pre>
+            :data-line="k+example.lines[0]"
+            :class="{current:selectedCase===example.id && example.highlights.includes(k+example.lines[0])}"
+          ><small aria-hidden="true">{{ k+example.lines[0] }}</small>{{ line }}</span></code></pre>
           <button
             class="secondary"
             type="button"
@@ -76,8 +88,13 @@ function toggleTrace(i:number) {
             aria-label="讲义逐帧演示"
           >
             <BinaryFrame
+              v-if="lesson.kind==='binary'"
               :frame="lesson.frames[frameIndex]!"
               :values="lesson.values"
+            />
+            <StackFrame
+              v-else
+              :frame="lesson.frames[frameIndex]!"
             />
             <p>{{ lesson.frames[frameIndex]!.note }}</p>
             <pre tabindex="0"><code>L{{ lesson.frames[frameIndex]!.line }}  {{ lesson.lines[lesson.frames[frameIndex]!.line-1]?.trim() }}</code></pre>
@@ -110,9 +127,15 @@ function toggleTrace(i:number) {
         </section>
         <details><summary>查看完整 C 程序</summary><pre tabindex="0"><code>{{ lesson.lines.join('\n') }}</code></pre></details>
       </section>
-      <section id="binary-summary">
+      <section :id="lesson.kind+'-summary'">
         <h2>{{ chapters[2]!.title }}</h2><p>{{ lesson.summary }}</p>
-        <details id="binary-missing">
+        <p v-if="lesson.kind==='stack'">
+          {{ lesson.paragraphs[5] }}
+        </p>
+        <details
+          v-else
+          id="binary-missing"
+        >
           <summary>找不到目标或有重复值时怎么办？</summary><p>{{ lesson.paragraphs[4] }}</p>
         </details>
       </section>

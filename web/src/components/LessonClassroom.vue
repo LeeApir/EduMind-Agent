@@ -1,16 +1,23 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { cues, rounds, type BinaryLesson } from '../lessons/t131';
+import type { ClassroomLesson } from '../lessons/registry';
+import StackPlates from './StackPlates.vue';
+import StackFrame from './StackFrame.vue';
 import { PauseGate, pausableDelay } from '../vendor/openmaic/pause-gate';
-import BinaryHandout from './BinaryHandout.vue';
+import LessonHandout from './LessonHandout.vue';
 import BinaryFrame from './BinaryFrame.vue';
-const props = defineProps<{ lesson: BinaryLesson; initialIndex?: number }>();
+const props = defineProps<{ lesson: ClassroomLesson; initialIndex?: number }>();
 const emit = defineEmits<{ position:[index:number] }>();
 const index = ref(props.initialIndex ?? 0);
+const animateStep = ref(false);
+watch(index, (next, previous) => { animateStep.value = next === previous + 1; });
 onMounted(() => emit('position',index.value));
 watch(index, value => emit('position',value), {flush:'post'});
-const cue = computed(() => cues[index.value]!);
-const round = computed(() => rounds[cue.value.round]);
+const cues = computed(() => props.lesson.plan.cues);
+const rounds = computed(() => props.lesson.plan.rounds);
+const cue = computed(() => cues.value[index.value]!);
+const frameIndex = computed(() => props.lesson.frames.findIndex(frame => frame.frame_id === cue.value.frame));
+const round = computed(() => rounds.value[cue.value.round]!);
 const playing = ref(false);
 const started = ref(false);
 const directoryOpen = ref(true);
@@ -46,7 +53,7 @@ async function toggle() {
 const view = ref<'classroom'|'reading'|'practice'>('classroom');
 const reviewQuestion = ref(false);
 const practiceOpened = ref(false);
-const selectedCase = ref<number|null>(null);
+const selectedCase = ref<string|null>(null);
 const codeButton = ref<HTMLButtonElement>();
 const tabs = ref<HTMLElement>();
 let readingScroll = 0;
@@ -56,21 +63,22 @@ async function switchView(next: typeof view.value, fromCode = false) {
   if (next === 'practice') practiceOpened.value = true;
   pause();
   if (view.value === 'reading') readingScroll = window.scrollY;
+  animateStep.value = false;
   view.value = next;
-  if (fromCode) selectedCase.value = cue.value.round;
+  if (fromCode) selectedCase.value = round.value.id;
   await nextTick();
   if (fromCode) document.getElementById('case-'+round.value.id)?.focus();
   else if (next === 'reading') window.scrollTo({top:readingScroll || tabs.value?.offsetTop || 0});
   else if (next === 'classroom') (codeButton.value ?? tabs.value?.querySelector('button'))?.focus();
 }
 async function review(id: string) {
-  const target = ({increase_left:1, decrease_right:0, found_index:2, missing_result:-1} as Record<string,number>)[id];
+  const target = props.lesson.plan.review[id];
   if (target === undefined) return;
   await switchView('reading');
   reviewQuestion.value = true;
   selectedCase.value = target;
   await nextTick();
-  const anchor = document.getElementById(target < 0 ? 'binary-missing' : 'case-'+rounds[target]!.id);
+  const anchor = document.getElementById(target === 'binary-missing' ? target : 'case-'+target);
   if (anchor instanceof HTMLDetailsElement) { anchor.open = true; anchor.querySelector('summary')?.focus(); }
   else anchor?.focus();
 }
@@ -82,7 +90,7 @@ const playLabel = computed(() => playing.value ? '暂停' : started.value ? '继
 <template>
   <section
     class="bs-lesson"
-    aria-label="二分查找课堂"
+    :aria-label="lesson.plan.title+'课堂'"
   >
     <nav
       ref="tabs"
@@ -145,8 +153,21 @@ const playLabel = computed(() => playing.value ? '暂停' : started.value ? '继
       <article class="bs-panel">
         <h2>{{ round.title }}</h2>
         <BinaryFrame
-          :frame="lesson.frames[index]!"
+          v-if="lesson.kind==='binary'"
+          :frame="lesson.frames[frameIndex]!"
           :values="lesson.values"
+        />
+        <StackPlates
+          v-else-if="cue.plates"
+          :cue="cue"
+          :animate="animateStep"
+        />
+        <StackFrame
+          v-else
+          :frame="lesson.frames[frameIndex]!"
+          :tag="cue.tag"
+          :motion="animateStep ? cue.motion : undefined"
+          :show-output="cue.showOutput"
         />
         <p
           class="bs-narration"
@@ -196,7 +217,7 @@ const playLabel = computed(() => playing.value ? '暂停' : started.value ? '继
           </button>
         </div>
         <button
-          v-if="index===round.end"
+          v-if="index===round.end && lesson.plan.cases.some(item => item.id === round.id)"
           ref="codeButton"
           type="button"
           class="secondary"
@@ -216,7 +237,7 @@ const playLabel = computed(() => playing.value ? '暂停' : started.value ? '继
         :review="review"
       />
     </section>
-    <BinaryHandout
+    <LessonHandout
       v-show="view==='reading'"
       :lesson="lesson"
       :selected-case="selectedCase"

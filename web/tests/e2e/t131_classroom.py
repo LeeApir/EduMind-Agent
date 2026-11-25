@@ -1,7 +1,8 @@
-"""Exercise the real T131 Vue page using the fixed local development launcher."""
+"""Exercise the real stack and binary-search Vue pages using the fixed local development launcher."""
 
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
+import re
 import json
 import socket
 import subprocess
@@ -48,6 +49,90 @@ def catalog_servers(root, env):
         yield
 
 
+def verify_stack(page, catalog_only):
+    def button(name):
+        return page.get_by_role("button", name=name, exact=True)
+
+    def expect_sentence(sentence, frame):
+        expect(page.locator(".bs-panel [data-frame]")).to_have_attribute("data-frame", frame)
+        expect(page.locator(".bs-narration")).to_have_text("启智导师" + sentence)
+        expect(button("暂停")).to_have_count(0)
+
+    def resume_sentence(sentence, frame, title):
+        button("← 我的学习").click()
+        page.reload()
+        recent = page.get_by_role("region", name="继续学习", exact=True)
+        expect(recent.get_by_role("heading", name="栈", exact=True)).to_be_visible()
+        expect(recent).to_contain_text(title)
+        recent.get_by_role("button", name="继续学习", exact=True).click()
+        expect_sentence(sentence, frame)
+        expect(page.locator(".bs-panel .lift, .bs-panel .place")).to_have_count(0)
+        page.clock.fast_forward(7500)
+        expect_sentence(sentence, frame)
+
+    card = page.locator(".course-cards article").filter(has_text="看懂栈顶如何随入栈、出栈而变化")
+    card.get_by_role("button", name="进入课堂").click()
+    plates = page.locator(".bs-panel figure")
+    for first, second, third in [
+        ("one-plate", "cover-plate", "uncover-plate"),
+        ("plate-top", "plate-push", "plate-pop"),
+    ]:
+        expect(plates).to_have_attribute("data-plates", "1")
+        expect(page.locator(".bs-narration")).to_have_attribute("data-cue", first)
+        if first == "one-plate":
+            button("开始讲解").click()
+            page.clock.fast_forward(4200)
+            button("暂停").click()
+        else:
+            button("下一步").click()
+        expect(plates).to_have_attribute("data-plates", "2")
+        expect(page.locator(".bs-narration")).to_have_attribute("data-cue", second)
+        expect(plates.locator("g.place use")).to_be_visible()
+        expect(plates.locator("g.place")).to_have_css("animation-name", re.compile("place"))
+        button("下一步").click()
+        expect(plates).to_have_attribute("data-plates", "1")
+        expect(page.locator(".bs-narration")).to_have_attribute("data-cue", third)
+        expect(plates.locator("g.lift use")).to_be_visible()
+        expect(plates.locator("g.lift")).to_have_css("animation-name", re.compile("lift"))
+        button("下一幕").click()
+
+    expect(plates.get_by_role("img")).to_have_accessible_name("从底到顶 [3, 8]，栈顶 8")
+    button("下一步").click()
+    popped = "执行 pop()，把最上面的 8 取走。下方的 3 留在原位，成为新栈顶。"
+    count = "取出的 8 已经交给 value。现在栈里只剩 3，count 从 2 变成了 1。"
+    expect(plates.get_by_role("img")).to_have_accessible_name("从底到顶 [3]，栈顶 3，取出 8")
+    expect_sentence(popped, "f3")
+    resume_sentence(popped, "f3", "从栈顶取出 8")
+    button("下一步").click()
+    expect_sentence(count, "f3")
+    button("查看这一步的代码").click()
+    case = page.locator("#case-pop")
+    expect(case).to_be_focused()
+    expect(case.locator(".current[data-line='16']")).to_contain_text("--s->count;")
+    expect(case.locator(".current[data-line='17']")).to_contain_text("*out = s->data[s->count];")
+    expect(page.locator(".trace")).to_have_count(0)
+    case.get_by_role("button", name="查看逐帧演示").click()
+    button("重置").click()
+    for index in range(5):
+        expect(case.locator(".trace figure")).to_have_attribute("data-frame", f"f{index}")
+        if index < 4:
+            button("下一帧").click()
+    button("返回课堂").click()
+    expect_sentence(count, "f3")
+    resume_sentence(count, "f3", "从栈顶取出 8")
+    button("下一幕").click()
+    button("下一步").click()
+    resume_sentence("执行 push(5)，5 成为新的栈顶，原来的 3 仍在栈底。", "f4", "把 5 放入栈顶")
+    button("下一步").click()
+    resume_sentence("从栈底向上读，结果是 [3, 5]。现在可以换一组数练一练。", "f4", "把 5 放入栈顶")
+    button("进入随堂练习 →").click()
+    exercise = page.get_by_role("region", name="随堂练习", exact=True)
+    expect(exercise.get_by_role("textbox")).to_have_count(4)
+    if catalog_only:
+        expect(exercise.get_by_role("button", name="提交本次作答")).to_be_disabled()
+    button("← 我的学习").click()
+
+
 def verify(p, guest_cookie, *, catalog_only=False):
     errors, writes = [], []
     entry = "http://127.0.0.1:5297/" if catalog_only else ENTRY
@@ -88,7 +173,9 @@ def verify(p, guest_cookie, *, catalog_only=False):
             ctx.add_cookies([{**guest_cookie, "url": entry}])
             page.goto(entry)
             page.clock.install()
-            page.get_by_role("button", name="进入课堂", exact=True).click()
+            verify_stack(page, catalog_only)
+            binary = page.locator(".course-cards article").filter(has_text="看懂每一轮为什么能排除一段区间")
+            binary.get_by_role("button", name="进入课堂", exact=True).click()
             expect(page.locator(".bs-panel [data-frame]")).to_have_attribute("data-frame", "f0")
             page.get_by_role("button", name="下一步", exact=True).click(click_count=1)
             page.get_by_role("button", name="下一步", exact=True).press("Enter")
@@ -140,12 +227,12 @@ def verify(p, guest_cookie, *, catalog_only=False):
             page.get_by_role("button", name="返回随堂练习").click()
             expect(feedback).to_be_visible()
             page.get_by_role("button", name="← 我的学习").click()
-            old = page.locator(".course-cards article").filter(has_text="栈").first
+            old = page.locator(".course-cards article").filter(has_text="队列").first
             old.get_by_role("button").click()
             expect(page.locator(".course-workspace .scene-content")).to_be_visible()
             assert not writes, writes
             assert not errors, errors
-            print("PASS", entry, "original owner; f0/f2/L13/trace f5; exact paused cue after return,"
+            print("PASS", entry, "original owner; plates 1/2/1 twice; pop L16/17; all five stack frames; distinct f3/f4 cues resume paused; binary f0/f2/L13/trace f5; exact paused cue after return,"
                   " reload and browser relaunch; four questions, owned feedback, legacy course; zero API writes.")
         finally:
             ctx.close()

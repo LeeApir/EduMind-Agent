@@ -17,14 +17,15 @@ WORK = Path("/tmp/edumind-t108")
 
 def saved_course_bindings():
     package = ROOT / "docs/acceptance"
+    sources = {
+        "head": "phase-1.5-shared-live-reuse-t127/head-browser-verification.json",
+        "stack": "phase-1.5-shared-live-reuse-t127/stack-browser-verification.json",
+        "queue": "phase-1.5-shared-live-reuse-t127/queue-browser-verification.json",
+        "binary-search": "phase-1.5-binary-search-program-frames-t130/browser-verification.json",
+    }
     return [
-        json.loads((package / path).read_bytes())["binding"]
-        for path in (
-            "phase-1.5-shared-live-reuse-t127/head-browser-verification.json",
-            "phase-1.5-shared-live-reuse-t127/stack-browser-verification.json",
-            "phase-1.5-shared-live-reuse-t127/queue-browser-verification.json",
-            "phase-1.5-binary-search-program-frames-t130/browser-verification.json",
-        )
+        {**json.loads((package / path).read_bytes())["binding"], "topic": topic}
+        for topic, path in sources.items()
     ]
 
 
@@ -106,8 +107,11 @@ def open_saved_courses(env, *, headless=False, verify_classroom=False, catalog_o
                 dict(owner=owner, b=binding),
             )
             page.reload()
-            if binding == bindings[-1]:
-                expect(page.locator(".bs-panel [data-frame]")).to_have_attribute("data-frame", "f0")
+            if binding["topic"] in {"stack", "binary-search"}:
+                if binding.get("topic") == "stack":
+                    expect(page.locator(".bs-panel [data-plates]")).to_have_attribute("data-plates", "1")
+                else:
+                    expect(page.locator(".bs-panel [data-frame]")).to_have_attribute("data-frame", "f0")
                 page.get_by_role("button", name="随堂练习", exact=True).click()
                 expect(page.get_by_role("region", name="随堂练习").get_by_role("textbox")).to_have_count(4)
                 page.get_by_role("button", name="课堂", exact=True).click()

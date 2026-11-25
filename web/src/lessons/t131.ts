@@ -1,4 +1,5 @@
 import type { BinarySearchFrame, SceneProjection } from '../api/freeCourses';
+import type { LessonPlan } from './lesson';
 import { validSearchFrame } from './binaryFrame';
 
 export const t131 = {
@@ -25,7 +26,19 @@ export const cues = [
   { id: 'return-index', round: 2, frame: 'f5', ms: 0, say: '区间 [1,1] 只剩下标 1。第 3 轮算出 mid = 1，那里正好是 5，于是程序返回它的下标 1。' },
 ] as const;
 
+export const binaryPlan: LessonPlan = {
+  ...t131, title: '二分查找', goal: '看懂每一轮为什么能排除一段区间。',
+  rounds, cues,
+  cases: rounds.map((round, i) => ({
+    ...round, frame: round.end, highlights: [[13], [11], [8]][i]!,
+    paragraph: i < 2 ? i + 2 : undefined,
+  })),
+  review: { increase_left: 'shrink-left', decrease_right: 'shrink-right', found_index: 'found', missing_result: 'binary-missing' },
+};
+
 export interface BinaryLesson {
+  kind: 'binary';
+  plan: LessonPlan;
   values: string[];
   frames: BinarySearchFrame[];
   lines: string[];
@@ -80,5 +93,5 @@ export function bindLesson(scene: SceneProjection): BinaryLesson | undefined {
   const paragraphs = Array.from({length:5}, (_, i) => text('text-' + i));
   const summary = text('summary');
   if (paragraphs.some(body => !body) || !summary) return;
-  return { values, frames, lines, paragraphs, summary };
+  return { kind: 'binary', plan: binaryPlan, values, frames, lines, paragraphs, summary };
 }

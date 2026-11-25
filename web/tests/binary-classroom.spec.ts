@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bindLesson, cues } from '../src/lessons/t131';
 import { projection } from './fixtures/t131';
-import Classroom from '../src/components/BinaryClassroom.vue';
+import Classroom from '../src/components/LessonClassroom.vue';
 afterEach(()=>vi.useRealTimers());
 it('holds each cue, cancels old timers on manual navigation and advances rounds once',async()=>{
   vi.useFakeTimers();

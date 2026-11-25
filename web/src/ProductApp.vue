@@ -4,7 +4,7 @@ import { ensureCatalogSession, loadProductMode } from "./api/catalog";
 import WorkspaceShell from "./components/WorkspaceShell.vue";
 import WorkspaceState from "./components/WorkspaceState.vue";
 import { readStored, writeStored } from "./api/freeCourses";
-import { t131 } from './lessons/t131';
+import { planFor } from './lessons/registry';
 import CourseOutline from "./components/CourseOutline.vue";
 import CourseWorkspace from "./components/CourseWorkspace.vue";
 import LearningHome from "./components/LearningHome.vue";
@@ -33,11 +33,13 @@ function restoreAt(course:string,version:number,scene:string,operation:string):v
 const selectedOperation = ref("");
 const selectedVersion = ref(1); const selectedScene = ref("");
 function learn(version: number, scene: string): void { selectedVersion.value = version; selectedScene.value = scene; navigate("course"); }
-function openBinaryClassroom(operation: string, resume = false): void {
+function openClassroom(course: string, operation: string, resume = false): void {
+  const plan = planFor(course);
+  if (!plan) return;
   resumeCue.value = resume;
-  selectedCourse.value = t131.course;
+  selectedCourse.value = plan.course;
   selectedOperation.value = operation;
-  learn(t131.version, t131.scene);
+  learn(plan.version, plan.scene);
 }
 function setOperation(id: string): void { selectedOperation.value = id; persist(); }
 function openCourse(course: string, operation: string): void {
@@ -95,7 +97,7 @@ onMounted(load);
           :suggested-goal="goalSuggestion"
           @clear-suggestion="goalSuggestion = ''"
           @open="openCourse"
-          @classroom="openBinaryClassroom"
+          @classroom="openClassroom"
           @manage="manageCourse"
           @catalog="navigate('catalog')"
         />

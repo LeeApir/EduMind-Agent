@@ -1,16 +1,22 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ensureCatalogSession, loadCatalog, type CatalogListing } from '../api/catalog';
 import { createCourse, listCourses, readCourse, readManifest, readScene, FreeCourseError, readStored, writeStored, type CourseSummary, type CreatedCourse, type CreateCourse } from '../api/freeCourses';
 import { bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
-import { bindLesson, cues, rounds, t131 } from '../lessons/t131';
+import { bindClassroom, planFor } from '../lessons/registry';
 import WorkspaceState from './WorkspaceState.vue';
 const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string }>(), {active:true,suggestedGoal:''});
-const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: [];clearSuggestion:[] }>();
+const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [course: string, operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: [];clearSuggestion:[] }>();
 const goal = ref(''); const language = ref<'c' | ''>('c'); const owner = ref('');
 const loading = ref(true); const busy = ref(false); const error = ref(''); const listError = ref('');
 const courses = ref<CourseSummary[]>([]); const cursor = ref<string | null>(null); const catalog = ref<CatalogListing>();
 const recent = ref<{course:string;name:string;cue:number;canOpenLesson:boolean}>();
+const recentPlan = computed(() => recent.value && planFor(recent.value.course));
+const recentRound = computed(() => {
+  const plan = recentPlan.value;
+  const cue = plan?.cues[recent.value?.cue ?? -1];
+  return cue && plan?.rounds[cue.round]?.title;
+});
 const recentError = ref('');
 async function loadRecent(token:number) {
   const id = owner.value;
@@ -20,14 +26,15 @@ async function loadRecent(token:number) {
   try {
     const course = await readCourse(saved.course, controller.signal);
     accessibleName = course.original_goal;
-    const index = bookmarkIndex(saved);
+    const plan = planFor(saved.course);
+    const index = bookmarkIndex(saved, saved.course);
     let cue = -1;
     let canOpenLesson = false;
-    if (saved.course === t131.course && course.head && course.head.version >= t131.version) {
-      const manifest = await readManifest(saved.course,t131.version,controller.signal);
-      if (manifest.scenes.some(item=>item.scene_id===t131.scene && item.scene_version_id===t131.sceneVersion)) {
-        const projection = await readScene(saved.course,t131.version,t131.scene,controller.signal);
-        canOpenLesson = Boolean(bindLesson(projection));
+    if (plan && course.head && course.head.version >= plan.version) {
+      const manifest = await readManifest(saved.course,plan.version,controller.signal);
+      if (manifest.scenes.some(item=>item.scene_id===plan.scene && item.scene_version_id===plan.sceneVersion)) {
+        const projection = await readScene(saved.course,plan.version,plan.scene,controller.signal);
+        canOpenLesson = Boolean(bindClassroom(projection));
         if (canOpenLesson) cue = index;
       }
     }
@@ -44,8 +51,8 @@ function resumeRecent() {
   const entry = recent.value;
   if (!entry) return;
   const op = readStored<string>(`edumind:free:operation:${owner.value}:${entry.course}`) ?? '';
-  if (entry.canOpenLesson) emit('classroom',op,entry.cue >= 0);
-  else if (entry.course === t131.course) emit('manage',entry.course,op);
+  if (entry.canOpenLesson) emit('classroom',entry.course,op,entry.cue >= 0);
+  else if (planFor(entry.course)) emit('manage',entry.course,op);
   else emit('open',entry.course,op);
 }
 let epoch = 0; const controller = new AbortController();
@@ -90,11 +97,12 @@ async function start(): Promise<void> {
   finally { if (token === epoch) busy.value = false; }
 }
 function hasClassroom(course: CourseSummary): boolean {
-  return course.course_id === t131.course && (course.head_version ?? 0) >= t131.version;
+  const plan = planFor(course.course_id);
+  return Boolean(plan && (course.head_version ?? 0) >= plan.version);
 }
 function openCourse(course: CourseSummary): void {
   const operation = readStored<string>(`edumind:free:operation:${owner.value}:${course.course_id}`) ?? '';
-  if (hasClassroom(course)) emit('classroom', operation);
+  if (hasClassroom(course)) emit('classroom', course.course_id, operation);
   else emit('open', course.course_id, operation);
 }
 watch(() => props.active, value => { if (value) void initialize(); });
@@ -171,8 +179,8 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
     <section v-if="recent || recentError" class="surface" aria-label="继续学习">
       <h2>继续学习</h2>
       <template v-if="recent">
-        <h3>{{ recent.cue >= 0 ? '二分查找' : '上次打开 · '+recent.name }}</h3>
-        <p v-if="recent.cue >= 0">{{ rounds[cues[recent.cue]!.round].title }}</p>
+        <h3>{{ recent.cue >= 0 ? recentPlan?.title : '上次打开 · '+recent.name }}</h3>
+        <p v-if="recent.cue >= 0">{{ recentRound }}</p>
         <p v-else>仅有课程记录，将重新打开课程。</p>
         <button class="primary" type="button" @click="resumeRecent">{{ recent.cue >= 0 ? '继续学习' : '再次打开' }}</button>
       </template>
@@ -212,7 +220,7 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
           :key="course.course_id"
           class="surface"
         >
-          <span class="badge warning">AI 生成草稿 · 未签核</span><h3>{{ course.original_goal }}</h3><p>生成版本：{{ course.head_version === null ? '尚无可学场景' : `v${course.head_version}` }}</p><p v-if="hasClassroom(course)">二分查找 · 看懂每一轮为什么能排除一段区间。</p><p v-else>学习进度：尚未提供课程内进度，打开后恢复本机阅读位置。</p><button
+          <span class="badge warning">AI 生成草稿 · 未签核</span><h3>{{ course.original_goal }}</h3><p>生成版本：{{ course.head_version === null ? '尚无可学场景' : `v${course.head_version}` }}</p><p v-if="hasClassroom(course)">{{ planFor(course.course_id)?.title }} · {{ planFor(course.course_id)?.goal }}</p><p v-else>学习进度：尚未提供课程内进度，打开后恢复本机阅读位置。</p><button
             class="secondary"
             type="button"
             @click="openCourse(course)"

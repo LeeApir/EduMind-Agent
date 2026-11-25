@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T033–T039 首轮生产前端接线及本地验收完成，后续任务待授权。"
+    "phase_gate": "T033–T040 已完成二分和栈 v2 私有课程的前端接线及本地验收，后续任务待授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -1265,6 +1265,43 @@
           "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing 和 catalog-only；web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py",
           "result": "两个真实 Vue/API 模式以原访客完成 f2→L13→f5→f2、刷新及关闭浏览器重开后同句暂停；四题、旧反馈往返、窄屏目录、旧课入口通过，课程 API 写入 0。314 项测试通过，构建含许可，lint 0 错误、95 条警告。",
           "evidence": "web/tests/e2e/t131_classroom.py"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T040",
+      "phase": "Phase 2",
+      "title": "从首页学习已有栈 v2 并恢复到原句",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T039"
+      ],
+      "scope": [
+        "接入 T127 私有版本，在真实 Vue 复用播放器、讲义与访客书签。"
+      ],
+      "prd_source": "PRD §9.1",
+      "acceptance_criteria": [
+        "四幕按原型讲稿步进，前两幕盘子同步放上、取走。",
+        "出栈后查看对应代码和五帧轨迹，返回保持原句；第三、四幕同帧不同句分别续学并保持暂停。",
+        "原访客首页进入真实课程，复查二分 f2 → 第13行 → f2；沿用现有练习与权限。"
+      ],
+      "verification": [
+        "运行真实 Vue 浏览器路径、前端单测和构建。"
+      ],
+      "started_at": "2026-11-25T10:43:23",
+      "completed_at": "2026-11-25T10:50:56",
+      "commit_lookup": "Task-Completed: PHASE-2-T040",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing / catalog-only",
+          "result": "原访客从首页进入栈 v2，两幕叠盘及取盘、f3 出栈代码 L16/L17、讲义五帧、f3 与 f4 各两句的首页刷新后暂停恢复通过。二分 f2 → L13 → 讲义 f5 → f2 及关闭重开续学通过。原四题及目录模式提交限制通过，课程 API 写入 0。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        },
+        {
+          "command": "web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py",
+          "result": "315 项测试通过，类型检查及生产构建通过，lint 0 错误、95 条警告；活动任务依赖有效。",
+          "evidence": "web/tests/classroom-bookmark.spec.ts"
         }
       ]
     }
