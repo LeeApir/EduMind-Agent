@@ -3585,3 +3585,6 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-25T09:59:54] [PHASE-2-T001] VERIFIED | executor=Codex
 改动摘要：形成首页、工作区、OM 接入及二分 v2 续学迁移设计 | 验证结果：原型 Chromium 首学及 f2 原位续学、讲义往返、四题反馈通过；Vue 3 控制固定上游计时模块的隔离验证通过，详见 docs/design/phase-2-learning/migration.md | 遗留问题：用户尚未确认，T001 保持 in_progress | 下一步：核对本机书签、私有课程入口和练习门禁后再拆实施任务
+
+[2026-11-25T10:02:29] [PHASE-2-T001] VERIFIED | executor=Codex
+改动摘要：用户确认 fffc263 设计，在 PRD §9.1 登记原访客范围、f2 原句及练习权限 | 验证结果：git diff --exit-code fffc263 -- docs/design/phase-2-learning 与 check-om-vue.mjs 通过，账本及空白检查通过 | 遗留问题：生产 Vue 全路径待实施后验收 | 下一步：单独拆分生产前端任务，等待清单确认
