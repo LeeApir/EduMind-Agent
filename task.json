@@ -860,6 +860,36 @@
           "evidence": "docs/design/prototypes/stack-v2/classroom.html"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T028",
+      "phase": "Phase 2",
+      "title": "补齐二分查找原型随堂练习",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T027"
+      ],
+      "scope": [
+        "二分查找原型沿用栈课三栏入口与离线练习体验，使用 T131 已有四题。"
+      ],
+      "acceptance_criteria": [
+        "三个视图可切换，课堂结束可进入随堂练习。",
+        "原四题可输入、提交和查看解析；跨视图保留草稿与反馈，答错可回看对应讲义。"
+      ],
+      "verification": [
+        "Chromium 检查三栏、四题、首次提交前的界面、错题定位、草稿与反馈保留，以及课堂和讲义回归。"
+      ],
+      "started_at": "2026-11-25T09:04:25",
+      "completed_at": "2026-11-25T09:07:03",
+      "commit_lookup": "Task-Completed: PHASE-2-T028",
+      "verification_results": [
+        {
+          "command": "node /tmp/verify-edumind-binary-search-practice.cjs；node /tmp/verify-edumind-binary-search-three-views.cjs；node --check；git diff --check",
+          "result": "Chromium 验证三视图、末幕入口、四题均可提交错答与订正、讲义回看高亮及原题返回、草稿和反馈跨视图保留。原课堂六帧、案例往返及懒加载通过；HTTP 请求及页面异常均为 0。",
+          "evidence": "docs/design/prototypes/binary-search/classroom.html"
+        }
+      ]
     }
   ]
 }

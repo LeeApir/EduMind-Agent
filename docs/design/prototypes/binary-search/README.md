@@ -1,7 +1,9 @@
 # 二分查找 v2 原型
 
-用浏览器直接打开 [classroom.html](classroom.html)。默认进入课堂，[讲解详解](classroom.html?view=reading) 可直接打开。保留相邻的 `stack-v2/` 目录即可离线运行，两个原型共用布局样式和播放器。随堂练习留到画像与掌握度一起开发。
+用浏览器直接打开 [classroom.html](classroom.html)。默认进入课堂，也可直达[讲解详解](classroom.html?view=reading)或[随堂练习](classroom.html?view=practice)。保留相邻的 `stack-v2/` 目录即可离线运行，两个原型共用布局样式和播放器。
 
 材料来自 [T131 v2 验收记录](../../../acceptance/phase-1.5-binary-search-program-frames-t130/RESULTS.md#t131-真实执行结果)。`course.js` 保存原正文、小结、C 源码和六个程序帧；`lesson.js` 把这些帧组织为三幕课堂。课堂和讲义逐帧演示读取同一份轨迹，讲义的播放器在点击「查看逐帧演示」后创建。
 
 从第一幕依次点「下一步」与「下一幕」，观察候选闭区间从 `[0,4]` 缩到 `[0,1]`、`[1,1]`，并返回下标 `1`。第一次缩区间后，点「查看这一步的代码」可定位到 `right = mid - 1;`，点「返回课堂」会暂停在 `right = 1`、`mid = 2` 的原步骤。
+
+随堂练习沿用 T131 的变式 C 代码、四道题和解析。浏览器在提交后本地判题，切换视图保留当页草稿和反馈。答错可回看对应讲义，再回到原题。

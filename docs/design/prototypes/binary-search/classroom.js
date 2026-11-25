@@ -1,9 +1,13 @@
 const params = new URLSearchParams(location.search);
-const tabs = { classroom: '课堂', reading: '讲解详解' };
+const tabs = { classroom: '课堂', reading: '讲解详解', practice: '随堂练习' };
 const tabsElement = document.querySelector('#tabs');
 const view = document.querySelector('#view');
-let tab = params.get('view') === 'reading' ? 'reading' : 'classroom';
+const initialView = params.get('view');
+let tab = Object.hasOwn(tabs, initialView) ? initialView : 'classroom';
 let selectedCase = null;
+let questionIndex = 0;
+const exercises = course.practice.questions;
+const attempts = exercises.map(() => ({ draft: '', correct: null }));
 const initialScene = Math.max(0, lesson.scenes.findIndex(scene => scene.id === params.get('scene')));
 const initialCue = Math.min(lesson.scenes[initialScene].cues.length - 1, Math.max(0, Number.parseInt(params.get('cue'), 10) || 0));
 const player = createClassroomPlayer(lesson.scenes, initialScene, initialCue, render);
@@ -69,9 +73,10 @@ function diagram(index, animate = false) {
 }
 
 function title(reading = false) {
+  const back = selectedCase?.fromPractice ? button('practice', '← 返回练习') : button('classroom', '← 返回课堂');
   return `<header class="view-title ${reading ? 'reading-heading' : ''}">
     <div><small>${reading ? '讲解详解' : '数据结构 / 查找'}</small><h1>二分查找</h1></div>
-    ${reading ? button('classroom', '← 返回课堂') : ''}
+    ${reading ? back : ''}
   </header>`;
 }
 
@@ -93,14 +98,19 @@ function classroom() {
           <span class="teacher-name"><span class="teacher-icon">${icon('layers')}</span>启智导师</span>
           <p class="speech" aria-live="polite">${escapeText(cue.say)}</p>
         </div>
-        ${renderClassroomControls(player, { showCode: cue.code })}
+        ${renderClassroomControls(player, {
+          showCode: cue.code,
+          finishLabel: player.atSceneEnd() && !player.hasNextScene() ? '进入随堂练习' : '',
+        })}
       </section>
     </div>`;
 }
 
 const lines = course.source.trimEnd().split('\n');
-function listing([start, end], highlight) {
-  return `<div class="listing">${lines.slice(start - 1, end).map((text, index) => {
+const practiceLines = course.practice.source.trimEnd().split('\n');
+const practiceMain = practiceLines.indexOf('int main(void) {') + 1;
+function listing([start, end], highlight, source = lines) {
+  return `<div class="listing">${source.slice(start - 1, end).map((text, index) => {
     const line = start + index;
     return `<div class="line ${line === highlight ? 'current' : ''}" data-line="${line}"><span aria-hidden="true">${line}</span><code>${escapeText(text)}</code></div>`;
   }).join('')}</div>`;
@@ -151,7 +161,48 @@ function reading() {
         <section class="handout-section handout-summary" id="lesson-summary" tabindex="-1">
           <h2>${chapters[2][1]}</h2>
           ${paragraph(course.summary)}
-          <details class="handout-question"><summary>找不到目标或有重复值时怎么办？</summary>${paragraph(edgeCases)}</details>
+          <details class="handout-question" id="explain-missing" tabindex="-1" ${selectedCase?.id === 'missing' ? 'open' : ''}>
+            <summary>找不到目标或有重复值时怎么办？</summary>${paragraph(edgeCases)}
+            ${selectedCase?.id === 'missing' ? `<div class="code-panel">${listing([15, 17], 16)}</div>` : ''}
+          </details>
+        </section>
+      </article>
+    </div>`;
+}
+
+function practice() {
+  const exercise = exercises[questionIndex];
+  const { draft, correct } = attempts[questionIndex];
+  const format = Array.isArray(exercise.answer) ? '例如 [1,2]' : '输入一个整数';
+  return `<header class="view-title"><div><small>二分查找</small><h1>随堂练习</h1></div></header>
+    <div class="study-layout">
+      <aside class="rail"><div class="rail-heading">练习目录</div>
+        <ol class="rail-list">${exercises.map((item, index) => {
+          const result = attempts[index].correct;
+          const status = result === null ? '' : result ? ' · 正确' : ' · 待订正';
+          return `<li>${button('q-' + index, `<span class="rail-number">0${index + 1}</span><span>${escapeText(item.title)}<span data-result>${status}</span></span>`, active(index === questionIndex))}</li>`;
+        }).join('')}</ol>
+      </aside>
+      <article class="study-card exercise-grid">
+        <section>
+          <small>第 ${questionIndex + 1} / ${exercises.length} 题</small><h2>${escapeText(exercise.title)}</h2>
+          <p class="lead-text" id="stem">${escapeText(exercise.stem)}</p>
+          <form id="attempt">
+            <label for="answer">你的答案</label>
+            <input id="answer" name="answer" aria-describedby="stem answer-error" value="${escapeText(draft)}" placeholder="${format}" autocomplete="off" required>
+            <button type="submit" class="primary">提交答案</button>
+            <p class="field-error" id="answer-error" role="status"></p>
+          </form>
+          ${correct === null ? '' : `<div class="feedback" role="status" tabindex="-1">
+            <strong>${correct ? '回答正确' : '再对照一次区间和代码'}</strong>
+            <p>${escapeText(exercise.explanation)}</p>
+            ${correct ? '' : button('review-question', escapeText(exercise.review_label) + ' →')}
+          </div>`}
+        </section>
+        <section class="code-panel" aria-label="变式练习代码">
+          <div class="code-title"><strong>变式练习代码</strong><small>C · main</small></div>
+          ${listing([practiceMain, practiceLines.length], null, practiceLines)}
+          <details><summary>查看函数定义</summary>${listing([1, practiceMain - 2], null, practiceLines)}</details>
         </section>
       </article>
     </div>`;
@@ -174,7 +225,7 @@ function renderTrace(trace, index) {
 function render() {
   const focused = document.activeElement;
   tabsElement.innerHTML = Object.entries(tabs).map(([id, label]) => button(id, label, active(id === tab))).join('');
-  view.innerHTML = tab === 'classroom' ? classroom() : reading();
+  view.innerHTML = tab === 'classroom' ? classroom() : tab === 'reading' ? reading() : practice();
   if (!focused?.dataset.action) return;
   const root = focused.closest('#tabs') ? tabsElement : view;
   root.querySelector(`[data-action="${focused.dataset.action}"]:not(:disabled)`)?.focus({ preventScroll: true });
@@ -217,15 +268,23 @@ document.addEventListener('click', event => {
   }
 
   const oldTab = tab;
-  if (Object.hasOwn(tabs, action)) {
+  const enterPractice = action === 'next-cue' && player.atSceneEnd() && !player.hasNextScene();
+  if (enterPractice || Object.hasOwn(tabs, action)) {
     if (action === tab) return;
     player.pause();
     selectedCase = null;
-    tab = action;
+    tab = enterPractice ? 'practice' : action;
   } else if (action === 'class-code') {
     player.pause();
     selectedCase = { id: player.scene().id, frame: player.cue().frame };
     tab = 'reading';
+  } else if (action === 'review-question') {
+    const id = exercises[questionIndex].review;
+    const frame = lesson.scenes.find(scene => scene.id === id)?.defaultFrame;
+    selectedCase = { id, frame, fromPractice: true };
+    tab = 'reading';
+  } else if (action.startsWith('q-')) {
+    questionIndex = Number(action.slice(2));
   } else if (action === 'play') {
     player.toggle();
   } else if (action === 'prev-cue' || action === 'next-cue') {
@@ -240,7 +299,48 @@ document.addEventListener('click', event => {
   } else if (oldTab !== tab) {
     window.scrollTo({ top: 0, behavior: 'instant' });
     if (tab === 'classroom') view.querySelector('[data-action=class-code]')?.focus({ preventScroll: true });
+    if (tab === 'practice') tabsElement.querySelector('[data-action=practice]').focus({ preventScroll: true });
   }
+});
+
+document.addEventListener('input', event => {
+  const input = event.target;
+  if (input.id !== 'answer') return;
+  const record = attempts[questionIndex];
+  record.draft = input.value;
+  record.correct = null;
+  view.querySelector('.feedback')?.remove();
+  view.querySelector('#answer-error').textContent = '';
+  view.querySelector('[aria-current=true] [data-result]').textContent = '';
+  input.removeAttribute('aria-invalid');
+});
+
+document.addEventListener('submit', event => {
+  if (event.target.id !== 'attempt') return;
+  event.preventDefault();
+  const input = event.target.elements.answer;
+  const expected = exercises[questionIndex].answer;
+  const raw = input.value.trim();
+  let answer;
+  let formatError = '';
+  if (Array.isArray(expected)) {
+    try { answer = JSON.parse(raw); } catch { answer = null; }
+    if (!Array.isArray(answer) || answer.length !== 2 || !answer.every(Number.isSafeInteger)) {
+      formatError = '请输入包含两个整数的 JSON 数组，例如 [1,2]。';
+    }
+  } else {
+    answer = Number(raw);
+    if (!/^[+-]?\d+$/.test(raw) || !Number.isSafeInteger(answer)) formatError = '请输入一个整数。';
+  }
+  if (formatError) {
+    view.querySelector('#answer-error').textContent = formatError;
+    input.setAttribute('aria-invalid', 'true');
+    input.focus();
+    return;
+  }
+  attempts[questionIndex] = { draft: input.value, correct: JSON.stringify(answer) === JSON.stringify(expected) };
+  render();
+  view.querySelector('.feedback').focus({ preventScroll: true });
 });
 
 render();

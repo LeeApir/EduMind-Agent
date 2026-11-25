@@ -172,5 +172,48 @@ const course = {
       "frame_id": "f5",
       "note": "第 3 轮，计算 mid=1。values[1]=5 等于目标 5，直接返回下标 1。"
     }
-  ]
+  ],
+  "practice": {
+    "source": "#include <stdio.h>\n\nstatic int binary_search(const int values[], int length, int target) {\n    int left = 0, right = length - 1;\n    while (left <= right) {\n        int mid = left + (right - left) / 2;\n        if (values[mid] == target) {\n            return mid;\n        }\n        if (values[mid] < target) {\n            left = mid + 1;\n        } else {\n            right = mid - 1;\n        }\n    }\n    return -1;\n}\n\nint main(void) {\n    const int values[] = {1, 4, 7, 10, 13, 16, 19, 22};\n    const int hit = binary_search(values, 8, 19);\n    const int miss = binary_search(values, 8, 9);\n    printf(\"%d %d\\n\", hit, miss);\n    return 0;\n}\n",
+    "questions": [
+      {
+        "title": "收缩左边界",
+        "explanation": "初始 left=0、right=7，mid=0+(7-0)/2=3，values[3]=10 小于 19，因此 left=mid+1=4，right 保持 7，区间为 [4,7]。",
+        "stem": "参考下面的代码，在数组 [1,4,7,10,13,16,19,22] 中查找 19，请给出第一次更新 left 之后的闭区间端点，用两元素 JSON 整数数组 [left,right] 表示。",
+        "answer": [
+          4,
+          7
+        ],
+        "review": "shrink-left",
+        "review_label": "回看如何更新 left"
+      },
+      {
+        "title": "收缩右边界",
+        "explanation": "初始 left=0、right=7，mid=3，values[3]=10 大于 9，因此 right=mid-1=2，left 保持 0，区间为 [0,2]。",
+        "stem": "参考下面的代码，在数组 [1,4,7,10,13,16,19,22] 中查找 9，请给出第一次更新 right 之后的闭区间端点，用两元素 JSON 整数数组 [left,right] 表示。",
+        "answer": [
+          0,
+          2
+        ],
+        "review": "shrink-right",
+        "review_label": "回看如何更新 right"
+      },
+      {
+        "title": "找到时的返回值",
+        "explanation": "mid=3 时 values[3]=10 小于 19，left 变为 4；此时 left=4、right=7，mid=5，values[5]=16 小于 19，left 变为 6；此时 left=6、right=7，mid=6，values[6]=19 等于目标，立即返回 6。",
+        "stem": "参考下面的代码，在数组 [1,4,7,10,13,16,19,22] 中查找 19，请给出函数的返回值（零基下标），用一个整数表示。",
+        "answer": 6,
+        "review": "found",
+        "review_label": "回看命中与返回"
+      },
+      {
+        "title": "找不到时的返回值",
+        "explanation": "查找 9 时区间不断收缩，最终 left>right，区间为空，循环结束并返回 -1，表示没有找到，-1 不是数组下标。",
+        "stem": "参考下面的代码，在数组 [1,4,7,10,13,16,19,22] 中查找 9，请给出函数的返回值，用一个整数表示。",
+        "answer": -1,
+        "review": "missing",
+        "review_label": "回看区间为空时的返回值"
+      }
+    ]
+  }
 };
