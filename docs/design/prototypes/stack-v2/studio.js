@@ -233,18 +233,19 @@ function explanation() {
   const pushStart = paragraphs[4].indexOf('帧 f4');
   const opening = lesson.scenes[0].cues.map(item => item.say).join('');
   const operations = lesson.scenes[1].cues.map(item => item.say).join('');
-  return `<div class="handout-layout">
-    <header class="reading-heading">
-      <div class="view-title">
-        <div><small>讲解详解</small><h1>栈与后进先出</h1></div>
-        ${button('classroom', '← 返回课堂')}
-      </div>
-      <nav class="handout-nav" aria-label="讲义目录">
-        <a href="#knowledge">一、核心知识</a>
-        <a href="#case-study">二、详细案例</a>
-        <a href="#lesson-summary">三、小结</a>
-      </nav>
-    </header>
+  return `<header class="view-title reading-heading">
+    <div><small>讲解详解</small><h1>栈与后进先出</h1></div>
+    ${button('classroom', '← 返回课堂')}
+  </header>
+  <div class="class-layout">
+    <nav class="rail handout-nav" aria-labelledby="handout-nav-title">
+      <div id="handout-nav-title" class="rail-heading">讲义目录</div>
+      <ul class="rail-list">
+        <li><a href="#knowledge">一、核心知识</a></li>
+        <li><a href="#case-study">二、详细案例</a></li>
+        <li><a href="#lesson-summary">三、小结</a></li>
+      </ul>
+    </nav>
     <article class="study-card handout">
       <section class="handout-section" id="knowledge" aria-labelledby="knowledge-title" tabindex="-1">
         <h2 id="knowledge-title">一、核心知识</h2>

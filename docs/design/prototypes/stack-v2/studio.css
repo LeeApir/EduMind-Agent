@@ -91,7 +91,7 @@ h2 { font-size: clamp(19px, 2vw, 25px); font-weight: 720; letter-spacing: -.025e
 .rail { padding: 14px 9px; align-self: start; }
 .rail-heading { padding: 4px 10px 11px; font-size: 13px; color: var(--muted); font-weight: 620; }
 .rail-list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
-.rail-list button {
+.rail-list button, .rail-list a {
   display: flex;
   width: 100%;
   justify-content: flex-start;
@@ -102,7 +102,7 @@ h2 { font-size: clamp(19px, 2vw, 25px); font-weight: 720; letter-spacing: -.025e
   font-size: 14px;
   line-height: 1.45;
 }
-.rail-list button:hover { background: #f5f7fe; }
+.rail-list button:hover, .rail-list a:hover { background: #f5f7fe; }
 .rail-list button.selected, .trace-controls button.selected { color: var(--blue); background: var(--tint); border-color: #e0e6ff; font-weight: 650; }
 .rail-number { font: 12px var(--mono); color: var(--muted); }
 .goal { margin: 17px 9px 1px; border-top: 1px solid var(--line); padding: 13px 0 2px; }
@@ -172,23 +172,13 @@ h2 { font-size: clamp(19px, 2vw, 25px); font-weight: 720; letter-spacing: -.025e
 .plain { grid-area: code; justify-self: end; background: transparent; color: var(--blue); border-color: transparent; font-size: 13px; }
 .plain:hover { border-color: transparent; text-decoration: underline; }
 .study-card { min-width: 0; padding: clamp(14px, 2.1vw, 27px); }
-.handout-layout { width: min(100%, 900px); margin-inline: auto; }
-.reading-heading { position: sticky; top: 0; z-index: 2; background: var(--canvas); padding-bottom: 14px; }
-.reading-heading .view-title { padding-block: 17px 11px; }
-.handout-nav { display: flex; align-items: stretch; gap: clamp(9px, 2vw, 23px); border-bottom: 1px solid var(--line); }
-.handout-nav a {
-  padding: 7px 0 9px;
-  color: var(--blue);
-  font-size: 14px;
-  font-weight: 650;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.handout-nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.reading-heading { position: sticky; top: 0; z-index: 2; background: var(--canvas); }
+.handout-nav { position: sticky; top: 119px; }
+.handout-nav a { color: var(--ink); text-decoration: none; }
 .handout { padding: clamp(20px, 4vw, 48px); }
 .handout-section + .handout-section { border-top: 1px solid var(--line); margin-top: 37px; padding-top: 28px; }
 .handout-section h2 { color: var(--ink); font-size: 25px; }
-.handout-section, .handout-topic, .handout-question { scroll-margin-top: 163px; }
+.handout-section, .handout-topic, .handout-question { scroll-margin-top: 126px; }
 .handout-section:focus, .handout-topic:focus { outline: 2px solid #a9b7f4; outline-offset: 7px; border-radius: 4px; }
 .handout-topic { margin-top: 24px; }
 .handout-topic h3 { font-size: 18px; font-weight: 680; margin: 0 0 6px; }
@@ -256,10 +246,11 @@ input { border: 1px solid #acb7cf; border-radius: 7px; padding: 6px 9px; color: 
   .class-layout, .study-layout { grid-template-columns: minmax(0, 1fr); }
   .rail-list { display: flex; flex-wrap: wrap; }
   .goal { display: none; }
+  .handout-nav { position: static; }
 }
 @media (max-width: 600px) {
-  .reading-heading .view-title { gap: 6px; }
-  .reading-heading .view-title button { flex-shrink: 0; padding-inline: 8px; font-size: 13px; }
+  .reading-heading { gap: 6px; }
+  .reading-heading button { flex-shrink: 0; padding-inline: 8px; font-size: 13px; }
   .handout-nav a { font-size: 13px; }
   .masthead { flex-wrap: wrap; gap: 4px 12px; padding-top: 9px; }
   #tabs { width: 100%; margin-left: 0; gap: 1px; }

@@ -793,6 +793,36 @@
           "evidence": "docs/design/prototypes/stack-v2/screenshots/reading.png"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T026",
+      "phase": "Phase 2",
+      "title": "将栈 v2 讲义目录移到左栏",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T025"
+      ],
+      "scope": [
+        "沿用课堂双栏布局调整讲义目录位置。"
+      ],
+      "acceptance_criteria": [
+        "宽屏仅在左栏显示三个章节链接，右栏连续呈现正文。",
+        "章节定位及课堂往返可用。"
+      ],
+      "verification": [
+        "Chromium 检查宽屏双栏、章节锚点和原有讲义交互。"
+      ],
+      "started_at": "2026-11-25T08:47:34",
+      "completed_at": "2026-11-25T08:48:16",
+      "commit_lookup": "Task-Completed: PHASE-2-T026",
+      "verification_results": [
+        {
+          "command": "node /tmp/verify-edumind-stack-left-handout.cjs；node --check docs/design/prototypes/stack-v2/studio.js；git diff --check",
+          "result": "1440px Chromium 确认左栏与课堂目录对齐，三章节锚点、课堂往返、代码高亮和按需演示通过。390px 无横向溢出。",
+          "evidence": "docs/design/prototypes/stack-v2/screenshots/reading.png"
+        }
+      ]
     }
   ]
 }
