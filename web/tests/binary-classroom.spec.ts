@@ -29,3 +29,22 @@ it('holds each cue, cancels old timers on manual navigation and advances rounds 
   expect(current()).toBe(cues[5].id);
   w.unmount();
 });
+it('returns from the independent handout trace to the same paused cue',async()=>{
+  vi.useFakeTimers();
+  const w=mount(Classroom,{attachTo:document.body,props:{lesson:bindLesson(projection())!}});
+  await w.get('[aria-label="开始讲解"]').trigger('click');
+  await vi.advanceTimersByTimeAsync(9400);
+  const before=w.get('[data-cue]').text();
+  await w.get('.bs-panel .secondary').trigger('click');
+  expect(document.activeElement?.id).toBe('case-shrink-right');
+  expect(w.get('.current').attributes('data-line')).toBe('13');
+  expect(w.find('.trace').exists()).toBe(false);
+  await w.get('.reading-case button').trigger('click');
+  for(let i=0;i<3;i++) await w.get('.trace .action-row button:nth-child(2)').trigger('click');
+  expect(w.get('.trace [data-frame]').attributes('data-frame')).toBe('f5');
+  await w.get('.reading-layout article > button').trigger('click');
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(w.get('.bs-panel [data-frame]').attributes('data-frame')).toBe('f2');
+  expect(w.get('[data-cue]').text()).toBe(before);
+  w.unmount();
+});

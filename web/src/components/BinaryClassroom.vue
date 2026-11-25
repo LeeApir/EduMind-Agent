@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { cues, rounds, type BinaryLesson } from '../lessons/t131';
 import { PauseGate, pausableDelay } from '../vendor/openmaic/pause-gate';
+import BinaryHandout from './BinaryHandout.vue';
 import BinaryFrame from './BinaryFrame.vue';
 defineProps<{ lesson: BinaryLesson }>();
 const index = ref(0);
@@ -38,6 +39,22 @@ async function toggle() {
   playing.value = false;
   run = undefined;
 }
+const view = ref<'classroom'|'reading'>('classroom');
+const selectedCase = ref<number|null>(null);
+const codeButton = ref<HTMLButtonElement>();
+const tabs = ref<HTMLElement>();
+let readingScroll = 0;
+async function switchView(next: typeof view.value, fromCode = false) {
+  if (view.value === next) return;
+  pause();
+  if (view.value === 'reading') readingScroll = window.scrollY;
+  view.value = next;
+  if (fromCode) selectedCase.value = cue.value.round;
+  await nextTick();
+  if (fromCode) document.getElementById('case-'+round.value.id)?.focus();
+  else if (next === 'reading') window.scrollTo({top:readingScroll || tabs.value?.offsetTop || 0});
+  else (codeButton.value ?? tabs.value?.querySelector('button'))?.focus();
+}
 function onVisibility() { if (document.hidden) pause(); }
 onMounted(() => document.addEventListener('visibilitychange', onVisibility));
 onBeforeUnmount(() => { run?.abort(); document.removeEventListener('visibilitychange', onVisibility); });
@@ -45,7 +62,11 @@ const playLabel = computed(() => playing.value ? '暂停' : started.value ? '继
 </script>
 <template>
   <section class="bs-lesson" aria-label="二分查找课堂">
-    <div class="bs-layout">
+    <nav ref="tabs" class="bs-tabs" aria-label="课程视图">
+      <button type="button" :aria-pressed="view==='classroom'" @click="switchView('classroom')">课堂</button>
+      <button type="button" :aria-pressed="view==='reading'" @click="switchView('reading')">讲解详解</button>
+    </nav>
+    <div v-if="view==='classroom'" class="bs-layout">
       <nav class="bs-directory" aria-label="课堂场景">
         <strong>场景目录</strong>
         <button v-for="item in rounds" :key="item.id" type="button" :aria-current="round.id === item.id ? 'step' : undefined" @click="select(item.start)">{{ item.title }}</button>
@@ -59,12 +80,15 @@ const playLabel = computed(() => playing.value ? '暂停' : started.value ? '继
           <button type="button" :title="playLabel" :aria-label="playLabel" :disabled="!cue.ms" @click="toggle">{{ playing ? 'Ⅱ' : '▶' }}</button>
           <button v-if="index < cues.length-1" type="button" :aria-label="index===round.end?'下一幕':'下一步'" :title="index===round.end?'下一幕':'下一步'" @click="select(index+1)">{{ index===round.end ? '下一幕 →' : '›' }}</button>
         </div>
+        <button v-if="index===round.end" ref="codeButton" type="button" class="secondary" @click="switchView('reading',true)">查看这一步的代码</button>
       </article>
     </div>
+    <BinaryHandout v-show="view==='reading'" :lesson="lesson" :selected-case="selectedCase" @back="switchView('classroom')" />
   </section>
 </template>
 <style scoped>
 .bs-lesson{--ink:#183751;--blue:#275db6;color:var(--ink)}
+.bs-tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid #d6e0ea}.bs-tabs button{border:0;background:transparent;padding:10px 16px;border-bottom:3px solid transparent}.bs-tabs button[aria-pressed=true]{color:var(--blue);border-color:var(--blue);font-weight:bold}
 .bs-layout{display:grid;grid-template-columns:minmax(145px,200px) minmax(0,1fr);gap:18px;align-items:start}
 .bs-directory,.bs-panel{background:#fff;border:1px solid #d6e0ea;border-radius:12px;padding:18px}
 .bs-directory{display:grid;gap:6px}.bs-directory strong{font-size:.9rem;color:#536a80;margin-bottom:6px}

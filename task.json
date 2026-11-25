@@ -1142,7 +1142,7 @@
       "id": "PHASE-2-T036",
       "phase": "Phase 2",
       "title": "从课堂查看对应代码并返回原句",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T035"
@@ -1159,9 +1159,16 @@
       "verification": [
         "从首页走到 f2，记下讲稿，检查讲义定位、高亮及惰性创建；将讲义进至 f5 后返回并等待超过本句时长，核对原句、图和暂停状态。"
       ],
-      "started_at": null,
-      "completed_at": null,
-      "commit_lookup": "Task-Completed: PHASE-2-T036"
+      "started_at": "2026-11-25T10:12:01",
+      "completed_at": "2026-11-25T10:12:13",
+      "commit_lookup": "Task-Completed: PHASE-2-T036",
+      "verification_results": [
+        {
+          "command": "vue-tsc -b；vitest run tests/binary-classroom.spec.ts",
+          "result": "讲义定位、按需呈现、f5 返回 f2 原句、超时不跳步均通过",
+          "evidence": "web/tests/binary-classroom.spec.ts"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T037",
