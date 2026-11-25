@@ -10,7 +10,7 @@ const emit = defineEmits<{ open: [course: string, operation: string]; classroom:
 const goal = ref(''); const language = ref<'c' | ''>('c'); const owner = ref('');
 const loading = ref(true); const busy = ref(false); const error = ref(''); const listError = ref('');
 const courses = ref<CourseSummary[]>([]); const cursor = ref<string | null>(null); const catalog = ref<CatalogListing>();
-const recent = ref<{course:string;name:string;cue:number}>();
+const recent = ref<{course:string;name:string;cue:number;canOpenLesson:boolean}>();
 const recentError = ref('');
 async function loadRecent(token:number) {
   const id = owner.value;
@@ -22,18 +22,20 @@ async function loadRecent(token:number) {
     accessibleName = course.original_goal;
     const index = bookmarkIndex(saved);
     let cue = -1;
-    if (index >= 0) {
+    let canOpenLesson = false;
+    if (saved.course === t131.course && course.head && course.head.version >= t131.version) {
       const manifest = await readManifest(saved.course,t131.version,controller.signal);
       if (manifest.scenes.some(item=>item.scene_id===t131.scene && item.scene_version_id===t131.sceneVersion)) {
         const projection = await readScene(saved.course,t131.version,t131.scene,controller.signal);
-        if (bindLesson(projection)) cue = index;
+        canOpenLesson = Boolean(bindLesson(projection));
+        if (canOpenLesson) cue = index;
       }
     }
-    if (token === epoch) recent.value = {course:saved.course,name:course.original_goal,cue};
+    if (token === epoch) recent.value = {course:saved.course,name:course.original_goal,cue,canOpenLesson};
   } catch (failure) {
     if (token !== epoch) return;
     if (accessibleName && failure instanceof FreeCourseError && [404,409].includes(failure.status)) {
-      recent.value = {course:saved.course,name:accessibleName,cue:-1};
+      recent.value = {course:saved.course,name:accessibleName,cue:-1,canOpenLesson:false};
     } else if (failure instanceof FreeCourseError && [401,403,404].includes(failure.status)) saveBookmark(id,null);
     else recentError.value = '上次学习的位置暂时无法读取，请重新读取。';
   }
@@ -42,7 +44,7 @@ function resumeRecent() {
   const entry = recent.value;
   if (!entry) return;
   const op = readStored<string>(`edumind:free:operation:${owner.value}:${entry.course}`) ?? '';
-  if (entry.cue >= 0) emit('classroom',op,true);
+  if (entry.canOpenLesson) emit('classroom',op,entry.cue >= 0);
   else if (entry.course === t131.course) emit('manage',entry.course,op);
   else emit('open',entry.course,op);
 }

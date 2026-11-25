@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "用户已确认 T033–T039，按依赖串行完成本批生产前端及本地验收。"
+    "phase_gate": "T033–T039 首轮生产前端接线及本地验收完成，后续任务待授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -25,7 +25,7 @@
     "model_trials_authorized": 0,
     "dynamic_release_authorized": false,
     "deployment_authorized": false,
-    "implementation_authorized": true,
+    "implementation_authorized": false,
     "H": "H01–H08继续封存；旧预算和开发样本不继承资格。"
   },
   "tasks": [
@@ -1238,7 +1238,7 @@
       "id": "PHASE-2-T039",
       "phase": "Phase 2",
       "title": "在真实 Vue 入口验收首次学习和原位续学",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T037",
@@ -1257,9 +1257,16 @@
         "从实际 Vue 首页走上述路径。核对版本、可见文本、代码行、唯一活动播放器、访问权限及请求；记录实际入口和结果。原访客不可用时分别标注夹具覆盖和实测缺口。",
         "运行受影响组件测试、Vue 类型检查和构建；记录真实路径与测试环境结果。"
       ],
-      "started_at": null,
-      "completed_at": null,
-      "commit_lookup": "Task-Completed: PHASE-2-T039"
+      "started_at": "2026-11-25T10:17:37",
+      "completed_at": "2026-11-25T10:25:58",
+      "commit_lookup": "Task-Completed: PHASE-2-T039",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing 和 catalog-only；web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py",
+          "result": "两个真实 Vue/API 模式以原访客完成 f2→L13→f5→f2、刷新及关闭浏览器重开后同句暂停；四题、旧反馈往返、窄屏目录、旧课入口通过，课程 API 写入 0。314 项测试通过，构建含许可，lint 0 错误、95 条警告。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        }
+      ]
     }
   ]
 }

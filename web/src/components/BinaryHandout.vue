@@ -15,35 +15,106 @@ function toggleTrace(i:number) {
 }
 </script>
 <template>
-  <section class="reading-layout" aria-label="二分查找讲义">
-    <nav aria-label="讲义目录"><strong>讲义目录</strong>
-      <a v-for="chapter in chapters" :key="chapter.id" :href="'#binary-'+chapter.id">{{ chapter.title }}</a>
+  <section
+    class="reading-layout"
+    aria-label="二分查找讲义"
+  >
+    <nav aria-label="讲义目录">
+      <strong>讲义目录</strong>
+      <a
+        v-for="chapter in chapters"
+        :key="chapter.id"
+        :href="'#binary-'+chapter.id"
+      >{{ chapter.title }}</a>
     </nav>
     <article>
-      <button class="secondary" type="button" @click="$emit('back')">{{ fromPractice ? '返回随堂练习' : '返回课堂' }}</button>
-      <section id="binary-knowledge"><h2>{{ chapters[0]!.title }}</h2>
+      <button
+        class="secondary"
+        type="button"
+        @click="$emit('back')"
+      >
+        {{ fromPractice ? '返回随堂练习' : '返回课堂' }}
+      </button>
+      <section id="binary-knowledge">
+        <h2>{{ chapters[0]!.title }}</h2>
         <h3>1.1 在闭区间里取中点</h3><p>{{ lesson.paragraphs[0] }}</p>
         <h3>1.2 用升序关系排除候选</h3><p>{{ lesson.paragraphs[1] }}</p>
       </section>
-      <section id="binary-examples"><h2>{{ chapters[1]!.title }}</h2>
-        <section v-for="(round,i) in rounds" :id="'case-'+round.id" :key="round.id" tabindex="-1" class="reading-case">
-          <h3>{{ round.question }}</h3><p v-if="i<2">{{ lesson.paragraphs[2+i] }}</p>
+      <section id="binary-examples">
+        <h2>{{ chapters[1]!.title }}</h2>
+        <section
+          v-for="(round,i) in rounds"
+          :id="'case-'+round.id"
+          :key="round.id"
+          tabindex="-1"
+          class="reading-case"
+        >
+          <h3>{{ round.question }}</h3><p v-if="i<2">
+            {{ lesson.paragraphs[2+i] }}
+          </p>
           <p>{{ lesson.frames[round.end]!.note }}</p>
-          <pre class="code-lines" tabindex="0"><code><span v-for="(line,k) in lesson.lines.slice(round.lines[0]-1,round.lines[1])" :key="k" :data-line="k+round.lines[0]" :class="{current:selectedCase===i && k+round.lines[0]===lesson.frames[round.end]!.line}"><small aria-hidden="true">{{ k+round.lines[0] }}</small>{{ line }}</span></code></pre>
-          <button class="secondary" type="button" :aria-expanded="trace===i" @click="toggleTrace(i)">{{ trace===i ? '收起逐帧演示' : '查看逐帧演示' }}</button>
-          <div v-if="trace===i" class="trace" aria-label="讲义逐帧演示">
-            <BinaryFrame :frame="lesson.frames[frameIndex]!" :values="lesson.values"/>
+          <pre
+            class="code-lines"
+            tabindex="0"
+          ><code><span
+            v-for="(line,k) in lesson.lines.slice(round.lines[0]-1,round.lines[1])"
+            :key="k"
+            :data-line="k+round.lines[0]"
+            :class="{current:selectedCase===i && k+round.lines[0]===lesson.frames[round.end]!.line}"
+          ><small aria-hidden="true">{{ k+round.lines[0] }}</small>{{ line }}</span></code></pre>
+          <button
+            class="secondary"
+            type="button"
+            :aria-expanded="trace===i"
+            @click="toggleTrace(i)"
+          >
+            {{ trace===i ? '收起逐帧演示' : '查看逐帧演示' }}
+          </button>
+          <div
+            v-if="trace===i"
+            class="trace"
+            aria-label="讲义逐帧演示"
+          >
+            <BinaryFrame
+              :frame="lesson.frames[frameIndex]!"
+              :values="lesson.values"
+            />
+            <p>{{ lesson.frames[frameIndex]!.note }}</p>
+            <pre tabindex="0"><code>L{{ lesson.frames[frameIndex]!.line }}  {{ lesson.lines[lesson.frames[frameIndex]!.line-1]?.trim() }}</code></pre>
             <div class="action-row">
-              <button type="button" class="secondary" :disabled="frameIndex===0" @click="frameIndex--">上一帧</button>
-              <button type="button" class="secondary" :disabled="frameIndex===lesson.frames.length-1" @click="frameIndex++">下一帧</button>
-              <button type="button" class="secondary" @click="frameIndex=0">重置</button>
+              <button
+                type="button"
+                class="secondary"
+                :disabled="frameIndex===0"
+                @click="frameIndex--"
+              >
+                上一帧
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                :disabled="frameIndex===lesson.frames.length-1"
+                @click="frameIndex++"
+              >
+                下一帧
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                @click="frameIndex=0"
+              >
+                重置
+              </button>
             </div>
           </div>
         </section>
         <details><summary>查看完整 C 程序</summary><pre tabindex="0"><code>{{ lesson.lines.join('\n') }}</code></pre></details>
       </section>
-      <section id="binary-summary"><h2>{{ chapters[2]!.title }}</h2><p>{{ lesson.summary }}</p>
-        <details id="binary-missing"><summary>找不到目标或有重复值时怎么办？</summary><p>{{ lesson.paragraphs[4] }}</p></details>
+      <section id="binary-summary">
+        <h2>{{ chapters[2]!.title }}</h2><p>{{ lesson.summary }}</p>
+        <details id="binary-missing">
+          <summary>找不到目标或有重复值时怎么办？</summary><p>{{ lesson.paragraphs[4] }}</p>
+        </details>
       </section>
     </article>
   </section>

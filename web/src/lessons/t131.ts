@@ -54,15 +54,23 @@ export function bindLesson(scene: SceneProjection): BinaryLesson | undefined {
     const action = scene.actions[i] as Record<string,unknown> | null;
     if (!action || Object.keys(action).length !== 3 || action.type !== 'show_step' ||
         action.anchor_id !== visual.anchor_id || action.step_index !== i ||
-        !Array.isArray(step.elements) || step.elements.length !== values.length ||
+        !step || !Array.isArray(step.elements) || step.elements.length !== values.length ||
         !step.elements.every((el, n) => typeof el === 'object' && el !== null && 'id' in el && 'label' in el && el.id === 'index-' + n && el.label === values[n]) ||
         !frame || frame.code_anchor !== code.anchor_id || frame.target !== 5 ||
         !validSearchFrame(scene, frame, i, step.elements as {label:string}[]) ||
+        frame.frame_id !== cues[i]!.frame ||
+        frame.phase !== ['initial','compare','narrowed','compare','narrowed','found'][i] ||
         frame.line !== [4,10,13,10,11,8][i] || !Array.isArray(step.highlight_ids) ||
         step.highlight_ids.join() !== (frame.mid === null ? '' : 'index-' + frame.mid)) return;
     const previous = frames[i - 1];
     if (frame.phase === 'narrowed' && (previous?.phase !== 'compare' || previous.mid !== frame.mid ||
         frame.comparison_frame_id !== previous.frame_id || frame.recomputed_mid !== false)) return;
+    if (frame.phase === 'initial' && (frame.left !== 0 || frame.right !== values.length-1)) return;
+    if (previous && frame.phase !== 'narrowed' && (frame.left !== previous.left || frame.right !== previous.right)) return;
+    if (previous && frame.phase === 'narrowed' && (frame.updated_endpoint === 'right'
+      ? frame.left !== previous.left || frame.comparison !== 'greater'
+      : frame.updated_endpoint !== 'left' || frame.right !== previous.right || frame.comparison !== 'less')) return;
+    if (frame.phase === 'found' && frame.returned !== frame.mid) return;
     frames.push(frame);
   }
   const text = (key: string) => {

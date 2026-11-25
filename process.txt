@@ -3627,3 +3627,9 @@ T089完成1b2b89d后冻结本批唯一开发验证，准备8份跨数组/栈/链
 
 [2026-11-25T10:17:21] [PHASE-2-T038] VERIFIED | executor=Codex
 改动摘要：从首页继续到同一身份上次听到的讲稿 | 验证结果：vue-tsc -b；vitest run tests/classroom-bookmark.spec.ts tests/binary-classroom.spec.ts tests/learning-home.spec.ts tests/course-workspace.spec.ts，18 项通过，浏览器刷新和关闭重开由 T039 串联复验 | 遗留问题：见验收记录 | 下一步：检查提交及账本
+
+[2026-11-25T10:17:37] [PHASE-2-T039] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：在真实 Vue 入口验收首次学习和原位续学 | 验证结果：已核对前置任务 | 遗留问题：待验收 | 下一步：从原访客的真实 Vue 首页实测及回归
+
+[2026-11-25T10:25:58] [PHASE-2-T039] VERIFIED | executor=Codex
+改动摘要：在真实 Vue 入口验收首次学习和原位续学 | 验证结果：backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing 和 catalog-only；web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py，两个真实 Vue/API 模式以原访客完成 f2→L13→f5→f2、刷新及关闭浏览器重开后同句暂停；四题、旧反馈往返、窄屏目录、旧课入口通过，课程 API 写入 0。314 项测试通过，构建含许可，lint 0 错误、95 条警告。 | 遗留问题：见验收记录 | 下一步：检查提交及账本

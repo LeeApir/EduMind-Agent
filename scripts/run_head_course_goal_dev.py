@@ -28,7 +28,7 @@ def saved_course_bindings():
     ]
 
 
-def open_saved_courses(env, *, headless=False):
+def open_saved_courses(env, *, headless=False, verify_classroom=False, catalog_only=False):
     """Local OS access restores the original guest only for four fixed saved versions."""
     import asyncio
     from datetime import datetime, timedelta, timezone
@@ -84,6 +84,11 @@ def open_saved_courses(env, *, headless=False):
     owner, token, titles = asyncio.run(restore())
     entry = "http://127.0.0.1:5217/"
     with sync_playwright() as p:
+        if verify_classroom:
+            from web.tests.e2e.t131_classroom import verify
+            verify(p, dict(name=COOKIE_NAME, value=token, httpOnly=True, sameSite="Lax",
+                           expires=int(time.time()) + SESSION_LIFETIME_SECONDS), catalog_only=catalog_only)
+            return
         browser = p.chromium.launch(headless=headless)
         context = browser.new_context()
         context.add_cookies([dict(
@@ -101,6 +106,13 @@ def open_saved_courses(env, *, headless=False):
                 dict(owner=owner, b=binding),
             )
             page.reload()
+            if binding == bindings[-1]:
+                expect(page.locator(".bs-panel [data-frame]")).to_have_attribute("data-frame", "f0")
+                page.get_by_role("button", name="随堂练习", exact=True).click()
+                expect(page.get_by_role("region", name="随堂练习").get_by_role("textbox")).to_have_count(4)
+                page.get_by_role("button", name="课堂", exact=True).click()
+                pages.append(page)
+                continue
             expect(page.locator(".course-workspace .scene-content")).to_be_visible()
             first_frame = "f00" if binding.get("topic") == "head" else "f0"
             expect(page.locator(".head-replay-frame")).to_have_attribute("data-frame", first_frame)
@@ -175,10 +187,14 @@ def main():
     p.add_argument("--test", action="store_true")
     p.add_argument("--check-migration", action="store_true")
     p.add_argument("--open-courses", action="store_true", help="Open the four saved live-reuse courses")
+    p.add_argument("--verify-classroom", choices=["existing", "catalog-only"],
+                   help="Verify the T131 journey on the local live-reuse development entry")
     a = p.parse_args()
+    if a.verify_classroom and (a.profile != "live-reuse" or any((a.start,a.prepare,a.test,a.open_courses,a.check_migration))):
+        p.error("--verify-classroom is standalone and requires --profile live-reuse")
     if a.open_courses and (a.profile != "live-reuse" or a.prepare or a.test or a.check_migration):
         p.error("--open-courses requires --profile live-reuse and supports only --start")
-    if not any((a.prepare, a.start, a.test, a.check_migration, a.open_courses)):
+    if not any((a.prepare, a.start, a.test, a.check_migration, a.open_courses, a.verify_classroom)):
         p.error("Choose action")
     if a.profile == "fixed":
         if a.check_migration or a.test:
@@ -256,6 +272,14 @@ def main():
             5206,
         )
     env = environment(database_name, api_port)
+    if a.verify_classroom:
+        if a.verify_classroom == "catalog-only":
+            from web.tests.e2e.t131_classroom import catalog_servers
+            with catalog_servers(ROOT, env):
+                open_saved_courses(env, headless=True, verify_classroom=True, catalog_only=True)
+        else:
+            open_saved_courses(env, headless=True, verify_classroom=True)
+        return
     if a.profile in ("direct", "empty", "empty-r02"):
         env["EDUMIND_HEAD_DEEPSEEK_DEVELOPMENT"] = "1"
         (WORK / "env.json").write_text(json.dumps(env))

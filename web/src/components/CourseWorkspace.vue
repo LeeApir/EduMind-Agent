@@ -133,6 +133,7 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
             <span class="badge warning">AI 生成草稿 · 未签核，内容可能有误</span><span class="badge">阅读版本 v{{ version }}</span>
           </div>
         </div><button
+          v-if="!binaryLesson"
           class="secondary directory-toggle"
           type="button"
           :aria-expanded="directoryOpen"

@@ -3,19 +3,40 @@ import type { BinarySearchFrame } from '../api/freeCourses';
 defineProps<{ frame: BinarySearchFrame; values: string[] }>();
 </script>
 <template>
-  <figure class="bs-frame" :data-frame="frame.frame_id">
+  <figure
+    class="bs-frame"
+    :data-frame="frame.frame_id"
+  >
     <figcaption><span>目标 <b>{{ frame.target }}</b></span><span>候选区间 <b>[{{ frame.left }},{{ frame.right }}]</b></span></figcaption>
     <div class="bs-array">
-      <div v-for="(value,i) in values" :key="i" class="bs-slot">
+      <div
+        v-for="(value,i) in values"
+        :key="i"
+        class="bs-slot"
+      >
         <span class="bs-mid">{{ frame.mid === i ? 'mid = '+i : '' }}</span>
         <strong :class="{ excluded: i < frame.left || i > frame.right, compared:i === frame.mid && frame.phase === 'compare', found:i === frame.mid && frame.phase === 'found' }">{{ value }}</strong>
         <small>[{{ i }}]</small>
-        <span class="bs-interval" :class="{ candidate:i >= frame.left && i <= frame.right }"/>
+        <span
+          class="bs-interval"
+          :class="{ candidate:i >= frame.left && i <= frame.right }"
+        />
         <span class="bs-endpoint">{{ i === frame.left ? 'left = '+i : '' }}</span>
         <span class="bs-endpoint">{{ i === frame.right ? 'right = '+i : '' }}</span>
       </div>
     </div>
-    <p>{{ frame.note }}</p>
+    <p v-if="frame.phase==='found'">
+      <code>return {{ frame.returned }}</code>
+    </p>
+    <p v-else-if="frame.phase==='narrowed'">
+      <code>{{ frame.updated_endpoint==='right' ? 'right = mid - 1 = '+frame.right : 'left = mid + 1 = '+frame.left }}</code>
+    </p>
+    <p v-else-if="frame.mid!==null">
+      <code>{{ values[frame.mid] }} {{ frame.comparison==='greater' ? '>' : '&lt;' }} {{ frame.target }}</code>
+    </p>
+    <p v-else>
+      mid 尚未计算
+    </p>
   </figure>
 </template>
 <style scoped>
