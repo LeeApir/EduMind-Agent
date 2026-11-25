@@ -2,7 +2,7 @@
 import { ref } from 'vue';
 import { rounds, type BinaryLesson } from '../lessons/t131';
 import BinaryFrame from './BinaryFrame.vue';
-defineProps<{ lesson: BinaryLesson; selectedCase: number | null }>();
+defineProps<{ lesson: BinaryLesson; selectedCase: number | null; fromPractice?: boolean }>();
 defineEmits<{back:[]}>();
 const trace = ref<number | null>(null);
 const frameIndex = ref(0);
@@ -20,7 +20,7 @@ function toggleTrace(i:number) {
       <a v-for="chapter in chapters" :key="chapter.id" :href="'#binary-'+chapter.id">{{ chapter.title }}</a>
     </nav>
     <article>
-      <button class="secondary" type="button" @click="$emit('back')">返回课堂</button>
+      <button class="secondary" type="button" @click="$emit('back')">{{ fromPractice ? '返回随堂练习' : '返回课堂' }}</button>
       <section id="binary-knowledge"><h2>{{ chapters[0]!.title }}</h2>
         <h3>1.1 在闭区间里取中点</h3><p>{{ lesson.paragraphs[0] }}</p>
         <h3>1.2 用升序关系排除候选</h3><p>{{ lesson.paragraphs[1] }}</p>

@@ -15,6 +15,7 @@ const emit = defineEmits<{ outline:[]; home:[]; position:[version:number,scene:s
 const {course,operation,owner,error,loading,reload,inaccessible}=useCourseFeed(toRef(props,'courseId'),toRef(props,'operationId'),toRef(props,'active'));
 const manifest=ref<Manifest>();const scene=ref<SceneProjection>();const selectedScene=ref(props.initialScene);const version=ref(props.initialVersion);
 const binaryLesson = computed(() => scene.value && bindLesson(scene.value));
+const exerciseBlock = computed(() => scene.value?.blocks.find(b => b.kind === 'exercise'));
 const following=ref(true);const sceneLoading=ref(false);const sceneError=ref('');const sceneErrorKind=ref<'error'|'invalid'|'forbidden'>('error');const manifestError=ref('');const invalid=ref(false);
 const highlightedAnchor=ref('');
 const directoryOpen=ref(false);const tutorOpen=ref(false);const tutorTrigger=ref<HTMLButtonElement>();const tutorQuestion=ref('');
@@ -263,7 +264,17 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
             :kind="stateOf(selectedScene,null) === '内容失效' ? 'invalid':'empty'"
             :detail="`${stateOf(selectedScene,null)}。已有场景仍可从目录打开；此处不会自动重试生成。`"
           />
-          <BinaryClassroom v-if="binaryLesson" :key="scene!.scene_version_id" :lesson="binaryLesson" />
+          <BinaryClassroom v-if="binaryLesson" :key="scene!.scene_version_id" :lesson="binaryLesson">
+            <template #practice="{ active: practiceActive, review }">
+              <CourseExercise v-if="exerciseBlock && scene" :key="exerciseBlock.exercise_version_id"
+                :course-id="courseId" :course-version="scene.course_version" :scene-id="scene.scene_id"
+                :scene-version-id="scene.scene_version_id" :block="exerciseBlock" :head-version="course.head?.version ?? null"
+                :mode="mode" :active="active && practiceActive" discover-history>
+                <template #review="{ questionId }"><button class="secondary" type="button" @click="review(questionId)">回看对应讲解</button></template>
+              </CourseExercise>
+              <WorkspaceState v-else kind="invalid" detail="这份题组暂不可用，课堂和讲义仍可阅读。" />
+            </template>
+          </BinaryClassroom>
           <div
             v-else-if="scene"
             class="scene-content"

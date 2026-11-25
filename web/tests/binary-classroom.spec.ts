@@ -48,3 +48,13 @@ it('returns from the independent handout trace to the same paused cue',async()=>
   expect(w.get('[data-cue]').text()).toBe(before);
   w.unmount();
 });
+it('opens the existing exercise view from the final scene without advancing the classroom',async()=>{
+  const w=mount(Classroom,{props:{lesson:bindLesson(projection())!},slots:{practice:'<p>题组</p>'}});
+  await w.get('.bs-directory button:last-child').trigger('click');
+  await w.get('[title="进入随堂练习"]').trigger('click');
+  expect(w.get('.bs-tabs button:last-child').attributes('aria-pressed')).toBe('true');
+  expect(w.text()).toContain('题组');
+  await w.get('.bs-tabs button:first-child').trigger('click');
+  expect(w.get('.bs-panel [data-frame]').attributes('data-frame')).toBe('f5');
+  w.unmount();
+});

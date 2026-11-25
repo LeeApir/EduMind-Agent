@@ -39,13 +39,17 @@ async function toggle() {
   playing.value = false;
   run = undefined;
 }
-const view = ref<'classroom'|'reading'>('classroom');
+const view = ref<'classroom'|'reading'|'practice'>('classroom');
+const reviewQuestion = ref(false);
+const practiceOpened = ref(false);
 const selectedCase = ref<number|null>(null);
 const codeButton = ref<HTMLButtonElement>();
 const tabs = ref<HTMLElement>();
 let readingScroll = 0;
 async function switchView(next: typeof view.value, fromCode = false) {
   if (view.value === next) return;
+  reviewQuestion.value = false;
+  if (next === 'practice') practiceOpened.value = true;
   pause();
   if (view.value === 'reading') readingScroll = window.scrollY;
   view.value = next;
@@ -53,7 +57,18 @@ async function switchView(next: typeof view.value, fromCode = false) {
   await nextTick();
   if (fromCode) document.getElementById('case-'+round.value.id)?.focus();
   else if (next === 'reading') window.scrollTo({top:readingScroll || tabs.value?.offsetTop || 0});
-  else (codeButton.value ?? tabs.value?.querySelector('button'))?.focus();
+  else if (next === 'classroom') (codeButton.value ?? tabs.value?.querySelector('button'))?.focus();
+}
+async function review(id: string) {
+  const target = ({increase_left:1, decrease_right:0, found_index:2, missing_result:-1} as Record<string,number>)[id];
+  if (target === undefined) return;
+  await switchView('reading');
+  reviewQuestion.value = true;
+  selectedCase.value = target;
+  await nextTick();
+  const anchor = document.getElementById(target < 0 ? 'binary-missing' : 'case-'+rounds[target]!.id);
+  if (anchor instanceof HTMLDetailsElement) { anchor.open = true; anchor.querySelector('summary')?.focus(); }
+  else anchor?.focus();
 }
 function onVisibility() { if (document.hidden) pause(); }
 onMounted(() => document.addEventListener('visibilitychange', onVisibility));
@@ -65,6 +80,7 @@ const playLabel = computed(() => playing.value ? '暂停' : started.value ? '继
     <nav ref="tabs" class="bs-tabs" aria-label="课程视图">
       <button type="button" :aria-pressed="view==='classroom'" @click="switchView('classroom')">课堂</button>
       <button type="button" :aria-pressed="view==='reading'" @click="switchView('reading')">讲解详解</button>
+      <button type="button" :aria-pressed="view==='practice'" @click="switchView('practice')">随堂练习</button>
     </nav>
     <div v-if="view==='classroom'" class="bs-layout">
       <nav class="bs-directory" aria-label="课堂场景">
@@ -79,11 +95,13 @@ const playLabel = computed(() => playing.value ? '暂停' : started.value ? '继
           <button type="button" title="上一步" aria-label="上一步" :disabled="index===round.start" @click="select(index-1)">‹</button>
           <button type="button" :title="playLabel" :aria-label="playLabel" :disabled="!cue.ms" @click="toggle">{{ playing ? 'Ⅱ' : '▶' }}</button>
           <button v-if="index < cues.length-1" type="button" :aria-label="index===round.end?'下一幕':'下一步'" :title="index===round.end?'下一幕':'下一步'" @click="select(index+1)">{{ index===round.end ? '下一幕 →' : '›' }}</button>
+          <button v-else type="button" title="进入随堂练习" @click="switchView('practice')">进入随堂练习 →</button>
         </div>
         <button v-if="index===round.end" ref="codeButton" type="button" class="secondary" @click="switchView('reading',true)">查看这一步的代码</button>
       </article>
     </div>
-    <BinaryHandout v-show="view==='reading'" :lesson="lesson" :selected-case="selectedCase" @back="switchView('classroom')" />
+    <section v-if="practiceOpened" v-show="view==='practice'"><slot name="practice" :active="view==='practice'" :review="review" /></section>
+    <BinaryHandout v-show="view==='reading'" :lesson="lesson" :selected-case="selectedCase" :from-practice="reviewQuestion" @back="switchView(reviewQuestion ? 'practice' : 'classroom')" />
   </section>
 </template>
 <style scoped>

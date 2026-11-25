@@ -1174,7 +1174,7 @@
       "id": "PHASE-2-T037",
       "phase": "Phase 2",
       "title": "在随堂练习标签复用现有题组和权限",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T035"
@@ -1191,9 +1191,16 @@
       "verification": [
         "用已有记录或隔离夹具核对新提交门禁、同身份读取反馈、跨身份不可读和网络请求；在已有允许写入的测试模式回归原组件。"
       ],
-      "started_at": null,
-      "completed_at": null,
-      "commit_lookup": "Task-Completed: PHASE-2-T037"
+      "started_at": "2026-11-25T10:12:25",
+      "completed_at": "2026-11-25T10:13:41",
+      "commit_lookup": "Task-Completed: PHASE-2-T037",
+      "verification_results": [
+        {
+          "command": "vue-tsc -b；vitest run tests/course-exercises.spec.ts tests/binary-classroom.spec.ts",
+          "result": "9 项通过，现有提交限制、回执恢复和新终幕入口通过",
+          "evidence": "web/tests/course-exercises.spec.ts"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T038",
