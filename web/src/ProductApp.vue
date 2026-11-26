@@ -83,6 +83,7 @@ onMounted(load);
     :page="['outline','course','demo'].includes(page) ? 'learning' : page"
     :focus-key="page"
     :dynamic="mode === 'dynamic'"
+    :compact-lesson="page === 'demo' && demoTopic === 'stack'"
     @navigate="navigate"
   >
     <WorkspaceState

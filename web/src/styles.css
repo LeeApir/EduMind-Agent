@@ -30,6 +30,7 @@ body { margin: 0; min-width: 320px; }
 /* Shared colors from the learning workspace prototype. */
 .workspace-shell { --ink:#222e46; --muted:#536078; --accent:#354ab7; --accent-dark:#283d9b; --accent-soft:#edf0ff; --focus:#465bd1; --canvas:#f5f7fb; --surface:#fff; --line:#dce2ed; --warning:#81531c; color:var(--ink); background:var(--canvas); font:15px/1.6 -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif; display:grid; grid-template-columns:216px minmax(0,1fr); min-height:100vh; overflow-wrap:anywhere; }
 .workspace-shell button,.workspace-shell input,.workspace-shell textarea,.workspace-shell select { font:inherit; max-width:100%; }
+.workspace-shell--lesson { grid-template-columns:minmax(0,1fr); }
 .workspace-shell button { cursor:pointer; }.workspace-shell button:disabled { cursor:not-allowed; opacity:.65; }
 .workspace-shell :focus-visible { outline:2px solid var(--focus); outline-offset:3px; }
 .workspace-sidebar { display:flex; flex-direction:column; align-self:start; position:sticky; top:0; height:100vh; overflow:auto; padding:32px 15px 20px; border-right:1px solid var(--line); background:var(--surface); }

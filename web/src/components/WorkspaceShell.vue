@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-const props = defineProps<{ page: string; focusKey?: string; dynamic?: boolean }>();
+const props = defineProps<{ page: string; focusKey?: string; dynamic?: boolean; compactLesson?: boolean }>();
 const emit = defineEmits<{ navigate: [page: string] }>();
 const open = ref(false);
 const menuButton = ref<HTMLButtonElement>();
@@ -38,6 +38,7 @@ function navigate(destination: string): void {
 <template>
   <div
     class="workspace-shell"
+    :class="{ 'workspace-shell--lesson': compactLesson }"
     @keydown="trap"
   >
     <a
@@ -46,6 +47,7 @@ function navigate(destination: string): void {
       :inert="open ? true : undefined"
     >跳到主要内容</a>
     <button
+      v-if="!compactLesson"
       ref="menuButton"
       class="mobile-menu secondary"
       type="button"
@@ -56,6 +58,7 @@ function navigate(destination: string): void {
       {{ open ? '关闭导航' : '打开导航' }}
     </button>
     <aside
+      v-if="!compactLesson"
       id="workspace-navigation"
       ref="navigation"
       class="workspace-sidebar"
@@ -119,7 +122,10 @@ function navigate(destination: string): void {
       class="workspace-body"
       :inert="open ? true : undefined"
     >
-      <header class="workspace-topline">
+      <header
+        v-if="!compactLesson"
+        class="workspace-topline"
+      >
         学习空间 / {{ ['connections','preferences'].includes(page) ? '模型设置' : links.find(link => link.id === page)?.label }}
       </header>
       <div

@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T033–T043 已完成课堂迁移与本地共享课程首页，后续任务待授权。"
+    "phase_gate": "T033–T044 已完成课堂迁移、本地共享课程首页及栈课宽屏对照，后续任务待授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -1418,6 +1418,48 @@
           "command": "PYTHONPATH=backend:. backend/.venv/bin/pytest backend/tests/test_live_demo_courses.py -q；web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py",
           "result": "后端 3 项通过，验证多场景、版本回退和审核排除。前端 317 项测试与构建通过，lint 0 错误、78 条既有警告；账本有效。",
           "evidence": "backend/tests/test_live_demo_courses.py"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T044",
+      "phase": "Phase 2",
+      "title": "对齐首页共享栈 v2 的宽屏课堂与讲义",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T043"
+      ],
+      "scope": [
+        "按栈 v2 原型对齐从 5217 首页进入的共享课堂与讲义，在 1440 × 900 对照两处代表画面。"
+      ],
+      "prd_source": "PRD §9.1",
+      "acceptance_criteria": [
+        "紧凑顶栏包含返回首页、课程路径及三标签，宽屏首屏可见四幕目录、学习目标、讲台、导师及播放控件。",
+        "讲义有三章，折叠误区随相关段落，入栈与出栈均显示函数和调用行，逐帧演示按需打开。",
+        "真实入口与原型的第一幕首屏、第三幕出栈讲义各以 1440 × 900 截图并排对照，返回课堂同句且暂停。"
+      ],
+      "verification": [
+        "复用栈与二分浏览器回归，并从 5217 截图核对原型。"
+      ],
+      "started_at": "2026-11-26T16:29:51",
+      "completed_at": "2026-11-26T16:39:10",
+      "commit_lookup": "Task-Completed: PHASE-2-T044",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /private/tmp/edumind-stack-v2/compare.py",
+          "result": "5217 首页进入栈课，与原型分别在 1440 × 900 截取第一幕和第三幕出栈讲义并排对照，截图保存于 /private/tmp/edumind-stack-v2/compare-classroom.png 和 compare-pop-handout.png。出栈 L16、L17、L26 和入栈 L9、L10、L27 高亮。逐帧推进到 f4 后，返回 f3 的第三幕原句且暂停。三个讲义章节锚点通过。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        },
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing / catalog-only",
+          "result": "5217 和临时目录模式均通过。四幕首屏、讲义函数和调用行、逐帧展开、同句暂停及首页恢复通过；私有作答隔离和二分查找 f2 → L13 → f2 回归通过。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        },
+        {
+          "command": "web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "317 项前端测试通过，构建和账本检查通过，lint 0 错误、78 条既有警告。",
+          "evidence": "web/src/components/LessonClassroom.vue"
         }
       ]
     }

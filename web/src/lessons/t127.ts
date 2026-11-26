@@ -29,9 +29,9 @@ export const stackPlan: LessonPlan = {
     { id: 'read-stack', round: 3, frame: 'f4', ms: 0, say: '从栈底向上读，结果是 [3, 5]。现在可以换一组数练一练。' },
   ],
   cases: [
-    { id: 'setup', question: '2.1 先放 3，再放 8', frame: 2, lines: [21,25], highlights: [24,25], paragraph: 3 },
-    { id: 'pop', question: '2.2 出栈后，3 成为新栈顶', frame: 3, lines: [14,19], highlights: [16,17], paragraph: 4 },
-    { id: 'push', question: '2.3 把 5 放入栈顶', frame: 4, lines: [7,12], highlights: [9,10] },
+    { id: 'setup', question: '2.1 从空栈放入 3 和 8', frame: 2, lines: [22,25], highlights: [24,25], paragraph: 3 },
+    { id: 'pop', question: '2.2 出栈后，3 成为新栈顶', frame: 3, lines: [14,19], highlights: [16,17], paragraph: 4, call: 'pop()' },
+    { id: 'push', question: '2.3 把 5 放入栈顶', frame: 4, lines: [7,12], highlights: [9,10], paragraph: 4, call: 'push(5)' },
   ],
   review: { first_pop: 'pop', after_push: 'push', pop_order: 'pop', final_top: 'pop' },
 };

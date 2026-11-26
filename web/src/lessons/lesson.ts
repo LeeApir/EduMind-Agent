@@ -17,6 +17,7 @@ export interface ReadingCase {
   lines: readonly [number, number];
   highlights: readonly number[];
   paragraph?: number;
+  call?: string;
 }
 
 export interface LessonPlan {
