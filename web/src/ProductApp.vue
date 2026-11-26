@@ -6,6 +6,7 @@ import WorkspaceState from "./components/WorkspaceState.vue";
 import { readStored, writeStored } from "./api/freeCourses";
 import { planFor } from './lessons/registry';
 import CourseOutline from "./components/CourseOutline.vue";
+import DemoCourse from "./components/DemoCourse.vue";
 import CourseWorkspace from "./components/CourseWorkspace.vue";
 import LearningHome from "./components/LearningHome.vue";
 import ModelSettings from './components/ModelSettings.vue';
@@ -18,11 +19,18 @@ const DynamicApp = defineAsyncComponent(() => import("./App.vue"));
 const page = ref("learning");
 const opened = ref(new Set(["learning"]));
 const owner = ref("");
+const demoTopic = ref("");
+const resumeDemo = ref(false);
+function openDemo(topic: string, resume = false): void {
+  demoTopic.value = topic;
+  resumeDemo.value = resume;
+  navigate('demo');
+}
 const goalSuggestion=ref('');
 function suggestGoal(value:string):void{goalSuggestion.value=value;navigate('learning');}
 const settingsReturn = ref("learning");
 function navigate(value: string): void { if (["connections","preferences"].includes(value) && !["connections","preferences"].includes(page.value)) settingsReturn.value=page.value; page.value = value; opened.value.add(value); persist(); }
-function persist(): void { if (owner.value) writeStored(`edumind:free:location:${owner.value}`, { page: page.value, course: selectedCourse.value, operation: selectedOperation.value, version: selectedVersion.value, scene: selectedScene.value,outlineAutoEnter:outlineAutoEnter.value,returnPage:settingsReturn.value }); }
+function persist(): void { if (owner.value) writeStored(`edumind:free:location:${owner.value}`, { page: page.value, course: selectedCourse.value, operation: selectedOperation.value, version: selectedVersion.value, scene: selectedScene.value,outlineAutoEnter:outlineAutoEnter.value,returnPage:settingsReturn.value,demoTopic:demoTopic.value }); }
 const mode = ref<"catalog_only" | "dynamic" | "">("");
 const error = ref("");
 const resumeCue = ref(true);
@@ -54,10 +62,15 @@ async function load(): Promise<void> {
   try {
     const runtime = await loadProductMode(); const session = await ensureCatalogSession(); if (owner.value && owner.value !== session.owner) { selectedCourse.value='';selectedOperation.value='';selectedScene.value='';page.value='learning'; }
     owner.value = session.owner;
-    const saved = readStored<{page:string;course:string;operation:string;version:number;scene:string;outlineAutoEnter?:boolean;returnPage?:string}>(`edumind:free:location:${owner.value}`);
+    const saved = readStored<{page:string;course:string;operation:string;version:number;scene:string;outlineAutoEnter?:boolean;returnPage?:string;demoTopic?:string}>(`edumind:free:location:${owner.value}`);
     if(saved?.page==='graph'||saved?.page==='profile'||saved?.page==='history'||saved?.page==='connections'||saved?.page==='preferences'){page.value=saved.page;opened.value.add(saved.page);selectedCourse.value=typeof saved.course==='string'?saved.course:'';selectedOperation.value=typeof saved.operation==='string'?saved.operation:'';selectedVersion.value=Number.isInteger(saved.version)&&saved.version>0?saved.version:1;selectedScene.value=typeof saved.scene==='string'?saved.scene:'';}
     if (saved && ['outline','course'].includes(saved.page) && typeof saved.course === 'string' && typeof saved.operation === 'string') { selectedCourse.value=saved.course; selectedOperation.value=saved.operation; selectedVersion.value=Number.isInteger(saved.version) && saved.version>0 ? saved.version:1; selectedScene.value=typeof saved.scene==='string'?saved.scene:''; page.value=saved.page==='course' && !selectedScene.value?'outline':saved.page; }
-    if(saved){outlineAutoEnter.value=saved.outlineAutoEnter!==false;if(typeof saved.returnPage==='string'&&['learning','outline','course','graph','profile','history','catalog'].includes(saved.returnPage))settingsReturn.value=saved.returnPage;}
+    if(saved){outlineAutoEnter.value=saved.outlineAutoEnter!==false;if(typeof saved.returnPage==='string'&&['learning','outline','course','graph','profile','history','catalog','demo'].includes(saved.returnPage))settingsReturn.value=saved.returnPage;}
+    if (saved?.page === 'demo' && saved.demoTopic) {
+      demoTopic.value = saved.demoTopic;
+      resumeDemo.value = true;
+      page.value = 'demo';
+    }
     mode.value = runtime;
   }
   catch { error.value = "无法读取课程入口，请重试。"; }
@@ -67,7 +80,7 @@ onMounted(load);
 
 <template>
   <WorkspaceShell
-    :page="['outline','course'].includes(page) ? 'learning' : page"
+    :page="['outline','course','demo'].includes(page) ? 'learning' : page"
     :focus-key="page"
     :dynamic="mode === 'dynamic'"
     @navigate="navigate"
@@ -101,6 +114,7 @@ onMounted(load);
           @manage="manageCourse"
           @catalog="navigate('catalog')"
           @history="navigate('history')"
+          @demo="openDemo"
         />
       </section>
       <CourseOutline
@@ -129,6 +143,14 @@ onMounted(load);
           @operation="setOperation"
         />
       </template>
+      <DemoCourse
+        v-if="page === 'demo' && demoTopic"
+        :key="demoTopic"
+        :topic="demoTopic"
+        :owner="owner"
+        :resume="resumeDemo"
+        @home="navigate('learning')"
+      />
       <LearningHistory
         v-if="page === 'history'"
         @restore="restoreAt"

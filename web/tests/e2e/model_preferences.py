@@ -35,6 +35,9 @@ def main() -> None:
             value = {"mode": "catalog_only"}
         elif path == "/api/auth/session":
             value = {"user": {"id": "owner"}, "csrf_token": "csrf"}
+        elif path == "/api/demo-courses":
+            route.fulfill(status=404, json={"detail": "Not Found"})
+            return
         elif path == "/api/free-courses":
             value = {"items": [], "next_cursor": None}
         elif path == "/api/catalog":

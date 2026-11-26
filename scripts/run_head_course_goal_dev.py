@@ -15,20 +15,6 @@ sys.path.insert(0, str(ROOT / "backend"))
 WORK = Path("/tmp/edumind-t108")
 
 
-def saved_course_bindings():
-    package = ROOT / "docs/acceptance"
-    sources = {
-        "head": "phase-1.5-shared-live-reuse-t127/head-browser-verification.json",
-        "stack": "phase-1.5-shared-live-reuse-t127/stack-browser-verification.json",
-        "queue": "phase-1.5-shared-live-reuse-t127/queue-browser-verification.json",
-        "binary-search": "phase-1.5-binary-search-program-frames-t130/browser-verification.json",
-    }
-    return [
-        {**json.loads((package / path).read_bytes())["binding"], "topic": topic}
-        for topic, path in sources.items()
-    ]
-
-
 def open_saved_courses(env, *, headless=False, verify_classroom=False, catalog_only=False):
     """Local OS access restores the original guest only for four fixed saved versions."""
     import asyncio
@@ -44,6 +30,7 @@ def open_saved_courses(env, *, headless=False, verify_classroom=False, catalog_o
     from app.models.free_course import FreeCourse
     from app.services.free_scene_availability import read_ready_scene
     from scripts.head_course_goal import raw_io_audit
+    from scripts.live_demo_courses import saved_course_bindings
 
     sys.addaudithook(raw_io_audit)
     bindings = saved_course_bindings()

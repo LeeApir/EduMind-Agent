@@ -54,7 +54,7 @@ def verify_home_layout(page, *, catalog_only):
     expect(heading).to_be_visible()
     expect(page.get_by_role("region", name="继续学习")).to_be_visible()
     expect(page.get_by_role("heading", name="数据结构课程")).to_be_visible()
-    cards = page.locator(".course-cards article")
+    cards = page.locator('[data-course-group="personal"] article')
     expect(cards.nth(0).get_by_role("heading")).to_have_text("栈与后进先出")
     expect(cards.nth(1).get_by_role("heading")).to_have_text("二分查找")
     expect(cards.nth(0).get_by_role("img")).to_be_visible()
@@ -116,7 +116,7 @@ def verify_stack(page, catalog_only):
         page.clock.fast_forward(7500)
         expect_sentence(sentence, frame)
 
-    card = page.locator(".course-cards article").filter(has_text="看懂栈顶如何随入栈、出栈而变化")
+    card = page.locator('[data-course-group="personal"] article').filter(has_text="看懂栈顶如何随入栈、出栈而变化")
     card.get_by_role("button", name="进入课堂").click()
     plates = page.locator(".bs-panel figure")
     for first, second, third in [
@@ -221,7 +221,7 @@ def verify(p, guest_cookie, *, catalog_only=False):
             page.clock.install()
             verify_home_layout(page, catalog_only=catalog_only)
             verify_stack(page, catalog_only)
-            binary = page.locator(".course-cards article").filter(has_text="看懂每一轮为什么能排除一段区间")
+            binary = page.locator('[data-course-group="personal"] article').filter(has_text="看懂每一轮为什么能排除一段区间")
             binary.get_by_role("button", name="进入课堂", exact=True).click()
             expect(page.locator(".bs-panel [data-frame]")).to_have_attribute("data-frame", "f0")
             page.get_by_role("button", name="下一步", exact=True).click(click_count=1)
@@ -274,7 +274,7 @@ def verify(p, guest_cookie, *, catalog_only=False):
             page.get_by_role("button", name="返回随堂练习").click()
             expect(feedback).to_be_visible()
             page.get_by_role("button", name="← 我的学习").click()
-            old = page.locator(".course-cards article").filter(has_text="队列").first
+            old = page.locator('[data-course-group="personal"] article').filter(has_text="队列").first
             old.get_by_role("button").click()
             expect(page.locator(".course-workspace .scene-content")).to_be_visible()
             assert not writes, writes
@@ -284,17 +284,77 @@ def verify(p, guest_cookie, *, catalog_only=False):
         finally:
             ctx.close()
 
+    verify_public_demos(p, entry)
+
+
+def verify_public_demos(p, entry):
     browser = p.chromium.launch(headless=True)
     try:
-        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
         page.goto(entry)
-        expect(page.get_by_text("还没有自由课程。", exact=False)).to_be_visible()
-        expect(page.get_by_role("button", name="进入课堂")).to_have_count(0)
-        expect(page.get_by_role("button", name="打开签核课程目录")).to_be_visible()
+        demos = page.get_by_role("region", name="测试示范课程", exact=True)
+        expect(demos.get_by_role("article")).to_have_count(4)
+        expect(page.locator('[data-course-group="personal"] article')).to_have_count(0)
+        def get(path):
+            return page.evaluate("""async path => {
+                const response = await fetch('/api/' + path, { cache: 'no-store' });
+                return { status: response.status, data: await response.json() };
+            }""", path)
+
+        private_list = get("free-courses?limit=20")
+        assert private_list["status"] == 200 and private_list["data"]["items"] == [], private_list["status"]
+        assert get("demo-courses/unknown")["status"] == 404
+        for topic, title in [
+            ("head", "空链表头插"), ("stack", "栈与后进先出"),
+            ("queue", "队列"), ("binary-search", "二分查找"),
+        ]:
+            payload = get("demo-courses/" + topic)["data"]
+            assert sorted(payload) == ["item", "questions", "scene"]
+            assert len(payload["questions"]) == 4
+            assert all(set(q) == {"question"} for q in payload["questions"])
+            assert all(block["kind"] in {"text", "code", "visualization"} for block in payload["scene"]["blocks"])
+            assert set(payload["scene"]["generation_source"]) == {"origin", "candidate_digest", "prompt_version"}
+            scene = payload["scene"]
+            private = "free-courses/" + scene["course_id"]
+            assert get(private)["status"] == 404
+            url = f"{private}/versions/{scene['course_version']}/scenes/{scene['scene_id']}"
+            assert get(url)["status"] == 404
+            assert get(private + "/attempts/ff30e28a-e02a-4232-bacf-a6ee1617078d")["status"] == 404
+            assert page.evaluate(
+                "async topic => (await fetch('/api/demo-courses/' + topic, {method:'POST'})).status",
+                topic,
+            ) == 405
+
+            card = demos.get_by_role("article").filter(has=page.get_by_role("heading", name=title, exact=True))
+            card.get_by_role("button", name="进入示范课").click()
+            expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
+            if topic in {"stack", "binary-search"}:
+                if topic == "stack":
+                    page.get_by_role("button", name="从栈顶取出 8").click()
+                for _ in range(2):
+                    page.get_by_role("button", name="下一步", exact=True).click()
+                cue = page.locator(".bs-narration").inner_text()
+                page.get_by_role("button", name="查看这一步的代码").click()
+                expect(page.locator(".current").first).to_be_visible()
+                page.get_by_role("button", name="← 我的学习").click()
+                page.reload()
+                recent = page.get_by_role("region", name="继续学习", exact=True)
+                recent.get_by_role("button", name="继续学习", exact=True).click()
+                expect(page.locator(".bs-narration")).to_have_text(cue, use_inner_text=True)
+                expect(page.get_by_role("button", name="开始讲解")).to_be_visible()
+                page.get_by_role("button", name="随堂练习", exact=True).click()
+            else:
+                expect(page.locator(".head-replay-frame")).to_be_visible()
+            questions = page.get_by_role("region", name="随堂练习", exact=True)
+            expect(questions.get_by_role("listitem")).to_have_count(4)
+            expect(questions.get_by_role("button", name="提交本次作答")).to_have_count(0)
+            page.get_by_role("button", name="← 我的学习").click()
+
+        page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.get_by_role("button", name="打开导航").click()
         page.get_by_role("navigation", name="主导航").get_by_role("button", name="学习首页").click()
         expect(page.get_by_role("button", name="打开导航")).to_have_attribute("aria-expanded", "false")
-        print("PASS home navigation, authorized course cards, and anonymous mobile empty state.")
+        print("PASS four public demos, code and questions, same-cue resume, private API isolation, mobile home.")
     finally:
         browser.close()

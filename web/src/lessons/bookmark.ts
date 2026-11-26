@@ -3,6 +3,7 @@ import { planFor } from './registry';
 
 export interface Bookmark {
   course: string;
+  demo?: string;
   schema?: number;
   version?: number;
   scene?: string;

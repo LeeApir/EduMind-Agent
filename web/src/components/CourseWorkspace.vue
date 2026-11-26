@@ -16,7 +16,10 @@ const emit = defineEmits<{ outline:[]; home:[]; position:[version:number,scene:s
 const {course,operation,owner,error,loading,reload,inaccessible}=useCourseFeed(toRef(props,'courseId'),toRef(props,'operationId'),toRef(props,'active'));
 const manifest=ref<Manifest>();const scene=ref<SceneProjection>();const selectedScene=ref(props.initialScene);const version=ref(props.initialVersion);
 const classroomLesson = computed(() => scene.value && bindClassroom(scene.value));
-const restoredCue = computed(() => props.resumeCue ? bookmarkIndex(readBookmark(owner.value), props.courseId) : -1);
+const restoredCue = computed(() => {
+  const saved = readBookmark(owner.value);
+  return props.resumeCue && !saved?.demo ? bookmarkIndex(saved, props.courseId) : -1;
+});
 function rememberCue(index:number) {
   if (classroomLesson.value && owner.value && props.active && !invalid.value) saveBookmark(owner.value, atCue(classroomLesson.value.plan, index));
 }

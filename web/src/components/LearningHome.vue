@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { listDemoCourses, readDemoCourse, type DemoCourse } from '../api/demoCourses';
 import { ensureCatalogSession } from '../api/catalog';
 import { createCourse, listCourses, readCourse, readManifest, readScene, FreeCourseError, readStored, writeStored, type CourseSummary, type CreatedCourse, type CreateCourse } from '../api/freeCourses';
 import { bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
@@ -9,11 +10,13 @@ import { binaryPlan, binaryValues } from '../lessons/t131';
 import StackPlates from './StackPlates.vue';
 import WorkspaceState from './WorkspaceState.vue';
 const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string }>(), {active:true,suggestedGoal:''});
-const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [course: string, operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: []; history: [];clearSuggestion:[] }>();
+const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [course: string, operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: []; history: []; demo: [topic: string, resume?: boolean]; clearSuggestion:[] }>();
 const goal = ref(''); const language = ref<'c' | ''>('c'); const owner = ref('');
 const loading = ref(true); const busy = ref(false); const error = ref(''); const listError = ref('');
 const courses = ref<CourseSummary[]>([]); const cursor = ref<string | null>(null);
-const recent = ref<{course:string;name:string;cue:number;canOpenLesson:boolean}>();
+const demos = ref<DemoCourse[]>([]);
+const demoError = ref(false);
+const recent = ref<{course:string;name:string;cue:number;canOpenLesson:boolean;demo?:string}>();
 const recentPlan = computed(() => recent.value && planFor(recent.value.course));
 const recentRound = computed(() => {
   const plan = recentPlan.value;
@@ -27,6 +30,13 @@ async function loadRecent(token:number) {
   if (!saved) return;
   let accessibleName: string | undefined;
   try {
+    if (saved.demo) {
+      const lesson = await readDemoCourse(saved.demo, controller.signal);
+      if (token !== epoch || lesson.item.course_id !== saved.course) return;
+      const cue = bindClassroom(lesson.scene) ? bookmarkIndex(saved, saved.course) : -1;
+      recent.value = { course: saved.course, name: lesson.item.title, cue, canOpenLesson: false, demo: saved.demo };
+      return;
+    }
     const course = await readCourse(saved.course, controller.signal);
     accessibleName = course.original_goal;
     const plan = planFor(saved.course);
@@ -53,6 +63,7 @@ async function loadRecent(token:number) {
 function resumeRecent() {
   const entry = recent.value;
   if (!entry) return;
+  if (entry.demo) { emit('demo', entry.demo, entry.cue >= 0); return; }
   const op = readStored<string>(`edumind:free:operation:${owner.value}:${entry.course}`) ?? '';
   if (entry.canOpenLesson) emit('classroom',entry.course,op,entry.cue >= 0);
   else if (planFor(entry.course)) emit('manage',entry.course,op);
@@ -62,12 +73,16 @@ let epoch = 0; const controller = new AbortController();
 type Pending = { signature: string; key: string; body: CreateCourse; receipt?: CreatedCourse };
 watch([goal, language], () => { if (owner.value) writeStored(`edumind:free:goal:${owner.value}`, { goal: goal.value, language: language.value }); });
 async function initialize(): Promise<void> {
-  const token = ++epoch; loading.value = true; listError.value = ''; recent.value = undefined; recentError.value = '';
+  const token = ++epoch; loading.value = true; listError.value = ''; demoError.value = false; recent.value = undefined; recentError.value = '';
   try {
     const session = await ensureCatalogSession(); if (token !== epoch) return;
     if (owner.value !== session.owner) { courses.value = []; cursor.value = null; goal.value = ''; owner.value = session.owner; const saved = readStored<{goal: string; language: string}>(`edumind:free:goal:${owner.value}`); if (saved && typeof saved.goal === 'string') { goal.value = saved.goal; language.value = saved.language === '' ? '' : 'c'; } }
-    const [drafts] = await Promise.allSettled([listCourses('', controller.signal), loadRecent(token)]);
+    const [drafts, , publicCourses] = await Promise.allSettled([
+      listCourses('', controller.signal), loadRecent(token), listDemoCourses(controller.signal),
+    ]);
     if (token !== epoch) return;
+    if (publicCourses.status === 'fulfilled') demos.value = publicCourses.value;
+    else demoError.value = true;
     if (drafts.status === 'fulfilled') { courses.value = drafts.value.items; cursor.value = drafts.value.next_cursor; } else listError.value = '暂时无法读取草稿记录。重新读取不会生成。';
   } catch { if (token === epoch) listError.value = '无法读取当前学习身份，请重试。'; }
   finally { if (token === epoch) loading.value = false; }
@@ -106,21 +121,42 @@ const keyword = ref('');
 const appliedKeyword = ref('');
 watch(keyword, value => { if (!value.trim()) appliedKeyword.value = ''; });
 const normalize = (value: string) => value.trim().normalize('NFKC').toLowerCase();
-const cards = computed(() => courses.value.map(course => {
-  const illustration = illustratedCourses.find(item => item.plan.course === course.course_id &&
-    (course.head_version ?? 0) >= item.plan.version);
-  const order = illustration ? illustratedCourses.indexOf(illustration) : illustratedCourses.length;
-  return { course, illustration, title: illustration?.title ?? course.original_goal, order };
-}).sort((a, b) => a.order - b.order));
-const matches = computed(() => cards.value.filter(({course, illustration, title}) => {
+function illustrationFor(courseId: string, version: number | null) {
+  return illustratedCourses.find(item => item.plan.course === courseId && (version ?? 0) >= item.plan.version);
+}
+const illustrationOrder = (item: ReturnType<typeof illustrationFor>) =>
+  item ? illustratedCourses.indexOf(item) : illustratedCourses.length;
+const cards = computed(() => [
+  ...demos.value.map(demo => ({
+    id: demo.topic, demo, course: undefined, title: demo.title, goal: demo.original_goal, version: demo.version,
+    illustration: illustrationFor(demo.course_id, demo.version),
+  })).sort((a, b) => illustrationOrder(a.illustration) - illustrationOrder(b.illustration)),
+  ...courses.value.map(course => {
+    const illustration = illustrationFor(course.course_id, course.head_version);
+    return {
+      id: course.course_id, demo: undefined, course, title: illustration?.title ?? course.original_goal,
+      goal: course.original_goal, version: illustration?.plan.version ?? course.head_version, illustration,
+    };
+  }).sort((a, b) => illustrationOrder(a.illustration) - illustrationOrder(b.illustration)),
+]);
+const matches = computed(() => cards.value.filter(({goal, illustration, title}) => {
   const term = appliedKeyword.value;
-  return normalize(title).includes(term) || normalize(course.original_goal).includes(term) ||
+  return normalize(title).includes(term) || normalize(goal).includes(term) ||
     illustration?.keywords.some(alias => term.includes(alias));
 }));
-const visibleCards = computed(() => matches.value.length ? matches.value : cards.value);
-function openCourse(course: CourseSummary, hasClassroom: boolean): void {
+const groups = computed(() => {
+  const visible = matches.value.length ? matches.value : cards.value;
+  return [
+    { id: 'demos', title: '测试示范课程', cards: visible.filter(card => card.demo) },
+    { id: 'personal', title: '我的课程', cards: visible.filter(card => card.course) },
+  ].filter(group => group.cards.length);
+});
+function openCard(card: typeof cards.value[number]): void {
+  if (card.demo) { emit('demo', card.demo.topic); return; }
+  const course = card.course;
+  if (!course) return;
   const operation = readStored<string>(`edumind:free:operation:${owner.value}:${course.course_id}`) ?? '';
-  if (hasClassroom) emit('classroom', course.course_id, operation);
+  if (card.illustration) emit('classroom', course.course_id, operation);
   else emit('open', course.course_id, operation);
 }
 watch(() => props.active, value => { if (value) void initialize(); });
@@ -230,7 +266,7 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
         class="surface recent-course"
       >
         <div class="recent-description">
-          <h3>{{ recent.cue >= 0 ? recentPlan?.title : '上次打开 · '+recent.name }}</h3>
+          <h3>{{ recent.cue >= 0 ? (recent.demo ? recent.name : recentPlan?.title) : '上次打开 · '+recent.name }}</h3>
           <p>{{ recent.cue >= 0 ? recentRound : '仅有课程记录，将重新打开课程。' }}</p>
         </div>
         <button
@@ -302,7 +338,7 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
         {{ matches.length ? `找到 ${matches.length} 门相关课程。` : '暂时没有匹配的课程，下面是已加载的课程。' }}
       </p>
       <WorkspaceState
-        v-if="loading && !courses.length"
+        v-if="loading && !cards.length"
         kind="loading"
         detail="正在读取自己的课程记录。"
       />
@@ -314,63 +350,83 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
         @retry="initialize"
       />
       <WorkspaceState
-        v-else-if="!loading && !courses.length"
+        v-else-if="!loading && !cards.length"
         kind="empty"
         detail="还没有自由课程。你的第一门课程会从这里继续。"
       />
-      <div
-        v-if="visibleCards.length"
-        class="course-cards"
+      <WorkspaceState
+        v-if="demoError"
+        kind="error"
+        detail="暂时无法读取测试示范课程。"
+        retry
+        @retry="initialize"
+      />
+      <section
+        v-for="group in groups"
+        :key="group.id"
+        :aria-labelledby="demos.length ? 'courses-' + group.id : undefined"
+        class="course-group"
       >
-        <article
-          v-for="{ course, illustration, title } in visibleCards"
-          :key="course.course_id"
-          class="surface course-card"
+        <h3
+          v-if="demos.length"
+          :id="'courses-' + group.id"
         >
-          <div
-            v-if="illustration"
-            class="course-preview"
+          {{ group.title }}
+        </h3>
+        <div
+          class="course-cards"
+          :data-course-group="group.id"
+        >
+          <article
+            v-for="card in group.cards"
+            :key="card.id"
+            class="surface course-card"
           >
-            <StackPlates
-              v-if="illustration.kind === 'stack'"
-              :cue="plateCue"
-              :animate="false"
-            />
-            <figure
-              v-else
-              class="search-preview"
-              role="img"
-              aria-label="升序数组 [2, 5, 8, 12, 16]，候选下标 0 到 1"
+            <div
+              v-if="card.illustration"
+              class="course-preview"
             >
-              <figcaption><span>目标 <b>5</b></span><span>候选区间 <b>[0,1]</b></span></figcaption>
-              <div class="preview-array">
-                <div
-                  v-for="(value, index) in binaryValues"
-                  :key="value"
-                  :class="{ candidate: index < 2 }"
-                >
-                  <strong>{{ value }}</strong>
-                  <small>[{{ index }}]</small>
+              <StackPlates
+                v-if="card.illustration.kind === 'stack'"
+                :cue="plateCue"
+                :animate="false"
+              />
+              <figure
+                v-else
+                class="search-preview"
+                role="img"
+                aria-label="升序数组 [2, 5, 8, 12, 16]，候选下标 0 到 1"
+              >
+                <figcaption><span>目标 <b>5</b></span><span>候选区间 <b>[0,1]</b></span></figcaption>
+                <div class="preview-array">
+                  <div
+                    v-for="(value, index) in binaryValues"
+                    :key="value"
+                    :class="{ candidate: index < 2 }"
+                  >
+                    <strong>{{ value }}</strong>
+                    <small>[{{ index }}]</small>
+                  </div>
                 </div>
-              </div>
-            </figure>
-          </div>
-          <div class="course-details">
-            <small class="course-state">AI 生成草稿 · 未签核 · {{ course.head_version === null ? '尚无可学场景' : `v${illustration?.plan.version ?? course.head_version}` }}</small>
-            <h3>{{ title }}</h3>
-            <p v-if="illustration">
-              {{ illustration.plan.goal }}
-            </p>
-            <button
-              :class="illustration ? 'primary' : 'secondary'"
-              type="button"
-              @click="openCourse(course, Boolean(illustration))"
-            >
-              {{ illustration ? '进入课堂' : '继续学习 →' }}
-            </button>
-          </div>
-        </article>
-      </div>
+              </figure>
+            </div>
+            <div class="course-details">
+              <small class="course-state">{{ card.demo ? '测试示范课程' : 'AI 生成草稿 · 未签核' }} · {{ card.version === null ? '尚无可学场景' : `v${card.version}` }}</small>
+              <h3>{{ card.title }}</h3>
+              <p v-if="card.illustration || card.demo">
+                {{ card.illustration?.plan.goal ?? card.goal }}
+              </p>
+              <button
+                :class="card.demo || card.illustration ? 'primary' : 'secondary'"
+                type="button"
+                @click="openCard(card)"
+              >
+                {{ card.demo ? '进入示范课' : card.illustration ? '进入课堂' : '继续学习 →' }}
+              </button>
+            </div>
+          </article>
+        </div>
+      </section>
       <button
         v-if="cursor"
         class="secondary more-courses"
@@ -418,6 +474,7 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
 .course-search input { flex:1; width:0; min-width:0; padding:7px 10px; }
 .course-search button { flex:none; }
 .learning-home .search-feedback { margin-top:7px; }
+.course-group { margin-top:16px; }
 .course-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:10px; }
 .course-card { display:flex; flex-direction:column; padding:10px; }
 .course-preview { display:grid; place-items:center; height:172px; border:1px solid var(--line); border-radius:9px; background:#edf2fa; }
