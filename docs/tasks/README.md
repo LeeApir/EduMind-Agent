@@ -2,11 +2,13 @@
 
 根目录 `task.json` 只保存当前活动阶段。本目录保存已结束阶段的最终账本，只读追溯，不得领取或更新任务。
 
+旧执行日志已原样归档到 [process.txt](process.txt)。后续日志写入根目录的 [process_2.txt](../../process_2.txt)。
+
 ## 规则
 
 - 阶段退出验收完成后才能归档。经批准的收尾决定明确暂缓的任务，保留原blocked及失败证据，不伪造完成；其余done任务须有完成提交。
 - 将最终根 `task.json` 逐字节复制为 `docs/tasks/<phase>.json`，再用下一阶段细化任务替换根文件。
-- 历史更正只在 `process.txt` 追加说明，不覆盖归档。后续恢复遗留能力须在新阶段建立任务并引用旧记录。
+- 历史更正只在 [当前执行日志](../../process_2.txt) 追加说明，不覆盖归档。后续恢复遗留能力须在新阶段建立任务并引用旧记录。
 - 归档、根账本切换、规则与日志在同一治理提交中完成。未来阶段仅保留目标，正式进入后再细化。
 
 ## 当前索引
@@ -18,7 +20,7 @@
 | MVP 0.3 | 课程目录版退出，45 done、T033 blocked | [mvp-0.3.json](mvp-0.3.json) |
 | Phase 1 | 收敛结束，89 done、2 blocked | [phase-1.json](phase-1.json) |
 | Phase 1.5 | 收敛结束，141 done、13 blocked、4 todo | [phase-1.5.json](phase-1.5.json) |
-| Phase 2 | 当前活动阶段，仅 T001 todo，设计待讨论 | [根task.json](../../task.json) |
+| Phase 2 | 当前活动阶段 | [根task.json](../../task.json) |
 | Phase 3 | 保留PRD目标，未启动 | [PRD路线图](../PRD.md) |
 
 MVP 0.2快照与收尾提交 `f7cacc2` 中的根账本相同。MVP 0.3快照与提交 `30fcd4e1f9384359a72b451bb40243a2095691cf` 中的根账本逐字节相同，SHA256：`0edbd007af6313235f94caaa536b8d60c4084f1472cfdaee9e0a2a41c3791a4f`。完整46任务、原T033状态/结果/阻塞原因/完成标记均未改写。

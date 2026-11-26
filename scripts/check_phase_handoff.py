@@ -91,7 +91,11 @@ def main():
     require(git("show", h + ":docs/tasks/phase-1.json") == (ROOT / "docs/tasks/phase-1.json").read_bytes(), "ARCHIVE_NOT_IN_CLOSEOUT_COMMIT")
     require(sha(git("show", h + ":task.json")) == receipt["new_active_sha256"], "SWITCH_NOT_IN_CLOSEOUT_COMMIT")
     original_log = git("show", h + ":process.txt")
-    require(b"[PHASE-1-T042] VERIFIED" in original_log and (ROOT / "process.txt").read_bytes().startswith(original_log), "CLOSEOUT_LOG_OR_APPEND_ONLY_HISTORY_CHANGED")
+    archived_log = (ROOT / "docs/tasks/process.txt").read_bytes()
+    require(
+        b"[PHASE-1-T042] VERIFIED" in original_log and archived_log.startswith(original_log),
+        "CLOSEOUT_LOG_OR_APPEND_ONLY_HISTORY_CHANGED",
+    )
     print(json.dumps(dict(original_done_verified=count,final_phase1="89 done / 2 blocked",archive_bytes="exact",active_phase=current["active_phase"],started_tasks=sum(t["status"] == "in_progress" for t in current["tasks"]),provider_requests_this_closeout=0,H="sealed",protected_user_files="unchanged",T042_commit="verified with archive and switch")))
 
 
