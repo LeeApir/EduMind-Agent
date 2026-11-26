@@ -46,6 +46,8 @@ export interface BinaryLesson {
   summary: string;
 }
 
+export const binaryValues = ['2','5','8','12','16'];
+
 export function bindLesson(scene: SceneProjection): BinaryLesson | undefined {
   const source = scene.generation_source;
   if (scene.course_id !== t131.course || scene.course_version !== t131.version ||
@@ -60,7 +62,7 @@ export function bindLesson(scene: SceneProjection): BinaryLesson | undefined {
       visual.visualization_type !== 'binary-search' || !Array.isArray(visual.steps) ||
       visual.steps.length !== cues.length || scene.actions.length !== cues.length) return;
   const lines = code.source.trimEnd().split('\n');
-  const values = ['2','5','8','12','16'];
+  const values = binaryValues;
   const frames: BinarySearchFrame[] = [];
   for (const [i, step] of visual.steps.entries()) {
     const frame = step?.binary_search_frame;

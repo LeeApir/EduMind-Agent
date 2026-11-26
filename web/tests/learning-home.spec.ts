@@ -14,6 +14,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('goal-driven home', () => {
   it('shows truthful empty state, optional language, never generates on load', async () => {
     const w = mount(Home, { props: { mode: 'dynamic' } }); await flushPromises();
+    expect(w.find('.course-card').exists()).toBe(false);
     expect(w.text()).toContain('还没有自由课程'); expect(w.text()).not.toContain('已学 1 / 6'); expect(state.posts).toHaveLength(0);
     await w.get('textarea').setValue('解释任意目标'); await w.get('form').trigger('submit'); await flushPromises();
     expect(w.emitted('open')?.[0]).toEqual(['c1', 'op1']);
@@ -74,14 +75,41 @@ it('offers a reopen for a course-only bookmark and removes a revoked one', async
   saveBookmark(state.owner,{course:t131.course});
   let w = mount(Home,{props:{mode:'catalog_only'}});
   await flushPromises();
-  expect(w.get('[aria-label="继续学习"]').text()).toContain('再次打开');
-  expect(w.get('[aria-label="继续学习"]').text()).not.toContain('排除右段');
+  expect(w.get('[aria-labelledby="recent-title"]').text()).toContain('再次打开');
+  expect(w.get('[aria-labelledby="recent-title"]').text()).not.toContain('排除右段');
   w.unmount();
   accessible = false;
   saveBookmark(state.owner,atCue(binaryPlan, 2));
   w = mount(Home,{props:{mode:'catalog_only'}});
   await flushPromises();
-  expect(w.find('[aria-label="继续学习"]').exists()).toBe(false);
+  expect(w.get('[aria-labelledby="recent-title"]').text()).toContain('打开课程后，可以从这里继续');
   expect(readBookmark(state.owner)).toBeNull();
+  w.unmount();
+});
+
+it('filters only the current visitor’s loaded courses and keeps an empty search recoverable', async () => {
+  const { stackPlan } = await import('../src/lessons/t127');
+  const { binaryPlan } = await import('../src/lessons/t131');
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+    items: [binaryPlan, stackPlan].map(plan => ({
+      course_id: plan.course, original_goal: plan.goal, head_version: plan.version,
+      course_kind: 'ai_draft', endorsement: 'unendorsed', created_at: '',
+    })),
+    next_cursor: null,
+  }));
+  const w = mount(Home, { props: { mode: 'catalog_only' } });
+  await flushPromises();
+  const displayed = () => w.findAll('.course-card h3').map(title => title.text());
+  expect(displayed()).toEqual(['栈与后进先出', '二分查找']);
+  const search = w.get('form[role="search"]');
+  await search.get('input').setValue('ｐｏｐ');
+  await search.trigger('submit');
+  expect(displayed()).toEqual(['栈与后进先出']);
+  await w.get('.course-card button').trigger('click');
+  expect(w.emitted('classroom')).toEqual([[stackPlan.course, '']]);
+  await search.get('input').setValue('未知课程');
+  await search.trigger('submit');
+  expect(w.get('.search-feedback').text()).toContain('暂时没有匹配');
+  expect(displayed()).toHaveLength(2);
   w.unmount();
 });

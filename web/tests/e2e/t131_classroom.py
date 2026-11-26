@@ -49,6 +49,52 @@ def catalog_servers(root, env):
         yield
 
 
+def verify_home_layout(page, *, catalog_only):
+    heading = page.get_by_role("heading", name="今天，你想弄懂什么？")
+    expect(heading).to_be_visible()
+    expect(page.get_by_role("region", name="继续学习")).to_be_visible()
+    expect(page.get_by_role("heading", name="数据结构课程")).to_be_visible()
+    cards = page.locator(".course-cards article")
+    expect(cards.nth(0).get_by_role("heading")).to_have_text("栈与后进先出")
+    expect(cards.nth(1).get_by_role("heading")).to_have_text("二分查找")
+    expect(cards.nth(0).get_by_role("img")).to_be_visible()
+    expect(cards.nth(1).get_by_role("img")).to_be_visible()
+    expect(cards.filter(has_text="队列").first).to_be_visible()
+    expect(cards.filter(has_text="初始 head=NULL").first).to_be_visible()
+    total = cards.count()
+    assert cards.nth(0).bounding_box()["y"] == cards.nth(1).bounding_box()["y"]
+
+    keyword = page.get_by_role("searchbox")
+    keyword.fill("查找")
+    page.get_by_role("button", name="找课程").click()
+    expect(cards.first.get_by_role("heading")).to_have_text("二分查找")
+    expect(cards.get_by_role("heading", name="栈与后进先出")).to_have_count(0)
+    keyword.fill("")
+    expect(cards).to_have_count(total)
+
+    navigation = page.get_by_role("navigation", name="主导航")
+    expect(navigation.get_by_role("button", name="原学习入口")).to_have_count(0 if catalog_only else 1)
+    for label in ("图谱与路径", "画像与掌握度"):
+        navigation.get_by_role("button", name=label).click()
+        expect(page.get_by_role("heading", name=label, exact=True)).to_be_visible()
+        navigation.get_by_role("button", name="学习首页").click()
+        expect(heading).to_be_visible()
+
+    page.get_by_role("button", name="查看学习记录").click()
+    expect(page.get_by_role("heading", name="学习记录", exact=True)).to_be_visible()
+    page.get_by_role("button", name="EduMind 学习首页").click()
+    page.get_by_role("button", name="打开签核课程目录").click()
+    expect(page.get_by_role("heading", name="课程目录", exact=True)).to_be_visible()
+    navigation.get_by_role("button", name="学习首页").click()
+    settings = page.get_by_role("navigation", name="设置", exact=True)
+    expect(settings.get_by_role("button")).to_have_count(1)
+    settings.get_by_role("button", name="模型设置").click()
+    expect(page.get_by_role("heading", name="模型设置", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="管理档位与数据去向")).to_be_visible()
+    page.get_by_role("button", name="← 返回原页面").click()
+    expect(heading).to_be_visible()
+
+
 def verify_stack(page, catalog_only):
     def button(name):
         return page.get_by_role("button", name=name, exact=True)
@@ -173,6 +219,7 @@ def verify(p, guest_cookie, *, catalog_only=False):
             ctx.add_cookies([{**guest_cookie, "url": entry}])
             page.goto(entry)
             page.clock.install()
+            verify_home_layout(page, catalog_only=catalog_only)
             verify_stack(page, catalog_only)
             binary = page.locator(".course-cards article").filter(has_text="看懂每一轮为什么能排除一段区间")
             binary.get_by_role("button", name="进入课堂", exact=True).click()
@@ -236,3 +283,18 @@ def verify(p, guest_cookie, *, catalog_only=False):
                   " reload and browser relaunch; four questions, owned feedback, legacy course; zero API writes.")
         finally:
             ctx.close()
+
+    browser = p.chromium.launch(headless=True)
+    try:
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.goto(entry)
+        expect(page.get_by_text("还没有自由课程。", exact=False)).to_be_visible()
+        expect(page.get_by_role("button", name="进入课堂")).to_have_count(0)
+        expect(page.get_by_role("button", name="打开签核课程目录")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.get_by_role("button", name="打开导航").click()
+        page.get_by_role("navigation", name="主导航").get_by_role("button", name="学习首页").click()
+        expect(page.get_by_role("button", name="打开导航")).to_have_attribute("aria-expanded", "false")
+        print("PASS home navigation, authorized course cards, and anonymous mobile empty state.")
+    finally:
+        browser.close()

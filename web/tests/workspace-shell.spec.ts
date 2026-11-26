@@ -7,7 +7,10 @@ vi.mock('../src/api/catalog', async importOriginal => ({ ...await importOriginal
 describe('workspace shell', () => {
   it('offers only implemented navigation, keyboard escape and page focus', async () => {
     const w = mount(Shell, { props: { page: 'learning' }, slots: { default: '<h1>学习</h1>' }, attachTo: document.body });
-    expect(w.text()).not.toMatch(/题库|学习报告|RAG|辩论/);
+    expect(w.text()).not.toMatch(/题库|学习报告|RAG|辩论|原学习入口/);
+    expect(w.findAll('[aria-label="设置"] button').map(button => button.text())).toEqual(['模型设置']);
+    await w.setProps({ dynamic: true });
+    expect(w.get('nav[aria-label="主导航"]').text()).toContain('原学习入口');
     await w.get('.mobile-menu').trigger('click');
     expect(w.get('.mobile-menu').attributes('aria-expanded')).toBe('true');
     await w.get('aside').trigger('keydown', { key: 'Escape' });
@@ -32,7 +35,7 @@ describe('workspace shell', () => {
     await flushPromises(); await w.get('input').setValue('保留我的输入');
     await w.findAll('nav button').find(b => b.text() === '模型设置')!.trigger('click');
     await flushPromises();
-    await w.findAll('nav button').find(b => b.text() === '学习')!.trigger('click');
+    await w.findAll('nav button').find(b => b.text() === '学习首页')!.trigger('click');
     expect((w.get('input').element as HTMLInputElement).value).toBe('保留我的输入');
   });
 });

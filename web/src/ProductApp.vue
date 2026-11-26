@@ -100,6 +100,7 @@ onMounted(load);
           @classroom="openClassroom"
           @manage="manageCourse"
           @catalog="navigate('catalog')"
+          @history="navigate('history')"
         />
       </section>
       <CourseOutline

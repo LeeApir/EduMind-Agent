@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T033–T040 已完成二分和栈 v2 私有课程的前端接线及本地验收，后续任务待授权。"
+    "phase_gate": "T033–T041 已完成栈与二分课堂及学习首页迁移的本地验收，后续任务待授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -1302,6 +1302,48 @@
           "command": "web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py",
           "result": "315 项测试通过，类型检查及生产构建通过，lint 0 错误、95 条警告；活动任务依赖有效。",
           "evidence": "web/tests/classroom-bookmark.spec.ts"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T041",
+      "phase": "Phase 2",
+      "title": "将学习首页和侧栏原型接入真实 Vue",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T040"
+      ],
+      "scope": [
+        "迁移 5274 的目标卡、续学条、带图课程卡和侧栏，复用 Vue 路由、权限与续学。"
+      ],
+      "prd_source": "PRD §9.1",
+      "acceptance_criteria": [
+        "首页按目标、继续学习、数据结构课程排列，已授权的栈与二分卡展示对应图示，可按关键词查找。",
+        "侧栏沿用原型的入口排列和单一模型设置入口，动态旧入口随运行模式显示。",
+        "原访客可进四门原课，栈和二分能恢复暂停原句；其他访客只见各自有权读取的课程。"
+      ],
+      "verification": [
+        "对照 5274 和 5217 的浏览器页面，检查导航、筛选、权限及原句续学；运行前端测试和构建。"
+      ],
+      "started_at": "2026-11-26T09:54:46",
+      "completed_at": "2026-11-26T10:02:42",
+      "commit_lookup": "Task-Completed: PHASE-2-T041",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing / catalog-only",
+          "result": "5217 和临时 5297 均实测原访客的双列图示卡、关键词筛选、图谱/画像/记录/目录/设置导航；栈两组同帧不同句及二分 f2 恢复暂停。另一新访客无私有课卡，窄屏菜单可打开及关闭。原访客浏览器路径的 API 写入为 0。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/model_preferences.py --url http://127.0.0.1:5217/ --evidence /tmp/edumind-home-settings-t041",
+          "result": "模拟接口通过，单一设置入口可到档位页、保存、返回首页并进入签核目录，无真实 Provider 请求。",
+          "evidence": "web/tests/e2e/model_preferences.py"
+        },
+        {
+          "command": "web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py",
+          "result": "316 项单测、类型检查、生产构建通过；lint 0 错误、78 条警告；活动任务依赖有效。",
+          "evidence": "web/tests/learning-home.spec.ts"
         }
       ]
     }

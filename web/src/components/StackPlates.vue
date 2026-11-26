@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { useId } from 'vue';
 import type { TeachingCue } from '../lessons/lesson';
 defineProps<{ cue: TeachingCue; animate: boolean }>();
+const plateId = useId();
 </script>
 <template>
   <figure
@@ -15,7 +17,7 @@ defineProps<{ cue: TeachingCue; animate: boolean }>();
     >
       <defs>
         <g
-          id="lesson-plate"
+          :id="plateId"
           stroke="#38516c"
           stroke-width="1.6"
         >
@@ -44,7 +46,7 @@ defineProps<{ cue: TeachingCue; animate: boolean }>();
         fill="#dce6ef"
       />
       <use
-        href="#lesson-plate"
+        :href="'#' + plateId"
         transform="translate(225 145)"
         color="#afdccf"
       />
@@ -54,7 +56,7 @@ defineProps<{ cue: TeachingCue; animate: boolean }>();
         :class="[cue.motion, { animate }]"
         color="#ffd09e"
       >
-        <use href="#lesson-plate" />
+        <use :href="'#' + plateId" />
       </g>
       <g :transform="'translate(322 '+(cue.plates===2 ? 102 : 145)+')'">
         <path
