@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T033–T042 已完成真实 Vue 课堂、首页与四门本地测试示范课，后续任务待授权。"
+    "phase_gate": "T033–T043 已完成课堂迁移与本地共享课程首页，后续任务待授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -1381,6 +1381,43 @@
           "command": "web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py；python3 -m py_compile",
           "result": "316 项测试通过，类型检查和构建通过，lint 0 错误、78 条既有警告；活动账本、Python 语法检查通过。",
           "evidence": "scripts/live_demo_courses.py"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T043",
+      "phase": "Phase 2",
+      "title": "在本地首页统一列出可学课程",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T042"
+      ],
+      "scope": [
+        "以开发库实际就绪版本生成一份共享课程列表，首页统一为「课程」。"
+      ],
+      "prd_source": "PRD §9.1",
+      "acceptance_criteria": [
+        "5217 首页的访客看到同一份课程列表，每个课程记录仅显示最新可学版本。",
+        "新增已就绪课程可自动出现。未完整、已失效或明确教学未通过的稿件不进入共享列表。",
+        "共享课程可直接阅读全部场景。私有记录从学习记录访问。"
+      ],
+      "verification": [
+        "在真实 Vue 比对共享列表、逐课打开及身份隔离，测试就绪版本回退和多场景。"
+      ],
+      "started_at": "2026-11-26T10:34:57",
+      "completed_at": "2026-11-26T10:41:37",
+      "commit_lookup": "Task-Completed: PHASE-2-T043",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing / catalog-only",
+          "result": "5217 与临时目录模式均验证同一个「课程」列表，九门可学课程逐一打开、栈和二分续到同句并暂停；原访客从学习记录进入原课，作答反馈可读；新访客仍无权读取原课和原作答。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        },
+        {
+          "command": "PYTHONPATH=backend:. backend/.venv/bin/pytest backend/tests/test_live_demo_courses.py -q；web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py",
+          "result": "后端 3 项通过，验证多场景、版本回退和审核排除。前端 317 项测试与构建通过，lint 0 错误、78 条既有警告；账本有效。",
+          "evidence": "backend/tests/test_live_demo_courses.py"
         }
       ]
     }

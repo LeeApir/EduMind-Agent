@@ -14,7 +14,7 @@ const demo = ref<DemoLesson>();
 const loading = ref(true);
 const failed = ref(false);
 const initialIndex = ref(0);
-const lesson = computed(() => demo.value && bindClassroom(demo.value.scene));
+const lesson = computed(() => demo.value?.scenes.length === 1 ? bindClassroom(demo.value.scenes[0]!.scene) : undefined);
 let request: AbortController | undefined;
 
 async function load() {
@@ -57,19 +57,19 @@ onBeforeUnmount(() => request?.abort());
     <WorkspaceState
       v-if="loading"
       kind="loading"
-      detail="正在读取测试示范课程。"
+      detail="正在读取课程。"
     />
     <WorkspaceState
       v-else-if="failed || !demo"
       kind="error"
-      detail="这门示范课暂时无法读取。"
+      detail="这门课程暂时无法读取。"
       retry
       @retry="load"
     />
     <template v-else>
       <h1>{{ demo.item.title }}</h1>
       <p class="page-lead">
-        测试示范课程 · v{{ demo.item.version }}
+        课程 · v{{ demo.item.version }}
       </p>
       <LessonClassroom
         v-if="lesson"
@@ -78,17 +78,19 @@ onBeforeUnmount(() => request?.abort());
         @position="remember"
       >
         <template #practice>
-          <DemoQuestions :questions="demo.questions" />
+          <DemoQuestions :questions="demo.scenes[0]!.questions" />
         </template>
       </LessonClassroom>
       <template v-else>
         <section
+          v-for="entry in demo.scenes"
+          :key="entry.scene.scene_id"
           class="surface lesson-sheet"
-          aria-label="课程讲解"
+          :aria-label="entry.title"
         >
-          <h2>课程讲解</h2>
+          <h2>{{ entry.title }}</h2>
           <template
-            v-for="block in demo.scene.blocks"
+            v-for="block in entry.scene.blocks"
             :key="block.anchor_id"
           >
             <p
@@ -97,10 +99,20 @@ onBeforeUnmount(() => request?.abort());
             >
               {{ block.markdown }}
             </p>
+            <details v-else-if="block.kind === 'code'">
+              <summary>查看 C 代码</summary>
+              <pre tabindex="0"><code>{{ block.source }}</code></pre>
+            </details>
           </template>
-          <CoursePresentation :scene="demo.scene" />
+          <CoursePresentation
+            v-if="entry.scene.blocks.some(block => block.kind === 'visualization')"
+            :scene="entry.scene"
+          />
+          <DemoQuestions
+            v-if="entry.questions.length"
+            :questions="entry.questions"
+          />
         </section>
-        <DemoQuestions :questions="demo.questions" />
       </template>
     </template>
   </main>

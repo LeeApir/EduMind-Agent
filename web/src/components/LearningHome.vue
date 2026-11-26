@@ -14,7 +14,7 @@ const emit = defineEmits<{ open: [course: string, operation: string]; classroom:
 const goal = ref(''); const language = ref<'c' | ''>('c'); const owner = ref('');
 const loading = ref(true); const busy = ref(false); const error = ref(''); const listError = ref('');
 const courses = ref<CourseSummary[]>([]); const cursor = ref<string | null>(null);
-const demos = ref<DemoCourse[]>([]);
+const demos = ref<DemoCourse[] | null>(null);
 const demoError = ref(false);
 const recent = ref<{course:string;name:string;cue:number;canOpenLesson:boolean;demo?:string}>();
 const recentPlan = computed(() => recent.value && planFor(recent.value.course));
@@ -33,7 +33,7 @@ async function loadRecent(token:number) {
     if (saved.demo) {
       const lesson = await readDemoCourse(saved.demo, controller.signal);
       if (token !== epoch || lesson.item.course_id !== saved.course) return;
-      const cue = bindClassroom(lesson.scene) ? bookmarkIndex(saved, saved.course) : -1;
+      const cue = lesson.scenes.length === 1 && bindClassroom(lesson.scenes[0]!.scene) ? bookmarkIndex(saved, saved.course) : -1;
       recent.value = { course: saved.course, name: lesson.item.title, cue, canOpenLesson: false, demo: saved.demo };
       return;
     }
@@ -83,7 +83,10 @@ async function initialize(): Promise<void> {
     if (token !== epoch) return;
     if (publicCourses.status === 'fulfilled') demos.value = publicCourses.value;
     else demoError.value = true;
-    if (drafts.status === 'fulfilled') { courses.value = drafts.value.items; cursor.value = drafts.value.next_cursor; } else listError.value = '暂时无法读取草稿记录。重新读取不会生成。';
+    if (publicCourses.status === 'fulfilled' && publicCourses.value === null) {
+      if (drafts.status === 'fulfilled') { courses.value = drafts.value.items; cursor.value = drafts.value.next_cursor; }
+      else listError.value = '暂时无法读取草稿记录。重新读取不会生成。';
+    }
   } catch { if (token === epoch) listError.value = '无法读取当前学习身份，请重试。'; }
   finally { if (token === epoch) loading.value = false; }
 }
@@ -126,31 +129,28 @@ function illustrationFor(courseId: string, version: number | null) {
 }
 const illustrationOrder = (item: ReturnType<typeof illustrationFor>) =>
   item ? illustratedCourses.indexOf(item) : illustratedCourses.length;
-const cards = computed(() => [
-  ...demos.value.map(demo => ({
-    id: demo.topic, demo, course: undefined, title: demo.title, goal: demo.original_goal, version: demo.version,
-    illustration: illustrationFor(demo.course_id, demo.version),
-  })).sort((a, b) => illustrationOrder(a.illustration) - illustrationOrder(b.illustration)),
-  ...courses.value.map(course => {
-    const illustration = illustrationFor(course.course_id, course.head_version);
-    return {
-      id: course.course_id, demo: undefined, course, title: illustration?.title ?? course.original_goal,
-      goal: course.original_goal, version: illustration?.plan.version ?? course.head_version, illustration,
-    };
-  }).sort((a, b) => illustrationOrder(a.illustration) - illustrationOrder(b.illustration)),
-]);
+const cards = computed(() => {
+  if (demoError.value) return [];
+  const entries = demos.value !== null
+    ? demos.value.map(demo => ({
+      id: demo.topic, demo, course: undefined, title: demo.title, goal: '', version: demo.version,
+      illustration: illustrationFor(demo.course_id, demo.version),
+    }))
+    : courses.value.map(course => {
+      const illustration = illustrationFor(course.course_id, course.head_version);
+      return {
+        id: course.course_id, demo: undefined, course, title: illustration?.title ?? course.original_goal,
+        goal: course.original_goal, version: illustration?.plan.version ?? course.head_version, illustration,
+      };
+    });
+  return entries.sort((a, b) => illustrationOrder(a.illustration) - illustrationOrder(b.illustration));
+});
 const matches = computed(() => cards.value.filter(({goal, illustration, title}) => {
   const term = appliedKeyword.value;
   return normalize(title).includes(term) || normalize(goal).includes(term) ||
     illustration?.keywords.some(alias => term.includes(alias));
 }));
-const groups = computed(() => {
-  const visible = matches.value.length ? matches.value : cards.value;
-  return [
-    { id: 'demos', title: '测试示范课程', cards: visible.filter(card => card.demo) },
-    { id: 'personal', title: '我的课程', cards: visible.filter(card => card.course) },
-  ].filter(group => group.cards.length);
-});
+const visibleCards = computed(() => matches.value.length ? matches.value : cards.value);
 function openCard(card: typeof cards.value[number]): void {
   if (card.demo) { emit('demo', card.demo.topic); return; }
   const course = card.course;
@@ -295,7 +295,7 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
     <section aria-labelledby="course-list-title">
       <div class="home-section-heading">
         <h2 id="course-list-title">
-          数据结构课程
+          课程
         </h2>
         <button
           class="text-action"
@@ -340,7 +340,7 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
       <WorkspaceState
         v-if="loading && !cards.length"
         kind="loading"
-        detail="正在读取自己的课程记录。"
+        detail="正在读取课程。"
       />
       <WorkspaceState
         v-if="listError"
@@ -350,85 +350,73 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
         @retry="initialize"
       />
       <WorkspaceState
-        v-else-if="!loading && !cards.length"
+        v-else-if="!loading && !demoError && !cards.length"
         kind="empty"
-        detail="还没有自由课程。你的第一门课程会从这里继续。"
+        :detail="demos === null ? '还没有自由课程。你的第一门课程会从这里继续。' : '暂无完整可学的课程。'"
       />
       <WorkspaceState
         v-if="demoError"
         kind="error"
-        detail="暂时无法读取测试示范课程。"
+        detail="暂时无法读取课程。"
         retry
         @retry="initialize"
       />
-      <section
-        v-for="group in groups"
-        :key="group.id"
-        :aria-labelledby="demos.length ? 'courses-' + group.id : undefined"
-        class="course-group"
+      <div
+        v-if="visibleCards.length"
+        class="course-cards"
       >
-        <h3
-          v-if="demos.length"
-          :id="'courses-' + group.id"
+        <article
+          v-for="card in visibleCards"
+          :key="card.id"
+          :data-course-key="card.id"
+          class="surface course-card"
         >
-          {{ group.title }}
-        </h3>
-        <div
-          class="course-cards"
-          :data-course-group="group.id"
-        >
-          <article
-            v-for="card in group.cards"
-            :key="card.id"
-            class="surface course-card"
+          <div
+            v-if="card.illustration"
+            class="course-preview"
           >
-            <div
-              v-if="card.illustration"
-              class="course-preview"
+            <StackPlates
+              v-if="card.illustration.kind === 'stack'"
+              :cue="plateCue"
+              :animate="false"
+            />
+            <figure
+              v-else
+              class="search-preview"
+              role="img"
+              aria-label="升序数组 [2, 5, 8, 12, 16]，候选下标 0 到 1"
             >
-              <StackPlates
-                v-if="card.illustration.kind === 'stack'"
-                :cue="plateCue"
-                :animate="false"
-              />
-              <figure
-                v-else
-                class="search-preview"
-                role="img"
-                aria-label="升序数组 [2, 5, 8, 12, 16]，候选下标 0 到 1"
-              >
-                <figcaption><span>目标 <b>5</b></span><span>候选区间 <b>[0,1]</b></span></figcaption>
-                <div class="preview-array">
-                  <div
-                    v-for="(value, index) in binaryValues"
-                    :key="value"
-                    :class="{ candidate: index < 2 }"
-                  >
-                    <strong>{{ value }}</strong>
-                    <small>[{{ index }}]</small>
-                  </div>
+              <figcaption><span>目标 <b>5</b></span><span>候选区间 <b>[0,1]</b></span></figcaption>
+              <div class="preview-array">
+                <div
+                  v-for="(value, index) in binaryValues"
+                  :key="value"
+                  :class="{ candidate: index < 2 }"
+                >
+                  <strong>{{ value }}</strong>
+                  <small>[{{ index }}]</small>
                 </div>
-              </figure>
-            </div>
-            <div class="course-details">
-              <small class="course-state">{{ card.demo ? '测试示范课程' : 'AI 生成草稿 · 未签核' }} · {{ card.version === null ? '尚无可学场景' : `v${card.version}` }}</small>
-              <h3>{{ card.title }}</h3>
-              <p v-if="card.illustration || card.demo">
-                {{ card.illustration?.plan.goal ?? card.goal }}
-              </p>
-              <button
-                :class="card.demo || card.illustration ? 'primary' : 'secondary'"
-                type="button"
-                @click="openCard(card)"
-              >
-                {{ card.demo ? '进入示范课' : card.illustration ? '进入课堂' : '继续学习 →' }}
-              </button>
-            </div>
-          </article>
-        </div>
-      </section>
+              </div>
+            </figure>
+          </div>
+          <div class="course-details">
+            <small class="course-state">{{ card.demo ? '可学习' : 'AI 生成草稿 · 未签核' }} · {{ card.version === null ? '尚无可学场景' : `v${card.version}` }}</small>
+            <h3>{{ card.title }}</h3>
+            <p v-if="card.illustration">
+              {{ card.illustration?.plan.goal ?? card.goal }}
+            </p>
+            <button
+              :class="card.demo || card.illustration ? 'primary' : 'secondary'"
+              type="button"
+              @click="openCard(card)"
+            >
+              {{ card.demo || card.illustration ? '进入课堂' : '继续学习 →' }}
+            </button>
+          </div>
+        </article>
+      </div>
       <button
-        v-if="cursor"
+        v-if="demos === null && cursor"
         class="secondary more-courses"
         type="button"
         :disabled="loading"
@@ -474,7 +462,6 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
 .course-search input { flex:1; width:0; min-width:0; padding:7px 10px; }
 .course-search button { flex:none; }
 .learning-home .search-feedback { margin-top:7px; }
-.course-group { margin-top:16px; }
 .course-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:10px; }
 .course-card { display:flex; flex-direction:column; padding:10px; }
 .course-preview { display:grid; place-items:center; height:172px; border:1px solid var(--line); border-radius:9px; background:#edf2fa; }

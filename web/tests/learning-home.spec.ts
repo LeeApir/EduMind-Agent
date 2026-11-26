@@ -6,6 +6,7 @@ vi.mock('../src/api/catalog', () => ({ ensureCatalogSession: vi.fn(async () => (
 beforeEach(() => {
   state.owner = 'owner'; state.posts = []; state.failed = false; sessionStorage.clear();
   vi.stubGlobal('fetch', vi.fn(async (_path: string, init?: RequestInit) => {
+    if (_path === '/api/demo-courses') return new Response(null, { status: 404 });
     if (init?.method === 'POST') { state.posts.push(init); if (state.failed) throw new Error('network'); return new Response(JSON.stringify({ course_id: 'c1', operation_id: 'op1' }), { status: 201 }); }
     return new Response(JSON.stringify({ items: [], next_cursor: null }));
   }));
@@ -41,7 +42,7 @@ describe('goal-driven home', () => {
     await w.get('form').trigger('submit'); await flushPromises(); expect(state.posts).toHaveLength(0); expect(w.text()).toContain('身份已变化');
   });
   it('renders server records as private drafts with unknown learning progress', async () => {
-    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ items: [{course_id:'c1',original_goal:'<script>unsafe</script>',course_kind:'ai_draft',endorsement:'unendorsed',head_version:2,created_at:''}], next_cursor:null })));
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ items: [{course_id:'c1',original_goal:'<script>unsafe</script>',course_kind:'ai_draft',endorsement:'unendorsed',head_version:2,created_at:''}], next_cursor:null })));
     const w = mount(Home, { props: { mode:'catalog_only' } }); await flushPromises(); expect(w.text()).toContain('未签核'); expect(w.find('script').exists()).toBe(false);
     await w.findAll('button').find(b => b.text().includes('继续学习'))!.trigger('click'); expect(w.emitted('open')?.[0]).toEqual(['c1','']);
   });
@@ -69,7 +70,7 @@ it('offers a reopen for a course-only bookmark and removes a revoked one', async
   const { t131, binaryPlan } = await import('../src/lessons/t131');
   const course = {course_id:t131.course,original_goal:'二分查找',course_kind:'ai_draft',endorsement:'unendorsed',head:null};
   let accessible = true;
-  vi.mocked(fetch).mockImplementation(async url => String(url).includes('?')
+  vi.mocked(fetch).mockImplementation(async url => String(url) === '/api/demo-courses' ? new Response(null, { status: 404 }) : String(url).includes('?')
     ? new Response(JSON.stringify({items:[],next_cursor:null}))
     : new Response(JSON.stringify(course),{status:accessible ? 200 : 404}));
   saveBookmark(state.owner,{course:t131.course});
@@ -111,5 +112,26 @@ it('filters only the current visitor’s loaded courses and keeps an empty searc
   await search.trigger('submit');
   expect(w.get('.search-feedback').text()).toContain('暂时没有匹配');
   expect(displayed()).toHaveLength(2);
+  w.unmount();
+});
+
+it('renders one shared course list and omits the visitor’s incomplete private draft', async () => {
+  vi.mocked(fetch)
+    .mockResolvedValueOnce(Response.json({
+      items: [{ course_id: 'incomplete', original_goal: '仅完成大纲', course_kind: 'ai_draft',
+        endorsement: 'unendorsed', head_version: 1, created_at: '' }],
+      next_cursor: null,
+    }))
+    .mockResolvedValueOnce(Response.json({
+      items: [{ topic: 'new-course', course_id: 'new-course', title: '完整新课程', version: 3 }],
+    }));
+  const w = mount(Home, { props: { mode: 'catalog_only' } });
+  await flushPromises();
+  const section = w.get('[aria-labelledby="course-list-title"]');
+  expect(section.get('h2').text()).toBe('课程');
+  expect(section.findAll('article')).toHaveLength(1);
+  expect(section.text()).not.toContain('仅完成大纲');
+  await section.get('article button').trigger('click');
+  expect(w.emitted('demo')).toEqual([['new-course']]);
   w.unmount();
 });
