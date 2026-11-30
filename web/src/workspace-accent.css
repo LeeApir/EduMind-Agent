@@ -1,0 +1,7 @@
+/* Shared by the Vue workspace and the isolated classroom player. */
+:root {
+  --accent: #354ab7;
+  --accent-dark: #283d9b;
+  --accent-soft: #edf0ff;
+  --focus: #465bd1;
+}

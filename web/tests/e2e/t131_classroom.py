@@ -517,7 +517,17 @@ def verify_public_demos(p, entry):
                 assert stage_box and menu_box and play_box
                 assert stage_box["y"] < 90 and stage_box["y"] + stage_box["height"] <= page.viewport_size["height"]
                 assert menu_box["x"] - stage_box["x"] < 24 and abs(menu_box["y"] - play_box["y"]) < 10
-                player.get_by_role("button", name="播放课堂").click()
+                start = player.get_by_role("button", name="播放课堂")
+                accent = classroom.evaluate("el => getComputedStyle(el).color")
+                expect(start).to_have_css("background-color", accent)
+                expect(start).to_have_css("font-size", "0px")
+                expect(start.locator("svg")).to_be_visible()
+                sheet = player.locator('[data-scene-type="slide"] > .p-4')
+                paper_box = sheet.bounding_box()
+                content_box = sheet.locator(".slide-element").first.bounding_box()
+                assert paper_box and content_box
+                assert abs(content_box["width"] / paper_box["width"] - .90) < .005
+                start.press("Enter")
                 expect(player.get_by_text("大家好，欢迎来到今天的 C 语言课。", exact=False).first).to_be_visible()
                 player.get_by_role("button", name="暂停").click()
                 player.get_by_role("button", name="下一页").click()

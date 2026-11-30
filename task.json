@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T033–T050 已完成课堂迁移、本地共享课程首页、桌面侧栏和共享头插课堂布局，后续任务待授权。"
+    "phase_gate": "T033–T051 已完成课堂迁移、本地共享课程首页、桌面侧栏和共享头插课堂布局，后续任务待授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -1683,6 +1683,42 @@
           "command": "web 下 pnpm build；pnpm exec eslint src/ProductApp.vue src/components/DemoCourse.vue src/components/HeadInsertionPreview.vue；pnpm test run tests/binary-classroom.spec.ts tests/classroom-bookmark.spec.ts tests/course-visualization.spec.ts",
           "result": "构建和 lint 通过；18 项测试通过。",
           "evidence": "web/src/components/HeadInsertionPreview.vue"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T051",
+      "phase": "Phase 2",
+      "title": "对齐头插课件留白与播放按钮",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T050"
+      ],
+      "scope": [
+        "对齐 OM 幻灯片画布比例，播放控件使用学习空间配色和纯图标。"
+      ],
+      "prd_source": "PRD §9.1",
+      "acceptance_criteria": [
+        "宽屏第四幕的 16:9 舞台内课件居中占宽高 90%。",
+        "开始播放仅呈现 SVG，保留键盘和无障碍名称，主要按钮使用工作区主色。"
+      ],
+      "verification": [
+        "在 5217 浏览器比较第四幕边界和播放动作；运行构建和相关检查。"
+      ],
+      "started_at": "2026-11-30T23:21:22",
+      "commit_lookup": "Task-Completed: PHASE-2-T051",
+      "completed_at": "2026-11-30T23:24:01",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing",
+          "result": "5217 验证图标键盘启动、播放暂停、颜色、画布比例和切幕。1440×900 第四幕 OM 979/1088，EduMind 1207/1342，均约 90%。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        },
+        {
+          "command": "web 下 pnpm build 和 pnpm test run tests/binary-classroom.spec.ts tests/classroom-bookmark.spec.ts tests/course-visualization.spec.ts",
+          "result": "构建通过、18 项测试通过。",
+          "evidence": "web/src/components/om-classroom-toolbar.css"
         }
       ]
     }

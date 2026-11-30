@@ -1,3 +1,50 @@
+@import '../workspace-accent.css';
+
+/* Recolor the exported player's native controls, including their interaction states. */
+:root {
+  --color-violet-50: var(--accent-soft);
+  --color-violet-100: var(--accent-soft);
+  --color-violet-200: color-mix(in srgb, var(--accent) 25%, white);
+  --color-violet-300: color-mix(in srgb, var(--accent) 45%, white);
+  --color-violet-400: var(--focus);
+  --color-violet-500: var(--focus);
+  --color-violet-600: var(--accent);
+  --color-violet-700: var(--accent-dark);
+  --color-violet-900: var(--accent-dark);
+}
+
+/* Size the sheet before OM measures it so text and teaching overlays scale together. */
+[data-scene-type="slide"] { container-type: size; }
+[data-scene-type="slide"] > .p-4 {
+  width: min(100cqw, 177.77778cqh);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin: auto;
+  padding: 0;
+  display: grid;
+  grid-template: 90% / 90%;
+  place-content: center;
+  background: white;
+  border-radius: 10px;
+}
+
+[data-testid="start-playback"] {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+  font-size: 0;
+  line-height: 0;
+  box-shadow: 0 3px 12px rgb(34 46 70 / 18%);
+}
+[data-testid="start-playback"] svg {
+  width: 23px;
+  height: 23px;
+  fill: currentColor;
+  transform: translateX(1px);
+}
+
 /* These rules run inside the sandboxed OpenMAIC standalone player. */
 header:has(button[aria-expanded]) {
   display: contents;
@@ -35,7 +82,7 @@ footer > div:has([data-testid="counter"]) {
 footer > div:has([data-testid="counter"]) > div {
   display: none;
 }
-footer [data-testid="play-toggle"] { background: #5b46c4; }
+footer [data-testid="play-toggle"] { background: var(--accent); }
 footer [data-testid="next"] { background: transparent; color: #334155; }
 footer [data-testid="captions-toggle"] { position: absolute; right: 56px; }
 @media (max-width: 480px) {
