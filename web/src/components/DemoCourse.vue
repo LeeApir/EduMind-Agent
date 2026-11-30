@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue';
 import { readDemoCourse, type DemoLesson } from '../api/demoCourses';
 import { atCue, bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
 import { bindClassroom } from '../lessons/registry';
@@ -8,6 +8,8 @@ import LessonTabs, { type LessonView } from './LessonTabs.vue';
 import CoursePresentation from './CoursePresentation.vue';
 import DemoQuestions from './DemoQuestions.vue';
 import WorkspaceState from './WorkspaceState.vue';
+
+const HeadInsertionPreview = defineAsyncComponent(() => import('./HeadInsertionPreview.vue'));
 
 const props = defineProps<{ topic: string; owner: string; resume: boolean }>();
 const emit = defineEmits<{ home: [] }>();
@@ -98,9 +100,10 @@ onBeforeUnmount(() => request?.abort());
         />
         <section
           v-if="splitViews && view === 'classroom'"
-          class="surface lesson-sheet"
           aria-label="课堂"
-        />
+        >
+          <HeadInsertionPreview v-if="demo.item.version === 2" />
+        </section>
         <DemoQuestions
           v-else-if="splitViews && view === 'practice'"
           :questions="demo.scenes.flatMap(entry => entry.questions)"

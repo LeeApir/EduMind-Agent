@@ -300,3 +300,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-11-30T20:35:29] [PHASE-2-T048] VERIFIED | executor=Codex
 改动摘要：空链表头插共享课复用三个标签，课堂留空，原版讲解、C 代码、演示与四道原题拆页 | 验证结果：5217 浏览器三个标签及回归、18 项测试和构建通过 | 遗留问题：课堂生成效果待用户设计 | 下一步：等待后续授权
+
+[2026-11-30T20:38:35] [PHASE-2-T049] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：导入指定 OM 课程预览 | 验证结果：已定位共享课课堂占位 | 遗留问题：待核对播放和资源 | 下一步：实测导入
+
+[2026-11-30T20:44:54] [PHASE-2-T049] VERIFIED | executor=Codex
+改动摘要：在共享头插 v2 课堂隔离播放指定 OM 课程 ygyCoW9M7fZ3EipCDLiU3 的原生独立 HTML 导出 | 验证结果：5217 Chromium 验证八幕、教师字幕、暂停、互动页与原标签；18 项测试、构建及 lint 通过 | 遗留问题：无内嵌旁白音轨，重开标签从首幕开始 | 下一步：用户体验 UI 后讨论生成复用

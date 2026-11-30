@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T033–T048 已完成课堂迁移、本地共享课程首页、桌面侧栏折叠及共享头插课三标签，后续任务待授权。"
+    "phase_gate": "T033–T049 已完成课堂迁移、本地共享课程首页、桌面侧栏及共享头插课 OM 课堂预览，后续任务待授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -1611,6 +1611,42 @@
           "command": "web 下 pnpm build、pnpm exec eslint src/components/DemoCourse.vue src/components/LessonClassroom.vue src/components/LessonTabs.vue、pnpm test run tests/binary-classroom.spec.ts tests/classroom-bookmark.spec.ts tests/course-visualization.spec.ts；python3 scripts/check_catalog_workflow.py；git diff --check",
           "result": "构建、目标文件 lint、18 项相关测试、活动账本和补丁检查通过。",
           "evidence": "web/src/components/DemoCourse.vue"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T049",
+      "phase": "Phase 2",
+      "title": "在空链表头插共享课堂导入指定 OM 已生成课",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T048"
+      ],
+      "scope": [
+        "只在头插 v2 课堂提供指定 OM 课程的本地播放预览。"
+      ],
+      "prd_source": "PRD §9.1",
+      "acceptance_criteria": [
+        "从首页进入课堂可看到指定课程画面、教师讲稿并操作播放。",
+        "切换标签停止播放，已有讲义及练习仍可阅读。"
+      ],
+      "verification": [
+        "从 5217 在浏览器核对课堂、播放及两个原标签；运行相关测试与前端构建。"
+      ],
+      "started_at": "2026-11-30T20:38:35",
+      "commit_lookup": "Task-Completed: PHASE-2-T049",
+      "completed_at": "2026-11-30T20:44:54",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing",
+          "result": "5217 首页进入指定共享课，字幕、暂停、换幕和标签回归通过；另在 Chromium 逐一打开八幕及第三幕互动页。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        },
+        {
+          "command": "web 下 pnpm build、pnpm exec eslint src/components/{DemoCourse,HeadInsertionPreview}.vue、pnpm test run tests/binary-classroom.spec.ts tests/classroom-bookmark.spec.ts tests/course-visualization.spec.ts",
+          "result": "构建、lint、18 项测试通过；OM 自包含播放器按课加载，约 2.9 MiB，触发 Vite 大块提示。",
+          "evidence": "web/src/components/HeadInsertionPreview.vue"
         }
       ]
     }
