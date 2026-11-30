@@ -59,8 +59,13 @@ body { margin: 0; min-width: 320px; }
   .workspace-sidebar-toggle { display:grid; flex:none; place-items:center; width:28px; height:32px; padding:0; border:0; border-radius:7px; color:var(--muted); background:transparent; }
   .workspace-sidebar-toggle:hover { color:var(--accent); background:var(--accent-soft); }
   .workspace-shell--collapsed .workspace-sidebar { padding-inline:8px; }
-  .workspace-shell--collapsed .workspace-sidebar-header { flex-direction:column; margin:0 0 19px; }
-  .workspace-shell--collapsed .workspace-brand-label,.workspace-shell--collapsed .workspace-caption { display:none; }
+  .workspace-shell--collapsed .workspace-sidebar-header { justify-content:center; margin:0 0 19px; }
+  .workspace-shell--collapsed .workspace-brand,.workspace-shell--collapsed .workspace-caption { display:none; }
+  .workspace-shell--collapsed .workspace-sidebar-toggle { width:40px; height:44px; border-radius:14px 4px; }
+  .workspace-shell--collapsed .workspace-sidebar-toggle > * { grid-area:1 / 1; }
+  .workspace-shell--collapsed .workspace-toggle-icon { width:20px; height:20px; visibility:hidden; }
+  .workspace-shell--collapsed .workspace-sidebar-toggle:is(:hover,:focus-visible) .workspace-toggle-mark { visibility:hidden; }
+  .workspace-shell--collapsed .workspace-sidebar-toggle:is(:hover,:focus-visible) .workspace-toggle-icon { visibility:visible; }
   .workspace-shell--collapsed .workspace-sidebar nav button { justify-content:center; padding-inline:0; }
   .workspace-shell--collapsed .workspace-sidebar nav svg { width:20px; height:20px; }
   .workspace-shell--collapsed .workspace-nav-label {

@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T033–T045 已完成课堂迁移、本地共享课程首页、栈课宽屏对照及桌面侧栏折叠，后续任务待授权。"
+    "phase_gate": "T033–T046 已完成课堂迁移、本地共享课程首页、栈课宽屏对照及桌面侧栏折叠，后续任务待授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -1501,6 +1501,42 @@
         {
           "command": "web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py；git diff --check",
           "result": "317 项前端测试、构建、账本和 diff 检查通过；lint 0 错误、78 条既有警告。",
+          "evidence": "web/tests/workspace-shell.spec.ts"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T046",
+      "phase": "Phase 2",
+      "title": "将桌面折叠态展开控件合入品牌位置",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T045"
+      ],
+      "scope": [
+        "仅调整真实 Vue 桌面折叠侧栏的顶部控件，沿用 EduMind 品牌和已有折叠偏好。"
+      ],
+      "prd_source": "PRD §9.1",
+      "acceptance_criteria": [
+        "折叠态默认显示品牌标，悬停或键盘聚焦时在同一位置显示展开图标。",
+        "在该位置点击或用键盘即可展开。展开态品牌可回首页，折叠态通过学习首页图标返回。"
+      ],
+      "verification": [
+        "复用 5217 浏览器回归，验证两种显示状态、控件位置、键盘和首页入口。"
+      ],
+      "started_at": "2026-11-30T20:17:51",
+      "completed_at": "2026-11-30T20:19:17",
+      "commit_lookup": "Task-Completed: PHASE-2-T046",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing",
+          "result": "真实 5217 浏览器通过，折叠态初始显示品牌标，悬停和键盘聚焦显示原位展开图标，展开、偏好、返回首页和窄屏抽屉通过。另用 Playwright 实拍核对两态。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        },
+        {
+          "command": "web 下 pnpm build、pnpm exec eslint src/components/WorkspaceShell.vue、pnpm test run tests/workspace-shell.spec.ts tests/responsive-accessibility.spec.ts；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "构建、侧栏 lint、15 项前端测试及账本检查通过。",
           "evidence": "web/tests/workspace-shell.spec.ts"
         }
       ]

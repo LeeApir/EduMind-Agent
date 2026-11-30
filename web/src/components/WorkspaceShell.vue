@@ -101,7 +101,13 @@ function navigate(destination: string): void {
           aria-controls="workspace-navigation-links"
           @click="toggleSidebar"
         >
+          <span
+            v-if="collapsed"
+            class="workspace-brand-mark workspace-toggle-mark"
+            aria-hidden="true"
+          >启</span>
           <svg
+            class="workspace-toggle-icon"
             viewBox="0 0 24 24"
             aria-hidden="true"
           ><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm5 0v16" /><path :d="collapsed ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'" /></svg>
