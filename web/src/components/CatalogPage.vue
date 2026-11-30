@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   CatalogRequestError, controlPresetDemo, createCatalogClassroom, enrollCatalog,
   ensureCatalogSession, loadCatalog, loadCatalogUnit, loadPresetDemo,
@@ -13,12 +13,14 @@ import LearningPathPanel from "./LearningPathPanel.vue";
 import KnowledgeExplorer from "./KnowledgeExplorer.vue";
 import PublishedLearningWorkspace from "./PublishedLearningWorkspace.vue";
 
+const emit = defineEmits<{ courseActive: [active: boolean] }>();
 const catalog = ref<CatalogListing | null>(null);
 const owner = ref("");
 const csrf = ref("");
 const selectedRelease = ref("");
 const unit = ref<CatalogUnit | null>(null);
 const scene = ref<CatalogScene | null>(null);
+watch(() => Boolean(unit.value && scene.value), active => emit('courseActive', active));
 const demo = ref<PresetDemo | null>(null);
 const classroom = ref<CatalogClassroom | null>(null);
 const resourceType = ref<ResourceType>("explanation");

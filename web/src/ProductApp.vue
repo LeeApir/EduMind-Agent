@@ -21,6 +21,8 @@ const opened = ref(new Set(["learning"]));
 const owner = ref("");
 const demoTopic = ref("");
 const resumeDemo = ref(false);
+const catalogCourseActive = ref(false);
+const legacyCourseActive = ref(false);
 function openDemo(topic: string, resume = false): void {
   demoTopic.value = topic;
   resumeDemo.value = resume;
@@ -84,6 +86,9 @@ onMounted(load);
     :focus-key="page"
     :dynamic="mode === 'dynamic'"
     :compact-lesson="page === 'demo' && demoTopic === 'stack'"
+    :course-active="['outline','course','demo'].includes(page)
+      || (page === 'catalog' && catalogCourseActive)
+      || (page === 'legacy' && legacyCourseActive)"
     @navigate="navigate"
   >
     <WorkspaceState
@@ -170,10 +175,16 @@ onMounted(load);
         @catalog="navigate('catalog')"
       />
       <section v-show="page === 'catalog'">
-        <CatalogPage v-if="opened.has('catalog')" />
+        <CatalogPage
+          v-if="opened.has('catalog')"
+          @course-active="catalogCourseActive = $event"
+        />
       </section>
       <section v-show="page === 'legacy'">
-        <DynamicApp v-if="opened.has('legacy') && mode === 'dynamic'" />
+        <DynamicApp
+          v-if="opened.has('legacy') && mode === 'dynamic'"
+          @course-active="legacyCourseActive = $event"
+        />
       </section>
     </template>
   </WorkspaceShell>

@@ -95,6 +95,22 @@ def verify_home_layout(page, *, catalog_only):
     expect(heading).to_be_visible()
 
 
+def expect_sidebar(page, *, expanded):
+    sidebar = page.locator("#workspace-navigation")
+    toggle = sidebar.locator(".workspace-sidebar-toggle")
+    expect(toggle).to_have_attribute("aria-expanded", str(expanded).lower())
+    expect(sidebar).to_have_css("width", "216px" if expanded else "64px")
+    return toggle
+
+
+def toggle_sidebar_both_ways(page):
+    toggle = expect_sidebar(page, expanded=True)
+    toggle.click()
+    expect_sidebar(page, expanded=False)
+    toggle.click()
+    expect_sidebar(page, expanded=True)
+
+
 def open_private_from_history(page, topic):
     summary = page.evaluate("""async topic => {
         const {item} = await (await fetch('/api/demo-courses/' + topic)).json();
@@ -129,6 +145,7 @@ def verify_stack(page, catalog_only):
         expect_sentence(sentence, frame)
 
     open_private_from_history(page, "stack")
+    expect_sidebar(page, expanded=False)
     plates = page.locator(".bs-panel figure")
     for first, second, third in [
         ("one-plate", "cover-plate", "uncover-plate"),
@@ -264,6 +281,12 @@ def verify(p, guest_cookie, *, catalog_only=False):
             page.set_viewport_size({"width": 390, "height": 844})
             expect(page.get_by_role("navigation", name="课堂场景")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            menu = page.get_by_role("button", name="打开导航")
+            menu.click()
+            expect(page.get_by_role("navigation", name="主导航")).to_be_visible()
+            expect(page.get_by_role("button", name="展开侧栏")).to_have_count(0)
+            page.keyboard.press("Escape")
+            expect(menu).to_be_focused()
             directory = page.get_by_role("button", name="场景目录", exact=True)
             directory.click()
             expect(page.locator("#binary-rounds")).to_be_hidden()
@@ -284,7 +307,11 @@ def verify(p, guest_cookie, *, catalog_only=False):
             page.get_by_role("button", name="返回随堂练习").click()
             expect(feedback).to_be_visible()
             page.get_by_role("button", name="← 我的学习").click()
+            page.set_viewport_size({"width": 1440, "height": 950})
             open_private_from_history(page, "queue")
+            expect(page.locator(".course-workspace .scene-content")).to_be_visible()
+            expect_sidebar(page, expanded=False).click()
+            toggle_sidebar_both_ways(page)
             expect(page.locator(".course-workspace .scene-content")).to_be_visible()
             assert not writes, writes
             assert not errors, errors
@@ -303,6 +330,7 @@ def verify_public_demos(p, entry):
         page.goto(entry)
         section = page.get_by_role("region", name="课程", exact=True)
         expect(section.get_by_role("article").first).to_be_visible()
+        expect_sidebar(page, expanded=True)
         expect(section.get_by_role("heading", name="我的课程")).to_have_count(0)
         expect(section.get_by_role("heading", name="测试示范课程")).to_have_count(0)
 
@@ -322,7 +350,9 @@ def verify_public_demos(p, entry):
         # The archived binary draft and its outline were never successfully reviewed.
         assert all(not item["course_id"].startswith(("c563f3f1", "230e8974")) for item in items)
         expect(section.get_by_role("article")).to_have_count(len(items))
-        for item in items:
+        first_topics = ["stack", "binary-search", "queue"]
+        ordered_items = [next(item for item in items if item["topic"] == topic) for topic in first_topics]
+        for item in ordered_items + [item for item in items if item["topic"] not in first_topics]:
             topic, title = item["topic"], item["title"]
             payload = get("demo-courses/" + topic)["data"]
             assert sorted(payload) == ["item", "scenes"]
@@ -347,12 +377,33 @@ def verify_public_demos(p, entry):
             card = section.locator(f'article[data-course-key="{topic}"]')
             card.get_by_role("button", name="进入课堂").click()
             expect(page.get_by_role("heading", name=title, exact=True, level=1)).to_be_visible()
+            sidebar_toggle = expect_sidebar(page, expanded=topic != "stack")
+            nav = page.get_by_role("navigation", name="主导航", exact=True)
+            expect(nav.get_by_role("button", name="学习首页", exact=True)).to_have_attribute("aria-current", "page")
             home = page.get_by_role("button", name="← 我的学习", exact=True)
             if topic in {"stack", "binary-search"}:
                 if topic == "stack":
                     home = page.get_by_role("button", name="EduMind 返回首页", exact=True)
                     expect(home).to_be_visible()
-                    expect(page.get_by_role("navigation", name="主导航")).to_have_count(0)
+                    nav_target = nav.get_by_role("button", name="图谱与路径")
+                    label = nav_target.locator(".workspace-nav-label")
+                    expect(label).to_be_hidden()
+                    nav_target.hover()
+                    expect(label).to_be_visible()
+                    # Confirm the tooltip is painted outside the icon rail.
+                    assert label.evaluate("""el => {
+                        const {left, top, width, height} = el.getBoundingClientRect();
+                        el.style.pointerEvents = 'auto';
+                        const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+                        el.style.removeProperty('pointer-events');
+                        return left >= 60 && hit === el;
+                    }""")
+                    page.mouse.move(400, 400)
+                    sidebar_toggle.focus()
+                    page.keyboard.press("Tab")
+                    page.keyboard.press("Tab")
+                    expect(nav_target).to_be_focused()
+                    expect(label).to_be_visible()
                     directory = page.get_by_role("navigation", name="课堂场景", exact=True)
                     expect(directory.locator(".bs-round-number")).to_have_text(["01", "02", "03", "04"])
                     expect(directory.locator("[aria-current=step]")).to_contain_text("从一摞盘子认识栈")
@@ -363,11 +414,30 @@ def verify_public_demos(p, entry):
                 for _ in range(2):
                     page.get_by_role("button", name="下一步", exact=True).click()
                 cue = page.locator(".bs-narration").inner_text()
-                page.get_by_role("button", name="查看这一步的代码").click()
-                expect(page.locator(".current").first).to_be_visible()
+                panel = page.locator(".bs-panel")
+                frame = panel.locator("[data-frame]").get_attribute("data-frame")
                 if topic == "stack":
-                    case = page.locator("#case-pop")
-                    expect(case).to_be_focused()
+                    sidebar_toggle.press("Enter")
+                expect_sidebar(page, expanded=True)
+                expanded_width = panel.bounding_box()["width"]
+                sidebar_toggle.click()
+                expect_sidebar(page, expanded=False)
+                assert panel.bounding_box()["width"] > expanded_width + 100
+                expect(panel.locator("[data-frame]")).to_have_attribute("data-frame", frame)
+                expect(page.locator(".bs-narration")).to_have_text(cue, use_inner_text=True)
+                expect(page.get_by_role("button", name="开始讲解")).to_be_visible()
+                page.get_by_role("button", name="查看这一步的代码").click()
+                case = page.locator("#case-pop" if topic == "stack" else "#case-shrink-right")
+                expect(case).to_be_focused()
+                expect(page.locator(".current").first).to_be_visible()
+                assert page.evaluate("window.scrollY") > 0
+                case_top = case.bounding_box()["y"]
+                expect_sidebar(page, expanded=False)
+                sidebar_toggle.click()
+                expect_sidebar(page, expanded=True)
+                expect(page.locator(".current").first).to_be_in_viewport(ratio=1)
+                if topic == "stack":
+                    assert abs(case.bounding_box()["y"] - case_top) < 2
                     expect(case).to_be_in_viewport(ratio=1)
                     expect(case.locator(".current[data-line='26']")).to_contain_text("pop(&s, &value)")
                     expect(page.locator("#case-push [data-line='27']")).to_contain_text("push(&s, 5)")
@@ -379,15 +449,23 @@ def verify_public_demos(p, entry):
                     page.get_by_role("button", name="返回课堂").click()
                     expect(page.locator(".bs-narration")).to_have_text(cue, use_inner_text=True)
                     expect(page.get_by_role("button", name="开始讲解")).to_be_visible()
+                    sidebar_toggle.click()
+                    expect_sidebar(page, expanded=False)
+                    home = page.get_by_role("button", name="EduMind 学习首页", exact=True)
                 home.click()
                 page.reload()
                 recent = page.get_by_role("region", name="继续学习", exact=True)
+                expect_sidebar(page, expanded=topic != "stack")
                 recent.get_by_role("button", name="继续学习", exact=True).click()
                 expect(page.locator(".bs-narration")).to_have_text(cue, use_inner_text=True)
                 expect(page.get_by_role("button", name="开始讲解")).to_be_visible()
                 page.get_by_role("button", name="随堂练习", exact=True).click()
+                if topic == "stack":
+                    expect_sidebar(page, expanded=False).click()
+                    expect_sidebar(page, expanded=True)
             else:
                 expect(page.locator(".lesson-sheet")).to_have_count(len(payload["scenes"]))
+                toggle_sidebar_both_ways(page)
                 if topic in {"head", "queue"}:
                     expect(page.locator(".head-replay-frame")).to_be_visible()
             questions = page.get_by_role("region", name="随堂练习", exact=True)
@@ -398,10 +476,12 @@ def verify_public_demos(p, entry):
             home.click()
 
         page.set_viewport_size({"width": 390, "height": 844})
+        expect(page.locator(".workspace-sidebar-toggle")).to_be_hidden()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.get_by_role("button", name="打开导航").click()
         page.get_by_role("navigation", name="主导航").get_by_role("button", name="学习首页").click()
         expect(page.get_by_role("button", name="打开导航")).to_have_attribute("aria-expanded", "false")
-        print(f"PASS {len(items)} shared courses, same-cue resume, private API isolation, mobile home.")
+        print(f"PASS {len(items)} shared courses, desktop sidebar persistence, wider stages with the same paused cue,"
+              " reading position, sidebar labels, private API isolation, mobile home.")
     finally:
         browser.close()

@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T033–T044 已完成课堂迁移、本地共享课程首页及栈课宽屏对照，后续任务待授权。"
+    "phase_gate": "T033–T045 已完成课堂迁移、本地共享课程首页、栈课宽屏对照及桌面侧栏折叠，后续任务待授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -1460,6 +1460,48 @@
           "command": "web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py；git diff --check",
           "result": "317 项前端测试通过，构建和账本检查通过，lint 0 错误、78 条既有警告。",
           "evidence": "web/src/components/LessonClassroom.vue"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T045",
+      "phase": "Phase 2",
+      "title": "在真实 Vue 统一桌面侧栏折叠",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T044"
+      ],
+      "scope": [
+        "复用 WorkspaceShell 的导航和品牌，为桌面首页和课程提供可切换的展开栏及 64px 图标栏。"
+      ],
+      "prd_source": "PRD §9.1",
+      "acceptance_criteria": [
+        "首次首页展开，课程折叠。手动选择同一浏览器内跨标签、课程、首页及刷新保留。",
+        "图标栏保留导航、高亮、首页品牌及展开按钮，鼠标悬停或键盘聚焦可见名称。窄屏仍使用抽屉。",
+        "共享栈、二分查找、普通共享和个人课程使用同一控件；切换宽度后保持暂停原句与阅读位置。"
+      ],
+      "verification": [
+        "在 5217 首页和原访客课程走查展开收起、内容重排、讲义与课程进度，复用目录模式浏览器回归。"
+      ],
+      "started_at": "2026-11-30T20:09:09",
+      "completed_at": "2026-11-30T20:14:35",
+      "commit_lookup": "Task-Completed: PHASE-2-T045",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing / catalog-only",
+          "result": "5217 和临时目录模式通过。首页依次打开栈、二分查找和普通队列，原访客从学习记录进入个人队列；四类均用同一侧栏按钮。验证 216/64 px、悬停和键盘标签、当前入口高亮、品牌返回、跨标签/课程/刷新记忆、同句暂停、出栈讲义留在同一视口位置、窄屏抽屉和权限回归。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        },
+        {
+          "command": "backend/.venv/bin/python /private/tmp/edumind-sidebar/preview.py",
+          "result": "5217 栈课第三幕同一句，1440 × 900 下讲台宽度从 864.4 px 到 1016.4 px。展开和折叠实拍分别保存在 /private/tmp/edumind-sidebar/expanded.png 和 collapsed.png。",
+          "evidence": "web/src/components/WorkspaceShell.vue"
+        },
+        {
+          "command": "web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "317 项前端测试、构建、账本和 diff 检查通过；lint 0 错误、78 条既有警告。",
+          "evidence": "web/tests/workspace-shell.spec.ts"
         }
       ]
     }

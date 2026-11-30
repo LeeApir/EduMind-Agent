@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref } from "vue";
+import { computed, onMounted, onBeforeUnmount, ref, watch } from "vue";
 import { NButton, NInput, NTag } from "naive-ui";
 
 import { LearningRequestError, errorFromPayload, startLearningSession, type GoalCandidate, type LearningEvent } from "./api/learningSessions";
@@ -102,6 +102,8 @@ const canSubmit = computed(() => Boolean(goal.value.trim())
 const selectedScene = computed(() => scenes.value.find((scene) => scene.id === selectedSceneId.value));
 const resources = computed<Resource[]>(() => publicationVersion.value
   ? scenes.value.flatMap((scene) => scene.resources) : selectedScene.value?.resources ?? []);
+const emit = defineEmits<{ courseActive: [active: boolean] }>();
+watch(() => resources.value.length > 0, active => emit('courseActive', active));
 const animationSceneVersion = computed(() => selectedScene.value?.version ?? 0);
 const classroomSceneVersion = computed(() => scenes.value.find((scene) => scene.isCurrent && ["intro", "explanation"].includes(scene.sceneKey))?.version ?? animationSceneVersion.value);
 const publishedResources = computed<PublishedResource[]>(() =>

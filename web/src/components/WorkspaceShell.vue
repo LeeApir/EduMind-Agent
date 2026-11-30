@@ -1,7 +1,24 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-const props = defineProps<{ page: string; focusKey?: string; dynamic?: boolean; compactLesson?: boolean }>();
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+const props = defineProps<{ page: string; focusKey?: string; dynamic?: boolean; compactLesson?: boolean; courseActive?: boolean }>();
 const emit = defineEmits<{ navigate: [page: string] }>();
+const sidebarPreferenceKey = 'edumind:workspace:sidebar';
+function readSidebarPreference(): boolean | undefined {
+  try {
+    const value = localStorage.getItem(sidebarPreferenceKey);
+    if (value === 'collapsed' || value === 'expanded') return value === 'collapsed';
+  } catch { /* Use the page default when storage is unavailable. */ }
+}
+const sidebarPreference = ref(readSidebarPreference());
+const collapsed = computed(() => sidebarPreference.value ?? Boolean(props.courseActive));
+const sidebarToggleLabel = computed(() => collapsed.value ? '展开侧栏' : '收起侧栏');
+function toggleSidebar(): void {
+  const next = !collapsed.value;
+  sidebarPreference.value = next;
+  try {
+    localStorage.setItem(sidebarPreferenceKey, next ? 'collapsed' : 'expanded');
+  } catch { /* The current workspace still remembers the choice. */ }
+}
 const open = ref(false);
 const menuButton = ref<HTMLButtonElement>();
 const navigation = ref<HTMLElement>();
@@ -15,7 +32,7 @@ function trap(event: KeyboardEvent): void {
   if (!open.value) return;
   if (event.key === 'Escape') { event.preventDefault(); close(); }
   if (event.key !== 'Tab') return;
-  const targets = [menuButton.value, ...Array.from(navigation.value?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])].filter((el): el is HTMLButtonElement => !!el);
+  const targets = [menuButton.value, ...Array.from(navigation.value?.querySelectorAll<HTMLButtonElement>('button:not(:disabled):not(.workspace-sidebar-toggle)') ?? [])].filter((el): el is HTMLButtonElement => !!el);
   if (!targets.length) return;
   if (event.shiftKey && document.activeElement === targets[0]) { event.preventDefault(); targets[targets.length - 1]?.focus(); }
   else if (!event.shiftKey && document.activeElement === targets[targets.length - 1]) { event.preventDefault(); targets[0]?.focus(); }
@@ -38,7 +55,7 @@ function navigate(destination: string): void {
 <template>
   <div
     class="workspace-shell"
-    :class="{ 'workspace-shell--lesson': compactLesson }"
+    :class="{ 'workspace-shell--collapsed': collapsed }"
     @keydown="trap"
   >
     <a
@@ -47,7 +64,6 @@ function navigate(destination: string): void {
       :inert="open ? true : undefined"
     >跳到主要内容</a>
     <button
-      v-if="!compactLesson"
       ref="menuButton"
       class="mobile-menu secondary"
       type="button"
@@ -58,65 +74,93 @@ function navigate(destination: string): void {
       {{ open ? '关闭导航' : '打开导航' }}
     </button>
     <aside
-      v-if="!compactLesson"
       id="workspace-navigation"
       ref="navigation"
       class="workspace-sidebar"
       :class="{ 'is-open': open }"
     >
-      <button
-        class="workspace-brand"
-        type="button"
-        aria-label="EduMind 学习首页"
-        @click="navigate('learning')"
-      >
-        <span
-          class="workspace-brand-mark"
-          aria-hidden="true"
-        >启</span>
-        <span>启智学伴<small>EduMind</small></span>
-      </button>
-      <nav aria-label="主导航">
-        <p class="workspace-caption">
-          我的学习空间
-        </p>
-        <template
-          v-for="link in links"
-          :key="link.id"
-        >
-          <button
-            v-if="link.id !== 'legacy' || dynamic"
-            type="button"
-            :aria-current="page === link.id ? 'page' : undefined"
-            @click="navigate(link.id)"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            ><path :d="link.icon" /></svg>
-            {{ link.label }}
-          </button>
-        </template>
-      </nav>
-      <nav
-        class="workspace-settings"
-        aria-label="设置"
-      >
-        <p class="workspace-caption">
-          设置
-        </p>
+      <div class="workspace-sidebar-header">
         <button
+          class="workspace-brand"
           type="button"
-          :aria-current="['connections','preferences'].includes(page) ? 'page' : undefined"
-          @click="navigate('connections')"
+          aria-label="EduMind 学习首页"
+          @click="navigate('learning')"
+        >
+          <span
+            class="workspace-brand-mark"
+            aria-hidden="true"
+          >启</span>
+          <span class="workspace-brand-label">启智学伴<small>EduMind</small></span>
+        </button>
+        <button
+          class="workspace-sidebar-toggle"
+          type="button"
+          :title="sidebarToggleLabel"
+          :aria-label="sidebarToggleLabel"
+          :aria-expanded="!collapsed"
+          aria-controls="workspace-navigation-links"
+          @click="toggleSidebar"
         >
           <svg
             viewBox="0 0 24 24"
             aria-hidden="true"
-          ><path d="M4 7h16M4 17h16M8 4v6m8 4v6" /></svg>
-          模型设置
+          ><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm5 0v16" /><path :d="collapsed ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'" /></svg>
         </button>
-      </nav>
+      </div>
+      <div
+        id="workspace-navigation-links"
+        class="workspace-sidebar-links"
+      >
+        <nav aria-label="主导航">
+          <p class="workspace-caption">
+            我的学习空间
+          </p>
+          <template
+            v-for="link in links"
+            :key="link.id"
+          >
+            <button
+              v-if="link.id !== 'legacy' || dynamic"
+              type="button"
+              :aria-label="link.label"
+              :aria-current="page === link.id ? 'page' : undefined"
+              @click="navigate(link.id)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              ><path :d="link.icon" /></svg>
+              <span
+                class="workspace-nav-label"
+                aria-hidden="true"
+              >{{ link.label }}</span>
+            </button>
+          </template>
+        </nav>
+        <nav
+          class="workspace-settings"
+          aria-label="设置"
+        >
+          <p class="workspace-caption">
+            设置
+          </p>
+          <button
+            type="button"
+            aria-label="模型设置"
+            :aria-current="['connections','preferences'].includes(page) ? 'page' : undefined"
+            @click="navigate('connections')"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            ><path d="M4 7h16M4 17h16M8 4v6m8 4v6" /></svg>
+            <span
+              class="workspace-nav-label"
+              aria-hidden="true"
+            >模型设置</span>
+          </button>
+        </nav>
+      </div>
     </aside>
     <div
       class="workspace-body"
