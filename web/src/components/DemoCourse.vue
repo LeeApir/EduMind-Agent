@@ -52,9 +52,9 @@ onBeforeUnmount(() => request?.abort());
 </script>
 
 <template>
-  <main :class="compact ? undefined : 'page-view course-workspace'">
+  <main :class="splitViews ? 'head-course' : compact ? undefined : 'page-view course-workspace'">
     <button
-      v-if="!compact"
+      v-if="!compact && !splitViews"
       class="secondary"
       type="button"
       @click="emit('home')"
@@ -74,7 +74,7 @@ onBeforeUnmount(() => request?.abort());
       @retry="load"
     />
     <template v-else>
-      <template v-if="!compact">
+      <template v-if="!compact && !splitViews">
         <h1>{{ demo.item.title }}</h1>
         <p class="page-lead">
           课程 · v{{ demo.item.version }}
@@ -93,11 +93,25 @@ onBeforeUnmount(() => request?.abort());
         </template>
       </LessonClassroom>
       <template v-else>
-        <LessonTabs
+        <header
           v-if="splitViews"
-          :view="view"
-          @select="view = $event"
-        />
+          class="head-topbar"
+        >
+          <button
+            type="button"
+            aria-label="返回我的学习"
+            title="返回我的学习"
+            @click="emit('home')"
+          >
+            ←
+          </button>
+          <h1>{{ demo.item.title }}</h1>
+          <LessonTabs
+            compact
+            :view="view"
+            @select="view = $event"
+          />
+        </header>
         <section
           v-if="splitViews && view === 'classroom'"
           aria-label="课堂"
@@ -152,3 +166,38 @@ onBeforeUnmount(() => request?.abort());
     </template>
   </main>
 </template>
+
+<style scoped>
+.head-topbar {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.head-topbar > button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: 24px system-ui;
+  cursor: pointer;
+}
+.head-topbar > button:hover { background: var(--canvas); }
+.head-topbar h1 {
+  margin: 0;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+  font: 650 17px/1.4 system-ui, sans-serif;
+}
+.head-course > section { margin: 12px 16px; }
+@media (max-width: 850px) {
+  .head-topbar { flex-wrap: wrap; gap: 0 10px; padding: 6px 12px 0; }
+  .head-course > section { margin: 8px; }
+}
+</style>

@@ -85,7 +85,7 @@ onMounted(load);
     :page="['outline','course','demo'].includes(page) ? 'learning' : page"
     :focus-key="page"
     :dynamic="mode === 'dynamic'"
-    :compact-lesson="page === 'demo' && demoTopic === 'stack'"
+    :compact-lesson="page === 'demo' && ['stack', 'head'].includes(demoTopic)"
     :course-active="['outline','course','demo'].includes(page)
       || (page === 'catalog' && catalogCourseActive)
       || (page === 'legacy' && legacyCourseActive)"

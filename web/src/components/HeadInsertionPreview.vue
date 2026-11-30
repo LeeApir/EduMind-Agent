@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import classroom from '../assets/openmaic/head-insertion.html.txt?raw';
+import toolbarStyles from './om-classroom-toolbar.css?inline';
+
+const playerDocument = classroom.replace('</head>', () => `<style>${toolbarStyles}</style></head>`);
 </script>
 
 <template>
@@ -9,7 +12,7 @@ import classroom from '../assets/openmaic/head-insertion.html.txt?raw';
     sandbox="allow-scripts"
     allow="fullscreen"
     referrerpolicy="no-referrer"
-    :srcdoc="classroom"
+    :srcdoc="playerDocument"
   />
 </template>
 
@@ -17,10 +20,10 @@ import classroom from '../assets/openmaic/head-insertion.html.txt?raw';
 .om-classroom {
   display: block;
   width: 100%;
-  height: clamp(480px, 70vh, 900px);
+  height: max(380px, calc(100dvh - 81px));
   box-sizing: border-box;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: white;
 }
 </style>

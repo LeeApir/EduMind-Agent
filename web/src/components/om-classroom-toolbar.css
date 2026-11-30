@@ -1,0 +1,48 @@
+/* These rules run inside the sandboxed OpenMAIC standalone player. */
+header:has(button[aria-expanded]) {
+  display: contents;
+}
+header:has(button[aria-expanded]) > div {
+  display: none;
+}
+header > button {
+  position: fixed;
+  bottom: 8px;
+  right: 12px;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+}
+header > button[aria-expanded] {
+  left: 12px;
+  right: auto;
+}
+footer {
+  position: relative;
+  height: 56px;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+}
+footer > div:has([data-testid="counter"]) {
+  position: absolute;
+  left: 56px;
+  padding-left: 12px;
+  border-left: 1px solid #d5dce7;
+}
+footer > div:has([data-testid="counter"]) > div {
+  display: none;
+}
+footer [data-testid="play-toggle"] { background: #5b46c4; }
+footer [data-testid="next"] { background: transparent; color: #334155; }
+footer [data-testid="captions-toggle"] { position: absolute; right: 56px; }
+@media (max-width: 480px) {
+  footer { gap: 6px; }
+  footer [data-testid="previous"], footer [data-testid="next"] { padding-inline: 6px; font-size: 0; }
+  footer > div:has([data-testid="counter"]) { left: 44px; padding-left: 5px; }
+  header > button[aria-expanded] { left: 2px; }
+  header > button { right: 2px; }
+  footer [data-testid="captions-toggle"] { right: 42px; }
+}

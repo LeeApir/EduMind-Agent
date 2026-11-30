@@ -306,3 +306,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-11-30T20:44:54] [PHASE-2-T049] VERIFIED | executor=Codex
 改动摘要：在共享头插 v2 课堂隔离播放指定 OM 课程 ygyCoW9M7fZ3EipCDLiU3 的原生独立 HTML 导出 | 验证结果：5217 Chromium 验证八幕、教师字幕、暂停、互动页与原标签；18 项测试、构建及 lint 通过 | 遗留问题：无内嵌旁白音轨，重开标签从首幕开始 | 下一步：用户体验 UI 后讨论生成复用
+
+[2026-11-30T23:10:15] [PHASE-2-T050] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：应用头插课堂确认稿 | 验证结果：已定位 Vue 课程入口与 OM 原生控制 | 遗留问题：待实测 | 下一步：检查宽屏课堂布局和交互
+
+[2026-11-30T23:13:06] [PHASE-2-T050] VERIFIED | executor=Codex
+改动摘要：头插课启用单行课程导航、图标返回和左置图标目录，移除可视进度条 | 验证结果：5217 宽屏目录翻页、原生播放、字幕、全屏、返回及既有课程回归通过，18 项测试、构建与 lint 通过 | 遗留问题：无 | 下一步：供用户体验
