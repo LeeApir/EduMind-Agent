@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T033–T046 已完成课堂迁移、本地共享课程首页、栈课宽屏对照及桌面侧栏折叠，后续任务待授权。"
+    "phase_gate": "T033–T047 已完成课堂迁移、本地共享课程首页、栈课宽屏对照及桌面侧栏折叠，后续任务待授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -1538,6 +1538,42 @@
           "command": "web 下 pnpm build、pnpm exec eslint src/components/WorkspaceShell.vue、pnpm test run tests/workspace-shell.spec.ts tests/responsive-accessibility.spec.ts；python3 scripts/check_catalog_workflow.py；git diff --check",
           "result": "构建、侧栏 lint、15 项前端测试及账本检查通过。",
           "evidence": "web/tests/workspace-shell.spec.ts"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T047",
+      "phase": "Phase 2",
+      "title": "平滑切换侧栏品牌标和展开图标",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T046"
+      ],
+      "scope": [
+        "为桌面折叠侧栏顶部图标增加悬停缓冲和淡入淡出。"
+      ],
+      "prd_source": "PRD §9.1",
+      "acceptance_criteria": [
+        "悬停短暂缓冲后原位淡入淡出，移开或键盘聚焦反馈流畅。",
+        "点击即时生效，启用减少动态效果时即时切换。"
+      ],
+      "verification": [
+        "用 5217 浏览器回归检查悬停、键盘、动效时长和减少动态效果。"
+      ],
+      "started_at": "2026-11-30T20:21:20",
+      "completed_at": "2026-11-30T20:22:30",
+      "commit_lookup": "Task-Completed: PHASE-2-T047",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing",
+          "result": "5217 浏览器验证悬停延迟 60 ms、160 ms 淡入淡出、移开恢复、键盘无缓冲、减少动态效果即时切换，侧栏与课堂回归通过。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        },
+        {
+          "command": "web 下 pnpm build；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "构建、活动账本和补丁检查通过。",
+          "evidence": "web/src/styles.css"
         }
       ]
     }
