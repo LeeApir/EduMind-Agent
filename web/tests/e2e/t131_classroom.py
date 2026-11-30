@@ -492,10 +492,40 @@ def verify_public_demos(p, entry):
                 if topic == "stack":
                     expect_sidebar(page, expanded=False).click()
                     expect_sidebar(page, expanded=True)
+            elif topic == "head":
+                views = page.get_by_role("navigation", name="课程视图")
+                expect(views.get_by_role("button")).to_have_text(["课堂", "讲解详解", "随堂练习"])
+                classroom = views.get_by_role("button", name="课堂", exact=True)
+                canvas = page.get_by_role("region", name="课堂", exact=True)
+                expect(classroom).to_have_attribute("aria-pressed", "true")
+                expect(canvas).to_be_visible()
+                expect(canvas).to_be_empty()
+                toggle_sidebar_both_ways(page)
+                views.get_by_role("button", name="讲解详解", exact=True).click()
+                reading = page.get_by_role("region", name="讲解详解", exact=True)
+                expect(reading.locator(".lesson-sheet")).to_have_count(len(payload["scenes"]))
+                expect(reading.locator(".scene-prose")).to_have_text([
+                    block["markdown"] for entry_scene in payload["scenes"]
+                    for block in entry_scene["scene"]["blocks"] if block["kind"] == "text"
+                ])
+                expect(reading.locator(".code-reading pre code")).to_have_text([
+                    block["source"] for entry_scene in payload["scenes"]
+                    for block in entry_scene["scene"]["blocks"] if block["kind"] == "code"
+                ])
+                expect(reading.locator(".head-replay-frame")).to_be_visible()
+                expect(page.get_by_role("region", name="随堂练习", exact=True)).to_have_count(0)
+                classroom.click()
+                expect(canvas).to_be_empty()
+                views.get_by_role("button", name="随堂练习", exact=True).click()
+                expect(reading).to_have_count(0)
+                expect(canvas).to_have_count(0)
+                expect(page.get_by_role("region", name="随堂练习", exact=True).get_by_role("listitem")).to_have_text([
+                    item["question"] for entry_scene in payload["scenes"] for item in entry_scene["questions"]
+                ])
             else:
                 expect(page.locator(".lesson-sheet")).to_have_count(len(payload["scenes"]))
                 toggle_sidebar_both_ways(page)
-                if topic in {"head", "queue"}:
+                if topic == "queue":
                     expect(page.locator(".head-replay-frame")).to_be_visible()
             questions = page.get_by_role("region", name="随堂练习", exact=True)
             expect(questions.get_by_role("listitem")).to_have_count(

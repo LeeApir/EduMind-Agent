@@ -4,6 +4,7 @@ import { readDemoCourse, type DemoLesson } from '../api/demoCourses';
 import { atCue, bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
 import { bindClassroom } from '../lessons/registry';
 import LessonClassroom from './LessonClassroom.vue';
+import LessonTabs, { type LessonView } from './LessonTabs.vue';
 import CoursePresentation from './CoursePresentation.vue';
 import DemoQuestions from './DemoQuestions.vue';
 import WorkspaceState from './WorkspaceState.vue';
@@ -16,6 +17,8 @@ const failed = ref(false);
 const initialIndex = ref(0);
 const lesson = computed(() => demo.value?.scenes.length === 1 ? bindClassroom(demo.value.scenes[0]!.scene) : undefined);
 const compact = computed(() => props.topic === 'stack' && lesson.value?.kind === 'stack');
+const splitViews = computed(() => demo.value?.item.topic === 'head');
+const view = ref<LessonView>('classroom');
 let request: AbortController | undefined;
 
 async function load() {
@@ -88,36 +91,59 @@ onBeforeUnmount(() => request?.abort());
         </template>
       </LessonClassroom>
       <template v-else>
+        <LessonTabs
+          v-if="splitViews"
+          :view="view"
+          @select="view = $event"
+        />
         <section
-          v-for="entry in demo.scenes"
-          :key="entry.scene.scene_id"
+          v-if="splitViews && view === 'classroom'"
           class="surface lesson-sheet"
-          :aria-label="entry.title"
+          aria-label="课堂"
+        />
+        <DemoQuestions
+          v-else-if="splitViews && view === 'practice'"
+          :questions="demo.scenes.flatMap(entry => entry.questions)"
+        />
+        <section
+          v-else
+          :aria-label="splitViews ? '讲解详解' : undefined"
         >
-          <h2>{{ entry.title }}</h2>
-          <template
-            v-for="block in entry.scene.blocks"
-            :key="block.anchor_id"
+          <section
+            v-for="entry in demo.scenes"
+            :key="entry.scene.scene_id"
+            class="surface lesson-sheet"
+            :aria-label="entry.title"
           >
-            <p
-              v-if="block.kind === 'text'"
-              class="scene-prose"
+            <h2>{{ entry.title }}</h2>
+            <template
+              v-for="block in entry.scene.blocks"
+              :key="block.anchor_id"
             >
-              {{ block.markdown }}
-            </p>
-            <details v-else-if="block.kind === 'code'">
-              <summary>查看 C 代码</summary>
-              <pre tabindex="0"><code>{{ block.source }}</code></pre>
-            </details>
-          </template>
-          <CoursePresentation
-            v-if="entry.scene.blocks.some(block => block.kind === 'visualization')"
-            :scene="entry.scene"
-          />
-          <DemoQuestions
-            v-if="entry.questions.length"
-            :questions="entry.questions"
-          />
+              <p
+                v-if="block.kind === 'text'"
+                class="scene-prose"
+              >
+                {{ block.markdown }}
+              </p>
+              <details
+                v-else-if="block.kind === 'code'"
+                :class="{ 'code-reading': splitViews }"
+                :open="splitViews || undefined"
+              >
+                <summary>查看 C 代码</summary>
+                <pre tabindex="0"><code>{{ block.source }}</code></pre>
+              </details>
+            </template>
+            <CoursePresentation
+              v-if="entry.scene.blocks.some(block => block.kind === 'visualization')"
+              :scene="entry.scene"
+            />
+            <DemoQuestions
+              v-if="!splitViews && entry.questions.length"
+              :questions="entry.questions"
+            />
+          </section>
         </section>
       </template>
     </template>

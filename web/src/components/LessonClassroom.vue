@@ -5,6 +5,7 @@ import StackPlates from './StackPlates.vue';
 import StackFrame from './StackFrame.vue';
 import { PauseGate, pausableDelay } from '../vendor/openmaic/pause-gate';
 import LessonHandout from './LessonHandout.vue';
+import LessonTabs, { type LessonView } from './LessonTabs.vue';
 import BinaryFrame from './BinaryFrame.vue';
 const props = defineProps<{ lesson: ClassroomLesson; initialIndex?: number; compactTitle?: string }>();
 const emit = defineEmits<{ position:[index:number]; home:[] }>();
@@ -50,12 +51,12 @@ async function toggle() {
   playing.value = false;
   run = undefined;
 }
-const view = ref<'classroom'|'reading'|'practice'>('classroom');
+const view = ref<LessonView>('classroom');
 const reviewQuestion = ref(false);
 const practiceOpened = ref(false);
 const selectedCase = ref<string|null>(null);
 const codeButton = ref<HTMLButtonElement>();
-const tabs = ref<HTMLElement>();
+const masthead = ref<HTMLElement>();
 let readingScroll = 0;
 async function switchView(next: typeof view.value, fromCode = false) {
   if (view.value === next) return;
@@ -72,9 +73,9 @@ async function switchView(next: typeof view.value, fromCode = false) {
     target?.focus({ preventScroll: true });
     target?.scrollIntoView?.({ block: 'start' });
   }
-  else if (next === 'reading') window.scrollTo({top:readingScroll || tabs.value?.offsetTop || 0});
+  else if (next === 'reading') window.scrollTo({top:readingScroll || masthead.value?.offsetTop || 0});
   else if (next === 'classroom') {
-    (codeButton.value ?? tabs.value?.querySelector('button'))?.focus({ preventScroll: Boolean(props.compactTitle) });
+    (codeButton.value ?? masthead.value?.querySelector('nav button'))?.focus({ preventScroll: Boolean(props.compactTitle) });
     if (props.compactTitle) window.scrollTo({ top: 0 });
   }
 }
@@ -101,6 +102,7 @@ const playLabel = computed(() => playing.value ? '暂停' : started.value ? '继
     :aria-label="lesson.plan.title+'课堂'"
   >
     <div
+      ref="masthead"
       class="bs-masthead"
       :class="{ 'bs-masthead--compact': compactTitle }"
     >
@@ -121,33 +123,11 @@ const playLabel = computed(() => playing.value ? '暂停' : started.value ? '继
         </button>
         <span class="bs-path">数据结构 <span>/</span> {{ lesson.plan.title }} v{{ lesson.plan.version }}</span>
       </template>
-      <nav
-        ref="tabs"
-        class="bs-tabs"
-        aria-label="课程视图"
-      >
-        <button
-          type="button"
-          :aria-pressed="view==='classroom'"
-          @click="switchView('classroom')"
-        >
-          课堂
-        </button>
-        <button
-          type="button"
-          :aria-pressed="view==='reading'"
-          @click="switchView('reading')"
-        >
-          讲解详解
-        </button>
-        <button
-          type="button"
-          :aria-pressed="view==='practice'"
-          @click="switchView('practice')"
-        >
-          随堂练习
-        </button>
-      </nav>
+      <LessonTabs
+        :view="view"
+        :compact="Boolean(compactTitle)"
+        @select="switchView"
+      />
     </div>
     <div class="bs-content">
       <header
@@ -346,7 +326,6 @@ const playLabel = computed(() => playing.value ? '暂停' : started.value ? '继
 </template>
 <style scoped>
 .bs-lesson{--ink:#183751;--blue:#275db6;color:var(--ink)}
-.bs-tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid #d6e0ea}.bs-tabs button{border:0;background:transparent;padding:10px 16px;border-bottom:3px solid transparent}.bs-tabs button[aria-pressed=true]{color:var(--blue);border-color:var(--blue);font-weight:bold}
 .bs-layout{display:grid;grid-template-columns:minmax(145px,200px) minmax(0,1fr);gap:18px;align-items:start}
 .bs-directory,.bs-panel{background:#fff;border:1px solid #d6e0ea;border-radius:12px;padding:18px}
 .bs-directory{display:grid;gap:6px}.bs-directory #binary-rounds{display:grid;gap:6px}.bs-directory .bs-directory-toggle{display:none}.bs-directory strong{font-size:.9rem;color:#536a80;margin-bottom:6px}
@@ -372,14 +351,6 @@ const playLabel = computed(() => playing.value ? '暂停' : started.value ? '继
   background:var(--surface);
   border-bottom:1px solid var(--line);
 }
-.bs-masthead--compact .bs-tabs {
-  align-self:stretch;
-  margin:0 0 0 auto;
-  gap:12px;
-  border:0;
-}
-.bs-masthead--compact .bs-tabs button { padding:10px 18px; color:var(--muted); font-weight:600; }
-.bs-masthead--compact .bs-tabs button[aria-pressed=true] { color:var(--accent); border-color:var(--focus); }
 .bs-compact .bs-brand {
   display:inline-flex;
   align-items:center;
@@ -488,7 +459,6 @@ const playLabel = computed(() => playing.value ? '暂停' : started.value ? '继
 @media(min-width:851px) { .bs-compact .bs-layout { grid-template-columns:214px minmax(0,1fr); gap:16px; } }
 @media(max-width:850px) {
   .bs-masthead--compact { flex-wrap:wrap; gap:4px 14px; padding-top:10px; }
-  .bs-masthead--compact .bs-tabs { width:100%; margin-left:0; }
   .bs-compact .bs-goal { width:100%; }
   .bs-compact .bs-panel :deep(figure) { min-height:178px; }
 }
