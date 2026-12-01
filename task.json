@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T033–T053 已完成课堂迁移、本地共享课程首页、桌面侧栏和共享头插课堂布局，后续任务待授权。"
+    "phase_gate": "T033–T054 已完成课堂迁移、本地共享课程、头插 OM 预览及工作区 Vue 正式路由，后续任务待授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -1791,6 +1791,43 @@
           "command": "web 下 pnpm build；pnpm exec eslint src/components/{HeadInsertionPreview,DemoCourse}.vue src/components/om-scene-directory.js；pnpm test run tests/binary-classroom.spec.ts tests/classroom-bookmark.spec.ts tests/course-visualization.spec.ts",
           "result": "构建、lint 及 18 项测试通过。",
           "evidence": "web/src/components/om-scene-directory.js"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T054",
+      "phase": "Phase 2",
+      "title": "接通工作区与课程的正式 Vue 路由",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T053"
+      ],
+      "scope": [
+        "5217 的现有导航、课程及三个标签由 Vue Router 接管。以稳定课程 ID 统一个人及共享地址，复用已有服务端权限。"
+      ],
+      "prd_source": "PRD §9.1",
+      "acceptance_criteria": [
+        "首页和页面以 URL 为准，深层刷新、新标签和历史前后退可用。",
+        "课程 URL 仅包含课程 ID 和标签。默认按身份读取可访问的最新版本或大纲。",
+        "同链接下的作答、反馈及只读边界遵守现有权限。续学仅在点击时恢复最新版本匹配的书签。"
+      ],
+      "verification": [
+        "在 5217 实测头插三标签、深层刷新、新标签、历史及不同身份。运行前端构建和相关测试。"
+      ],
+      "started_at": "2026-12-01T11:07:00",
+      "completed_at": "2026-12-01T11:23:08",
+      "commit_lookup": "Task-Completed: PHASE-2-T054",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing / catalog-only",
+          "result": "5217 与临时目录模式通过。在真实首页打开头插，讲义直达、刷新、新标签、课堂与首页前进后退、同一 practice 地址双身份通过。拥有者读取了已有反馈；动态模式验证输入和提交按钮可用，目录模式验证不能新提交，其他访客只显示题目。栈续学恢复同句，直接刷新从首句开始；原课程和权限回归通过。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        },
+        {
+          "command": "web 下 pnpm build、pnpm test run、pnpm lint；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "318 项前端测试、构建、账本及 diff 检查通过，lint 0 错误、74 条警告。构建保留既有 OM 离线素材 chunk 大小警告。",
+          "evidence": "web/tests/workspace-shell.spec.ts"
         }
       ]
     }

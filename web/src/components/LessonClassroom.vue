@@ -7,12 +7,12 @@ import { PauseGate, pausableDelay } from '../vendor/openmaic/pause-gate';
 import LessonHandout from './LessonHandout.vue';
 import LessonTabs, { type LessonView } from './LessonTabs.vue';
 import BinaryFrame from './BinaryFrame.vue';
-const props = defineProps<{ lesson: ClassroomLesson; initialIndex?: number; compactTitle?: string }>();
-const emit = defineEmits<{ position:[index:number]; home:[] }>();
+const props = defineProps<{ lesson: ClassroomLesson; initialIndex?: number; compactTitle?: string; view?: LessonView }>();
+const emit = defineEmits<{ position:[index:number]; home:[]; view:[view: LessonView] }>();
 const index = ref(props.initialIndex ?? 0);
 const animateStep = ref(false);
 watch(index, (next, previous) => { animateStep.value = next === previous + 1; });
-onMounted(() => emit('position',index.value));
+onMounted(() => { if (view.value === 'classroom') emit('position', index.value); });
 watch(index, value => emit('position',value), {flush:'post'});
 const cues = computed(() => props.lesson.plan.cues);
 const rounds = computed(() => props.lesson.plan.rounds);
@@ -51,14 +51,14 @@ async function toggle() {
   playing.value = false;
   run = undefined;
 }
-const view = ref<LessonView>('classroom');
+const view = ref<LessonView>(props.view ?? 'classroom');
 const reviewQuestion = ref(false);
-const practiceOpened = ref(false);
+const practiceOpened = ref(view.value === 'practice');
 const selectedCase = ref<string|null>(null);
 const codeButton = ref<HTMLButtonElement>();
 const masthead = ref<HTMLElement>();
 let readingScroll = 0;
-async function switchView(next: typeof view.value, fromCode = false) {
+async function switchView(next: LessonView, fromCode = false, reflect = true) {
   if (view.value === next) return;
   reviewQuestion.value = false;
   if (next === 'practice') practiceOpened.value = true;
@@ -66,6 +66,7 @@ async function switchView(next: typeof view.value, fromCode = false) {
   if (view.value === 'reading') readingScroll = window.scrollY;
   animateStep.value = false;
   view.value = next;
+  if (reflect) emit('view', next);
   if (fromCode) selectedCase.value = round.value.id;
   await nextTick();
   if (fromCode) {
@@ -75,10 +76,12 @@ async function switchView(next: typeof view.value, fromCode = false) {
   }
   else if (next === 'reading') window.scrollTo({top:readingScroll || masthead.value?.offsetTop || 0});
   else if (next === 'classroom') {
+    emit('position', index.value);
     (codeButton.value ?? masthead.value?.querySelector('nav button'))?.focus({ preventScroll: Boolean(props.compactTitle) });
     if (props.compactTitle) window.scrollTo({ top: 0 });
   }
 }
+watch(() => props.view, next => { if (next) void switchView(next, false, false); });
 async function review(id: string) {
   const target = props.lesson.plan.review[id];
   if (target === undefined) return;

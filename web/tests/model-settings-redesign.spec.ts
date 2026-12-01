@@ -1,3 +1,4 @@
+import { workspaceRouter } from './helpers/workspace-router';
 import { mount,flushPromises } from '@vue/test-utils';
 import { beforeEach,afterEach,describe,it,expect,vi } from 'vitest';
 import Page from '../src/components/ModelSettings.vue';
@@ -28,5 +29,25 @@ describe('model settings redesign',()=>{
  it('saves existing connection metadata without probing or changing the running operation',async()=>{const w=mount(Page,{props:{courseId:'c',operationId:'op'}});await flushPromises();await click(w,'管理连接与凭据');await w.get('#provider-name').setValue('重命名连接');await w.get('.provider-form').trigger('submit');await flushPromises();expect(fixture.writes).toHaveLength(1);expect(fixture.writes[0]!.url).toBe('/api/providers/connections/'+id);expect(fixture.writes[0]!.body.secret).toBeUndefined();await click(w,'设置概览');expect(w.text()).toContain('进行中');expect(w.text()).toContain('重命名连接');expect(fixture.writes).toHaveLength(1);w.unmount();});
  it('preserves explicit preference consent and sends no implicit fallback or generation command',async()=>{const w=mount(Page);await flushPromises();await click(w,'管理档位与数据去向');const scope=w.get('.preferences-desk');await scope.get('.preferences-consent input').setValue(true);await scope.get('form').trigger('submit');await flushPromises();expect(fixture.writes).toHaveLength(1);expect(fixture.writes[0]!.url).toBe('/api/model-preferences/default');expect(fixture.writes[0]!.body).toMatchObject({consent_accepted:true,fallbacks:[]});w.unmount();});
  it('keeps cache failures separate from missing model availability and clears credentials when page is inactive',async()=>{fixture.cacheFail=true;const w=mount(Page);await flushPromises();expect(w.text()).toContain('缓存型号未能读取');await click(w,'管理连接与凭据');await w.get('#provider-key').setValue('TEST_ONLY_SECRET');await w.setProps({active:false});await flushPromises();expect((w.get('#provider-key').element as HTMLInputElement).value).toBe('');expect(fixture.writes).toHaveLength(0);w.unmount();});
- it('returns to the exact learning location even after settings refresh',async()=>{sessionStorage.setItem('edumind:free:location:owner',JSON.stringify({page:'course',course:'c',operation:'op',version:1,scene:'s'}));const options={global:{stubs:{LearningHome:{template:'<h1>首页</h1>'},CourseWorkspace:{props:['initialVersion','initialScene'],template:'<h1>原课堂 {{ initialVersion }} {{ initialScene }}</h1>'},ModelSettings:{template:'<div><h1>模型设置</h1><button @click="$emit(\'close\')">返回原页面</button></div>'}}}};let w=mount(Product,options);await flushPromises();await w.findAll('nav button').find(b=>b.text()==='模型设置')!.trigger('click');await flushPromises();w.unmount();w=mount(Product,options);await flushPromises();expect(w.text()).toContain('模型设置');await click(w,'返回原页面');expect(w.text()).toContain('原课堂 1 s');expect(fixture.writes).toHaveLength(0);w.unmount();});
+ it('returns to the originating course URL after settings refresh', async () => {
+  const path = '/courses/c/reading';
+  const router = await workspaceRouter(path);
+  const options = { global: { plugins: [router], stubs: {
+    LearningHome: { template: '<h1>首页</h1>' },
+    ModelSettings: { template: '<div><h1>模型设置</h1><button @click="$emit(\'close\')">返回原页面</button></div>' },
+  } } };
+  let w = mount(Product, options);
+  await flushPromises();
+  await click(w, '模型设置');
+  expect(router.currentRoute.value.path).toBe('/settings/models');
+  w.unmount();
+  const refreshed = await workspaceRouter('/settings/models');
+  w = mount(Product, { global: { ...options.global, plugins: [refreshed] } });
+  await flushPromises();
+  expect(w.text()).toContain('模型设置');
+  await click(w, '返回原页面');
+  expect(refreshed.currentRoute.value.path).toBe(path);
+  expect(fixture.writes).toHaveLength(0);
+  w.unmount();
+ });
 });

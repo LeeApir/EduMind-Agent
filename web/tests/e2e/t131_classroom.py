@@ -74,23 +74,28 @@ def verify_home_layout(page, *, catalog_only):
 
     navigation = page.get_by_role("navigation", name="主导航")
     expect(navigation.get_by_role("button", name="原学习入口")).to_have_count(0 if catalog_only else 1)
-    for label in ("图谱与路径", "画像与掌握度"):
+    for label, path in (("图谱与路径", "graph"), ("画像与掌握度", "profile")):
         navigation.get_by_role("button", name=label).click()
+        expect(page).to_have_url(re.compile(rf"/{path}$"))
         expect(page.get_by_role("heading", name=label, exact=True)).to_be_visible()
         navigation.get_by_role("button", name="学习首页").click()
         expect(heading).to_be_visible()
 
     page.get_by_role("button", name="查看学习记录").click()
+    expect(page).to_have_url(re.compile(r"/history$"))
     expect(page.get_by_role("heading", name="学习记录", exact=True)).to_be_visible()
     page.get_by_role("button", name="EduMind 学习首页").click()
     page.get_by_role("button", name="打开签核课程目录").click()
+    expect(page).to_have_url(re.compile(r"/catalog$"))
     expect(page.get_by_role("heading", name="课程目录", exact=True)).to_be_visible()
     navigation.get_by_role("button", name="学习首页").click()
     settings = page.get_by_role("navigation", name="设置", exact=True)
     expect(settings.get_by_role("button")).to_have_count(1)
     settings.get_by_role("button", name="模型设置").click()
+    expect(page).to_have_url(re.compile(r"/settings/models$"))
     expect(page.get_by_role("heading", name="模型设置", exact=True)).to_be_visible()
-    expect(page.get_by_role("button", name="管理档位与数据去向")).to_be_visible()
+    page.get_by_role("button", name="管理档位与数据去向").click()
+    expect(page).to_have_url(re.compile(r"/settings/preferences$"))
     page.get_by_role("button", name="← 返回原页面").click()
     expect(heading).to_be_visible()
 
@@ -121,6 +126,7 @@ def open_private_from_history(page, topic):
     history.get_by_role("button", name=summary["original_goal"], exact=True).first.click()
     scene = summary["head"]["scenes"][0]
     page.get_by_role("button", name="读取此版本的" + scene["title"], exact=True).click()
+    page.get_by_role("navigation", name="课程视图").get_by_role("button", name="课堂", exact=True).click()
 
 
 def verify_stack(page, catalog_only):
@@ -321,6 +327,7 @@ def verify(p, guest_cookie, *, catalog_only=False):
             ctx.close()
 
     verify_public_demos(p, entry)
+    verify_course_routes(p, entry, guest_cookie, catalog_only=catalog_only)
 
 
 def verify_public_demos(p, entry):
@@ -578,10 +585,13 @@ def verify_public_demos(p, entry):
                     item["question"] for entry_scene in payload["scenes"] for item in entry_scene["questions"]
                 ])
             else:
-                expect(page.locator(".lesson-sheet")).to_have_count(len(payload["scenes"]))
                 toggle_sidebar_both_ways(page)
                 if topic == "queue":
                     expect(page.locator(".head-replay-frame")).to_be_visible()
+                views = page.get_by_role("navigation", name="课程视图")
+                views.get_by_role("button", name="讲解详解", exact=True).click()
+                expect(page.locator(".lesson-sheet")).to_have_count(len(payload["scenes"]))
+                views.get_by_role("button", name="随堂练习", exact=True).click()
             questions = page.get_by_role("region", name="随堂练习", exact=True)
             expect(questions.get_by_role("listitem")).to_have_count(
                 sum(len(entry_scene["questions"]) for entry_scene in payload["scenes"])
@@ -597,5 +607,89 @@ def verify_public_demos(p, entry):
         expect(page.get_by_role("button", name="打开导航")).to_have_attribute("aria-expanded", "false")
         print(f"PASS {len(items)} shared courses, desktop sidebar persistence, wider stages with the same paused cue,"
               " reading position, sidebar labels, private API isolation, mobile home.")
+    finally:
+        browser.close()
+
+
+def verify_course_routes(p, entry, guest_cookie, *, catalog_only):
+    browser = p.chromium.launch(headless=True)
+    head_id = "fe1ba62e-991e-4283-a25e-a6e9f4fec618"
+    course_url = f"{entry}courses/{head_id}"
+    try:
+        visitor = browser.new_context(viewport={"width": 1440, "height": 900})
+        page = visitor.new_page()
+        page.goto(entry)
+        expect(page).to_have_url(entry)
+        page.locator('article[data-course-key="head"]').get_by_role("button", name="进入课堂").click()
+        expect(page).to_have_url(course_url + "/classroom")
+        views = page.get_by_role("navigation", name="课程视图")
+        views.get_by_role("button", name="讲解详解", exact=True).click()
+        reading_url = course_url + "/reading"
+        reading = page.get_by_role("region", name="讲解详解", exact=True)
+        expect(page).to_have_url(reading_url)
+        expect(reading).to_be_visible()
+        original = reading.locator(".scene-prose").first.inner_text()
+        page.reload()
+        expect(reading).to_be_visible()
+        expect(reading.locator(".scene-prose").first).to_have_text(original)
+        copied = visitor.new_page()
+        copied.goto(reading_url)
+        expect(copied.get_by_role("region", name="讲解详解", exact=True).locator(".scene-prose").first).to_have_text(original)
+        page.go_back()
+        expect(page).to_have_url(course_url + "/classroom")
+        expect(views.get_by_role("button", name="课堂", exact=True)).to_have_attribute("aria-pressed", "true")
+        page.go_back()
+        expect(page).to_have_url(entry)
+        expect(page.get_by_role("heading", name="今天，你想弄懂什么？")).to_be_visible()
+        page.go_forward()
+        expect(page).to_have_url(course_url + "/classroom")
+        page.go_forward()
+        expect(page).to_have_url(reading_url)
+        expect(reading).to_be_visible()
+
+        practice_url = course_url + "/practice"
+        copied.goto(practice_url)
+        readonly = copied.get_by_role("region", name="随堂练习", exact=True)
+        expect(readonly.get_by_role("listitem")).to_have_count(4)
+        expect(readonly.get_by_role("textbox")).to_have_count(0)
+        expect(readonly.get_by_role("button", name="读取已有作答记录")).to_have_count(0)
+        owner = browser.new_context(viewport={"width": 1440, "height": 900})
+        owner.add_cookies([{**guest_cookie, "url": entry}])
+        private = owner.new_page()
+        private.goto(practice_url + "?version=1")
+        expect(private).to_have_url(practice_url)
+        exercise = private.get_by_role("region", name="随堂练习", exact=True)
+        expect(exercise.get_by_role("textbox")).to_have_count(4)
+        expect(exercise).to_contain_text("课程 v2")
+        submit = exercise.get_by_role("button", name="提交本次作答")
+        answer = exercise.get_by_role("textbox").first
+        if catalog_only:
+            expect(answer).not_to_be_editable()
+            expect(submit).to_be_disabled()
+        else:
+            answer.fill("NULL")
+            expect(submit).to_be_enabled()
+        exercise.get_by_role("button", name="读取已有作答").click()
+        exercise.get_by_role("combobox").select_option(index=1)
+        expect(exercise.get_by_role("region", name="本次作答反馈")).to_be_visible()
+        stack_id = copied.evaluate("""async () =>
+            (await (await fetch('/api/demo-courses/stack')).json()).item.course_id""")
+        stack_url = f"{entry}courses/{stack_id}/classroom"
+        copied.goto(stack_url)
+        cue = copied.locator(".bs-narration")
+        expect(cue).to_have_attribute("data-cue", "one-plate")
+        copied.get_by_role("button", name="下一步", exact=True).click()
+        expect(cue).to_have_attribute("data-cue", "cover-plate")
+        expect(copied).to_have_url(stack_url)
+        copied.goto(entry)
+        recent = copied.get_by_role("region", name="继续学习", exact=True)
+        recent.get_by_role("button", name="继续学习", exact=True).click()
+        expect(cue).to_have_attribute("data-cue", "cover-plate")
+        copied.reload()
+        expect(copied).to_have_url(stack_url)
+        expect(cue).to_have_attribute("data-cue", "one-plate")
+        copied.goto(entry + "courses/00000000-0000-4000-8000-000000000000")
+        expect(copied.get_by_text("课程不存在，或当前身份无权访问。")).to_be_visible()
+        print("PASS canonical head course URLs, refresh, new tab, back/forward and owner/visitor practice.")
     finally:
         browser.close()

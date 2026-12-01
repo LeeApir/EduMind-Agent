@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { listDemoCourses, readDemoCourse, type DemoCourse } from '../api/demoCourses';
+import { listDemoCourses, readAccessibleCourse, type DemoCourse } from '../api/demoCourses';
 import { ensureCatalogSession } from '../api/catalog';
-import { createCourse, listCourses, readCourse, readManifest, readScene, FreeCourseError, readStored, writeStored, type CourseSummary, type CreatedCourse, type CreateCourse } from '../api/freeCourses';
+import { createCourse, listCourses, readScene, FreeCourseError, readStored, writeStored, type CourseSummary, type CreatedCourse, type CreateCourse } from '../api/freeCourses';
 import { bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
 import { bindClassroom, planFor } from '../lessons/registry';
 import { stackPlan } from '../lessons/t127';
@@ -10,7 +10,7 @@ import { binaryPlan, binaryValues } from '../lessons/t131';
 import StackPlates from './StackPlates.vue';
 import WorkspaceState from './WorkspaceState.vue';
 const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string }>(), {active:true,suggestedGoal:''});
-const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [course: string, operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: []; history: []; demo: [topic: string, resume?: boolean]; clearSuggestion:[] }>();
+const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [course: string, operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: []; history: []; demo: [courseId: string, resume?: boolean]; clearSuggestion:[] }>();
 const goal = ref(''); const language = ref<'c' | ''>('c'); const owner = ref('');
 const loading = ref(true); const busy = ref(false); const error = ref(''); const listError = ref('');
 const courses = ref<CourseSummary[]>([]); const cursor = ref<string | null>(null);
@@ -30,28 +30,27 @@ async function loadRecent(token:number) {
   if (!saved) return;
   let accessibleName: string | undefined;
   try {
-    if (saved.demo) {
-      const lesson = await readDemoCourse(saved.demo, controller.signal);
-      if (token !== epoch || lesson.item.course_id !== saved.course) return;
+    const result = await readAccessibleCourse(saved.course, controller.signal);
+    if (token !== epoch) return;
+    if (result.demo) {
+      const lesson = result.demo;
       const cue = lesson.scenes.length === 1 && bindClassroom(lesson.scenes[0]!.scene) ? bookmarkIndex(saved, saved.course) : -1;
-      recent.value = { course: saved.course, name: lesson.item.title, cue, canOpenLesson: false, demo: saved.demo };
+      recent.value = { course: saved.course, name: lesson.item.title, cue, canOpenLesson: false, demo: lesson.item.topic };
       return;
     }
-    const course = await readCourse(saved.course, controller.signal);
+    const course = result.course;
     accessibleName = course.original_goal;
     const plan = planFor(saved.course);
     const index = bookmarkIndex(saved, saved.course);
     let cue = -1;
     let canOpenLesson = false;
-    if (plan && course.head && course.head.version >= plan.version) {
-      const manifest = await readManifest(saved.course,plan.version,controller.signal);
-      if (manifest.scenes.some(item=>item.scene_id===plan.scene && item.scene_version_id===plan.sceneVersion)) {
-        const projection = await readScene(saved.course,plan.version,plan.scene,controller.signal);
-        canOpenLesson = Boolean(bindClassroom(projection));
-        if (canOpenLesson) cue = index;
-      }
+    if (plan && course.head?.version === plan.version &&
+        course.head.scenes.some(item => item.scene_id === plan.scene && item.scene_version_id === plan.sceneVersion)) {
+      const projection = await readScene(saved.course, plan.version, plan.scene, controller.signal);
+      canOpenLesson = Boolean(bindClassroom(projection));
+      if (canOpenLesson) cue = index;
     }
-    if (token === epoch) recent.value = {course:saved.course,name:course.original_goal,cue,canOpenLesson};
+    if (token === epoch) recent.value = { course: saved.course, name: accessibleName, cue, canOpenLesson };
   } catch (failure) {
     if (token !== epoch) return;
     if (accessibleName && failure instanceof FreeCourseError && [404,409].includes(failure.status)) {
@@ -63,11 +62,10 @@ async function loadRecent(token:number) {
 function resumeRecent() {
   const entry = recent.value;
   if (!entry) return;
-  if (entry.demo) { emit('demo', entry.demo, entry.cue >= 0); return; }
+  if (entry.demo) { emit('demo', entry.course, entry.cue >= 0); return; }
   const op = readStored<string>(`edumind:free:operation:${owner.value}:${entry.course}`) ?? '';
   if (entry.canOpenLesson) emit('classroom',entry.course,op,entry.cue >= 0);
-  else if (planFor(entry.course)) emit('manage',entry.course,op);
-  else emit('open',entry.course,op);
+  else emit('classroom', entry.course, op, true);
 }
 let epoch = 0; const controller = new AbortController();
 type Pending = { signature: string; key: string; body: CreateCourse; receipt?: CreatedCourse };
@@ -152,7 +150,7 @@ const matches = computed(() => cards.value.filter(({goal, illustration, title}) 
 }));
 const visibleCards = computed(() => matches.value.length ? matches.value : cards.value);
 function openCard(card: typeof cards.value[number]): void {
-  if (card.demo) { emit('demo', card.demo.topic); return; }
+  if (card.demo) { emit('demo', card.demo.course_id); return; }
   const course = card.course;
   if (!course) return;
   const operation = readStored<string>(`edumind:free:operation:${owner.value}:${course.course_id}`) ?? '';

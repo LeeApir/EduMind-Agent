@@ -1,3 +1,4 @@
+import { workspaceRouter } from './helpers/workspace-router';
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../src/api/catalog";
@@ -102,7 +103,7 @@ describe("catalog learning page", () => {
 describe("product scope entry", () => {
   it("fails closed without mounting either learning flow when runtime is unavailable", async () => {
     vi.mocked(api.loadProductMode).mockRejectedValue(new Error("down"));
-    const wrapper = mount(ProductApp, { global: { stubs: { CatalogPage: true, DynamicApp: true } } });
+    const wrapper = mount(ProductApp, { global: { plugins: [await workspaceRouter()], stubs: { CatalogPage: true, DynamicApp: true } } });
     await flushPromises();
     expect(wrapper.text()).toContain("无法读取课程入口");
     expect(api.ensureCatalogSession).not.toHaveBeenCalled();

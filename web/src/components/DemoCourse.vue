@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue';
-import { readDemoCourse, type DemoLesson } from '../api/demoCourses';
+import { computed, defineAsyncComponent, onMounted } from 'vue';
+import type { DemoLesson } from '../api/demoCourses';
 import { atCue, bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
 import { bindClassroom } from '../lessons/registry';
 import LessonClassroom from './LessonClassroom.vue';
@@ -10,93 +10,79 @@ import DemoQuestions from './DemoQuestions.vue';
 import WorkspaceState from './WorkspaceState.vue';
 
 const HeadInsertionPreview = defineAsyncComponent(() => import('./HeadInsertionPreview.vue'));
+const props = defineProps<{ demo: DemoLesson; owner: string; resume: boolean; view: LessonView | 'outline' }>();
+const emit = defineEmits<{ home: []; learn: []; view: [view: LessonView] }>();
+const lesson = computed(() => props.demo.scenes.length === 1 ? bindClassroom(props.demo.scenes[0]!.scene) : undefined);
+const compact = computed(() => lesson.value?.kind === 'stack' && props.view !== 'outline');
+const head = computed(() => props.demo.item.topic === 'head' && props.view !== 'outline');
+const visuals = computed(() => props.demo.scenes.filter(entry => entry.scene.blocks.some(block => block.kind === 'visualization')));
+const initialIndex = props.resume ? Math.max(0, bookmarkIndex(readBookmark(props.owner), props.demo.item.course_id)) : 0;
 
-const props = defineProps<{ topic: string; owner: string; resume: boolean }>();
-const emit = defineEmits<{ home: [] }>();
-const demo = ref<DemoLesson>();
-const loading = ref(true);
-const failed = ref(false);
-const initialIndex = ref(0);
-const lesson = computed(() => demo.value?.scenes.length === 1 ? bindClassroom(demo.value.scenes[0]!.scene) : undefined);
-const compact = computed(() => props.topic === 'stack' && lesson.value?.kind === 'stack');
-const splitViews = computed(() => demo.value?.item.topic === 'head');
-const view = ref<LessonView>('classroom');
-let request: AbortController | undefined;
-
-async function load() {
-  request?.abort();
-  const current = new AbortController();
-  request = current;
-  loading.value = true;
-  failed.value = false;
-  try {
-    const loaded = await readDemoCourse(props.topic, current.signal);
-    if (current.signal.aborted) return;
-    const saved = readBookmark(props.owner);
-    initialIndex.value = props.resume && saved?.demo === props.topic
-      ? Math.max(0, bookmarkIndex(saved, loaded.item.course_id))
-      : 0;
-    demo.value = loaded;
-    if (!lesson.value) saveBookmark(props.owner, { course: loaded.item.course_id, demo: props.topic });
-  } catch {
-    if (!current.signal.aborted) failed.value = true;
-  } finally {
-    if (!current.signal.aborted) loading.value = false;
+onMounted(() => {
+  if (!lesson.value || props.view === 'outline') {
+    saveBookmark(props.owner, { course: props.demo.item.course_id, demo: props.demo.item.topic });
   }
-}
+});
 function remember(index: number) {
-  if (lesson.value) saveBookmark(props.owner, { ...atCue(lesson.value.plan, index), demo: props.topic });
+  if (lesson.value) saveBookmark(props.owner, { ...atCue(lesson.value.plan, index), demo: props.demo.item.topic });
 }
-onMounted(load);
-onBeforeUnmount(() => request?.abort());
 </script>
 
 <template>
-  <main :class="splitViews ? 'head-course' : compact ? undefined : 'page-view course-workspace'">
+  <main :class="head ? 'head-course' : compact ? undefined : 'page-view course-workspace'">
     <button
-      v-if="!compact && !splitViews"
+      v-if="!compact && !head"
       class="secondary"
       type="button"
       @click="emit('home')"
     >
       ← 我的学习
     </button>
-    <WorkspaceState
-      v-if="loading"
-      kind="loading"
-      detail="正在读取课程。"
-    />
-    <WorkspaceState
-      v-else-if="failed || !demo"
-      kind="error"
-      detail="这门课程暂时无法读取。"
-      retry
-      @retry="load"
-    />
-    <template v-else>
-      <template v-if="!compact && !splitViews">
-        <h1>{{ demo.item.title }}</h1>
-        <p class="page-lead">
-          课程 · v{{ demo.item.version }}
-        </p>
-      </template>
-      <LessonClassroom
-        v-if="lesson"
-        :lesson="lesson"
-        :initial-index="initialIndex"
-        :compact-title="compact ? demo.item.title : undefined"
-        @home="emit('home')"
-        @position="remember"
-      >
-        <template #practice>
-          <DemoQuestions :questions="demo.scenes[0]!.questions" />
-        </template>
-      </LessonClassroom>
-      <template v-else>
-        <header
-          v-if="splitViews"
-          class="head-topbar"
+    <template v-if="!compact && !head">
+      <h1>{{ demo.item.title }}</h1>
+      <p class="page-lead">
+        课程 · v{{ demo.item.version }}
+      </p>
+    </template>
+    <section
+      v-if="view === 'outline'"
+      class="surface"
+      aria-label="课程大纲"
+    >
+      <h2>课程大纲</h2>
+      <ol>
+        <li
+          v-for="entry in demo.scenes"
+          :key="entry.scene.scene_id"
         >
+          {{ entry.title }}
+        </li>
+      </ol>
+      <button
+        class="primary"
+        type="button"
+        @click="emit('learn')"
+      >
+        进入课堂
+      </button>
+    </section>
+    <LessonClassroom
+      v-else-if="lesson"
+      :lesson="lesson"
+      :view="view"
+      :initial-index="initialIndex"
+      :compact-title="compact ? demo.item.title : undefined"
+      @home="emit('home')"
+      @position="remember"
+      @view="emit('view', $event)"
+    >
+      <template #practice>
+        <DemoQuestions :questions="demo.scenes[0]!.questions" />
+      </template>
+    </LessonClassroom>
+    <template v-else>
+      <div :class="{ 'head-topbar': head }">
+        <template v-if="head">
           <button
             type="button"
             aria-label="返回我的学习"
@@ -106,67 +92,78 @@ onBeforeUnmount(() => request?.abort());
             ←
           </button>
           <h1>{{ demo.item.title }}</h1>
-          <LessonTabs
-            compact
-            :view="view"
-            @select="view = $event"
-          />
-        </header>
-        <section
-          v-if="splitViews && view === 'classroom'"
-          aria-label="课堂"
-        >
-          <HeadInsertionPreview v-if="demo.item.version === 2" />
-        </section>
-        <DemoQuestions
-          v-else-if="splitViews && view === 'practice'"
-          :questions="demo.scenes.flatMap(entry => entry.questions)"
+        </template>
+        <LessonTabs
+          :compact="head"
+          :view="view"
+          @select="emit('view', $event)"
         />
-        <section
-          v-else
-          :aria-label="splitViews ? '讲解详解' : undefined"
-        >
+      </div>
+      <section
+        v-if="view === 'classroom'"
+        aria-label="课堂"
+      >
+        <HeadInsertionPreview v-if="head && demo.item.version === 2" />
+        <template v-else-if="visuals.length">
           <section
-            v-for="entry in demo.scenes"
+            v-for="entry in visuals"
             :key="entry.scene.scene_id"
-            class="surface lesson-sheet"
+            class="surface"
             :aria-label="entry.title"
           >
             <h2>{{ entry.title }}</h2>
-            <template
-              v-for="block in entry.scene.blocks"
-              :key="block.anchor_id"
-            >
-              <p
-                v-if="block.kind === 'text'"
-                class="scene-prose"
-              >
-                {{ block.markdown }}
-              </p>
-              <details
-                v-else-if="block.kind === 'code'"
-                :class="{ 'code-reading': splitViews }"
-                :open="splitViews || undefined"
-              >
-                <summary>查看 C 代码</summary>
-                <pre tabindex="0"><code>{{ block.source }}</code></pre>
-              </details>
-            </template>
-            <CoursePresentation
-              v-if="entry.scene.blocks.some(block => block.kind === 'visualization')"
-              :scene="entry.scene"
-            />
-            <DemoQuestions
-              v-if="!splitViews && entry.questions.length"
-              :questions="entry.questions"
-            />
+            <CoursePresentation :scene="entry.scene" />
           </section>
+        </template>
+        <WorkspaceState
+          v-else
+          kind="empty"
+          detail="这门课可以在讲解详解和随堂练习中学习。"
+        />
+      </section>
+      <DemoQuestions
+        v-else-if="view === 'practice'"
+        :questions="demo.scenes.flatMap(entry => entry.questions)"
+      />
+      <section
+        v-else
+        aria-label="讲解详解"
+      >
+        <section
+          v-for="entry in demo.scenes"
+          :key="entry.scene.scene_id"
+          class="surface lesson-sheet"
+          :aria-label="entry.title"
+        >
+          <h2>{{ entry.title }}</h2>
+          <template
+            v-for="block in entry.scene.blocks"
+            :key="block.anchor_id"
+          >
+            <p
+              v-if="block.kind === 'text'"
+              class="scene-prose"
+            >
+              {{ block.markdown }}
+            </p>
+            <details
+              v-else-if="block.kind === 'code'"
+              class="code-reading"
+              open
+            >
+              <summary>查看 C 代码</summary>
+              <pre tabindex="0"><code>{{ block.source }}</code></pre>
+            </details>
+          </template>
+          <CoursePresentation
+            v-if="head && visuals.includes(entry)"
+            :scene="entry.scene"
+          />
         </section>
-      </template>
+      </section>
     </template>
   </main>
 </template>
-
 <style scoped>
 .head-topbar {
   min-height: 56px;

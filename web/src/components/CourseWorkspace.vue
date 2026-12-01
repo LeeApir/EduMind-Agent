@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue';
 import { FreeCourseError, listVersions, readManifest, readScene, readStored, terminalOperation, writeStored, type Manifest, type SceneProjection } from '../api/freeCourses';
 import { useCourseFeed } from '../composables/useCourseFeed';
 import LessonClassroom from './LessonClassroom.vue';
+import LessonTabs, { type LessonView } from './LessonTabs.vue';
 import { atCue, bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
 import { bindClassroom } from '../lessons/registry';
 import CourseFeedback from './CourseFeedback.vue';
@@ -11,14 +12,19 @@ import CourseTutor from './CourseTutor.vue';
 import CourseExercise from './CourseExercise.vue';
 import CoursePresentation from './CoursePresentation.vue';
 import WorkspaceState from './WorkspaceState.vue';
-const props = withDefaults(defineProps<{courseId:string;operationId:string;initialVersion:number;initialScene:string;mode?:'catalog_only'|'dynamic';active?:boolean;resumeCue?:boolean}>(),{active:true,mode:'catalog_only',resumeCue:true});
-const emit = defineEmits<{ outline:[]; home:[]; position:[version:number,scene:string];operation:[id:string] }>();
+const props = withDefaults(defineProps<{courseId:string;operationId:string;initialVersion:number;initialScene:string;mode?:'catalog_only'|'dynamic';active?:boolean;resumeCue?:boolean;restoreReading?:boolean;view?:LessonView}>(),{active:true,mode:'catalog_only',resumeCue:true,restoreReading:true,view:undefined});
+const emit = defineEmits<{ outline:[]; home:[]; position:[version:number,scene:string];operation:[id:string];view:[view:LessonView] }>();
 const {course,operation,owner,error,loading,reload,inaccessible}=useCourseFeed(toRef(props,'courseId'),toRef(props,'operationId'),toRef(props,'active'));
 const manifest=ref<Manifest>();const scene=ref<SceneProjection>();const selectedScene=ref(props.initialScene);const version=ref(props.initialVersion);
 const classroomLesson = computed(() => scene.value && bindClassroom(scene.value));
+const HeadInsertionPreview = defineAsyncComponent(() => import('./HeadInsertionPreview.vue'));
+const headInsertion = computed(() => props.courseId === 'fe1ba62e-991e-4283-a25e-a6e9f4fec618');
+const headPreview = computed(() => headInsertion.value && scene.value?.course_version === 2);
+const showReading = computed(() => !props.view || props.view === 'reading');
+const showPractice = computed(() => !props.view || props.view === 'practice');
+const showPresentation = computed(() => !props.view || props.view === 'classroom' || (headInsertion.value && showReading.value));
 const restoredCue = computed(() => {
-  const saved = readBookmark(owner.value);
-  return props.resumeCue && !saved?.demo ? bookmarkIndex(saved, props.courseId) : -1;
+  return props.resumeCue ? bookmarkIndex(readBookmark(owner.value), props.courseId) : -1;
 });
 function rememberCue(index:number) {
   if (classroomLesson.value && owner.value && props.active && !invalid.value) saveBookmark(owner.value, atCue(classroomLesson.value.plan, index));
@@ -73,8 +79,9 @@ function additive(next:Manifest,current:Manifest):boolean{return next.plan_id===
 watch(()=>course.value?.head,async head=>{
   if(!head || !props.active)return;
   if(!restored){
-    restored=true;const saved=readStored<Position>(positionKey());
+    restored=true;const saved=props.restoreReading ? readStored<Position>(positionKey()) : null;
     if(saved && saved.version===props.initialVersion && saved.scene===props.initialScene){following.value=saved.following!==false;scroll=Number.isFinite(saved.scroll)?Math.max(0,saved.scroll):0;visited.value=Array.isArray(saved.visited)?saved.visited.filter(s=>typeof s==='string'):[];tutorQuestion.value=typeof saved.tutorQuestion==='string'?saved.tutorQuestion:'';}
+    if (props.initialVersion < head.version) following.value = false;
     await loadVersion(props.initialVersion,props.initialScene,false);await nextTick();courseTitle.value?.focus({preventScroll:true});return;
   }
   if(manifest.value && !classroomLesson.value && following.value && head.version>manifest.value.version && additive(head,manifest.value)){
@@ -131,7 +138,7 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
             ref="courseTitle"
             tabindex="-1"
           >
-            {{ course.original_goal }}
+            {{ headInsertion ? '空链表头插' : course.original_goal }}
           </h1><div class="action-row">
             <span class="badge warning">AI 生成草稿 · 未签核，内容可能有误</span><span class="badge">阅读版本 v{{ version }}</span>
           </div>
@@ -146,6 +153,11 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
           课程目录
         </button>
       </header>
+      <LessonTabs
+        v-if="view && !classroomLesson"
+        :view="view"
+        @select="$emit('view', $event)"
+      />
       <div class="action-row">
         <button
           class="secondary"
@@ -274,7 +286,15 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
             :kind="stateOf(selectedScene,null) === '内容失效' ? 'invalid':'empty'"
             :detail="`${stateOf(selectedScene,null)}。已有场景仍可从目录打开；此处不会自动重试生成。`"
           />
-          <LessonClassroom v-if="classroomLesson" :key="scene!.scene_version_id" :lesson="classroomLesson" :initial-index="Math.max(0,restoredCue)" @position="rememberCue">
+          <LessonClassroom
+            v-if="classroomLesson"
+            :key="scene!.scene_version_id"
+            :lesson="classroomLesson"
+            :view="view"
+            :initial-index="Math.max(0,restoredCue)"
+            @position="rememberCue"
+            @view="$emit('view',$event)"
+          >
             <template #practice="{ active: practiceActive, review }">
               <CourseExercise v-if="exerciseBlock && scene" :key="exerciseBlock.exercise_version_id"
                 :course-id="courseId" :course-version="scene.course_version" :scene-id="scene.scene_id"
@@ -289,8 +309,9 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
             v-else-if="scene"
             class="scene-content"
           >
+            <HeadInsertionPreview v-if="headPreview && view === 'classroom'" />
             <aside
-              v-if="scene.generation_source?.origin === 'reviewed_archived_response_import'"
+              v-if="showReading && scene.generation_source?.origin === 'reviewed_archived_response_import'"
               class="replay-source"
               aria-label="新课程来源"
             >
@@ -301,7 +322,7 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
               <small>{{ scene.generation_source.batch === 'head-fixed-aiapi-content-r01' ? 'AIAPI content r01' : 'AIAPI r05' }} 原响应 {{ scene.generation_source.strict_wire_verdict }}。本次导入新增模型调用 {{ scene.generation_source.new_provider_calls }}。</small>
             </aside>
             <aside
-              v-else-if="scene.generation_source"
+              v-else-if="showReading && scene.generation_source && scene.generation_source.origin !== 'reviewed_archived_response_import'"
               class="replay-source"
               aria-label="新课程来源"
             >
@@ -367,7 +388,7 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
               <small v-else>教学文字由模型生成；代码、事实、轨迹和参考答案由程序派生，自述先备知识不代表已测掌握。</small>
             </aside>
             <aside
-              v-if="scene.replay_source"
+              v-if="showReading && scene.replay_source"
               class="replay-source"
               aria-label="课程来源"
             >
@@ -392,14 +413,15 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
               :key="block.anchor_id"
             >
               <div
-                v-if="block.kind === 'text'"
+                v-if="showReading && block.kind === 'text'"
                 class="scene-prose"
                 :class="{'presentation-highlight': highlightedAnchor === block.anchor_id}"
               >
                 {{ block.markdown }}
               </div>
               <section
-                v-else-if="block.kind === 'code' && (
+                v-else-if="showReading && block.kind === 'code' && (
+                  Boolean(view) ||
                   !(scene.replay_source || scene.generation_source) ||
                   (scene.generation_source?.origin === 'stack_boundaries_model_generation' && block.anchor_id === 'practice-code')
                 )"
@@ -414,13 +436,13 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
               </section>
               <span v-else-if="block.kind === 'code'" />
               <CoursePresentation
-                v-else-if="block.kind === 'visualization' && (scene.replay_source || scene.generation_source)"
+                v-else-if="block.kind === 'visualization' && showPresentation && !(headPreview && view === 'classroom') && (scene.replay_source || scene.generation_source)"
                 :scene="scene"
                 :active="active"
               />
               <span v-else-if="block.kind === 'visualization'" />
               <CourseExercise
-                v-else-if="block.kind === 'exercise'"
+                v-else-if="showPractice && block.kind === 'exercise'"
                 :key="`${scene.course_version}:${block.exercise_version_id}`"
                 :course-id="courseId"
                 :course-version="scene.course_version"
@@ -430,22 +452,28 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
                 :head-version="course.head?.version ?? null"
                 :mode="mode"
                 :active="active"
+                :discover-history="Boolean(view)"
               />
               <WorkspaceState
-                v-else
+                v-else-if="showPractice && block.kind === 'exercise_unavailable'"
                 heading="题组已停用"
                 kind="invalid"
                 detail="题组已停用，不展示错误反馈；无关讲解与代码可继续阅读。"
               />
             </template>
+            <WorkspaceState
+              v-if="view === 'practice' && !scene.blocks.some(block => block.kind === 'exercise' || block.kind === 'exercise_unavailable')"
+              kind="empty"
+              detail="这个场景暂无随堂练习。"
+            />
             <CoursePresentation
-              v-if="!(scene.replay_source || scene.generation_source)"
+              v-if="showPresentation && !(headPreview && view === 'classroom') && !(scene.replay_source || scene.generation_source)"
               :scene="scene"
               :active="active"
               @highlight="highlightedAnchor = $event"
             />
           </div>
-          <template v-if="selected?.scene_version_id">
+          <template v-if="showReading && selected?.scene_version_id">
             <CourseFeedback
               :key="`feedback:${version}:${selected.scene_version_id}`"
               :course-id="courseId"
@@ -473,7 +501,7 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
             />
           </template>
           <div
-            v-if="!operation?.execution_mode"
+            v-if="showReading && !operation?.execution_mode"
             class="tutor-area"
           >
             <button

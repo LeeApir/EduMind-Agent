@@ -1,4 +1,4 @@
-import { FreeCourseError, type SceneProjection } from './freeCourses';
+import { FreeCourseError, readCourse, type SceneProjection } from './freeCourses';
 
 export interface DemoCourse {
   topic: string;
@@ -39,4 +39,13 @@ export async function readDemoCourse(topic: string, signal?: AbortSignal): Promi
     throw new FreeCourseError(502, 'INVALID_RESPONSE');
   }
   return data;
+}
+
+export async function readAccessibleCourse(id: string, signal?: AbortSignal) {
+  try {
+    return { course: await readCourse(id, signal) };
+  } catch (failure) {
+    if (!(failure instanceof FreeCourseError) || ![403, 404].includes(failure.status)) throw failure;
+    return { demo: await readDemoCourse(id, signal) };
+  }
 }
