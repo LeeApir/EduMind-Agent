@@ -199,5 +199,15 @@ onBeforeUnmount(() => request?.abort());
 @media (max-width: 850px) {
   .head-topbar { flex-wrap: wrap; gap: 0 10px; padding: 6px 12px 0; }
   .head-course > section { margin: 8px; }
+  .head-course:has(.om-classroom) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 46px); /* The mobile workspace menu occupies the first row. */
+    min-height: 360px;
+    background: white;
+  }
+  .head-topbar { flex-shrink: 0; }
+  .head-course > section[aria-label="课堂"] { flex: 1; min-height: 0; }
+  .head-course :deep(.om-classroom) { height: 100%; }
 }
 </style>

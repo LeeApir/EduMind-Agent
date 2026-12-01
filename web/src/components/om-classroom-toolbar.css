@@ -14,7 +14,7 @@
 }
 
 /* Size the sheet before OM measures it so text and teaching overlays scale together. */
-[data-scene-type="slide"] { container-type: size; }
+[data-scene-type="slide"] { container-type: size; background: white; }
 [data-scene-type="slide"] > .p-4 {
   width: min(100cqw, 177.77778cqh);
   height: auto;
@@ -53,6 +53,9 @@
   fill: currentColor;
   transform: translateX(1px);
 }
+
+/* The menu must accept selections above the initial centered play overlay. */
+nav[aria-label]:has(button[aria-current="step"]) { z-index: 50; }
 
 /* These rules run inside the sandboxed OpenMAIC standalone player. */
 header:has(button[aria-expanded]) {

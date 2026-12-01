@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T033–T052 已完成课堂迁移、本地共享课程首页、桌面侧栏和共享头插课堂布局，后续任务待授权。"
+    "phase_gate": "T033–T053 已完成课堂迁移、本地共享课程首页、桌面侧栏和共享头插课堂布局，后续任务待授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -1755,6 +1755,42 @@
           "command": "web 下 pnpm build 和 pnpm test run tests/binary-classroom.spec.ts tests/classroom-bookmark.spec.ts tests/course-visualization.spec.ts",
           "result": "构建通过，18 项测试通过。",
           "evidence": "web/src/components/om-classroom-toolbar.css"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T053",
+      "phase": "Phase 2",
+      "title": "统一窄屏课堂白色舞台并支持目录连续选页",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T052"
+      ],
+      "scope": [
+        "调整头插课堂舞台的留白和场景目录交互。"
+      ],
+      "prd_source": "PRD §9.1",
+      "acceptance_criteria": [
+        "窄屏课件外为连续白色舞台。",
+        "目录连续选页后保留，播放或点击外部时关闭。"
+      ],
+      "verification": [
+        "在 5217 Chromium 宽屏与窄屏操作课堂，运行前端构建。"
+      ],
+      "started_at": "2026-12-01T09:59:42",
+      "commit_lookup": "Task-Completed: PHASE-2-T053",
+      "completed_at": "2026-12-01T10:09:06",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing",
+          "result": "5217 项目 Chromium 宽屏到 390px 验证白色舞台、连续选页、播放、点舞台及标题收起。另在 Chrome 390px 首次进入和真实窗口缩小到 500px 均可连续选页。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        },
+        {
+          "command": "web 下 pnpm build；pnpm exec eslint src/components/{HeadInsertionPreview,DemoCourse}.vue src/components/om-scene-directory.js；pnpm test run tests/binary-classroom.spec.ts tests/classroom-bookmark.spec.ts tests/course-visualization.spec.ts",
+          "result": "构建、lint 及 18 项测试通过。",
+          "evidence": "web/src/components/om-scene-directory.js"
         }
       ]
     }
