@@ -28,6 +28,15 @@
   border-radius: 10px;
 }
 
+/* Draw the OM paper edge on the viewport so its overflow clip cannot cut off the shadow. */
+[data-scene-type="slide"] > .p-4 > div {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 1%), 0 0 12px rgb(0 0 0 / 10%);
+}
+[data-scene-type="slide"] > [data-testid="start-overlay"] {
+  background: transparent;
+}
+
 [data-testid="start-playback"] {
   width: 56px;
   height: 56px;

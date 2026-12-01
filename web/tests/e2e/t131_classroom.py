@@ -523,6 +523,10 @@ def verify_public_demos(p, entry):
                 expect(start).to_have_css("font-size", "0px")
                 expect(start.locator("svg")).to_be_visible()
                 sheet = player.locator('[data-scene-type="slide"] > .p-4')
+                expect(player.get_by_test_id("start-overlay")).to_have_css("background-color", "rgba(0, 0, 0, 0)")
+                viewport = sheet.locator(":scope > div").first
+                expect(viewport).to_have_css("border-radius", "8px")
+                expect(viewport).not_to_have_css("box-shadow", "none")
                 paper_box = sheet.bounding_box()
                 content_box = sheet.locator(".slide-element").first.bounding_box()
                 assert paper_box and content_box

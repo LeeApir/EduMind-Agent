@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T033–T051 已完成课堂迁移、本地共享课程首页、桌面侧栏和共享头插课堂布局，后续任务待授权。"
+    "phase_gate": "T033–T052 已完成课堂迁移、本地共享课程首页、桌面侧栏和共享头插课堂布局，后续任务待授权。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -1718,6 +1718,42 @@
         {
           "command": "web 下 pnpm build 和 pnpm test run tests/binary-classroom.spec.ts tests/classroom-bookmark.spec.ts tests/course-visualization.spec.ts",
           "result": "构建通过、18 项测试通过。",
+          "evidence": "web/src/components/om-classroom-toolbar.css"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T052",
+      "phase": "Phase 2",
+      "title": "对齐头插幻灯片的课件边缘与待播背景",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T051"
+      ],
+      "scope": [
+        "在头插课幻灯片中恢复 OM 纸面边缘和明亮的待播背景。"
+      ],
+      "prd_source": "PRD §9.1",
+      "acceptance_criteria": [
+        "首幕待播时四周留白明亮，课件边缘可辨。",
+        "播放后保留 OM 圆角、细边和阴影，课件宽度仍为舞台的 90%。"
+      ],
+      "verification": [
+        "在 5217 检查首幕待播与第四幕、启动播放及相关回归。"
+      ],
+      "started_at": "2026-12-01T09:32:16",
+      "commit_lookup": "Task-Completed: PHASE-2-T052",
+      "completed_at": "2026-12-01T09:33:40",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing",
+          "result": "5217 首幕遮罩透明、圆角和纸面阴影生效，播放及切幕通过；第四幕 1440×900 实测宽度 1207/1342。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        },
+        {
+          "command": "web 下 pnpm build 和 pnpm test run tests/binary-classroom.spec.ts tests/classroom-bookmark.spec.ts tests/course-visualization.spec.ts",
+          "result": "构建通过，18 项测试通过。",
           "evidence": "web/src/components/om-classroom-toolbar.css"
         }
       ]
