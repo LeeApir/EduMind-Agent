@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T033–T054 已完成课堂迁移、本地共享课程、头插 OM 预览及工作区 Vue 正式路由，后续任务待授权。"
+    "phase_gate": "T033–T054 已完成课堂迁移、本地共享课程、头插 OM 预览及工作区 Vue 正式路由，后续任务待授权。 T055–T066 为内置 OM 基础版计划；四阶段分别以 T056、T059、T064、T066 的审查意见收尾。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -1830,6 +1830,276 @@
           "evidence": "web/tests/workspace-shell.spec.ts"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T055",
+      "phase": "Phase 2",
+      "title": "核对并停用旧生成入口",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T054"
+      ],
+      "scope": [
+        "沿首页目标提交、后端创建／恢复接口、调度器和后台任务追踪可触发旧生成的路径。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "列出运行入口及其调用方；已停用的复用现有证据，仍可触发的仅关闭新执行路径。",
+        "旧课程仍能读取、播放、续学并按既有模式查看获准反馈。封存回放和现有学生记录保留。"
+      ],
+      "verification": [
+        "用受控调用计数验证入口和后台消费不会派发旧生成；从 5217 走一门已有课程并复核反馈权限。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T055"
+    },
+    {
+      "id": "PHASE-2-T056",
+      "phase": "Phase 2",
+      "title": "阶段一审查：旧入口退役",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T055"
+      ],
+      "scope": [
+        "核实 T055 的入口清单、停用证据和已有课程依赖。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "本次对话的审查助手核对阶段提交、实际产物和验收证据，给用户提供审查意见；实现者自测作为审查输入。",
+        "按严重程度列出问题、影响、证据位置与修复建议，说明已验证和未验证项。通过时简记依据；阻断项修复并复验后才完成本审查。"
+      ],
+      "verification": [
+        "抽查一条直接后端入口和一条后台路径，复核旧课通过正常入口仍可学习。",
+        "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T056"
+    },
+    {
+      "id": "PHASE-2-T057",
+      "phase": "Phase 2",
+      "title": "将固定版本 OM 引擎和原版模板纳入 EduMind 安装产物",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T056"
+      ],
+      "scope": [
+        "随服务端打包 Node 运行环境和固定上游生成包，带齐运行依赖、模板、片段及许可证。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "可从 EduMind 仓库与锁定依赖复现构建，并追溯上游版本。",
+        "干净运行环境仅使用 EduMind 安装产物，即可启动执行进程、加载原版大纲和场景模板。"
+      ],
+      "verification": [
+        "在无 OM 源码目录、无 3000 服务的环境运行模板加载检查，记录版本、启动命令及结果。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T057"
+    },
+    {
+      "id": "PHASE-2-T058",
+      "phase": "Phase 2",
+      "title": "用内置引擎离线生成一个完整场景",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T057"
+      ],
+      "scope": [
+        "把学习目标和受控模型回调传入原版引擎，依次生成大纲、场景内容与授课动作，再组装场景。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "固定响应走实际引擎入口；代码传递前一步产物和同一场景上下文。",
+        "输出可解析的场景、讲稿与对应动作；模型回调失败时任务报告失败。"
+      ],
+      "verification": [
+        "在 T057 的运行环境回放一组成功与一组失败输入，核对输出结构、动作目标及外部 Provider 请求数为零。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T058"
+    },
+    {
+      "id": "PHASE-2-T059",
+      "phase": "Phase 2",
+      "title": "阶段二审查：引擎可独立运行",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T058"
+      ],
+      "scope": [
+        "核对 T057–T058 的安装产物和离线运行。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "本次对话的审查助手核对阶段提交、实际产物和验收证据，给用户提供审查意见；实现者自测作为审查输入。",
+        "按严重程度列出问题、影响、证据位置与修复建议，说明已验证和未验证项。通过时简记依据；阻断项修复并复验后才完成本审查。"
+      ],
+      "verification": [
+        "从干净环境复验；抽查模板来源及实际调用路径，区分回放验证与真实生成质量。",
+        "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T059"
+    },
+    {
+      "id": "PHASE-2-T060",
+      "phase": "Phase 2",
+      "title": "按课程 ID 保存和播放内置引擎的产物",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T059"
+      ],
+      "scope": [
+        "将新产物绑定到所属学生的课程记录；复用既有隔离播放器和 T054 的最新可见课程路由。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "在一次前端构建下导入两份可区分的离线产物，按不同 courseId 打开对应画面、讲稿和动作；免手动导出 HTML。",
+        "刷新可重开，另一身份不能读取私有产物；已有共享课正常播放。"
+      ],
+      "verification": [
+        "在 5217 打开两条 /courses/:courseId/classroom 深链接，检查换课、刷新、播放、资源隔离及私有读取拒绝。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T060"
+    },
+    {
+      "id": "PHASE-2-T061",
+      "phase": "Phase 2",
+      "title": "通过 EduMind Gateway 执行并跟踪个人生成任务",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T060"
+      ],
+      "scope": [
+        "后端持久关联学生、课程和生成任务，将内置进程的模型请求接到服务端 Gateway，并保存进度、失败和完成产物。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "受控 Gateway 响应可生成并写入 T060 可读的私有产物，凭据只留在服务端。",
+        "重复提交同一次请求或刷新查询可定位原任务；中断或失败可见，半成品不会被标为完整课程。"
+      ],
+      "verification": [
+        "用受控 Provider 检查成功、失败及重复请求；重读任务和产物，以另一身份核对权限。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T061"
+    },
+    {
+      "id": "PHASE-2-T062",
+      "phase": "Phase 2",
+      "title": "在本地首页走通目标提交到新课重开",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T061"
+      ],
+      "scope": [
+        "复用首页、大纲页和课程路由，在本地开发入口接通个人生成；公开目录模式继续沿用既有边界。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "输入目标后能在大纲页看到任务实际状态；刷新继续跟踪同一任务，失败时呈现原因。",
+        "成功后打开新课堂，退出后可在首页按同一 courseId 重开。"
+      ],
+      "verification": [
+        "从真实 Vue 首页以受控响应完成提交、刷新、播放与重开，另走一次失败分支并验证 catalog_only。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T062"
+    },
+    {
+      "id": "PHASE-2-T063",
+      "phase": "Phase 2",
+      "title": "真实生成并核验一门新的头插法私有课",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T062"
+      ],
+      "scope": [
+        "从 5217 提交“空表依次插入 4 和 7，解释两次指针赋值顺序”，经内置引擎生成新课。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "可追踪学生输入、真实调用、任务和新 courseId；记录生成耗时及实际用量。",
+        "在页面核对最终 7 → 4 → NULL、赋值顺序、同版代码与讲稿和指针表示是否一致；核验结果与模型成功回执分别记录。",
+        "通过既有私有课程准入后可播放并从首页重开；保留失败或未通过审核的实际结果。"
+      ],
+      "verification": [
+        "按批准的模型和预算执行一次端到端验证；检查调用记录、课程内容和浏览器行为。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T063",
+      "execution_gate": "执行前取得此次真实 Provider 的模型、预算和调用范围授权。"
+    },
+    {
+      "id": "PHASE-2-T064",
+      "phase": "Phase 2",
+      "title": "阶段三审查：真实新课交付",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T063"
+      ],
+      "scope": [
+        "评估 T060–T063 的学生路径、引擎来源和头插教学正确性。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "本次对话的审查助手核对阶段提交、实际产物和验收证据，给用户提供审查意见；实现者自测作为审查输入。",
+        "按严重程度列出问题、影响、证据位置与修复建议，说明已验证和未验证项。通过时简记依据；阻断项修复并复验后才完成本审查。"
+      ],
+      "verification": [
+        "核对新目标、新 ID 与真实调用的关联；手推指针状态，对照代码、讲解和播放，再核对刷新、重开与访问隔离。",
+        "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T064"
+    },
+    {
+      "id": "PHASE-2-T065",
+      "phase": "Phase 2",
+      "title": "清理退役生成链的专用代码",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T064"
+      ],
+      "scope": [
+        "按 T055 清单和当前调用关系清理旧生成专用提示词、执行分支及脚本，核实动态注册、运维和历史回放依赖。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "删除范围限已确认无消费者的旧实现；有依赖的项列明保留原因。",
+        "旧课程读取、版本、判题、权限、封存证据及新生成所需 Gateway 均可用。"
+      ],
+      "verification": [
+        "逐项核对引用、加载入口及历史证据引用，运行受影响回归；同一构建中打开旧课和 T063 新课，并用固定响应重跑新链。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T065"
+    },
+    {
+      "id": "PHASE-2-T066",
+      "phase": "Phase 2",
+      "title": "阶段四审查：清理后的新旧课回归",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T065"
+      ],
+      "scope": [
+        "检查 T065 删除清单及保留项，判定本批是否收尾。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "本次对话的审查助手核对阶段提交、实际产物和验收证据，给用户提供审查意见；实现者自测作为审查输入。",
+        "按严重程度列出问题、影响、证据位置与修复建议，说明已验证和未验证项。通过时简记依据；阻断项修复并复验后才完成本审查。"
+      ],
+      "verification": [
+        "审查删除 diff、历史证据与共享能力依赖，抽查旧课学习及新课重开；核对离线生成回归。",
+        "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T066"
     }
   ]
 }

@@ -336,3 +336,6 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-01T11:23:08] [PHASE-2-T054] VERIFIED | executor=Codex
 改动摘要：工作区 Vue Router 接线，课程以稳定 ID 统一网址，服务端权限决定个人或共享视图 | 验证结果：5217 和临时目录模式通过头插刷新、新标签、前进后退及同链接权限，续学和既有课堂通过，318 项测试与构建通过 | 遗留问题：真实 OM 生成流程留待独立任务 | 下一步：等待后续授权
+
+[2026-12-01T11:30:08] [PHASE-2-T055–T066 规划] VERIFIED | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：细化内置 OM 基础版四阶段，新增八项执行任务和四项阶段审查，审查助手负责给用户提供意见 | 验证结果：scripts/check_catalog_workflow.py、git diff --check 通过，逐项比对原 54 项及运行授权不变，新 12 项均 todo、依赖无环 | 遗留问题：实施与真实模型验证待相应授权 | 下一步：获准后从 T055 核对旧生成入口
