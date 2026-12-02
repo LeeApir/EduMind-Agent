@@ -19,6 +19,7 @@ import GraphPaths from './components/GraphPaths.vue';
 import CatalogPage from "./components/CatalogPage.vue";
 
 const DynamicApp = defineAsyncComponent(() => import("./App.vue"));
+const legacyGenerationAvailable = false;
 const route = useRoute();
 const router = useRouter();
 const page = computed(() => String(route.name ?? 'learning'));
@@ -187,6 +188,7 @@ watch([access, page], () => {
         <LearningHome
           :active="page === 'learning'"
           :mode="mode"
+          :generation-available="legacyGenerationAvailable"
           :suggested-goal="goalSuggestion"
           @clear-suggestion="goalSuggestion = ''"
           @open="openCourse"
@@ -217,6 +219,7 @@ watch([access, page], () => {
           :operation-id="selectedOperation"
           :auto-enter="autoEnter"
           :mode="mode"
+          :generation-available="legacyGenerationAvailable"
           @learn="learn"
           @operation="setOperation"
           @back="navigate('learning')"
@@ -225,6 +228,7 @@ watch([access, page], () => {
           v-else-if="page === 'course' && owned && selection"
           :key="courseId"
           :mode="mode"
+          :generation-available="legacyGenerationAvailable"
           :course-id="courseId"
           :resume-cue="resumeCue"
           :restore-reading="resumeCue"
@@ -276,6 +280,7 @@ watch([access, page], () => {
       <section v-show="page === 'legacy'">
         <DynamicApp
           v-if="opened.has('legacy') && mode === 'dynamic'"
+          :generation-available="legacyGenerationAvailable"
           @course-active="legacyCourseActive = $event"
         />
         <WorkspaceState

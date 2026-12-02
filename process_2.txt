@@ -339,3 +339,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-01T11:30:08] [PHASE-2-T055–T066 规划] VERIFIED | executor=Codex | branch=codex/lean-delivery-rules
 改动摘要：细化内置 OM 基础版四阶段，新增八项执行任务和四项阶段审查，审查助手负责给用户提供意见 | 验证结果：scripts/check_catalog_workflow.py、git diff --check 通过，逐项比对原 54 项及运行授权不变，新 12 项均 todo、依赖无环 | 遗留问题：实施与真实模型验证待相应授权 | 下一步：获准后从 T055 核对旧生成入口
+
+[2026-12-02T14:14:06] [PHASE-2-T055] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：按用户指示领取 T055，追踪已注册的旧课程生成入口 | 验证结果：T054 完成提交 094384c，根账本无在执行事项 | 遗留问题：待核对直接接口、后台派发和既有课程权限 | 下一步：关闭旧生成并在本机复验
+
+[2026-12-02T14:28:34] [PHASE-2-T055] VERIFIED | executor=Codex
+改动摘要：主页 LearningHome 原提交对应 POST /api/free-courses 的通用 Scheduler.enqueue 和头插开发 enqueue；CourseOutline 与 CourseRevision 对应 POST /api/free-courses/{id}/operations 的继续、澄清、局部修订与大纲调整；原学习入口 App 与 LearningControlsPanel 对应 POST /api/learning-sessions 和课堂场景 reexplanations。主应用在执行依赖前统一拒绝上述入口，5217 启动器已有限制继续有效。API lifespan 仅运行凭据清理，Celery 仅消费动画，旧 Scheduler.work/claim/run_once 只由隔离测试和历史诊断显式调用。 | 验证结果：双模式 Chromium 验收、隔离 PG 50 项、318 项前端测试、构建、代码和账本检查通过；真实 Provider 0。命令见 task.json T055。 | 遗留问题：隔离测试保留旧处理器及 Mock Worker，封存原件从历史版本可追溯，专用实现清理留 T065。 | 下一步：T056 独立审查待授权。

@@ -12,7 +12,7 @@ import CourseTutor from './CourseTutor.vue';
 import CourseExercise from './CourseExercise.vue';
 import CoursePresentation from './CoursePresentation.vue';
 import WorkspaceState from './WorkspaceState.vue';
-const props = withDefaults(defineProps<{courseId:string;operationId:string;initialVersion:number;initialScene:string;mode?:'catalog_only'|'dynamic';active?:boolean;resumeCue?:boolean;restoreReading?:boolean;view?:LessonView}>(),{active:true,mode:'catalog_only',resumeCue:true,restoreReading:true,view:undefined});
+const props = withDefaults(defineProps<{courseId:string;operationId:string;initialVersion:number;initialScene:string;mode?:'catalog_only'|'dynamic';active?:boolean;resumeCue?:boolean;restoreReading?:boolean;view?:LessonView;generationAvailable?:boolean}>(),{active:true,mode:'catalog_only',resumeCue:true,restoreReading:true,view:undefined,generationAvailable:true});
 const emit = defineEmits<{ outline:[]; home:[]; position:[version:number,scene:string];operation:[id:string];view:[view:LessonView] }>();
 const {course,operation,owner,error,loading,reload,inaccessible}=useCourseFeed(toRef(props,'courseId'),toRef(props,'operationId'),toRef(props,'active'));
 const manifest=ref<Manifest>();const scene=ref<SceneProjection>();const selectedScene=ref(props.initialScene);const version=ref(props.initialVersion);
@@ -492,6 +492,7 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
               :scene-version-id="selected.scene_version_id"
               :head-version="course.head?.version ?? null"
               :mode="mode"
+              :generation-available="generationAvailable"
               :generation-active="Boolean(generating)"
               :scene-titles="sceneTitles"
               :blocked-content="!scene && Boolean(sceneError)"

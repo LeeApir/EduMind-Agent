@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticated_session
 from app.core.database import database_session_factory
-from app.core.product_mode import catalog_only
+from app.core.product_mode import catalog_only, require_legacy_course_generation
 from app.models.auth import GuestSessionRecord
 from app.models.free_course import FreeCourse, FreeCourseVersion
 from app.services.free_course_answers import Answers, public_exercise
@@ -83,7 +83,7 @@ async def manifest(db: AsyncSession, owner: UUID, cid: UUID, version: int) -> di
     )
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[Depends(require_legacy_course_generation)])
 async def create(
     body: dict[str, Any], current: Owner, sessions: Sessions, idempotency_key: Key
 ) -> JSONResponse:
@@ -250,7 +250,11 @@ async def scene(
         return reply("SceneProjection", value)
 
 
-@router.post("/{course_id}/operations", status_code=202)
+@router.post(
+    "/{course_id}/operations",
+    status_code=202,
+    dependencies=[Depends(require_legacy_course_generation)],
+)
 async def operation(
     course_id: UUID, body: dict[str, Any], current: Owner, sessions: Sessions, idempotency_key: Key
 ) -> JSONResponse:

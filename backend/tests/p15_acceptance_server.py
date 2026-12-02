@@ -17,6 +17,7 @@ from test_free_scene_generation import response
 
 from app.core import provider_factory
 from app.core.database import database_lifespan
+from app.core.product_mode import require_legacy_course_generation
 from app.main import app
 from app.services.free_course_scheduler import Reply, Scheduler, SendPolicy
 from app.services.free_course_tutor_scheduler import TutorScheduler
@@ -108,6 +109,7 @@ def main():
     )
     provider_factory.build_default_provider_gateway = forbidden
     provider_factory.build_server_provider_gateway = forbidden
+    app.dependency_overrides[require_legacy_course_generation] = lambda: None
     sys.addaudithook(audit)
     transport = MockTransport(args.output)
     tutor = FakeTutor()

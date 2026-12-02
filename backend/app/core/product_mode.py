@@ -16,3 +16,10 @@ async def require_dynamic_mode(
 ) -> None:
     if catalog_only():
         raise AuthFailure(409, "FEATURE_UNAVAILABLE", "Feature is unavailable in this course.")
+
+
+async def require_legacy_course_generation(
+    _current: AuthenticatedSession = Depends(require_authenticated_session),
+) -> None:
+    """Reject retired writes before resolving their execution dependencies."""
+    raise AuthFailure(409, "FREE_COURSE_DISABLED", "Legacy course generation has been retired.")

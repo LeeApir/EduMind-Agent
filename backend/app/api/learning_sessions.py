@@ -14,6 +14,7 @@ from app.agents.goal_node_resolver import clarification_payload, resolve_goal_no
 from app.api.knowledge_graph import knowledge_graph_repository
 from app.core.auth import AuthenticatedSession, require_authenticated_session
 from app.core.database import database_session_factory
+from app.core.product_mode import require_legacy_course_generation
 from app.core.provider_factory import build_default_provider_gateway
 from app.services.first_learning import prepare_first_learning
 from app.services.knowledge_graph import KnowledgeGraphRepository
@@ -166,7 +167,13 @@ async def _first_screen_events(
     yield _event("done", {"operation_id": operation, "status": "published"})
 
 
-@router.post("/api/learning-sessions", response_model=None)
+@router.post(
+    "/api/learning-sessions",
+    response_model=None,
+    deprecated=True,
+    dependencies=[Depends(require_legacy_course_generation)],
+    responses={409: {"description": "Legacy course generation has been retired."}},
+)
 async def start_learning_session(
     payload: StartLearningRequest,
     _request: Request,

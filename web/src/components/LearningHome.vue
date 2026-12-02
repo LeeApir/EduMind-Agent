@@ -9,7 +9,7 @@ import { stackPlan } from '../lessons/t127';
 import { binaryPlan, binaryValues } from '../lessons/t131';
 import StackPlates from './StackPlates.vue';
 import WorkspaceState from './WorkspaceState.vue';
-const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string }>(), {active:true,suggestedGoal:''});
+const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string; generationAvailable?:boolean }>(), {active:true,suggestedGoal:'',generationAvailable:true});
 const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [course: string, operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: []; history: []; demo: [courseId: string, resume?: boolean]; clearSuggestion:[] }>();
 const goal = ref(''); const language = ref<'c' | ''>('c'); const owner = ref('');
 const loading = ref(true); const busy = ref(false); const error = ref(''); const listError = ref('');
@@ -96,6 +96,11 @@ async function more(): Promise<void> {
 }
 async function start(): Promise<void> {
   if (busy.value || !goal.value.trim() || goal.value.trim().length > 4000) return;
+  if (!props.generationAvailable) {
+    writeStored(`edumind:free:goal:${owner.value}`, { goal: goal.value, language: language.value });
+    error.value = '目标已保存在此标签页。';
+    return;
+  }
   if (props.mode !== 'dynamic') { error.value = '当前只开放签核课程，目标已保留。'; return; }
   busy.value = true; error.value = ''; const token = epoch;
   try {
@@ -227,19 +232,19 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
             type="submit"
             :disabled="busy || loading || !goal.trim()"
           >
-            {{ busy ? '正在确认请求…' : '组织我的课程' }}
+            {{ busy ? '正在确认请求…' : generationAvailable && mode === 'dynamic' ? '组织我的课程' : '保存学习目标' }}
           </button>
         </div>
         <p
-          v-if="mode === 'catalog_only'"
+          v-if="!generationAvailable || mode === 'catalog_only'"
           class="goal-mode"
         >
-          当前仅开放签核课程，目标仍可保留。
+          {{ generationAvailable ? '当前仅开放签核课程，目标仍可保留。' : '课程生成暂停，可继续学习已有课程。' }}
         </p>
         <p
           v-if="error"
           class="home-error"
-          role="alert"
+          :role="generationAvailable ? 'alert' : 'status'"
         >
           {{ error }}
         </p>

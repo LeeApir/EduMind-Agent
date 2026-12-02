@@ -40,12 +40,14 @@ const props = withDefaults(defineProps<{
   csrfToken: string;
   scenes: SceneItem[];
   selectedSceneId: string;
+  generationAvailable?: boolean;
   loadSnapshot?: (unitId: string) => Promise<ClassroomSnapshot>;
   create?: (unitId: string, csrf: string, key: string) => Promise<ClassroomSnapshot>;
   control?: (options: ControlClassroomOptions) => Promise<ClassroomSnapshot>;
   loadOperation?: (id: string) => Promise<ClassroomOperation>;
   stream?: (options: StreamReexplanationOptions) => Promise<void>;
 }>(), {
+  generationAvailable: true,
   loadSnapshot: (unitId: string) => loadClassroom(unitId),
   create: (unitId: string, csrf: string, key: string) => createClassroom(unitId, csrf, key),
   control: (options: ControlClassroomOptions) => controlClassroom(options),
@@ -254,7 +256,7 @@ async function recoverReexplanation(token = generation): Promise<void> {
 }
 
 async function runReexplanation(action: ReexplanationAction, retry = false): Promise<void> {
-  if (busy.value || !snapshot.value || (!retry && !canActOnScene.value) || !selectedScene.value) return;
+  if (!props.generationAvailable || busy.value || !snapshot.value || (!retry && !canActOnScene.value) || !selectedScene.value) return;
   if (!retry && hasPending.value) {
     error.value = "请先恢复上次未确认的操作。";
     return;
@@ -405,7 +407,7 @@ async function retryPending(): Promise<void> {
         </NButton>
       </nav>
       <p
-        v-if="!canActOnScene"
+        v-if="generationAvailable && !canActOnScene"
         class="history-note"
       >
         当前查看的是历史或其他场景；切回课堂当前版本后可重新解释。
@@ -427,6 +429,7 @@ async function retryPending(): Promise<void> {
         </NButton>
       </div>
       <div
+        v-if="generationAvailable"
         class="reexplanation-actions"
         aria-label="重解释当前场景"
       >
@@ -484,7 +487,7 @@ async function retryPending(): Promise<void> {
         {{ error }}
       </p>
       <NButton
-        v-if="pendingReexplanation && !busy"
+        v-if="pendingReexplanation && !busy && (generationAvailable || pendingReexplanation.operationId)"
         size="small"
         @click="retryPending"
       >

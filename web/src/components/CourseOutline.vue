@@ -4,7 +4,7 @@ import { ensureCatalogSession } from '../api/catalog';
 import { cancelOperation, readImpact, readStored, submitOperation, terminalOperation, writeStored, type Impact, type OperationRequest } from '../api/freeCourses';
 import { useCourseFeed } from '../composables/useCourseFeed';
 import WorkspaceState from './WorkspaceState.vue';
-const props = withDefaults(defineProps<{ courseId: string; operationId: string; mode: 'catalog_only' | 'dynamic'; active?: boolean;autoEnter?:boolean }>(), { active: true,autoEnter:true });
+const props = withDefaults(defineProps<{ courseId: string; operationId: string; mode: 'catalog_only' | 'dynamic'; active?: boolean;autoEnter?:boolean;generationAvailable?:boolean }>(), { active: true,autoEnter:true,generationAvailable:true });
 const emit = defineEmits<{ learn: [version: number, scene: string]; operation: [id: string]; back: [] }>();
 const active = computed(() => props.active !== false);
 const { course, operation, owner, error, loading, reload } = useCourseFeed(toRef(props,'courseId'),toRef(props,'operationId'),active);
@@ -25,7 +25,7 @@ watch(owner, id => {
 });
 watch([editing,instruction], () => { if (owner.value) writeStored(`edumind:free:outline-edit:${owner.value}:${props.courseId}`, {editing:editing.value,instruction:instruction.value}); });
 watch([firstReady,editing,error], () => {
-  if (props.autoEnter && active.value && firstReady.value && course.value?.head && !editing.value && !error.value && !autoEntered) { autoEntered = true; emit('learn',course.value.head.version,firstReady.value.scene_id); }
+  if (props.autoEnter && active.value && firstReady.value && course.value?.head && (!props.generationAvailable || !editing.value) && !error.value && !autoEntered) { autoEntered = true; emit('learn',course.value.head.version,firstReady.value.scene_id); }
 });
 watch(() => props.courseId, () => { editing.value = false; instruction.value = ''; impact.value = undefined; autoEntered = false; });
 watch(() => course.value?.head?.version, () => { impact.value = undefined; confirmed.value = false; });
@@ -36,7 +36,7 @@ async function inspectImpact(): Promise<void> {
 }
 async function execute(body: OperationRequest | {kind:'cancel'}): Promise<void> {
   if (busy.value || !owner.value) return;
-  if (body.kind !== 'cancel' && (props.mode !== 'dynamic' || unknown.value)) return;
+  if (body.kind !== 'cancel' && (!props.generationAvailable || props.mode !== 'dynamic' || unknown.value)) return;
   busy.value = true; commandError.value = '';
   const cid = props.courseId; const oid = props.operationId; const originalOwner = owner.value;
   try {
@@ -113,6 +113,7 @@ function clarify(): void { if (supplement.value.trim() && operation.value?.state
         <section class="surface">
           <div class="section-heading">
             <h2>你的课程大纲</h2><button
+              v-if="generationAvailable"
               class="secondary"
               type="button"
               :disabled="busy || !!operation?.execution_mode"
@@ -136,7 +137,7 @@ function clarify(): void { if (supplement.value.trim() && operation.value?.state
             detail="大纲还未就绪，保留原目标并等待当前操作。"
           />
           <form
-            v-if="editing"
+            v-if="editing && generationAvailable"
             class="outline-edit"
             @submit.prevent="adjust"
           >
@@ -194,8 +195,8 @@ function clarify(): void { if (supplement.value.trim() && operation.value?.state
           <p v-if="operation?.execution_mode">
             本次开发课程由独立授权的前台步骤生成，不自动调用模型。停止页面操作只阻止课程写入；在途前台请求仍需单独停止。
           </p>
-          <p v-if="mode === 'catalog_only'">
-            当前仅开放签核课程：已有草稿可读取和停止，不可发起新生成。
+          <p v-if="!generationAvailable || mode === 'catalog_only'">
+            课程生成暂停。可以查看已有内容和停止旧操作。
           </p>
           <div class="action-row">
             <button
@@ -223,7 +224,7 @@ function clarify(): void { if (supplement.value.trim() && operation.value?.state
             </button>
           </div>
           <form
-            v-if="!operation?.execution_mode && operation?.state === 'awaiting_clarification' && operation.clarification_questions.length"
+            v-if="generationAvailable && !operation?.execution_mode && operation?.state === 'awaiting_clarification' && operation.clarification_questions.length"
             @submit.prevent="clarify"
           >
             <h3>请补充目标</h3><ul>
@@ -245,7 +246,7 @@ function clarify(): void { if (supplement.value.trim() && operation.value?.state
               补充并继续
             </button>
           </form>
-          <div v-else-if="operation && !operation.execution_mode && !running && operation.state !== 'succeeded' && mode === 'dynamic' && !unknown">
+          <div v-else-if="generationAvailable && operation && !operation.execution_mode && !running && operation.state !== 'succeeded' && mode === 'dynamic' && !unknown">
             <label><input
               v-model="resumeConfirm"
               type="checkbox"

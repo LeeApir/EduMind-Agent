@@ -31,7 +31,7 @@ from app.agents.tutor_agent import TutorAgent
 from app.api.knowledge_graph import knowledge_graph_repository
 from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticated_session
 from app.core.database import database_session_factory
-from app.core.product_mode import require_dynamic_mode
+from app.core.product_mode import require_dynamic_mode, require_legacy_course_generation
 from app.core.provider_factory import build_default_provider_gateway
 from app.models.learning import utc_now
 from app.services.classroom import (
@@ -633,7 +633,9 @@ async def _reexplanation_events(
 @router.post(
     "/api/learning-units/{unit_id}/classroom/scenes/{scene_key}/reexplanations",
     response_model=None,
-    dependencies=[Depends(require_dynamic_mode)],
+    deprecated=True,
+    dependencies=[Depends(require_dynamic_mode), Depends(require_legacy_course_generation)],
+    responses={409: {"description": "Legacy scene generation has been retired."}},
 )
 async def stream_reexplanation(
     unit_id: UUID,

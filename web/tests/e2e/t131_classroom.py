@@ -52,6 +52,13 @@ def catalog_servers(root, env):
 def verify_home_layout(page, *, catalog_only):
     heading = page.get_by_role("heading", name="今天，你想弄懂什么？")
     expect(heading).to_be_visible()
+    expect(page.get_by_text("课程生成暂停，可继续学习已有课程。")).to_be_visible()
+    goal = page.get_by_label("这次学习的目标")
+    goal.fill("验证只保存学习目标")
+    page.get_by_role("button", name="保存学习目标", exact=True).click()
+    expect(page.get_by_role("status").filter(has_text="目标已保存在此标签页。")).to_be_visible()
+    page.reload()
+    expect(goal).to_have_value("验证只保存学习目标")
     expect(page.get_by_role("region", name="继续学习")).to_be_visible()
     expect(page.get_by_role("heading", name="课程", exact=True)).to_be_visible()
     cards = page.locator(".course-cards article")
@@ -74,6 +81,12 @@ def verify_home_layout(page, *, catalog_only):
 
     navigation = page.get_by_role("navigation", name="主导航")
     expect(navigation.get_by_role("button", name="原学习入口")).to_have_count(0 if catalog_only else 1)
+    if not catalog_only:
+        navigation.get_by_role("button", name="原学习入口").click()
+        expect(page.get_by_role("heading", name="原学习记录", exact=True)).to_be_visible()
+        expect(page.locator(".goal-form")).to_have_count(0)
+        navigation.get_by_role("button", name="学习首页").click()
+        expect(heading).to_be_visible()
     for label, path in (("图谱与路径", "graph"), ("画像与掌握度", "profile")):
         navigation.get_by_role("button", name=label).click()
         expect(page).to_have_url(re.compile(rf"/{path}$"))

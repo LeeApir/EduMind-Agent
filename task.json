@@ -1835,7 +1835,7 @@
       "id": "PHASE-2-T055",
       "phase": "Phase 2",
       "title": "核对并停用旧生成入口",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T054"
@@ -1851,7 +1851,26 @@
       "verification": [
         "用受控调用计数验证入口和后台消费不会派发旧生成；从 5217 走一门已有课程并复核反馈权限。"
       ],
-      "commit_lookup": "Task-Completed: PHASE-2-T055"
+      "started_at": "2026-12-02T14:14:06",
+      "completed_at": "2026-12-02T14:28:34",
+      "commit_lookup": "Task-Completed: PHASE-2-T055",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing；同命令末项改为 catalog-only",
+          "result": "5217 动态开发界面与 5297 临时目录模式均通过。首页只保存目标，刷新同一标签页可恢复；原学习入口仍可进入。栈和二分播放及同句暂停续学、头插三标签、9 门本地共享课、拥有者已有反馈与访客权限通过。目录模式练习不可提交。浏览器主旅程没有 API 写入。",
+          "evidence": "web/tests/e2e/t131_classroom.py"
+        },
+        {
+          "command": "隔离 PostgreSQL edumind_catalog_p15_t020_t055，python -m alembic upgrade head；EDUMIND_PRODUCT_MODE=dynamic python -m pytest -q tests/test_legacy_course_retirement.py tests/test_catalog_mode.py tests/test_free_course_api.py tests/test_free_course_records_api.py tests/test_learning_sessions.py tests/test_scene_reexplanation_api.py tests/test_database_lifespan.py tests/test_first_screen_diagnostics.py",
+          "result": "50 项通过，0 跳过。目录及动态模式拒绝旧生成，包括普通调度与头插开发开关开启两种配置。合成排队记录保持原状态，调度、派发和 Provider 调用为 0，Celery 仅注册动画。历史 handler 与诊断回归在隔离环境中使用测试替身。",
+          "evidence": "backend/tests/test_legacy_course_retirement.py"
+        },
+        {
+          "command": "web 下 pnpm lint、pnpm test run、pnpm build；受影响后端文件 ruff check、ruff format --check；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "318 项前端测试、构建、后端代码检查、账本及 diff 检查通过。前端 lint 0 错误、74 条既有警告，构建保留既有 OM 素材 chunk 体积提示。",
+          "evidence": "process_2.txt"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T056",

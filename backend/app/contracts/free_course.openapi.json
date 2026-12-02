@@ -8,6 +8,7 @@
     "/api/free-courses": {
       "post": {
         "operationId": "createFreeCourse",
+        "deprecated": true,
         "x-runtime-status": "planned",
         "x-implementation-task": "PHASE-1.5-T021",
         "security": [
@@ -110,7 +111,7 @@
             }
           },
           "409": {
-            "description": "FREE_COURSE_DISABLED or IDEMPOTENCY_CONFLICT",
+            "description": "FREE_COURSE_DISABLED. Legacy course generation has been retired.",
             "headers": {
               "Cache-Control": {
                 "schema": {
@@ -611,6 +612,7 @@
     "/api/free-courses/{course_id}/operations": {
       "post": {
         "operationId": "startFreeCourseOperation",
+        "deprecated": true,
         "x-runtime-status": "planned",
         "x-implementation-task": "PHASE-1.5-T021",
         "security": [
@@ -682,7 +684,7 @@
             }
           },
           "409": {
-            "description": "State, baseline, budget, active operation or mode conflict",
+            "description": "FREE_COURSE_DISABLED. Legacy resume, clarification and revision have been retired.",
             "headers": {
               "Cache-Control": {
                 "schema": {

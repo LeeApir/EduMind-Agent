@@ -53,7 +53,10 @@ interface SceneVersion {
   resources: Resource[];
 }
 
-const props = defineProps<{ startLearningRequest?: StartLearningRequest }>();
+const props = withDefaults(defineProps<{ startLearningRequest?: StartLearningRequest; generationAvailable?: boolean }>(), {
+  startLearningRequest: undefined,
+  generationAvailable: true,
+});
 const goal = ref("");
 const submittedGoal = ref("");
 const teachingMode = ref<TeachingMode>("target");
@@ -118,7 +121,7 @@ function selectScene(sceneId: string): void {
 }
 
 async function startLearning(): Promise<void> {
-  if (!canSubmit.value) return;
+  if (!props.generationAvailable || !canSubmit.value) return;
   submittedGoal.value = goal.value.trim();
   submittedTeachingMode.value = teachingMode.value;
   resetAttempt();
@@ -145,7 +148,7 @@ async function retryLearning(): Promise<void> {
 }
 
 async function regenerateLearning(): Promise<void> {
-  if (!submittedGoal.value || requestState.value === "loading") return;
+  if (!props.generationAvailable || !submittedGoal.value || requestState.value === "loading") return;
   submittedTeachingMode.value = teachingMode.value;
   resetAttempt();
   await submitLearningRequest();
@@ -174,6 +177,7 @@ function resetAttempt(): void {
 }
 
 async function submitLearningRequest(): Promise<void> {
+  if (!props.generationAvailable) return;
   const generation = learningGeneration;
   const requestGoal = submittedGoal.value;
   const requestKey = idempotencyKey.value;
@@ -489,12 +493,21 @@ function stringValue(value: unknown): string {
         学习入口
       </p>
       <h1 id="page-title">
-        你现在想<br><em>弄懂什么？</em>
+        <template v-if="generationAvailable">
+          你现在想<br><em>弄懂什么？</em>
+        </template>
+        <template v-else>
+          原学习记录
+        </template>
       </h1>
-      <p class="lead">
+      <p
+        v-if="generationAvailable"
+        class="lead"
+      >
         说出卡住的知识点、考试目标，或想先看的代码。启智会从第一段讲起。
       </p>
       <form
+        v-if="generationAvailable"
         class="goal-form"
         @submit.prevent="startLearning"
       >
@@ -536,6 +549,7 @@ function stringValue(value: unknown): string {
       :binding-status="bindingStatus"
     />
     <section
+      v-if="generationAvailable"
       class="cue-strip"
       aria-label="可直接使用的学习方式"
     >
@@ -587,6 +601,7 @@ function stringValue(value: unknown): string {
         </ul>
       </div>
       <NButton
+        v-if="generationAvailable || operationId"
         size="small"
         @click="retryLearning"
       >
@@ -594,7 +609,7 @@ function stringValue(value: unknown): string {
       </NButton>
     </aside>
     <NButton
-      v-if="submittedGoal && requestState !== 'loading'"
+      v-if="generationAvailable && submittedGoal && requestState !== 'loading'"
       size="small"
       data-testid="regenerate-learning"
       @click="regenerateLearning"
@@ -644,6 +659,7 @@ function stringValue(value: unknown): string {
         :csrf-token="csrfToken"
         :scenes="scenes"
         :selected-scene-id="selectedSceneId"
+        :generation-available="generationAvailable"
         @select-scene="selectScene"
         @scene-changed="handleScenePublished"
         @classroom-changed="classroomRefreshToken += 1"
