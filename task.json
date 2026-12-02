@@ -2093,7 +2093,7 @@
       "id": "PHASE-2-T061",
       "phase": "Phase 2",
       "title": "通过 EduMind Gateway 执行并跟踪个人生成任务",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T060"
@@ -2109,7 +2109,26 @@
       "verification": [
         "用受控 Provider 检查成功、失败及重复请求；重读任务和产物，以另一身份核对权限。"
       ],
-      "commit_lookup": "Task-Completed: PHASE-2-T061"
+      "commit_lookup": "Task-Completed: PHASE-2-T061",
+      "started_at": "2026-12-02T16:37:35",
+      "completed_at": "2026-12-02T16:49:15",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/edumind_t060_env.py edumind_catalog_p15_t020_om_t061 pytest -q --tb=short tests/test_om_course_jobs.py tests/test_om_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py tests/test_legacy_course_retirement.py tests/test_database_lifespan.py tests/test_provider_gateway.py",
+          "result": "43 项通过。真实 FastAPI、PostgreSQL 和 OM 子进程经受控 Gateway 完成目标到原版大纲、场景和动作；并发提交复用原任务，刷新及切回目录模式仍可重读私有任务与课程，另一访客读任务或课程返回 404。Provider 拒绝、引擎拒绝、产物准入失败及停机均无半成品；运行期过后的任务收为中断，停机写入故障仍可正常关闭。真实 Provider 0。",
+          "evidence": "backend/tests/test_om_course_jobs.py；/tmp/edumind-t061-pytest.log"
+        },
+        {
+          "command": "docker build --progress=plain --tag edumind-t061-backend ./backend；docker run --rm -i --network none --read-only --entrypoint .venv/bin/python edumind-t061-backend - < /tmp/edumind_t061_image.py",
+          "result": "从最终安装镜像在无网络、无挂载环境用 Node 22.22.0 和 Python 桥接实际回放三阶段，输出有效单幕及准确的聚焦目标。子进程环境与服务端凭据隔离。",
+          "evidence": "/tmp/edumind-t061-install.log；backend/app/services/om_engine.py"
+        },
+        {
+          "command": "PYTHONPATH=backend backend/.venv/bin/python /tmp/edumind_t061_migration.py；新 Python 文件 ruff check、ruff format --check、mypy --follow-imports=silent；python3 scripts/check_catalog_workflow.py；git diff --check。",
+          "result": "0052 空任务库升降通过；已有任务时拒绝回退并保留记录。静态、类型、账本和 diff 检查通过。",
+          "evidence": "backend/alembic/versions/0052_om_course_jobs.py；process_2.txt"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T062",

@@ -11,6 +11,10 @@ def catalog_only() -> bool:
     return getenv("EDUMIND_PRODUCT_MODE", "catalog_only") != "dynamic"
 
 
+def om_generation_enabled() -> bool:
+    return not catalog_only() and getenv("EDUMIND_OM_GENERATION_DEV") == "1"
+
+
 async def require_dynamic_mode(
     current: AuthenticatedSession = Depends(require_authenticated_session),
 ) -> None:

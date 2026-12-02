@@ -1,5 +1,8 @@
 """Application entry point for the EduMind MVP API."""
 
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from typing import Any
 
 from fastapi import Depends, FastAPI, Request
@@ -22,6 +25,7 @@ from app.api.learning_reads import router as learning_reads_router
 from app.api.learning_sessions import router as learning_sessions_router
 from app.api.markdown_notes import router as markdown_notes_router
 from app.api.model_preferences import router as model_preferences_router
+from app.api.om_course_jobs import router as om_course_jobs_router
 from app.api.paths import router as paths_router
 from app.api.profile import router as profile_router
 from app.api.provider_connections import router as provider_connections_router
@@ -29,13 +33,32 @@ from app.api.provider_model_catalog import router as provider_model_catalog_rout
 from app.api.provider_probe import router as provider_probe_router
 from app.api.quiz import router as quiz_router
 from app.core.auth import AuthFailure
-from app.core.database import database_lifespan
-from app.core.product_mode import catalog_only, require_dynamic_mode
+from app.core.database import DatabaseRuntime, database_lifespan
+from app.core.product_mode import catalog_only, om_generation_enabled, require_dynamic_mode
 from app.services.free_course_contract import public_openapi
 from app.services.free_course_snapshots import SnapshotError
 from app.services.knowledge_graph import KnowledgeGraphValidationError
+from app.services.om_course_jobs import om_job_worker
 
-app = FastAPI(title="EduMind Agent API", version="0.1.0", lifespan=database_lifespan)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, DatabaseRuntime]]:
+    async with database_lifespan(app) as state:
+        worker = (
+            asyncio.create_task(om_job_worker(state["database_runtime"].session_factory()))
+            if om_generation_enabled()
+            else None
+        )
+        try:
+            yield state
+        finally:
+            if worker is not None:
+                worker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await worker
+
+
+app = FastAPI(title="EduMind Agent API", version="0.1.0", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(catalog_router)
 app.include_router(classroom_router)
@@ -50,6 +73,7 @@ app.include_router(learning_events_router)
 app.include_router(learning_sessions_router, dependencies=[Depends(require_dynamic_mode)])
 app.include_router(markdown_notes_router)
 app.include_router(model_preferences_router)
+app.include_router(om_course_jobs_router)
 app.include_router(profile_router)
 app.include_router(provider_connections_router)
 app.include_router(provider_model_catalog_router)

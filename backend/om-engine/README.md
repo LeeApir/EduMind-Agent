@@ -35,3 +35,13 @@ uv run python -m scripts.import_om_classroom --owner-id "$student_id" --course-i
 ```
 
 命令输出 `/courses/:courseId/classroom`。同一账号刷新或从学习记录打开该链接时，播放器会从数据库读取对应的课件并播放讲稿和动作。重复导入同一产物会保留原记录。私有单幕支持文本、形状、线条、公式、内联图片和字幕、聚焦、激光动作。页面资源限定在当前课件和随前端打包的播放器内。
+
+## 个人生成任务
+
+本地开发后端在显式设置 `EDUMIND_PRODUCT_MODE=dynamic` 和 `EDUMIND_OM_GENERATION_DEV=1` 时受理新任务。目录模式可读取已有的私有结果。服务端 Gateway 接收原版大纲、课件和动作提示词，子进程只收发目标、提示词及模型文本。
+
+- `POST /api/om-course-jobs` 使用当前会话、`X-CSRF-Token`、`Idempotency-Key` 和 `{"goal":"学习目标"}`。首次提交返回 `202`，同键同目标返回原任务及 `200`，同键不同目标返回 `409`。
+- `GET /api/om-course-jobs/:courseId` 返回当前身份自己的目标、任务 ID、状态、阶段和错误码。提交响应的 `Location` 指向这一地址。
+- 状态到达 `succeeded` 后，同一个课程 ID 可直接打开课堂。处理失败或中断时显示 `failed`。服务重启后会将运行期已过的任务收为中断。
+
+受控回归通过测试替身替换服务端 Gateway 的 Provider 适配器，模型响应驱动实际 Node 子进程。本地运行这些测试前，在 `backend/om-engine` 执行 `npm ci --omit=dev --ignore-scripts`。

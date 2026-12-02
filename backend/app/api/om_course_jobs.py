@@ -1,0 +1,86 @@
+"""Owner-only commands and progress reads for private OM classrooms."""
+
+from datetime import datetime, timezone
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, Response
+from pydantic import BaseModel, ConfigDict, StringConstraints
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticated_session
+from app.core.database import database_session_factory
+from app.core.product_mode import om_generation_enabled
+from app.models.om_course_job import OmCourseJob
+from app.services.om_course_jobs import read_job, reserve_job
+
+router = APIRouter(prefix="/api/om-course-jobs", tags=["Private Classroom Jobs"])
+Owner = Annotated[AuthenticatedSession, Depends(require_authenticated_session)]
+Sessions = Annotated[async_sessionmaker[AsyncSession], Depends(database_session_factory)]
+Key = Annotated[
+    str, Header(alias="Idempotency-Key", min_length=1, max_length=128, pattern=r"^[ -~]+$")
+]
+
+
+class OmCourseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+
+
+class OmJobStatus(BaseModel):
+    job_id: UUID
+    course_id: UUID
+    goal: str
+    status: Literal["queued", "running", "succeeded", "failed"]
+    stage: Literal["outline", "scene-content", "scene-actions", "assembly"] | None
+    error_code: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+def _status(job: OmCourseJob, now: datetime) -> OmJobStatus:
+    expired = job.deadline_at is not None and job.deadline_at <= now
+    return OmJobStatus.model_validate(
+        {
+            "job_id": job.id,
+            "course_id": job.course_id,
+            "goal": job.goal,
+            "status": "failed" if expired else job.state,
+            "stage": job.stage,
+            "error_code": "INTERRUPTED" if expired else job.failure_code,
+            "created_at": job.created_at,
+            "updated_at": job.deadline_at if expired else job.updated_at,
+        }
+    )
+
+
+@router.post("", status_code=202, responses={200: {"model": OmJobStatus}})
+async def create(
+    body: OmCourseRequest,
+    response: Response,
+    current: Owner,
+    sessions: Sessions,
+    key: Key,
+) -> OmJobStatus:
+    if not om_generation_enabled():
+        raise AuthFailure(
+            409, "OM_GENERATION_DISABLED", "Private classroom generation is unavailable."
+        )
+    async with sessions.begin() as db:
+        job, created = await reserve_job(db, current.user.id, key, body.goal)
+        payload = _status(job, datetime.now(timezone.utc))
+    response.status_code = 202 if created else 200
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Location"] = f"/api/om-course-jobs/{payload.course_id}"
+    return payload
+
+
+@router.get("/{course_id}", name="read_om_course_job")
+async def read(
+    course_id: UUID, response: Response, current: Owner, sessions: Sessions
+) -> OmJobStatus:
+    async with sessions() as db:
+        job, now = await read_job(db, current.user.id, course_id)
+        payload = _status(job, now)
+    response.headers["Cache-Control"] = "no-store"
+    return payload

@@ -1,0 +1,182 @@
+"""Queue and publish private classroom jobs without replaying an in-flight model call."""
+
+import asyncio
+import logging
+from datetime import datetime, timedelta
+from uuid import UUID, uuid4
+
+from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core import provider_factory
+from app.core.product_mode import om_generation_enabled
+from app.models.om_course_job import OmCourseJob
+from app.services.free_course_snapshots import SnapshotError
+from app.services.om_classrooms import save_om_classroom
+from app.services.om_engine import OmEngineError, run_engine
+from app.services.provider_gateway import (
+    P0_DEFAULT_MAX_OUTPUT_TOKENS,
+    ChatMessage,
+    ProviderError,
+    TextRequest,
+)
+
+RUN_SECONDS = 180
+POLL_SECONDS = 0.5
+logger = logging.getLogger(__name__)
+
+
+async def reserve_job(
+    db: AsyncSession,
+    owner_id: UUID,
+    key: str,
+    goal: str,
+) -> tuple[OmCourseJob, bool]:
+    created = await db.scalar(
+        insert(OmCourseJob)
+        .values(id=uuid4(), user_id=owner_id, course_id=uuid4(), idempotency_key=key, goal=goal)
+        .on_conflict_do_nothing(index_elements=[OmCourseJob.user_id, OmCourseJob.idempotency_key])
+        .returning(OmCourseJob)
+    )
+    if created is not None:
+        return created, True
+    existing = await db.scalar(
+        select(OmCourseJob).where(
+            OmCourseJob.user_id == owner_id, OmCourseJob.idempotency_key == key
+        )
+    )
+    if existing is None or existing.goal != goal:
+        raise SnapshotError("IDEMPOTENCY_CONFLICT")
+    return existing, False
+
+
+async def read_job(
+    db: AsyncSession,
+    owner_id: UUID,
+    course_id: UUID,
+) -> tuple[OmCourseJob, datetime]:
+    row = (
+        await db.execute(
+            select(OmCourseJob, func.now()).where(
+                OmCourseJob.course_id == course_id,
+                OmCourseJob.user_id == owner_id,
+            )
+        )
+    ).one_or_none()
+    if row is None:
+        raise SnapshotError("NOT_FOUND")
+    return row[0], row[1]
+
+
+async def _claim(db: AsyncSession) -> OmCourseJob | None:
+    await db.execute(
+        update(OmCourseJob)
+        .where(OmCourseJob.state == "running", OmCourseJob.deadline_at <= func.now())
+        .values(state="failed", deadline_at=None, failure_code="INTERRUPTED")
+    )
+    job = await db.scalar(
+        select(OmCourseJob)
+        .where(OmCourseJob.state == "queued")
+        .order_by(OmCourseJob.created_at, OmCourseJob.id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
+    if job is not None:
+        job.state = "running"
+        job.stage = "outline"
+        now = await db.scalar(select(func.now()))
+        assert now is not None
+        job.deadline_at = now + timedelta(seconds=RUN_SECONDS + 5)
+    return job
+
+
+async def _running(db: AsyncSession, job_id: UUID) -> OmCourseJob:
+    job = await db.scalar(
+        select(OmCourseJob)
+        .where(
+            OmCourseJob.id == job_id,
+            OmCourseJob.state == "running",
+            OmCourseJob.deadline_at > func.now(),
+        )
+        .with_for_update()
+    )
+    if job is None:
+        raise OmEngineError("INTERRUPTED")
+    return job
+
+
+async def _fail(
+    sessions: async_sessionmaker[AsyncSession],
+    job_id: UUID,
+    code: str,
+    stage: str | None = None,
+) -> None:
+    values: dict[str, str | None] = {"state": "failed", "deadline_at": None, "failure_code": code}
+    if stage is not None:
+        values["stage"] = stage
+    async with sessions.begin() as db:
+        await db.execute(
+            update(OmCourseJob)
+            .where(OmCourseJob.id == job_id, OmCourseJob.state == "running")
+            .values(**values)
+        )
+
+
+async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob) -> None:
+    try:
+        gateway = provider_factory.build_default_provider_gateway()
+
+        async def ask(stage: str, system: str, user: str) -> str:
+            async with sessions.begin() as db:
+                (await _running(db, job.id)).stage = stage
+            answer = await gateway.generate_text(
+                TextRequest(
+                    (ChatMessage("system", system), ChatMessage("user", user)),
+                    max_output_tokens=P0_DEFAULT_MAX_OUTPUT_TOKENS,
+                ),
+                retry_safe=False,
+            )
+            return answer.text
+
+        async with asyncio.timeout(RUN_SECONDS):
+            result = await run_engine(job.goal, job.course_id, ask)
+            async with sessions.begin() as db:
+                current = await _running(db, job.id)
+                await save_om_classroom(db, job.user_id, job.course_id, job.goal, result)
+                current.state = "succeeded"
+                current.stage = "assembly"
+                current.published_course_id = job.course_id
+                current.deadline_at = None
+    except asyncio.CancelledError:
+        try:
+            await _fail(sessions, job.id, "INTERRUPTED")
+        except SQLAlchemyError as error:
+            logger.warning("OM job interruption could not be stored (%s)", type(error).__name__)
+        raise
+    except TimeoutError:
+        await _fail(sessions, job.id, "GENERATION_TIMEOUT")
+    except ProviderError as error:
+        await _fail(sessions, job.id, f"PROVIDER_{error.code.value}")
+    except OmEngineError as error:
+        await _fail(sessions, job.id, error.code, error.stage)
+    except SnapshotError:
+        await _fail(sessions, job.id, "ARTIFACT_REJECTED", "assembly")
+    except Exception as error:
+        logger.error("OM job execution failed (%s)", type(error).__name__)
+        await _fail(sessions, job.id, "GENERATION_FAILED")
+
+
+async def om_job_worker(sessions: async_sessionmaker[AsyncSession]) -> None:
+    while True:
+        if om_generation_enabled():
+            try:
+                async with sessions.begin() as db:
+                    job = await _claim(db)
+                if job is not None:
+                    await _execute(sessions, job)
+                    continue
+            except SQLAlchemyError as error:
+                logger.warning("OM job queue unavailable (%s)", type(error).__name__)
+        await asyncio.sleep(POLL_SECONDS)
