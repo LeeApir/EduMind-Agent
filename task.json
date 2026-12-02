@@ -2010,7 +2010,9 @@
       "id": "PHASE-2-T059",
       "phase": "Phase 2",
       "title": "阶段二审查：引擎可独立运行",
-      "status": "todo",
+      "status": "blocked",
+      "started_at": "2026-12-02T15:49:22",
+      "blocked_reason": "P2：play_video 引用已存在的 text 元素时，安装产物返回 result 并以 0 退出，动作没有可播放的视频。待补动作与目标类型校验及回归，独立复验后关闭。",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T058"
@@ -2027,7 +2029,14 @@
         "从干净环境复验；抽查模板来源及实际调用路径，区分回放验证与真实生成质量。",
         "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
       ],
-      "commit_lookup": "Task-Completed: PHASE-2-T059"
+      "commit_lookup": "Task-Completed: PHASE-2-T059",
+      "verification_results": [
+        {
+          "command": "git archive 1ef11e5:backend | docker build --progress=plain -t edumind-t059-review:1ef11e5 -；python3 /tmp/edumind_t059_review.py",
+          "result": "从提交构建镜像，通过无网络、无宿主挂载、只读容器核实上游 41 个资产逐文件摘要、Node 及 OM 版本、三份模板、5 项引擎测试。独立队列回放的第二页 slide 和回调失败均符合预期。仅把 spotlight 改成 play_video，仍指向同一文字框，得 result/0，P2 阻断。真实 Provider 0。",
+          "evidence": "backend/om-engine/engine.mjs:105；process_2.txt，2026-12-02T15:54:38 T059 BLOCKED"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T060",
