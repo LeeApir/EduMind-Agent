@@ -2010,8 +2010,9 @@
       "id": "PHASE-2-T059",
       "phase": "Phase 2",
       "title": "阶段二审查：引擎可独立运行",
-      "status": "in_progress",
+      "status": "done",
       "started_at": "2026-12-02T15:49:22",
+      "completed_at": "2026-12-02T16:04:29",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T058"
@@ -2039,6 +2040,11 @@
           "command": "修复前后用 docker build 构建后端镜像，在 --network none --read-only、无挂载容器运行 node --test /workspace/backend/om-engine/engine.test.mjs。修复后另运行 python3 /tmp/edumind_t059_action_replay.py。",
           "result": "新回归修复前复现已有文字目标误报成功（退出 0）；修复后 6 项均通过。队列回放中同一文字框 spotlight 得 result/0，play_video 得 assembly/generation_failed/1 且无 result，video 目标 play_video 得 result/0。三个原版模板、41 个上游资产摘要重新核验通过，真实 Provider 0。实现端验证通过，待独立复验。",
           "evidence": "backend/om-engine/engine.test.mjs；/tmp/edumind-t059-action-red.log；/tmp/edumind-t059-action-fixed.log"
+        },
+        {
+          "command": "git archive df2b32d:backend | docker build --progress=plain -t edumind-t059-review:df2b32d -；python3 /tmp/edumind_t059_independent_df2b32d.py",
+          "result": "独立复验通过。只读断网且无挂载的镜像内通过 6 项引擎测试；5 组独立回放覆盖文字聚焦、回调失败、文字误播、视频目标及缺失目标。文字误播及缺失目标均在 assembly 失败，退出 1，无 result；合法目标通过。41 个资产摘要与上游一致，真实 Provider 0。",
+          "evidence": "backend/om-engine/engine.test.mjs；process_2.txt，2026-12-02T16:04:29 T059 VERIFIED"
         }
       ]
     },

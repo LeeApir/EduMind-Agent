@@ -383,3 +383,6 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-02T16:00:32] [PHASE-2-T059] RESUME | executor=Codex | branch=codex/lean-delivery-rules
 改动摘要：组装时要求 play_video 指向 video 元素，新增同一文字目标的播放与聚焦子进程回归 | 验证结果：修复前复现 result/0；修复后只读断网镜像 6 项通过。队列文字框聚焦成功、播放在 assembly 失败且退出 1、合法视频目标通过组装。原版模板检查通过，真实 Provider 0 | 遗留问题：实现端修复已验证，T059 待独立复验 | 下一步：独立复验后关闭 T059。
+
+[2026-12-02T16:04:29] [PHASE-2-T059] VERIFIED | executor=Codex
+改动摘要：独立复验 df2b32d，视频动作的 P2 阻断解除，阶段二通过。 | 验证结果：从 Git 后端目录构建独立镜像，运行 /tmp/edumind_t059_independent_df2b32d.py。无挂载、只读、断网容器内 6 项测试通过；队列回放中文字聚焦及合法视频目标均得 result/0，视频动作指向文字框或缺失目标均得 assembly/generation_failed/1 且无 result，动作回调失败得 model_callback_failed/1。三个原版模板加载成功，41 个资产与上游 959909c5 摘要一致。 | 遗留问题：本阶段验证离线组装，真实 Provider 调用 0，教学质量和媒体播放未在本轮实测。 | 下一步：T060 可领取，按课程 ID 保存并播放离线产物。
