@@ -7,14 +7,16 @@ import {
   generateSceneContent,
   generateSceneOutlinesFromRequirements,
   loadPrompt,
+  parseActionsFromStructuredOutput,
 } from '@openmaic/generation';
 
 const templateRevision = '959909c5e20f22c85b759312b29d53135a0c59c6';
+const supportedTypes = new Set(['slide', 'quiz']);
 
 function checkInstallation() {
   const packageUrl = new URL('../package.json', import.meta.resolve('@openmaic/generation'));
   const { name, version } = JSON.parse(readFileSync(packageUrl, 'utf8'));
-  const templates = ['requirements-to-outlines', 'slide-content', 'slide-actions'];
+  const templates = ['requirements-to-outlines', 'slide-content', 'slide-actions', 'quiz-content', 'quiz-actions'];
 
   for (const id of templates) {
     const prompt = loadPrompt(id);
@@ -34,25 +36,30 @@ function hasText(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+function hasSpeech(actions) {
+  return actions.some((action) => action.type === 'speech' && hasText(action.text));
+}
+
 async function generate() {
   const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
   const lines = input[Symbol.asyncIterator]();
   const read = async () => JSON.parse((await lines.next()).value ?? 'null');
   let stage = 'input';
-  let modelCallbackFailed = false;
-  let answeredStage;
+  let sceneOrder = null;
+  let failure = 'generation_failed';
 
-  const askModel = async (system, user) => {
+  const askModel = async (system, user, images) => {
     try {
-      send({ type: 'model_request', stage, system, user });
+      if (images?.length) throw new Error('Unexpected model input images');
+      send({ type: 'model_request', stage, sceneOrder, system, user });
       const response = await read();
-      if (response?.type !== 'model_response' || response.stage !== stage || !hasText(response.text)) {
+      if (response?.type !== 'model_response' || response.stage !== stage
+          || response.sceneOrder !== sceneOrder || !hasText(response.text)) {
         throw new Error('Model callback failed');
       }
-      answeredStage = stage;
       return response.text;
     } catch (error) {
-      modelCallbackFailed = true;
+      failure = 'model_callback_failed';
       throw error;
     }
   };
@@ -74,53 +81,60 @@ async function generate() {
       throw new Error('Outline generation failed');
     }
     const { outlines, languageDirective, courseTitle } = result.data;
-    const pageIndex = outlines.findIndex((item) => item.type === 'slide');
-    const outline = outlines[pageIndex];
-    if (!outline || !hasText(outline.title)) {
-      throw new Error('No slide outline');
+    if (!outlines.length || new Set(outlines.map(({ id }) => id)).size !== outlines.length
+        || outlines.some(({ id, type, title }) => !hasText(id) || !hasText(type) || !hasText(title))) {
+      throw new Error('Invalid course outline');
     }
-
-    stage = 'scene-content';
-    const content = await generateSceneContent(outline, askModel, { languageDirective });
-    if (!content?.elements?.length) {
-      throw new Error('Empty slide content');
-    }
-
-    stage = 'scene-actions';
-    const actions = await generateSceneActions(outline, content, askModel, {
-      languageDirective,
-      ctx: {
-        pageIndex: pageIndex + 1,
-        totalPages: outlines.length,
-        allTitles: outlines.map((item) => item.title),
-        previousSpeeches: [],
-      },
-    });
-    if (answeredStage !== stage) {
-      throw new Error('Slide actions were not generated');
-    }
-
-    stage = 'assembly';
-    const scene = buildCompleteScene(outline, content, actions, request.stageId);
-    const elementTypes = new Map(content.elements.map(({ id, type }) => [id, type]));
-    const targetedActions = actions.filter(
-      ({ type }) => type === 'spotlight' || type === 'laser' || type === 'play_video',
-    );
-    if (
-      !validateScene(scene).valid
-      || !actions.some((action) => action.type === 'speech' && hasText(action.text))
-      || targetedActions.some(({ type, elementId }) => (
-        type === 'play_video' ? elementTypes.get(elementId) !== 'video' : !elementTypes.has(elementId)
-      ))
-    ) {
-      throw new Error('Invalid assembled scene');
-    }
+    const allTitles = outlines.map(({ title }) => title);
     send({
-      type: 'result', courseTitle: courseTitle ?? outline.title, languageDirective, outline, scene,
+      type: 'plan',
+      courseTitle: courseTitle ?? allTitles[0].trim().slice(0, 120),
+      languageDirective,
+      outlines: outlines.map(({ id, order, type, title }) => ({ id, order, type, title })),
     });
+
+    let previousSpeeches = [];
+    for (const outline of outlines) {
+      sceneOrder = outline.order;
+      stage = 'scene-content';
+      if (!supportedTypes.has(outline.type)) {
+        failure = 'unsupported_scene_type';
+        throw new Error('Unsupported scene type');
+      }
+      const content = await generateSceneContent(outline, askModel, { languageDirective });
+      if (!(content?.elements?.length || content?.questions?.length)) {
+        throw new Error('Empty scene content');
+      }
+
+      stage = 'scene-actions';
+      let generatedSpeech = false;
+      const actions = await generateSceneActions(outline, content, async (system, user) => {
+        const text = await askModel(system, user);
+        generatedSpeech = hasSpeech(parseActionsFromStructuredOutput(text, outline.type));
+        return text;
+      }, {
+        languageDirective,
+        ctx: { pageIndex: sceneOrder, totalPages: outlines.length, allTitles, previousSpeeches },
+      });
+      if (!generatedSpeech || !hasSpeech(actions)) throw new Error('Missing generated narration');
+
+      stage = 'assembly';
+      const scene = buildCompleteScene(outline, content, actions, request.stageId);
+      const elementTypes = new Map((content.elements ?? []).map(({ id, type }) => [id, type]));
+      const targetedActions = actions.filter(
+        ({ type }) => type === 'spotlight' || type === 'laser' || type === 'play_video',
+      );
+      if (!scene || !validateScene(scene).valid || targetedActions.some(({ type, elementId }) => (
+        type === 'play_video' ? elementTypes.get(elementId) !== 'video' : !elementTypes.has(elementId)
+      ))) {
+        throw new Error('Invalid assembled scene');
+      }
+      send({ type: 'scene', scene });
+      previousSpeeches = actions.filter(({ type }) => type === 'speech').map(({ text }) => text);
+    }
+    send({ type: 'result', sceneCount: outlines.length });
   } catch {
-    const code = modelCallbackFailed ? 'model_callback_failed' : 'generation_failed';
-    send({ type: 'error', stage, code });
+    send({ type: 'error', stage, sceneOrder, code: failure });
     process.exitCode = 1;
   } finally {
     input.close();

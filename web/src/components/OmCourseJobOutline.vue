@@ -34,11 +34,17 @@ const failureMessages: Record<string, string> = {
   ENGINE_PROTOCOL_ERROR: '课堂引擎返回的进度信息无效。',
   ENGINE_REJECTED_OUTPUT: '课堂引擎未能组装模型返回的内容。',
   ARTIFACT_REJECTED: '课件未通过播放检查。',
+  UNSUPPORTED_SCENE_TYPE: '当前播放器暂不支持这个场景类型。',
+  MODEL_BUDGET_EXHAUSTED: '本次模型调用额度已用完。',
+  MODEL_INPUT_BUDGET_EXHAUSTED: '下一步的提示词会超过本次输入预算。',
   GENERATION_FAILED: '课程生成遇到内部错误，请稍后重试。',
 };
 const errorMessage = computed(() => failureMessages[job.value.error_code ?? ''] ?? '暂时无法完成这门课程，请稍后重试。');
 const current = computed(() => job.value.stage ? omJobStages.indexOf(job.value.stage) : -1);
 const active = computed(() => job.value.status === 'queued' || job.value.status === 'running');
+const progress = computed(() => job.value.progress);
+const currentScene = computed(() => progress.value?.scenes.find(scene => scene.order === progress.value?.scene_order));
+const sceneTypes = new Map([['slide', '幻灯片'], ['quiz', '测验'], ['interactive', '互动'], ['pbl', '项目式学习']]);
 
 function schedule() {
   if (!abort.signal.aborted && active.value && !readError.value) timer = setTimeout(refresh, 1000);
@@ -90,7 +96,35 @@ onBeforeUnmount(() => {
         <h2 aria-live="polite">
           {{ labels[job.status] }}
         </h2>
-        <ol class="job-phases">
+        <template v-if="progress?.scenes.length">
+          <p aria-live="polite">
+            已完成 {{ progress.completed }} / {{ progress.scenes.length }} 幕
+          </p>
+          <ol
+            class="job-phases"
+            aria-label="计划场景"
+          >
+            <li
+              v-for="scene in progress.scenes"
+              :key="scene.id"
+              :aria-current="scene.order === currentScene?.order ? 'step' : undefined"
+            >
+              {{ scene.title }} · {{ sceneTypes.get(scene.type) ?? scene.type }}
+              <span v-if="scene.order <= progress.completed">已完成</span>
+              <span v-else-if="scene.order === currentScene?.order">
+                {{ job.status === 'failed' ? '停在这里' : job.stage ? phases[job.stage] : '准备中' }}
+              </span>
+              <span v-else>未开始</span>
+            </li>
+          </ol>
+          <p v-if="active && !currentScene && job.stage">
+            {{ phases[job.stage] }}
+          </p>
+        </template>
+        <ol
+          v-else
+          class="job-phases"
+        >
           <li
             v-for="(phase, index) in omJobStages"
             :key="phase"
@@ -105,7 +139,13 @@ onBeforeUnmount(() => {
           v-if="job.status === 'failed'"
           role="alert"
         >
+          <template v-if="currentScene">
+            第 {{ currentScene.order }} 幕「{{ currentScene.title }}」{{ job.stage ? phases[job.stage] : '' }}时停止。
+          </template>
           {{ errorMessage }}
+        </p>
+        <p v-if="progress && job.error_code === 'MODEL_BUDGET_EXHAUSTED'">
+          已使用 {{ progress.calls_used }} / {{ progress.call_limit }} 次模型请求额度。
         </p>
         <button
           v-if="job.status === 'succeeded'"

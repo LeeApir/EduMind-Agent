@@ -25,6 +25,7 @@ from app.services.provider_gateway import (
     ProviderGateway,
     TextRequest,
     TextResult,
+    TokenUsage,
 )
 
 migrate = test_free_course_api.migrate
@@ -40,13 +41,16 @@ class ReplayAdapter:
     def __init__(self):
         self.calls = []
         self.failure = ""
+        self.fail_at = 1
         self.pause = ""
         self.release = threading.Event()
+        self.scene_types = ["slide"]
 
     async def generate_text(self, request: TextRequest) -> TextResult:
         system, user = request.messages
         assert (system.role, user.role) == ("system", "user")
         assert request.max_output_tokens and not request.images
+        order = (len(self.calls) + 1) // 2
         if system.content.startswith("# Scene Outline Generator"):
             stage = "outline"
             assert GOAL in user.content
@@ -55,17 +59,18 @@ class ReplayAdapter:
                 "languageDirective": "用中文讲解。",
                 "outlines": [
                     {
-                        "id": "head-insertion",
-                        "type": "slide",
-                        "title": SLIDE,
+                        "id": f"head-insertion-{index}",
+                        "type": kind,
+                        "title": SLIDE if index == 1 else f"第 {index} 幕",
                         "description": "对照 next 和 head 的顺序。",
                         "keyPoints": ["先接旧链"],
                     }
+                    for index, kind in enumerate(self.scene_types, 1)
                 ],
             }
         elif system.content.startswith("# Slide Content Generator"):
             stage = "scene-content"
-            assert SLIDE in user.content
+            assert (SLIDE if order == 1 else f"第 {order} 幕") in user.content
             value = {
                 "elements": [
                     {
@@ -74,15 +79,17 @@ class ReplayAdapter:
                         "top": 50,
                         "width": 700,
                         "height": 60,
-                        "content": "<p>7 → 4 → NULL</p>",
+                        "content": "<p>7 → 4 → NULL</p>"
+                        if order == 1
+                        else f"<p>第 {order} 幕：7 → 4 → NULL</p>",
                         "defaultFontName": "Arial",
                         "defaultColor": "#333333",
                     }
                 ],
             }
-            if self.failure == "engine":
+            if self.failure == "engine" and order == self.fail_at:
                 value = {}
-            if self.failure == "admission":
+            if self.failure == "admission" and order == self.fail_at:
                 value["elements"].append(
                     {
                         "type": "image",
@@ -94,7 +101,7 @@ class ReplayAdapter:
                         "fixedRatio": True,
                     }
                 )
-        else:
+        elif system.content.startswith("# Slide Action Generator"):
             assert system.content.startswith("# Slide Action Generator")
             stage = "scene-actions"
             ID = re.search(r'- id: "([^"]+)", type: "text"', user.content)
@@ -103,13 +110,32 @@ class ReplayAdapter:
                 {"type": "action", "name": "spotlight", "params": {"elementId": ID.group(1)}},
                 {"type": "text", "content": CAPTION},
             ]
+        elif system.content.startswith("# Quiz Content Generator"):
+            stage = "scene-content"
+            value = [
+                {
+                    "id": "head-order",
+                    "type": "single",
+                    "question": "先设置哪个指针？",
+                    "options": ["next", "head"],
+                    "answer": ["A"],
+                    "points": 1,
+                }
+            ]
+        else:
+            assert system.content.startswith("# Quiz Action Generator")
+            stage = "scene-actions"
+            assert CAPTION in user.content
+            value = [{"type": "text", "content": "请选出第一次应该设置的指针。"}]
         self.calls.append(stage)
         if stage == self.pause:
             while not self.release.is_set():
                 await asyncio.sleep(0.01)
-        if self.failure == "provider" and stage == "scene-content":
+        if self.failure == "provider" and order == self.fail_at and stage == "scene-content":
             raise ProviderError(ProviderErrorCode.RATE_LIMITED)
-        return TextResult(json.dumps(value, ensure_ascii=False), "fixed-response")
+        return TextResult(
+            json.dumps(value, ensure_ascii=False), "fixed-response", TokenUsage(13, 7)
+        )
 
 
 @pytest.fixture
@@ -160,7 +186,8 @@ def test_concurrent_submission_and_atomic_private_publication(setup, monkeypatch
     adapter.pause = "scene-content"
     with TestClient(app, base_url="https://testserver") as client:
         assert client.get("/api/runtime").json() == {
-            "mode": "dynamic", "om_generation_available": True,
+            "mode": "dynamic",
+            "om_generation_available": True,
         }
         headers = guest(client)
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -191,12 +218,86 @@ def test_concurrent_submission_and_atomic_private_publication(setup, monkeypatch
     with TestClient(app, base_url="https://testserver", cookies=cookies) as reopened:
         assert reopened.get(path).json() == done
         course = reopened.get(f"/api/free-courses/{course_id}").json()["om_classroom"]
-        assert course["title"] == TITLE and course["scene"]["stageId"] == course_id
-        canvas = course["scene"]["content"]["canvas"]
-        assert course["scene"]["actions"][0]["elementId"] == canvas["elements"][0]["id"]
-        assert course["scene"]["actions"][1]["text"] == CAPTION
+        (scene,) = course["scenes"]
+        assert course["title"] == TITLE and scene["stageId"] == course_id
+        canvas = scene["content"]["canvas"]
+        assert scene["actions"][0]["elementId"] == canvas["elements"][0]["id"]
+        assert scene["actions"][1]["text"] == CAPTION
     assert adapter.calls == ["outline", "scene-content", "scene-actions"]
     assert builds == [1]
+
+
+@pytest.mark.parametrize(
+    ("types", "limit", "adapter_failure", "code", "completed", "stage", "calls"),
+    [
+        (["slide", "quiz", "slide"], 7, "", None, 3, "assembly", 7),
+        (["slide", "interactive", "quiz"], 7, "", "UNSUPPORTED_SCENE_TYPE", 1, "scene-content", 3),
+        (["slide", "slide", "quiz"], 4, "", "MODEL_BUDGET_EXHAUSTED", 1, "scene-actions", 4),
+        (["slide", "slide", "quiz"], 7, "provider", "PROVIDER_RATE_LIMITED", 1, "scene-content", 4),
+        (["slide", "slide", "quiz"], 7, "admission", "ARTIFACT_REJECTED", 1, "assembly", 5),
+    ],
+)
+def test_course_plan_and_checkpoints_survive_reload(
+    setup, monkeypatch, types, limit, adapter_failure, code, completed, stage, calls
+):
+    adapter, builds = setup
+    adapter.scene_types = types
+    adapter.failure = adapter_failure
+    adapter.fail_at = 2
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", str(limit))
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        course_id = submit(client, headers).json()["course_id"]
+        path = f"{URL}/{course_id}"
+        done = wait_for(client, path, lambda job: job["status"] in TERMINAL)
+        cookies = dict(client.cookies)
+    assert done["error_code"] == code and done["stage"] == stage
+    assert done["status"] == ("failed" if code else "succeeded")
+    progress = done["progress"]
+    assert progress["completed"] == completed
+    assert progress["scene_order"] == (2 if code else None)
+    assert progress["calls_used"] == len(adapter.calls) == calls
+    assert builds == [1]
+    assert [item["type"] for item in progress["scenes"]] == types
+    reports = calls - int(adapter_failure == "provider")
+    assert progress["input_tokens"] == reports * 13
+    assert progress["output_tokens"] == reports * 7
+    assert progress["usage_reported_calls"] == reports
+
+    async def checkpoints(sessions):
+        async with sessions() as db:
+            job = await db.scalar(
+                select(OmCourseJob).where(OmCourseJob.course_id == UUID(course_id))
+            )
+            return job.progress.get("scenes")
+
+    monkeypatch.setenv("EDUMIND_PRODUCT_MODE", "catalog_only")
+    with TestClient(app, base_url="https://testserver", cookies=cookies) as reopened:
+        assert reopened.get(path).json() == done
+        course = reopened.get(f"/api/free-courses/{course_id}")
+        if code:
+            assert course.status_code == 404
+            assert [scene["order"] for scene in dbwork(checkpoints)] == [1]
+        else:
+            assert course.status_code == 200
+            artifact = course.json()["om_classroom"]
+            assert artifact["outlines"] == progress["scenes"]
+            assert [scene["type"] for scene in artifact["scenes"]] == types
+            assert [scene["stageId"] for scene in artifact["scenes"]] == [course_id] * completed
+            assert dbwork(checkpoints) is None
+
+
+def test_input_budget_stops_before_any_provider_dispatch(setup, monkeypatch):
+    adapter, _ = setup
+    monkeypatch.setenv("EDUMIND_OM_MAX_PROMPT_BYTES", "1")
+    with TestClient(app, base_url="https://testserver") as client:
+        response = submit(client, guest(client))
+        failed = wait_for(
+            client, response.headers["Location"], lambda job: job["status"] == "failed"
+        )
+    assert failed["error_code"] == "MODEL_INPUT_BUDGET_EXHAUSTED"
+    assert failed["stage"] == "outline" and failed["progress"]["calls_used"] == 0
+    assert adapter.calls == []
 
 
 @pytest.mark.parametrize(

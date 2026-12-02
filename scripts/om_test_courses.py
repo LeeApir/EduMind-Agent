@@ -7,7 +7,7 @@ from tempfile import NamedTemporaryFile
 from uuid import UUID
 
 from app.services.free_course_snapshots import SnapshotError
-from app.services.om_classrooms import MAX_RESULT_BYTES, admit_om_classroom
+from app.services.om_classrooms import MAX_COURSE_BYTES, admit_om_classroom
 
 DIRECTORY = Path(__file__).resolve().parents[1] / "data" / "test-courses"
 REVIEWS = ("pending", "passed", "teaching_failed")
@@ -15,8 +15,8 @@ REVIEWS = ("pending", "passed", "teaching_failed")
 
 def read_json(path: Path) -> dict:
     with path.open("rb") as file:
-        contents = file.read(MAX_RESULT_BYTES + 1)
-    if len(contents) > MAX_RESULT_BYTES:
+        contents = file.read(MAX_COURSE_BYTES + 1)
+    if len(contents) > MAX_COURSE_BYTES:
         raise ValueError("Test course exceeds the artifact size limit")
     value = json.loads(contents)
     if not isinstance(value, dict):
@@ -33,7 +33,11 @@ def shared_view(course_id: UUID, artifact: dict, review: str) -> dict:
             "type": "result",
             "courseTitle": artifact.get("title"),
             "languageDirective": artifact.get("language_directive"),
-            "scene": artifact.get("scene"),
+            **{
+                key: artifact[key]
+                for key in ("scene", "outlines", "scenes")
+                if key in artifact
+            },
         },
     )
     return {
@@ -78,7 +82,7 @@ def register(course_id: UUID, artifact: dict, review: str) -> None:
         ensure_ascii=False,
         allow_nan=False,
     ).encode()
-    if len(saved) > MAX_RESULT_BYTES:
+    if len(saved) > MAX_COURSE_BYTES:
         raise ValueError("Test course exceeds the artifact size limit")
     DIRECTORY.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=DIRECTORY, delete=False) as file:

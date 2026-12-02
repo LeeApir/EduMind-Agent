@@ -27,6 +27,24 @@ class OmCourseRequest(BaseModel):
     goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 
 
+class OmSceneProgress(BaseModel):
+    id: str
+    order: int
+    title: str
+    type: str
+
+
+class OmGenerationProgress(BaseModel):
+    scenes: list[OmSceneProgress]
+    completed: int
+    scene_order: int | None
+    calls_used: int
+    call_limit: int
+    input_tokens: int | None
+    output_tokens: int | None
+    usage_reported_calls: int
+
+
 class OmJobStatus(BaseModel):
     job_id: UUID
     course_id: UUID
@@ -34,12 +52,14 @@ class OmJobStatus(BaseModel):
     status: Literal["queued", "running", "succeeded", "failed"]
     stage: Literal["outline", "scene-content", "scene-actions", "assembly"] | None
     error_code: str | None
+    progress: OmGenerationProgress | None
     created_at: datetime
     updated_at: datetime
 
 
 def _status(job: OmCourseJob, now: datetime) -> OmJobStatus:
     expired = job.deadline_at is not None and job.deadline_at <= now
+    progress = job.progress
     return OmJobStatus.model_validate(
         {
             "job_id": job.id,
@@ -48,6 +68,18 @@ def _status(job: OmCourseJob, now: datetime) -> OmJobStatus:
             "status": "failed" if expired else job.state,
             "stage": job.stage,
             "error_code": "INTERRUPTED" if expired else job.failure_code,
+            "progress": {
+                "scenes": progress.get("plan", {}).get("outlines", []),
+                "completed": progress.get("scenes_completed", 0),
+                "scene_order": progress.get("scene_order"),
+                "calls_used": progress.get("calls_used", 0),
+                "call_limit": progress["call_limit"],
+                "input_tokens": progress.get("input_tokens"),
+                "output_tokens": progress.get("output_tokens"),
+                "usage_reported_calls": progress.get("usage_reported_calls", 0),
+            }
+            if progress
+            else None,
             "created_at": job.created_at,
             "updated_at": job.deadline_at if expired else job.updated_at,
         }

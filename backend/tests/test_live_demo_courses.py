@@ -114,3 +114,28 @@ def test_registered_om_preview_exposes_only_admitted_artifact(monkeypatch, tmp_p
     (tmp_path / f"{invalid_id}.json").write_text((tmp_path / f"{course_id}.json").read_text())
     assert om_test_courses.read_shared_om(invalid_id) is None
     assert list(om_test_courses.list_shared_om()) == [view["item"]]
+
+
+def test_registered_complete_test_course_keeps_scene_order(monkeypatch, tmp_path):
+    monkeypatch.setattr(om_test_courses, "DIRECTORY", tmp_path)
+    course_id = uuid4()
+    scenes = [artifact(course_id, title)["scene"] for title in ("开始", "最后一幕")]
+    for order, scene in enumerate(scenes, 1):
+        scene.update(order=order, id=f"scene-{order}", outlineId=f"outline-{order}")
+    outlines = [
+        {
+            "id": scene["outlineId"],
+            "type": scene["type"],
+            "title": scene["title"],
+            "order": scene["order"],
+        }
+        for scene in scenes
+    ]
+    om_test_courses.register(
+        course_id,
+        {"title": "整课", "language_directive": "中文", "outlines": outlines, "scenes": scenes},
+        "pending",
+    )
+    view = om_test_courses.read_shared_om(course_id)
+    assert view["om_classroom"]["outlines"] == outlines
+    assert [scene["title"] for scene in view["om_classroom"]["scenes"]] == ["开始", "最后一幕"]

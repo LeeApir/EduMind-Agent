@@ -1,6 +1,7 @@
 """Persistent jobs for private, embedded OpenMAIC generation."""
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -14,6 +15,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -32,6 +34,7 @@ class OmCourseJob(Identity, Base):
             name="fk_om_course_job_publication",
         ),
         CheckConstraint("length(btrim(goal)) BETWEEN 1 AND 4000", name="ck_om_course_job_goal"),
+        CheckConstraint("jsonb_typeof(progress) = 'object'", name="ck_om_course_job_progress"),
         CheckConstraint(
             "state IN ('queued','running','succeeded','failed')"
             " AND (state = 'running') = (deadline_at IS NOT NULL)"
@@ -54,6 +57,7 @@ class OmCourseJob(Identity, Base):
     failure_code: Mapped[str | None] = mapped_column(String(64))
     deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     published_course_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    progress: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )

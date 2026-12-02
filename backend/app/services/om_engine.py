@@ -1,4 +1,4 @@
-"""Talk to the installed slide generator over its bounded, text-only protocol."""
+"""Talk to the installed classroom generator over its bounded, text-only protocol."""
 
 import asyncio
 import json
@@ -6,15 +6,17 @@ from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from pathlib import Path
 from shutil import which
-from typing import Any, cast
+from typing import Any
 from uuid import UUID
 
+from app.services.free_course_contract import validate
+from app.services.free_course_snapshots import SnapshotError
 from app.services.om_classrooms import MAX_RESULT_BYTES
 
-MODEL_STAGES = ("outline", "scene-content", "scene-actions")
 MAX_WIRE_LINE = 2 * MAX_RESULT_BYTES
 ENGINE_DIR = Path(__file__).resolve().parents[2] / "om-engine"
-ModelCallback = Callable[[str, str, str], Awaitable[str]]
+ModelCallback = Callable[[str, int | None, str, str], Awaitable[str]]
+Record = Callable[[dict[str, Any]], Awaitable[None]]
 
 
 class OmEngineError(RuntimeError):
@@ -26,7 +28,9 @@ class OmEngineError(RuntimeError):
         self.stage = stage
 
 
-async def run_engine(goal: str, course_id: UUID, ask: ModelCallback) -> dict[str, Any]:
+async def run_engine(
+    goal: str, course_id: UUID, ask: ModelCallback, record_plan: Record, record_scene: Record
+) -> None:
     node = which("node")
     if not node:
         raise OmEngineError("ENGINE_UNAVAILABLE")
@@ -53,43 +57,86 @@ async def run_engine(goal: str, course_id: UUID, ask: ModelCallback) -> dict[str
         stdin.write(json.dumps(message, ensure_ascii=False).encode() + b"\n")
         await stdin.drain()
 
+    async def receive(kind: str, stage: str, order: int | None) -> dict[str, Any]:
+        try:
+            line = await stdout.readline()
+            message = json.loads(line) if line else None
+        except ValueError:
+            raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage) from None
+        if not line:
+            raise OmEngineError("ENGINE_EXITED", stage)
+        if not isinstance(message, dict):
+            raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage)
+        if message.get("type") == "error":
+            failure_stage = message.get("stage")
+            previous_stage = {"scene-actions": "scene-content", "assembly": "scene-actions"}.get(
+                stage
+            )
+            if (
+                failure_stage not in (stage, previous_stage)
+                or failure_stage is None
+                or message.get("sceneOrder") != order
+            ):
+                raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage)
+            if failure_stage == "scene-content" and message.get("code") == "unsupported_scene_type":
+                raise OmEngineError("UNSUPPORTED_SCENE_TYPE", failure_stage)
+            raise OmEngineError("ENGINE_REJECTED_OUTPUT", failure_stage)
+        if message.get("type") != kind:
+            raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage)
+        return message
+
+    async def exchange(stage: str, order: int | None) -> None:
+        message = await receive("model_request", stage, order)
+        system, user = message.get("system"), message.get("user")
+        if (
+            message.get("stage") != stage
+            or message.get("sceneOrder") != order
+            or not isinstance(system, str)
+            or not isinstance(user, str)
+            or not system.strip()
+            or not user.strip()
+        ):
+            raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage)
+        text = await ask(stage, order, system, user)
+        if not text.strip() or len(text.encode()) > MAX_RESULT_BYTES:
+            raise OmEngineError("ENGINE_REJECTED_OUTPUT", stage)
+        await send({"type": "model_response", "stage": stage, "sceneOrder": order, "text": text})
+
     try:
         await send({"type": "generate", "goal": goal, "stageId": str(course_id)})
-        for stage in (*MODEL_STAGES, "assembly"):
-            line = await stdout.readline()
-            if not line:
-                raise OmEngineError("ENGINE_EXITED")
-            message = json.loads(line)
-            if not isinstance(message, dict):
-                raise OmEngineError("ENGINE_PROTOCOL_ERROR")
-            if message.get("type") == "error":
-                failure_stage = message.get("stage")
-                if failure_stage not in (*MODEL_STAGES, "assembly"):
-                    failure_stage = None
-                raise OmEngineError("ENGINE_REJECTED_OUTPUT", failure_stage)
-            if stage == "assembly":
-                if message.get("type") != "result":
-                    raise OmEngineError("ENGINE_PROTOCOL_ERROR")
-                stdin.close()
-                if await stdout.read(1) or await process.wait() != 0:
-                    raise OmEngineError("ENGINE_PROTOCOL_ERROR")
-                return cast(dict[str, Any], message)
-            system, user = message.get("system"), message.get("user")
-            if (
-                message.get("type") != "model_request"
-                or message.get("stage") != stage
-                or not isinstance(system, str)
-                or not isinstance(user, str)
-                or not system.strip()
-                or not user.strip()
-            ):
-                raise OmEngineError("ENGINE_PROTOCOL_ERROR")
-            text = await ask(stage, system, user)
-            if not text.strip() or len(text.encode()) > MAX_RESULT_BYTES:
-                raise OmEngineError("ENGINE_REJECTED_OUTPUT", stage)
-            await send({"type": "model_response", "stage": stage, "text": text})
-        raise AssertionError("Unreachable engine state")
-    except (ValueError, BrokenPipeError, ConnectionResetError):
+        await exchange("outline", None)
+        message = await receive("plan", "outline", None)
+        plan = {
+            "title": message.get("courseTitle"),
+            "language_directive": message.get("languageDirective"),
+            "outlines": message.get("outlines"),
+        }
+        try:
+            validate("OmCoursePlan", plan)
+        except SnapshotError:
+            raise OmEngineError("ENGINE_REJECTED_OUTPUT", "outline") from None
+        outlines = plan["outlines"]
+        if len({out["id"] for out in outlines}) != len(outlines) or any(
+            out["order"] != order for order, out in enumerate(outlines, 1)
+        ):
+            raise OmEngineError("ENGINE_PROTOCOL_ERROR", "outline")
+        await record_plan(plan)
+        for order in range(1, len(outlines) + 1):
+            await exchange("scene-content", order)
+            await exchange("scene-actions", order)
+            scene = (await receive("scene", "assembly", order)).get("scene")
+            if not isinstance(scene, dict):
+                raise OmEngineError("ENGINE_PROTOCOL_ERROR", "assembly")
+            await record_scene(scene)
+        complete = await receive("result", "assembly", len(outlines))
+        stdin.close()
+        if (
+            complete.get("sceneCount") != len(outlines)
+            or await stdout.read(1)
+            or await process.wait() != 0
+        ):
+            raise OmEngineError("ENGINE_PROTOCOL_ERROR", "assembly")
+    except (BrokenPipeError, ConnectionResetError):
         raise OmEngineError("ENGINE_PROTOCOL_ERROR") from None
     finally:
         stdin.close()

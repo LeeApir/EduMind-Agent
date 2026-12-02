@@ -27,49 +27,55 @@ const sceneContent = {
 
 const firstSpeech = '插入 4 时，先将新节点的 next 指向原来的空表头，再把 head 更新为 4。';
 const secondSpeech = '插入 7 时，先让 7 的 next 指向 4，再把 head 更新为 7，因此得到 7 → 4 → NULL。';
-const stages = ['outline', 'scene-content', 'scene-actions'];
+const outline = [
+  {
+    id: 'head-insertion-slide', type: 'slide', title,
+    description: '展示两次头插时 head 和 next 的变化。',
+    keyPoints: ['先设置新节点的 next，再赋值 head。'],
+  },
+  {
+    id: 'head-insertion-quiz', type: 'quiz', title: '检查赋值顺序',
+    description: '回顾头插步骤。', keyPoints: ['检查 next 与 head 的顺序。'],
+    quizConfig: { questionCount: 1, difficulty: 'easy', questionTypes: ['single'] },
+  },
+  {
+    id: 'head-insertion-recap', type: 'slide', title: '最终链表',
+    description: '复盘节点连接。', keyPoints: ['7 → 4 → NULL'],
+  },
+  {
+    id: 'head-insertion-exit', type: 'slide', title: '头插总结',
+    description: '复核指针顺序。', keyPoints: ['先 next，后 head'],
+  },
+];
+const quizSpeech = '请先想一想，插入 7 时应该先执行哪个赋值。';
 
-function respond({ stage, user }, firstAction = 'spotlight') {
-  switch (stage) {
-    case 'outline':
-      return {
-        languageDirective,
-        courseTitle: '单链表头插法',
-        outlines: [
-          {
-            id: 'head-insertion-slide', type: 'slide', title,
-            description: '展示两次头插时 head 和 next 的变化。',
-            keyPoints: ['先设置新节点的 next，再赋值 head。'],
-          },
-          {
-            id: 'head-insertion-quiz', type: 'quiz', title: '检查赋值顺序',
-            description: '回顾头插步骤。', keyPoints: ['检查 next 与 head 的顺序。'],
-            quizConfig: { questionCount: 1, difficulty: 'easy', questionTypes: ['single'] },
-          },
-        ],
-      };
-    case 'scene-content':
-      return sceneContent;
-    case 'scene-actions': {
-      // OM creates runtime element IDs, so bind the fixed actions to the IDs in its prompt.
-      const targets = [...user.matchAll(/- id: "([^"]+)", type: "text", Content summary: "([^"]+)"/g)];
-      assert.deepEqual(targets.map((match) => match[2]), [
-        '第一次插入后：4 → NULL',
-        '第二次插入后：7 → 4 → NULL',
-      ]);
-      return [
-        { type: 'action', name: firstAction, params: { elementId: targets[0][1] } },
-        { type: 'text', content: firstSpeech },
-        { type: 'action', name: 'spotlight', params: { elementId: targets[1][1] } },
-        { type: 'text', content: secondSpeech },
-      ];
+function fixedResponse(request, planned, firstAction = 'spotlight') {
+  const { stage, sceneOrder, user } = request;
+  if (stage === 'outline') return { languageDirective, courseTitle: '单链表头插法', outlines: planned };
+  const item = planned[sceneOrder - 1];
+  if (item.type === 'quiz') {
+    if (stage === 'scene-content') {
+      return [{
+        id: 'q1', type: 'single', question: '先赋值哪个指针？',
+        options: ['next', 'head'], answer: ['A'], analysis: '先接旧链。', points: 1,
+      }];
     }
-    default:
-      assert.fail(`Unexpected callback stage: ${stage}`);
+    return [{ type: 'text', content: quizSpeech }];
   }
+  if (stage === 'scene-content') return sceneContent;
+  const targets = [...user.matchAll(/- id: "([^"]+)", type: "text", Content summary: "([^"]+)"/g)];
+  assert.deepEqual(targets.map((match) => match[2]), [
+    '第一次插入后：4 → NULL', '第二次插入后：7 → 4 → NULL',
+  ]);
+  return [
+    { type: 'action', name: firstAction, params: { elementId: targets[0][1] } },
+    { type: 'text', content: firstSpeech },
+    { type: 'action', name: 'spotlight', params: { elementId: targets[1][1] } },
+    { type: 'text', content: secondSpeech },
+  ];
 }
 
-async function replay(context, reply) {
+async function replay(context, planned, reply = (request) => fixedResponse(request, planned)) {
   const child = spawn(process.execPath, [engine, 'generate'], { stdio: ['pipe', 'pipe', 'inherit'] });
   context.after(() => child.kill());
   const closed = once(child, 'close');
@@ -82,100 +88,103 @@ async function replay(context, reply) {
     const message = JSON.parse(line);
     messages.push(message);
     if (message.type === 'model_request') {
-      write(reply(message));
-    } else {
+      const response = reply(message);
+      const { stage, sceneOrder } = message;
+      write(response === null
+        ? { type: 'model_error', stage, sceneOrder }
+        : { type: 'model_response', stage, sceneOrder, text: JSON.stringify(response) });
+    } else if (message.type === 'result' || message.type === 'error') {
       child.stdin.end();
     }
   }
 
-  return { messages, exitCode: (await closed)[0] };
+  const calls = messages.filter(({ type }) => type === 'model_request');
+  const scenes = messages.filter(({ type }) => type === 'scene').map(({ scene }) => scene);
+  return { messages, calls, scenes, exitCode: (await closed)[0] };
 }
 
-function modelResponse(request, firstAction) {
-  return {
-    type: 'model_response', stage: request.stage, text: JSON.stringify(respond(request, firstAction)),
-  };
-}
-
-test('produces an assembled slide and narration through the installed engine', { timeout: 5000 }, async (context) => {
-  const { messages, exitCode } = await replay(context, modelResponse);
-  assert.equal(exitCode, 0);
-  assert.deepEqual(messages.map(({ type }) => type), [
-    'model_request', 'model_request', 'model_request', 'result',
-  ]);
-  const [outlineRequest, contentRequest, actionsRequest, result] = messages;
-  assert.deepEqual(messages.slice(0, 3).map(({ stage }) => stage), stages);
-  assert.match(outlineRequest.system, /^# Scene Outline Generator/);
-  assert.ok(outlineRequest.user.includes(goal));
-  assert.match(contentRequest.system, /^# Slide Content Generator/);
-  assert.ok(contentRequest.user.includes(title));
-  assert.ok(contentRequest.user.includes('先设置新节点的 next，再赋值 head。'));
-  assert.ok(contentRequest.user.includes(languageDirective));
-  assert.match(actionsRequest.system, /^# Slide Action Generator/);
-  assert.ok(actionsRequest.user.includes(`1. ${title} ← current`));
-  assert.ok(actionsRequest.user.includes('2. 检查赋值顺序'));
-  assert.ok(actionsRequest.user.includes(languageDirective));
-
-  const { scene, outline } = result;
-  assert.equal(result.courseTitle, '单链表头插法');
-  assert.equal(result.languageDirective, languageDirective);
-  assert.equal(outline.id, 'head-insertion-slide');
-  assert.equal(scene.outlineId, outline.id);
-  assert.equal(scene.title, title);
-  assert.equal(scene.type, 'slide');
-  assert.equal(scene.stageId, stageId);
-  assert.equal(scene.order, 1);
-  const elements = scene.content.canvas.elements;
-  assert.deepEqual(elements.map(({ content }) => content), sceneContent.elements.map(({ content }) => content));
-  assert.deepEqual(scene.actions.map(({ type }) => type), ['spotlight', 'speech', 'spotlight', 'speech']);
-  assert.equal(scene.actions[0].elementId, elements[0].id);
-  assert.equal(scene.actions[1].text, firstSpeech);
-  assert.equal(scene.actions[2].elementId, elements[1].id);
-  assert.equal(scene.actions[3].text, secondSpeech);
-});
-
-test('rejects play_video on a text element that accepts spotlight', { timeout: 5000 }, async (context) => {
-  const spotlight = await replay(context, modelResponse);
-  assert.equal(spotlight.exitCode, 0);
-  const result = spotlight.messages.at(-1);
-  assert.equal(result.type, 'result');
-  const [target] = result.scene.content.canvas.elements;
-  assert.equal(target.type, 'text');
-  assert.equal(result.scene.actions[0].type, 'spotlight');
-  assert.equal(result.scene.actions[0].elementId, target.id);
-
-  const { messages, exitCode } = await replay(context, (request) => modelResponse(request, 'play_video'));
-  assert.equal(exitCode, 1);
-  assert.deepEqual(messages.map(({ type }) => type), [
-    'model_request', 'model_request', 'model_request', 'error',
-  ]);
-  assert.deepEqual(messages.at(-1), { type: 'error', stage: 'assembly', code: 'generation_failed' });
-});
-
-for (const stage of stages) {
-  test(`reports model callback failure at ${stage}`, { timeout: 5000 }, async (context) => {
-    const { messages, exitCode } = await replay(context, (request) => (
-      request.stage === stage ? { type: 'model_error', stage } : modelResponse(request)
-    ));
-    assert.equal(exitCode, 1);
-    assert.deepEqual(messages.at(-1), { type: 'error', stage, code: 'model_callback_failed' });
-    const expectedStages = stages.slice(0, stages.indexOf(stage) + 1);
-    assert.deepEqual(
-      messages.slice(0, -1).map(({ type, stage: requestStage }) => [type, requestStage]),
-      expectedStages.map((requestStage) => ['model_request', requestStage]),
-    );
+for (const length of [1, 2, 4]) {
+  test(`assembles all ${length} planned scenes with exactly ${1 + 2 * length} model calls`, { timeout: 5000 }, async (context) => {
+    const planned = outline.slice(0, length);
+    const { messages, calls, scenes, exitCode } = await replay(context, planned);
+    assert.equal(exitCode, 0);
+    assert.deepEqual(messages.at(-1), { type: 'result', sceneCount: length });
+    assert.equal(calls.length, 1 + 2 * length);
+    assert.equal(messages[1].type, 'plan');
+    assert.equal(messages[1].languageDirective, languageDirective);
+    assert.match(calls[0].system, /^# Scene Outline Generator/);
+    assert.ok(calls[0].user.includes(goal));
+    assert.deepEqual(scenes.map(({ outlineId, type, stageId: id, order, title: name }) =>
+      [outlineId, type, id, order, name]),
+    planned.map((item, index) => [item.id, item.type, stageId, index + 1, item.title]));
+    assert.match(calls[1].system, /^# Slide Content Generator/);
+    assert.match(calls[2].system, /^# Slide Action Generator/);
+    assert.ok(calls[1].user.includes(languageDirective));
+    assert.ok(calls[2].user.includes(`1. ${title} ← current`));
+    const [slide] = scenes;
+    const elements = slide.content.canvas.elements;
+    assert.deepEqual(elements.map(({ content }) => content), sceneContent.elements.map(({ content }) => content));
+    assert.equal(slide.actions[0].elementId, elements[0].id);
+    assert.equal(slide.actions[3].text, secondSpeech);
+    if (length > 1) {
+      assert.match(calls[3].system, /^# Quiz Content Generator/);
+      assert.match(calls[4].system, /^# Quiz Action Generator/);
+      assert.ok(calls[4].user.includes(secondSpeech));
+      assert.deepEqual(scenes[1].content.questions[0].answer, ['A']);
+      assert.equal(scenes[1].actions[0].text, quizSpeech);
+    }
+    if (length > 2) assert.ok(calls[6].user.includes(quizSpeech));
   });
 }
 
-test('stops on malformed content before requesting actions', { timeout: 5000 }, async (context) => {
-  const { messages, exitCode } = await replay(context, (request) => (
-    request.stage === 'scene-content'
-      ? { type: 'model_response', stage: request.stage, text: '{}' }
-      : modelResponse(request)
-  ));
+test('rejects play_video on a text element that accepts spotlight', { timeout: 5000 }, async (context) => {
+  const planned = outline.slice(0, 1);
+  const spotlight = await replay(context, planned);
+  assert.equal(spotlight.exitCode, 0);
+  const [scene] = spotlight.scenes;
+  const [target] = scene.content.canvas.elements;
+  assert.equal(target.type, 'text');
+  assert.equal(scene.actions[0].elementId, target.id);
+
+  const { messages, exitCode } = await replay(context, planned, (request) => fixedResponse(request, planned, 'play_video'));
   assert.equal(exitCode, 1);
-  assert.deepEqual(messages.map(({ type, stage }) => [type, stage]), [
-    ['model_request', 'outline'], ['model_request', 'scene-content'], ['error', 'scene-content'],
-  ]);
-  assert.equal(messages.at(-1).code, 'generation_failed');
+  assert.deepEqual(messages.at(-1), {
+    type: 'error', stage: 'assembly', sceneOrder: 1, code: 'generation_failed',
+  });
+});
+
+for (const [stage, sceneOrder] of [['outline', null], ['scene-content', 2], ['scene-actions', 2]]) {
+  test(`reports a failed callback at ${stage} / ${sceneOrder}`, { timeout: 5000 }, async (context) => {
+    const { messages, calls, scenes, exitCode } = await replay(context, outline, (request) => (
+      request.stage === stage && request.sceneOrder === sceneOrder ? null : fixedResponse(request, outline)
+    ));
+    assert.equal(exitCode, 1);
+    assert.deepEqual(messages.at(-1), { type: 'error', stage, sceneOrder, code: 'model_callback_failed' });
+    assert.equal(calls.at(-1).sceneOrder, sceneOrder);
+    assert.equal(scenes.length, sceneOrder === 2 ? 1 : 0);
+  });
+}
+
+test('reports the first unsupported scene and keeps the original plan', { timeout: 5000 }, async (context) => {
+  const planned = [outline[0], { ...outline[1], type: 'interactive' }, outline[2]];
+  const { messages, scenes, calls, exitCode } = await replay(context, planned);
+  assert.equal(exitCode, 1);
+  assert.deepEqual(messages[1].outlines.map(({ type }) => type), ['slide', 'interactive', 'slide']);
+  assert.equal(scenes.length, 1);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(messages.at(-1), {
+    type: 'error', stage: 'scene-content', sceneOrder: 2, code: 'unsupported_scene_type',
+  });
+});
+
+test('stops on malformed content and does not replace missing narration with a default', { timeout: 5000 }, async (context) => {
+  const planned = outline.slice(0, 1);
+  for (const [stage, value] of [['scene-content', {}], ['scene-actions', []]]) {
+    const { messages, calls, exitCode } = await replay(context, planned, (request) => (
+      request.stage === stage ? value : fixedResponse(request, planned)
+    ));
+    assert.equal(exitCode, 1);
+    assert.equal(calls.at(-1).stage, stage);
+    assert.deepEqual(messages.at(-1), { type: 'error', stage, sceneOrder: 1, code: 'generation_failed' });
+  }
 });

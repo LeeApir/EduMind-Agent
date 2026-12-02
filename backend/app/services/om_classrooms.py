@@ -17,6 +17,7 @@ from app.services.free_course_contract import validate
 from app.services.free_course_snapshots import SnapshotError
 
 MAX_RESULT_BYTES = 512 * 1024
+MAX_COURSE_BYTES = 8 * 1024 * 1024
 INLINE_IMAGE = re.compile(r"data:image/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}")
 RICH_TEXT = Cleaner(
     tags={
@@ -70,23 +71,50 @@ def _clean_text(value: Any) -> str:
     return RICH_TEXT.clean(value)
 
 
-def admit_om_classroom(course_id: UUID, result: dict[str, Any]) -> dict[str, Any]:
+def _check_size(value: dict[str, Any], limit: int) -> None:
     try:
-        size = len(json.dumps(result, ensure_ascii=False, allow_nan=False).encode())
+        size = len(json.dumps(value, ensure_ascii=False, allow_nan=False).encode())
     except (TypeError, ValueError, RecursionError):
         raise SnapshotError("INVALID_OM_CLASSROOM") from None
-    if size > MAX_RESULT_BYTES or result.get("type") != "result":
+    if size > limit:
         raise SnapshotError("INVALID_OM_CLASSROOM")
 
-    scene = deepcopy(result.get("scene"))
-    artifact = {
-        "title": result.get("courseTitle"),
-        "language_directive": result.get("languageDirective"),
-        "scene": scene,
-    }
-    validate("OmClassroom", artifact)
-    if scene["stageId"] != str(course_id):
-        raise SnapshotError("INVALID_OM_CLASSROOM")
+
+def _admit_quiz(scene: dict[str, Any]) -> None:
+    ids: set[str] = set()
+    questions = []
+    for raw in scene["content"]["questions"]:
+        if raw["id"] in ids or raw["id"] in {"__proto__", "constructor", "prototype"}:
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+        ids.add(raw["id"])
+        question = {key: raw[key] for key in ("id", "type", "points") if key in raw}
+        for key in ("question", "analysis"):
+            if key in raw:
+                cleaned = _clean_text(raw[key])
+                if cleaned.strip():
+                    question[key] = cleaned
+        if "question" not in question:
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+        if raw["type"] != "short_answer":
+            options = [
+                {"value": option["value"], "label": _clean_text(option["label"])}
+                for option in raw["options"]
+            ]
+            values = {option["value"] for option in options}
+            answer = raw["answer"]
+            if (
+                len(values) != len(options)
+                or not set(answer) <= values
+                or not all(option["label"].strip() for option in options)
+                or (len(answer) == 1) != (raw["type"] == "single")
+            ):
+                raise SnapshotError("INVALID_OM_CLASSROOM")
+            question.update(options=options, answer=answer)
+        questions.append(question)
+    scene["content"] = {"type": "quiz", "questions": questions}
+
+
+def _admit_slide(scene: dict[str, Any]) -> set[str]:
     canvas = scene["content"]["canvas"]
     if canvas.get("background", {}).get("type") not in (None, "solid", "gradient"):
         raise SnapshotError("INVALID_OM_CLASSROOM")
@@ -109,7 +137,20 @@ def admit_om_classroom(course_id: UUID, result: dict[str, Any]) -> dict[str, Any
             not isinstance(element.get("src"), str) or not INLINE_IMAGE.fullmatch(element["src"])
         ):
             raise SnapshotError("INVALID_OM_CLASSROOM")
+    return element_ids
 
+
+def admit_om_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
+    _check_size(raw, MAX_RESULT_BYTES)
+    validate("OmGeneratedScene", raw)
+    scene = deepcopy(raw)
+    if scene["stageId"] != str(course_id):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    if scene["type"] == "slide":
+        element_ids = _admit_slide(scene)
+    else:
+        _admit_quiz(scene)
+        element_ids = set()
     for action in scene["actions"]:
         if action["type"] == "speech":
             action.pop("audioRef", None)
@@ -119,6 +160,47 @@ def admit_om_classroom(course_id: UUID, result: dict[str, Any]) -> dict[str, Any
         action["type"] == "speech" and action["text"].strip() for action in scene["actions"]
     ):
         raise SnapshotError("INVALID_OM_CLASSROOM")
+    _check_size(scene, MAX_RESULT_BYTES)
+    return scene
+
+
+def bind_om_scene(outline: dict[str, Any], scene: dict[str, Any]) -> None:
+    if scene["outlineId"] != outline["id"] or any(
+        scene[field] != outline[field] for field in ("order", "type", "title")
+    ):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+
+
+def admit_om_classroom(course_id: UUID, result: dict[str, Any]) -> dict[str, Any]:
+    whole = "scenes" in result or "outlines" in result
+    _check_size(result, MAX_COURSE_BYTES if whole else MAX_RESULT_BYTES)
+    if result.get("type") != "result" or (whole and "scene" in result):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    artifact = {
+        "title": result.get("courseTitle"),
+        "language_directive": result.get("languageDirective"),
+        **(
+            {"outlines": result.get("outlines"), "scenes": result.get("scenes")}
+            if whole
+            else {"scene": result.get("scene")}
+        ),
+    }
+    validate("OmClassroom", artifact)
+    if not whole:
+        artifact["scene"] = admit_om_scene(course_id, artifact["scene"])
+        return artifact
+    outlines, scenes = artifact["outlines"], artifact["scenes"]
+    if len(outlines) != len(scenes) or len({outline["id"] for outline in outlines}) != len(
+        outlines
+    ):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    if len({scene["id"] for scene in scenes}) != len(scenes):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    for order, (outline, scene) in enumerate(zip(outlines, scenes, strict=True), start=1):
+        if outline["order"] != order:
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+        bind_om_scene(outline, scene)
+    artifact["scenes"] = [admit_om_scene(course_id, scene) for scene in scenes]
     return artifact
 
 

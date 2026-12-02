@@ -2299,6 +2299,70 @@
           "evidence": "backend/tests/test_live_demo_courses.py；web/tests/learning-home.spec.ts"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T068",
+      "phase": "Phase 2",
+      "title": "按 OM 大纲生成和播放完整私有课堂",
+      "status": "done",
+      "started_at": "2026-12-02T18:52:49",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T067"
+      ],
+      "scope": [
+        "保留固定版 OM 提示词，按大纲顺序逐幕生成、持久化与播放。离线完成后按实测调用量安排真实验收。"
+      ],
+      "prd_source": "PRD §9.1 内置 OM 整课生成",
+      "acceptance_criteria": [
+        "不同长度的大纲逐项绑定同一课程 ID，全部场景齐全才发布为成功，按原顺序播放和重开。",
+        "某幕失败、不支持或预算用尽时保留已生成场景，指出停在哪一幕及阶段，刷新后结果一致。",
+        "兼容历史单幕课程，离线验收记录实际回调量并据此提出真实验收预算。"
+      ],
+      "verification": [
+        "使用原版模板和固定回调验证不同长度及混合场景，验证私有持久保存、失败位置、预算上限和浏览器重开。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T068",
+      "completed_at": "2026-12-02T19:10:04",
+      "verification_results": [
+        {
+          "command": "Node 22 容器 docker run --rm --network none --read-only --entrypoint node edumind-backend-om --test om-engine/engine.test.mjs（绑定当前两个引擎文件）；backend/.venv/bin/python /tmp/edumind_t060_env.py edumind_catalog_p15_t020_om_t068 pytest -q --tb=short tests/test_om_classrooms.py tests/test_om_course_jobs.py tests/test_catalog_mode.py tests/test_live_demo_courses.py。",
+          "result": "Node 9 项，PostgreSQL 32 项通过。1、2、4 幕实际回调 3、5、9 次；核对原类型和顺序、上一幕讲稿上下文、错绑拒绝、失败幕和部分检查点、双预算拦截及历史单幕兼容。",
+          "evidence": "backend/om-engine/engine.test.mjs；backend/tests/test_om_course_jobs.py；backend/tests/test_live_demo_courses.py"
+        },
+        {
+          "command": "pnpm build；pnpm test run；backend/.venv/bin/python /tmp/edumind_t060_env.py edumind_catalog_p15_t020_om_t068_browser /tmp/edumind-t068-e2e/run.py；backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing。",
+          "result": "前端 320 项通过。真实 Vue/PG/Node 固定回调三幕课可从第一幕播放到最后一幕，私有课刷新和首页重开通过；互动第 2 幕和预算第 4 幕准确展示停止位置，失败课程不开放。常驻 5217 应用 0053 后 10 门旧共享测试课回归通过。真实 Provider 0。",
+          "evidence": "/tmp/edumind-t068-e2e/complete-outline.png；/tmp/edumind-t068-e2e/quiz.png；/tmp/edumind-t068-e2e/UNSUPPORTED_SCENE_TYPE.png；/tmp/edumind-t068-e2e/MODEL_BUDGET_EXHAUSTED.png"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T069",
+      "phase": "Phase 2",
+      "title": "用真实模型验收不同长度的 OM 整课",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T068"
+      ],
+      "scope": [
+        "用 deepseek-flash 的 Responses API（reasoning effort none）按冻结的原版提示词走真实应用路径。",
+        "基线目标「用一幕幻灯片解释空链表为什么令 head = NULL，用中文和 C 语言。」限 3 次请求和 96 KiB 提示词。",
+        "混合课目标「用四幕讲 C 语言单链表头插：空表、插入 4、插入 7、测验。前三幕用幻灯片，最后一幕用测验。写出 node->next = head 和 head = node 的顺序，并画出 7 → 4 → NULL。」限 9 次请求和 256 KiB 提示词。",
+        "两门课各提交一次，总计最多 12 次请求、每次最多 4096 输出 token。无探测、自动重试或切换模型。基线失败时停止本批。"
+      ],
+      "prd_source": "PRD §9.1 内置 OM 整课生成",
+      "acceptance_criteria": [
+        "分别记录浏览器任务和课程 ID、大纲、实际 HTTP 请求数、用量、耗时及失败位置，原始结果按实际状态保留。",
+        "逐幕核对大纲与课件的 ID、类型、顺序，浏览器重开后完整播放。分别记录技术结果及空表、两次赋值、最终链表与测验的教学核验。",
+        "可播放的测试产物登记到本机 5217 的测试课程目录，明确教学验收状态。"
+      ],
+      "verification": [
+        "按已批准的模型、精确输入和预算，在正式应用入口提交以上两门课。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T069",
+      "execution_gate": "取得本批明确授权后才使用真实 Provider。按峰值非缓存费率估算约 US$0.17，以实际用量结算。"
     }
   ]
 }

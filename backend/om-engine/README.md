@@ -11,15 +11,18 @@ docker run --rm --network none --read-only --entrypoint node edumind-backend-om 
 
 检查通过时输出 Node 版本、生成包版本、模板来源提交和成功加载的模板 ID。容器直接从安装目录读取模板、片段和依赖。
 
-## 离线生成一幕
+## 按大纲生成整课
 
-`node om-engine/engine.mjs generate` 每个进程接受一个请求。调用方以 UTF-8 JSON Lines 写入标准输入，并从标准输出读取消息。
+固定提交 [OpenMAIC 959909c5](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/lib/server/generation/run/engine.ts) 的课堂入口由生成任务先出大纲，再按大纲项生成内容和动作，组装场景并保存。生成动作时把全课标题、幕次和上一幕讲稿传给原版模板。内置引擎沿用这条主链路，在当前幕失败时停止并保留已准入的前序场景。
 
-- 发送 `{"type":"generate","goal":"学习目标","stageId":"课程标识"}`。引擎读取原版大纲，选择第一张幻灯片，用同一大纲和生成的画面编排讲稿及动作。
-- 收到 `model_request` 后，用其中的 `system` 和 `user` 获取响应。阶段依次为 `outline`、`scene-content`、`scene-actions`。回复 `{"type":"model_response","stage":"对应阶段","text":"模型文本"}`，或发送同阶段的 `model_error`。
-- 成功时收到一条 `result`，包含课名、授课语言、大纲及 OM 场景。画面位于 `scene.content.canvas`，讲稿和动作按播放顺序位于 `scene.actions`。失败时收到带有阶段和错误码的 `error`，进程以状态码 1 退出。
+`node om-engine/engine.mjs generate` 使用 UTF-8 JSON Lines。
 
-固定回放从同一个子进程入口运行。脚本仅用动作提示词里的运行时元素 ID 绑定固定授课动作，验证它们指向组装后画面中的对应元素。
+- 发送 `{"type":"generate","goal":"学习目标","stageId":"课程标识"}`。大纲模型回调成功后输出 `plan`，包含课名、授课语言和按原顺序排列的场景摘要。
+- 按序处理 `model_request` 的 `system`、`user`，回复 `{"type":"model_response","stage":"对应阶段","sceneOrder":1,"text":"模型文本"}`。大纲回调的 `sceneOrder` 为 `null`。每幕有 `scene-content` 和 `scene-actions` 两次回调。
+- 每幕组装后输出绑定大纲 ID、幕次、类型和课程 ID 的 `scene`。最后输出 `result` 和 `sceneCount`，调用方确认完整数量后再保存整课。
+- 当前播放器可学习幻灯片和测验。遇到互动、项目式学习或其他未支持类型，返回对应幕次和阶段的 `error` 并非零退出。
+
+固定回放覆盖 1、2、4 幕，分别实际执行 3、5、9 次回调。脚本从原版动作提示词提取运行时元素 ID，以验证高亮绑定和下一幕的讲稿上下文。
 
 ```sh
 docker run --rm --network none --read-only --entrypoint node edumind-backend-om --test om-engine/engine.test.mjs
@@ -27,22 +30,26 @@ docker run --rm --network none --read-only --entrypoint node edumind-backend-om 
 
 ## 导入并打开私有课堂
 
-生成请求的 `stageId` 使用课程 UUID。保存进程输出的最终 `result` JSON，随后在已迁移的后端环境中绑定到现有学生账号。
+生成请求的 `stageId` 使用课程 UUID。离线导入文件使用 `type: "result"`、`courseTitle`、`languageDirective`、`outlines` 和 `scenes`。其中 `outlines` 来自 `plan.outlines`，`scenes` 汇集每条 `scene` 消息的场景。历史单幕文件仍可用 `scene` 导入。随后在已迁移的后端环境中绑定到现有学生账号。
 
 ```sh
 cd backend
 uv run python -m scripts.import_om_classroom --owner-id "$student_id" --course-id "$course_id" --goal "$goal" result.json
 ```
 
-命令输出 `/courses/:courseId/classroom`。同一账号刷新或从学习记录打开该链接时，播放器会从数据库读取对应的课件并播放讲稿和动作。重复导入同一产物会保留原记录。私有单幕支持文本、形状、线条、公式、内联图片和字幕、聚焦、激光动作。页面资源限定在当前课件和随前端打包的播放器内。
+命令输出 `/courses/:courseId/classroom`。同一账号刷新或从学习记录打开该链接时，播放器会从数据库读取对应的课件并播放讲稿和动作。重复导入同一产物会保留原记录。私有课堂的幻灯片支持文本、形状、线条、公式、内联图片、字幕、聚焦和激光动作。测验播放讲稿和本地自测。页面资源限定在当前课件和随前端打包的播放器内。
 
 ## 个人生成任务
 
 本地开发后端在显式设置 `EDUMIND_PRODUCT_MODE=dynamic` 和 `EDUMIND_OM_GENERATION_DEV=1` 时受理新任务。目录模式可读取已有的私有结果。服务端 Gateway 接收原版大纲、课件和动作提示词，子进程只收发目标、提示词及模型文本。
 
 - `POST /api/om-course-jobs` 使用当前会话、`X-CSRF-Token`、`Idempotency-Key` 和 `{"goal":"学习目标"}`。首次提交返回 `202`，同键同目标返回原任务及 `200`，同键不同目标返回 `409`。
-- `GET /api/om-course-jobs/:courseId` 返回当前身份自己的目标、任务 ID、状态、阶段和错误码。提交响应的 `Location` 指向这一地址。
-- 状态到达 `succeeded` 后，同一个课程 ID 可直接打开课堂。处理失败或中断时显示 `failed`。服务重启后会将运行期已过的任务收为中断。
+- `GET /api/om-course-jobs/:courseId` 返回当前身份自己的目标、任务 ID、状态、阶段和错误码。新任务返回原大纲顺序、当前幕、已完成幕数、已占用请求额度和模型报告的用量。提交响应的 `Location` 指向这一地址。
+- 所有大纲项通过准入后，整课产物与 `succeeded` 在同一事务保存。失败时持久保留已完成幕，并显示停止位置。服务重启后会将运行期已过的任务收为中断。
+
+每门课默认最多 25 次请求、800 KiB 提示词和 900 秒。可通过 `EDUMIND_OM_MAX_MODEL_CALLS` 和 `EDUMIND_OM_MAX_PROMPT_BYTES` 下调本机进程的单课额度。每次出站前先持久化额度占用，每次最多 4,096 输出 token，关闭自动重试。对未返回用量的调用，进度只记录已占用额度，模型用量统计另带已报告次数。
+
+真实验收分为一幕基线与四幕混合课，总请求上限 12。具体目标、额度、停止条件和验收项目见活动账本 T069，取得本次授权后执行。
 
 受控回归通过测试替身替换服务端 Gateway 的 Provider 适配器，模型响应驱动实际 Node 子进程。本地运行这些测试前，在 `backend/om-engine` 执行 `npm ci --omit=dev --ignore-scripts`。
 

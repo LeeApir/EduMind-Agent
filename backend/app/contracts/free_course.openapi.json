@@ -2601,12 +2601,315 @@
               "content",
               "actions"
             ]
+          },
+          "outlines": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/OmOutlineItem"
+            }
+          },
+          "scenes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/OmGeneratedScene"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "language_directive"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "scene"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "outlines"
+                  ]
+                },
+                {
+                  "required": [
+                    "scenes"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "required": [
+              "outlines",
+              "scenes"
+            ],
+            "not": {
+              "required": [
+                "scene"
+              ]
+            }
+          }
+        ]
+      },
+      "OmCoursePlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "language_directive": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "outlines": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/OmOutlineItem"
+            }
           }
         },
         "required": [
           "title",
           "language_directive",
-          "scene"
+          "outlines"
+        ]
+      },
+      "OmOutlineItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "order"
+        ]
+      },
+      "OmGeneratedScene": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/OmClassroom/properties/scene"
+          },
+          {
+            "$ref": "#/components/schemas/OmQuizScene"
+          }
+        ]
+      },
+      "OmQuizScene": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "stageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "outlineId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "type": {
+            "const": "quiz"
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "content": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "quiz"
+              },
+              "questions": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "type": {
+                      "enum": [
+                        "single",
+                        "multiple",
+                        "short_answer"
+                      ]
+                    },
+                    "question": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8000
+                    },
+                    "options": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 26,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "string",
+                            "pattern": "^[A-Z]$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 4000
+                          }
+                        },
+                        "required": [
+                          "value",
+                          "label"
+                        ]
+                      }
+                    },
+                    "answer": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 26,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Z]$"
+                      },
+                      "uniqueItems": true
+                    },
+                    "analysis": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8000
+                    },
+                    "points": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1000
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "question"
+                  ],
+                  "if": {
+                    "properties": {
+                      "type": {
+                        "const": "short_answer"
+                      }
+                    }
+                  },
+                  "else": {
+                    "required": [
+                      "options",
+                      "answer"
+                    ]
+                  }
+                }
+              }
+            },
+            "required": [
+              "type",
+              "questions"
+            ]
+          },
+          "actions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "type": {
+                  "const": "speech"
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "elementId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "id",
+                "type"
+              ],
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "speech"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "text"
+                ]
+              },
+              "else": {
+                "required": [
+                  "elementId"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "id",
+          "stageId",
+          "outlineId",
+          "type",
+          "order",
+          "title",
+          "content",
+          "actions"
         ]
       },
       "CourseSummary": {

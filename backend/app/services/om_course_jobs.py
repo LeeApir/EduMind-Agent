@@ -3,6 +3,8 @@
 import asyncio
 import logging
 from datetime import datetime, timedelta
+from os import getenv
+from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, update
@@ -14,18 +16,30 @@ from app.core import provider_factory
 from app.core.product_mode import om_generation_enabled
 from app.models.om_course_job import OmCourseJob
 from app.services.free_course_snapshots import SnapshotError
-from app.services.om_classrooms import save_om_classroom
+from app.services.om_classrooms import admit_om_scene, bind_om_scene, save_om_classroom
 from app.services.om_engine import OmEngineError, run_engine
 from app.services.provider_gateway import (
     P0_DEFAULT_MAX_OUTPUT_TOKENS,
     ChatMessage,
     ProviderError,
     TextRequest,
+    TokenUsage,
 )
 
-RUN_SECONDS = 180
+RUN_SECONDS = 900
 POLL_SECONDS = 0.5
+MAX_MODEL_CALLS = 25
+MAX_PROMPT_BYTES = 800 * 1024
 logger = logging.getLogger(__name__)
+
+
+def _budget_limit(name: str, ceiling: int) -> int:
+    value = getenv(name)
+    if value is None:
+        return ceiling
+    if value.isascii() and value.isdecimal() and len(value) <= len(str(ceiling)):
+        return min(int(value), ceiling)
+    return 0
 
 
 async def reserve_job(
@@ -86,6 +100,10 @@ async def _claim(db: AsyncSession) -> OmCourseJob | None:
     if job is not None:
         job.state = "running"
         job.stage = "outline"
+        job.progress = {
+            "call_limit": _budget_limit("EDUMIND_OM_MAX_MODEL_CALLS", MAX_MODEL_CALLS),
+            "prompt_byte_limit": _budget_limit("EDUMIND_OM_MAX_PROMPT_BYTES", MAX_PROMPT_BYTES),
+        }
         now = await db.scalar(select(func.now()))
         assert now is not None
         job.deadline_at = now + timedelta(seconds=RUN_SECONDS + 5)
@@ -128,23 +146,96 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob)
     try:
         gateway = provider_factory.build_default_provider_gateway()
 
-        async def ask(stage: str, system: str, user: str) -> str:
-            async with sessions.begin() as db:
-                (await _running(db, job.id)).stage = stage
-            answer = await gateway.generate_text(
-                TextRequest(
-                    (ChatMessage("system", system), ChatMessage("user", user)),
-                    max_output_tokens=P0_DEFAULT_MAX_OUTPUT_TOKENS,
-                ),
-                retry_safe=False,
-            )
-            return answer.text
-
-        async with asyncio.timeout(RUN_SECONDS):
-            result = await run_engine(job.goal, job.course_id, ask)
+        async def record_usage(usage: TokenUsage | None) -> None:
+            if usage is None or usage.input_tokens is None or usage.output_tokens is None:
+                return
             async with sessions.begin() as db:
                 current = await _running(db, job.id)
+                progress = current.progress
+                current.progress = {
+                    **progress,
+                    "input_tokens": progress.get("input_tokens", 0) + usage.input_tokens,
+                    "output_tokens": progress.get("output_tokens", 0) + usage.output_tokens,
+                    "usage_reported_calls": progress.get("usage_reported_calls", 0) + 1,
+                }
+
+        async def ask(stage: str, order: int | None, system: str, user: str) -> str:
+            async with sessions.begin() as db:
+                current = await _running(db, job.id)
+                current.stage = stage
+                progress = current.progress
+                if progress.get("scene_order") != order:
+                    raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage)
+                calls = progress.get("calls_used", 0)
+                size = progress.get("prompt_bytes", 0) + len(system.encode()) + len(user.encode())
+                call_allowed = calls < progress["call_limit"]
+                input_allowed = size <= progress["prompt_byte_limit"]
+                if call_allowed and input_allowed:
+                    current.progress = {**progress, "calls_used": calls + 1, "prompt_bytes": size}
+            if not call_allowed:
+                raise OmEngineError("MODEL_BUDGET_EXHAUSTED", stage)
+            if not input_allowed:
+                raise OmEngineError("MODEL_INPUT_BUDGET_EXHAUSTED", stage)
+            try:
+                answer = await gateway.generate_text(
+                    TextRequest(
+                        (ChatMessage("system", system), ChatMessage("user", user)),
+                        max_output_tokens=P0_DEFAULT_MAX_OUTPUT_TOKENS,
+                    ),
+                    retry_safe=False,
+                )
+            except ProviderError as error:
+                await record_usage(error.usage)
+                raise
+            await record_usage(answer.usage)
+            return answer.text
+
+        async def record_plan(plan: dict[str, Any]) -> None:
+            async with sessions.begin() as db:
+                current = await _running(db, job.id)
+                if "plan" in current.progress:
+                    raise OmEngineError("ENGINE_PROTOCOL_ERROR", "outline")
+                current.stage = "scene-content"
+                current.progress = {**current.progress, "plan": plan, "scene_order": 1}
+
+        async def record_scene(raw: dict[str, Any]) -> None:
+            scene = admit_om_scene(job.course_id, raw)
+            async with sessions.begin() as db:
+                current = await _running(db, job.id)
+                progress = current.progress
+                outlines = progress["plan"]["outlines"]
+                saved = progress.get("scenes", [])
+                order = len(saved) + 1
+                if progress.get("scene_order") != order or order > len(outlines):
+                    raise OmEngineError("ENGINE_PROTOCOL_ERROR", "assembly")
+                bind_om_scene(outlines[order - 1], scene)
+                if any(item["id"] == scene["id"] for item in saved):
+                    raise SnapshotError("INVALID_OM_CLASSROOM")
+                next_order = order + 1 if order < len(outlines) else None
+                current.stage = "scene-content" if next_order else "assembly"
+                current.progress = {
+                    **progress,
+                    "scenes": [*saved, scene],
+                    "scenes_completed": order,
+                    "scene_order": next_order,
+                }
+
+        async with asyncio.timeout(RUN_SECONDS):
+            await run_engine(job.goal, job.course_id, ask, record_plan, record_scene)
+            async with sessions.begin() as db:
+                current = await _running(db, job.id)
+                plan = current.progress["plan"]
+                result = {
+                    "type": "result",
+                    "courseTitle": plan["title"],
+                    "languageDirective": plan["language_directive"],
+                    "outlines": plan["outlines"],
+                    "scenes": current.progress["scenes"],
+                }
                 await save_om_classroom(db, job.user_id, job.course_id, job.goal, result)
+                current.progress = {
+                    key: value for key, value in current.progress.items() if key != "scenes"
+                }
                 current.state = "succeeded"
                 current.stage = "assembly"
                 current.published_course_id = job.course_id

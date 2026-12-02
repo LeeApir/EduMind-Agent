@@ -1,4 +1,4 @@
-import { command, FreeCourseError } from './freeCourses';
+import { command, FreeCourseError, type OmPlannedScene } from './freeCourses';
 
 export const omJobStages = ['outline', 'scene-content', 'scene-actions', 'assembly'] as const;
 type Stage = typeof omJobStages[number];
@@ -12,6 +12,29 @@ export interface OmCourseJob {
   status: typeof states[number];
   stage: Stage | null;
   error_code: string | null;
+  progress?: OmJobProgress | null;
+}
+
+interface OmJobProgress {
+  scenes: OmPlannedScene[];
+  completed: number;
+  scene_order: number | null;
+  calls_used: number;
+  call_limit: number;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  usage_reported_calls: number;
+}
+
+function validProgress(progress: OmJobProgress): boolean {
+  const count = (value: number) => Number.isInteger(value) && value >= 0;
+  return Array.isArray(progress.scenes) && progress.scenes.every((scene, index) =>
+    scene && scene.order === index + 1 && typeof scene.id === 'string'
+    && typeof scene.title === 'string' && typeof scene.type === 'string')
+    && count(progress.completed) && progress.completed <= progress.scenes.length
+    && (progress.scene_order === null || progress.scene_order === progress.completed + 1
+      && progress.scene_order <= progress.scenes.length)
+    && count(progress.calls_used) && count(progress.call_limit) && progress.calls_used <= progress.call_limit;
 }
 
 async function request(path: string, init: RequestInit): Promise<OmCourseJob> {
@@ -26,7 +49,8 @@ async function request(path: string, init: RequestInit): Promise<OmCourseJob> {
     || typeof value.course_id !== 'string' || !uuid.test(value.course_id)
     || typeof value.goal !== 'string' || !value.goal.trim() || !states.includes(value.status)
     || (value.stage !== null && !omJobStages.includes(value.stage))
-    || (value.error_code !== null && typeof value.error_code !== 'string')) {
+    || (value.error_code !== null && typeof value.error_code !== 'string')
+    || (value.progress != null && !validProgress(value.progress))) {
     throw new FreeCourseError(502, 'INVALID_RESPONSE');
   }
   return value;

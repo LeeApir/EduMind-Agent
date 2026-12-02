@@ -18,7 +18,7 @@ function privateDocument(artifact: OmClassroom, nonce: string) {
   // Use the bundled player and labels, with a fresh course manifest and no linked resources.
   const manifest = {
     stage: { name: artifact.title, language: artifact.language_directive },
-    scenes: [artifact.scene],
+    scenes: artifact.scenes ?? [artifact.scene],
     agents: [],
     mediaIndex: {},
   };
