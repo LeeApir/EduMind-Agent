@@ -877,7 +877,7 @@
     "/api/free-courses/{course_id}/operations/{operation_id}/cancel": {
       "post": {
         "operationId": "cancelFreeCourseOperation",
-        "description": "Stops course generation. An unclaimed legacy scheduler operation can finish in this request. A previously accepted idempotency receipt is replayed as recorded; read the operation for the latest state.",
+        "description": "Stops course generation. A legacy scheduler operation can finish in this request once capacity is released and all recorded attempts are settled. A previously accepted idempotency receipt is replayed as recorded. Read the operation for the latest state.",
         "x-runtime-status": "planned",
         "x-implementation-task": "PHASE-1.5-T021",
         "security": [

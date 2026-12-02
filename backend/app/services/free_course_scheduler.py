@@ -398,10 +398,10 @@ class Scheduler:
             await self._event(db, lease, "error", {"reason_code": reason})
         await self._event(db, lease, "done", {"state": state})
 
-    async def _finish_cancel(self, db: AsyncSession, lease: Lease, op: FreeCourseOperation) -> None:
-        for step in await visibility._steps(db, lease.owner, lease.course, op.id):
-            if step.state in ("pending", "running"):
-                step.state, step.reason_code = "cancelled", "CANCELLED"
+    async def _finish_cancel(
+        self, db: AsyncSession, lease: Lease, op: FreeCourseOperation, *, only_if_idle: bool = False
+    ) -> None:
+        steps = await visibility._steps(db, lease.owner, lease.course, op.id)
         slot = await db.scalar(
             select(FreeCourseCapacity)
             .where(FreeCourseCapacity.operation_id == op.id)
@@ -414,6 +414,11 @@ class Scheduler:
             )
             .where(FreeCourseAttempt.operation_id == op.id, FreeCourseSettlement.id.is_(None))
         )
+        if only_if_idle and (slot is not None or pending is not None):
+            return
+        for step in steps:
+            if step.state in ("pending", "running"):
+                step.state, step.reason_code = "cancelled", "CANCELLED"
         if slot:
             if pending:
                 slot.state, slot.pending_attempt_id = "quarantined", pending

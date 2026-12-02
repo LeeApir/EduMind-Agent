@@ -327,7 +327,7 @@ async def cancel(
         course_id,
         operation_id,
         key=idempotency_key,
-        finish_unstarted=not service.tutor_allowed,
+        finish_if_idle=not service.tutor_allowed,
     )
     return reply("TutorOperation" if view["kind"] == "tutor_turn" else "Operation", view)
 

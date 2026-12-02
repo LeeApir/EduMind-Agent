@@ -37,7 +37,7 @@ class Recovery:
         self.scheduler = Scheduler(sessions)
 
     async def cancel(
-        self, owner: UUID, cid: UUID, oid: UUID, *, key: str, finish_unstarted: bool = False
+        self, owner: UUID, cid: UUID, oid: UUID, *, key: str, finish_if_idle: bool = False
     ) -> dict[str, Any]:
         route = f"/api/free-courses/{cid}/operations/{oid}/cancel"
         fingerprint = digest("cancel-operation", course_id=str(cid), operation_id=str(oid))
@@ -46,7 +46,7 @@ class Recovery:
             await repo._owner_lock()
             await repo._course(cid, lock=True)
             replay = await repo._receipt(route, key, fingerprint)
-            if replay is not None and not finish_unstarted:
+            if replay is not None and not finish_if_idle:
                 return replay
             op = await repo._operation(cid, oid)
             if op.kind == "tutor_turn" and not self.tutor_allowed:
@@ -73,17 +73,22 @@ class Recovery:
                     "cancel_requested",
                     {"state": "cancel_requested"},
                 )
-            # The first epoch was created by cancellation itself. Foreground trials can
-            # send before acquiring a write fence, so only the scheduler and storage-only
-            # protocols are eligible for this synchronous completion.
+            # The scheduler records attempts and capacity under the same owner lock.
+            # Foreground trials can send before acquiring a fence. Only storage-only
+            # records still need the original first-epoch check.
             if (
-                finish_unstarted
+                finish_if_idle
                 and op.state == "cancel_requested"
-                and op.lease_epoch == 1
-                and (op.policy_snapshot == POLICY or not (op.policy_snapshot or op.config_snapshot))
+                and (
+                    op.policy_snapshot == POLICY
+                    or (op.lease_epoch == 1 and not (op.policy_snapshot or op.config_snapshot))
+                )
             ):
                 await self.scheduler._finish_cancel(
-                    db, Lease(owner, cid, WriteFence(oid, op.lease_epoch, uuid4())), op
+                    db,
+                    Lease(owner, cid, WriteFence(oid, op.lease_epoch, uuid4())),
+                    op,
+                    only_if_idle=True,
                 )
             if replay is not None:
                 return replay
