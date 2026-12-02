@@ -1876,7 +1876,8 @@
       "id": "PHASE-2-T056",
       "phase": "Phase 2",
       "title": "阶段一审查：旧入口退役",
-      "status": "todo",
+      "status": "blocked",
+      "started_at": "2026-12-02T14:33:46",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T055"
@@ -1893,7 +1894,8 @@
         "抽查一条直接后端入口和一条后台路径，复核旧课通过正常入口仍可学习。",
         "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
       ],
-      "commit_lookup": "Task-Completed: PHASE-2-T056"
+      "commit_lookup": "Task-Completed: PHASE-2-T056",
+      "blocked_reason": "阶段一需修改。对已排队的旧操作发起停止后，正式运行路径缺少取消收尾，重开仍为 cancel_requested。待在无旧生成消费者时完成停止、重读及终态事件复验；详见 process_2.txt 的 T056 审查意见。"
     },
     {
       "id": "PHASE-2-T057",
