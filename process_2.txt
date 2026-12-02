@@ -359,3 +359,6 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-02T15:20:34] [PHASE-2-T056] RESUME | executor=Codex | branch=codex/lean-delivery-rules
 改动摘要：旧调度停止在原事务内检查该操作是否占槽或存在未结算尝试，覆盖租约过期后重排及旧收据重试。 | 验证结果：两条重排回归修复前均卡在 cancel_requested；正式 Vue/FastAPI 复验停止、重试、刷新和重开，每条操作仅一次 done，尝试/派发/占槽均为 0。隔离 PG 95 项、静态及账本检查通过；真实 Provider 0。 | 遗留问题：实现端重排场景已验证，待阶段独立复验。 | 下一步：独立复验后决定关闭 T056。
+
+[2026-12-02T15:27:52] [PHASE-2-T056] VERIFIED | executor=Codex
+改动摘要：独立审查 62a675d，阶段一通过，重排取消阻断解除。 | 验证结果：在同一隔离库重跑上轮 /tmp/edumind_t056_review_requeued.py，两次停止与重开 GET 均为 cancelled。重跑 /tmp/edumind-t056-requeue-run-browser.py，5296 学习记录停止、旧收据重试、刷新、新会话通过，各操作仅一条 done，零尝试/派发/占槽。三组隔离库 pytest：test_free_course_api、test_legacy_course_retirement、test_free_course_records_api、test_catalog_mode 共 27 项，test_free_course_recovery 29 项，test_free_course_scheduler 39 项，全部通过。5217 live-reuse existing 浏览器复验通过已有课程播放、原句续学、反馈与访客权限。真实 Provider 调用 0。 | 遗留问题：5217 重跑 /tmp/edumind_t056_goal_review.py，存储写满仍误报目标已保存，P3 非阻断。此次仅运行阶段相关测试。 | 下一步：T057 内置 OM 引擎打包可领取。

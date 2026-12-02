@@ -1876,8 +1876,9 @@
       "id": "PHASE-2-T056",
       "phase": "Phase 2",
       "title": "阶段一审查：旧入口退役",
-      "status": "in_progress",
+      "status": "done",
       "started_at": "2026-12-02T14:33:46",
+      "completed_at": "2026-12-02T15:27:52",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T055"
@@ -1925,6 +1926,11 @@
           "command": "三组隔离 PostgreSQL，python -m pytest -q --tb=short。HTTP 组 tests/test_free_course_api.py tests/test_legacy_course_retirement.py tests/test_free_course_records_api.py tests/test_catalog_mode.py；恢复组 tests/test_free_course_recovery.py；调度组 tests/test_free_course_scheduler.py。受影响文件 ruff check、账本及 git diff --check。",
           "result": "27 + 29 + 39 项通过。新回归在修复前复现两处 cancel_requested。修复后旧收据保持原响应、GET 和 SSE 可读取唯一终态、占槽中的操作保持原收尾路径、未结算尝试仍由既有机制隔离。真实 Provider 0。",
           "evidence": "backend/tests/test_free_course_api.py"
+        },
+        {
+          "command": "重跑上轮独立重排探针 /tmp/edumind_t056_review_requeued.py、Chromium 重排停止及旧收据重试、5217 --profile live-reuse --verify-classroom existing；三组隔离 PG 定向 pytest；5217 Chromium 模拟目标存储配额耗尽。",
+          "result": "62a675d 独立复验通过。首次停止、重复停止、刷新及重开读回 cancelled，每条操作只产生一次 done，尝试、派发及占槽均为 0。在途隔离及旧课播放、续学、权限通过。95 项专项测试通过，真实 Provider 0。P3 存储失败仍提示已保存，为非阻断遗留。",
+          "evidence": "process_2.txt，2026-12-02T15:27:52 T056 VERIFIED；backend/tests/test_free_course_api.py"
         }
       ]
     },
