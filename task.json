@@ -1938,7 +1938,7 @@
       "id": "PHASE-2-T057",
       "phase": "Phase 2",
       "title": "将固定版本 OM 引擎和原版模板纳入 EduMind 安装产物",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T056"
@@ -1954,7 +1954,21 @@
       "verification": [
         "在无 OM 源码目录、无 3000 服务的环境运行模板加载检查，记录版本、启动命令及结果。"
       ],
-      "commit_lookup": "Task-Completed: PHASE-2-T057"
+      "commit_lookup": "Task-Completed: PHASE-2-T057",
+      "started_at": "2026-12-02T15:38:34",
+      "completed_at": "2026-12-02T15:42:20",
+      "verification_results": [
+        {
+          "command": "下载 npm pack @openmaic/generation@0.3.28，使用 git ls-tree 和 git show 读取 959909c 的模板、片段及许可；逐字节比较 tarball 中对应路径。",
+          "result": "文件清单及 41 个文件字节一致。官方生成包 0.3.28 与全部传递依赖由 package-lock.json 锁定，Node 22.22.0 由镜像摘要固定。",
+          "evidence": "backend/om-engine/README.md；backend/om-engine/package-lock.json"
+        },
+        {
+          "command": "docker build --no-cache --progress=plain --tag edumind-backend-om ./backend；docker run --rm --network none --read-only --entrypoint node edumind-backend-om om-engine/engine.mjs check",
+          "result": "重建通过。无挂载、无 OM 源码、无网络容器内启动 Node，原版 requirements-to-outlines、slide-content、slide-actions 加载成功；另核对 40 个提示词资产及 Node / OM 许可证。FastAPI 按 Compose 挂载数据目录后导入通过。真实 Provider 调用 0。",
+          "evidence": "backend/Dockerfile；backend/om-engine/engine.mjs；process_2.txt"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T058",

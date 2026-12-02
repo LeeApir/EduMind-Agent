@@ -362,3 +362,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-02T15:27:52] [PHASE-2-T056] VERIFIED | executor=Codex
 改动摘要：独立审查 62a675d，阶段一通过，重排取消阻断解除。 | 验证结果：在同一隔离库重跑上轮 /tmp/edumind_t056_review_requeued.py，两次停止与重开 GET 均为 cancelled。重跑 /tmp/edumind-t056-requeue-run-browser.py，5296 学习记录停止、旧收据重试、刷新、新会话通过，各操作仅一条 done，零尝试/派发/占槽。三组隔离库 pytest：test_free_course_api、test_legacy_course_retirement、test_free_course_records_api、test_catalog_mode 共 27 项，test_free_course_recovery 29 项，test_free_course_scheduler 39 项，全部通过。5217 live-reuse existing 浏览器复验通过已有课程播放、原句续学、反馈与访客权限。真实 Provider 调用 0。 | 遗留问题：5217 重跑 /tmp/edumind_t056_goal_review.py，存储写满仍误报目标已保存，P3 非阻断。此次仅运行阶段相关测试。 | 下一步：T057 内置 OM 引擎打包可领取。
+
+[2026-12-02T15:38:34] [PHASE-2-T057] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：开始将固定版本 OpenMAIC 生成包与 Node 纳入后端安装产物 | 验证结果：T056 已由 ca85c24 完成 | 遗留问题：待核对原版模板字节及无网络容器启动 | 下一步：锁定依赖并验证安装产物。
+
+[2026-12-02T15:42:20] [PHASE-2-T057] VERIFIED | executor=Codex
+改动摘要：后端镜像内置 Node 22.22.0、官方生成包 0.3.28、锁定依赖和许可 | 验证结果：41 个原版资产与 959909c 逐字节一致；无缓存构建与只读无网络容器模板检查通过，目录模式 FastAPI 在既有数据挂载方式下可导入，真实 Provider 0 | 遗留问题：生成流程待 T058 | 下一步：完成提交后领取 T058。
