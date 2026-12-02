@@ -130,10 +130,10 @@ const labels:Record<string,string>={queued:'修订排队中，保留旧版本',r
           v-if="active"
           class="secondary"
           type="button"
-          :disabled="busy || operation?.state==='cancel_requested'"
+          :disabled="busy || (generationAvailable && operation?.state==='cancel_requested')"
           @click="cancel"
         >
-          停止这次修订
+          {{ !generationAvailable && operation?.state==='cancel_requested' ? '重试停止修订' : '停止这次修订' }}
         </button><button
           v-if="generationAvailable && receipt && !active && !unknown"
           class="secondary"

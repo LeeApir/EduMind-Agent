@@ -36,7 +36,9 @@ class Recovery:
         self.sessions = sessions
         self.scheduler = Scheduler(sessions)
 
-    async def cancel(self, owner: UUID, cid: UUID, oid: UUID, *, key: str) -> dict[str, Any]:
+    async def cancel(
+        self, owner: UUID, cid: UUID, oid: UUID, *, key: str, finish_unstarted: bool = False
+    ) -> dict[str, Any]:
         route = f"/api/free-courses/{cid}/operations/{oid}/cancel"
         fingerprint = digest("cancel-operation", course_id=str(cid), operation_id=str(oid))
         async with self.sessions() as db, db.begin():
@@ -44,12 +46,12 @@ class Recovery:
             await repo._owner_lock()
             await repo._course(cid, lock=True)
             replay = await repo._receipt(route, key, fingerprint)
-            if replay is not None:
+            if replay is not None and not finish_unstarted:
                 return replay
             op = await repo._operation(cid, oid)
             if op.kind == "tutor_turn" and not self.tutor_allowed:
                 raise SnapshotError("OPERATION_KIND_INVALID")
-            if op.state in ACTIVE and op.state != "cancel_requested":
+            if replay is None and op.state in ACTIVE and op.state != "cancel_requested":
                 steps = await db.scalars(
                     select(FreeCourseStep)
                     .where(
@@ -71,6 +73,20 @@ class Recovery:
                     "cancel_requested",
                     {"state": "cancel_requested"},
                 )
+            # The first epoch was created by cancellation itself. Foreground trials can
+            # send before acquiring a write fence, so only the scheduler and storage-only
+            # protocols are eligible for this synchronous completion.
+            if (
+                finish_unstarted
+                and op.state == "cancel_requested"
+                and op.lease_epoch == 1
+                and (op.policy_snapshot == POLICY or not (op.policy_snapshot or op.config_snapshot))
+            ):
+                await self.scheduler._finish_cancel(
+                    db, Lease(owner, cid, WriteFence(oid, op.lease_epoch, uuid4())), op
+                )
+            if replay is not None:
+                return replay
             await db.flush()
             result = await self._view(db, owner, cid, oid)
             return await repo._record(cid, route, key, fingerprint, result, status_code=200)

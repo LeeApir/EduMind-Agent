@@ -217,10 +217,10 @@ function clarify(): void { if (supplement.value.trim() && operation.value?.state
               v-if="running"
               class="secondary"
               type="button"
-              :disabled="busy || operation?.state === 'cancel_requested'"
+              :disabled="busy || (operation?.state === 'cancel_requested' && (generationAvailable || Boolean(operation.execution_mode)))"
               @click="execute({kind:'cancel'})"
             >
-              停止当前生成
+              {{ operation?.state === 'cancel_requested' && !generationAvailable && !operation.execution_mode ? '重试停止' : '停止当前生成' }}
             </button>
           </div>
           <form

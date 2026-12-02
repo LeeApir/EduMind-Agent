@@ -1876,7 +1876,7 @@
       "id": "PHASE-2-T056",
       "phase": "Phase 2",
       "title": "阶段一审查：旧入口退役",
-      "status": "blocked",
+      "status": "in_progress",
       "started_at": "2026-12-02T14:33:46",
       "priority": "P0",
       "depends_on": [
@@ -1895,7 +1895,23 @@
         "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T056",
-      "blocked_reason": "阶段一需修改。对已排队的旧操作发起停止后，正式运行路径缺少取消收尾，重开仍为 cancel_requested。待在无旧生成消费者时完成停止、重读及终态事件复验；详见 process_2.txt 的 T056 审查意见。"
+      "verification_results": [
+        {
+          "command": "临时目录模式 5296/8296 的 Chromium 验收，backend/.venv/bin/python /tmp/edumind-t056-p2-run-browser.py",
+          "result": "P2 修复自测通过。学习记录打开排队任务并停止，已卡住的任务通过重试停止收尾。刷新及重开浏览器仍显示已停止，重复提交返回相同收据，尝试和派发计数均为 0。待独立复验。",
+          "evidence": "/tmp/edumind-t056-p2-browser.log"
+        },
+        {
+          "command": "隔离 PostgreSQL，python -m pytest -q --tb=short tests/test_legacy_course_retirement.py tests/test_free_course_api.py tests/test_free_course_records_api.py tests/test_catalog_mode.py；另库同命令运行 tests/test_free_course_recovery.py",
+          "result": "24 + 29 项通过。复现修复前为 200/cancel_requested，修复后正式 app 完成排队停止、读回及终态 SSE，重复幂等收据一致。已领取任务经原机制隔离，有在途请求的取消和迟到结算回归通过。Provider 0。",
+          "evidence": "backend/tests/test_legacy_course_retirement.py"
+        },
+        {
+          "command": "web 下 pnpm test run tests/course-outline.spec.ts tests/course-revision.spec.ts、pnpm build、pnpm exec eslint src/components/CourseOutline.vue src/components/CourseRevision.vue；受影响文件 ruff check；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "15 项前端测试、构建、静态检查、账本及 diff 检查通过。构建保留既有 OM 素材 chunk 体积提示。",
+          "evidence": "process_2.txt"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T057",

@@ -109,6 +109,40 @@ def test_legacy_writes_and_background_processing_are_inactive(monkeypatch, mode,
                 assert client.get(operation).json() == before
                 courses = client.get("/api/free-courses").json()["items"]
                 assert [item["course_id"] for item in courses] == [queued["course_id"]]
+                headers = {
+                    "X-CSRF-Token": guest["csrf_token"],
+                    "Idempotency-Key": str(uuid4()),
+                }
+                stopped = client.post(operation + "/cancel", json={}, headers=headers)
+                assert stopped.status_code == 200
+                terminal = stopped.json()
+                assert terminal["state"] == "cancelled"
+                assert terminal["steps"][0]["state"] == "cancelled"
+                assert terminal["budget"]["attempts_used"] == 0
+                assert (
+                    client.post(operation + "/cancel", json={}, headers=headers).json() == terminal
+                )
+                with TestClient(
+                    app, base_url="https://testserver", cookies=client.cookies
+                ) as reopened:
+                    assert reopened.get(operation).json() == terminal
+                    after = before["last_event_id"]
+                    stream = reopened.get(operation + "/events", params={"after": after})
+                    assert stream.status_code == 200
+                    assert [
+                        line.removeprefix("event: ")
+                        for line in stream.text.splitlines()
+                        if line.startswith("event: ")
+                    ] == ["cancel_requested", "done"]
+                    assert (
+                        reopened.get(
+                            operation + "/events",
+                            params={
+                                "after": terminal["last_event_id"],
+                            },
+                        ).status_code
+                        == 204
+                    )
                 for mock in [*execution_calls, enqueue_head_goal]:
                     mock.assert_not_called()
         finally:

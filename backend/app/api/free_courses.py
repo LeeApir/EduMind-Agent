@@ -322,7 +322,13 @@ async def cancel(
 ) -> JSONResponse:
     validate("CancelRequest", body)
     service = await operation_recovery(sessions, current.user.id, course_id, operation_id)
-    view = await service.cancel(current.user.id, course_id, operation_id, key=idempotency_key)
+    view = await service.cancel(
+        current.user.id,
+        course_id,
+        operation_id,
+        key=idempotency_key,
+        finish_unstarted=not service.tutor_allowed,
+    )
     return reply("TutorOperation" if view["kind"] == "tutor_turn" else "Operation", view)
 
 
