@@ -10,3 +10,17 @@ docker run --rm --network none --read-only --entrypoint node edumind-backend-om 
 ```
 
 检查通过时输出 Node 版本、生成包版本、模板来源提交和成功加载的模板 ID。容器直接从安装目录读取模板、片段和依赖。
+
+## 离线生成一幕
+
+`node om-engine/engine.mjs generate` 每个进程接受一个请求。调用方以 UTF-8 JSON Lines 写入标准输入，并从标准输出读取消息。
+
+- 发送 `{"type":"generate","goal":"学习目标","stageId":"课程标识"}`。引擎读取原版大纲，选择第一张幻灯片，用同一大纲和生成的画面编排讲稿及动作。
+- 收到 `model_request` 后，用其中的 `system` 和 `user` 获取响应。阶段依次为 `outline`、`scene-content`、`scene-actions`。回复 `{"type":"model_response","stage":"对应阶段","text":"模型文本"}`，或发送同阶段的 `model_error`。
+- 成功时收到一条 `result`，包含课名、授课语言、大纲及 OM 场景。画面位于 `scene.content.canvas`，讲稿和动作按播放顺序位于 `scene.actions`。失败时收到带有阶段和错误码的 `error`，进程以状态码 1 退出。
+
+固定回放从同一个子进程入口运行。脚本仅用动作提示词里的运行时元素 ID 绑定固定授课动作，验证它们指向组装后画面中的对应元素。
+
+```sh
+docker run --rm --network none --read-only --entrypoint node edumind-backend-om --test om-engine/engine.test.mjs
+```

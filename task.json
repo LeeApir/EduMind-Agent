@@ -1974,7 +1974,7 @@
       "id": "PHASE-2-T058",
       "phase": "Phase 2",
       "title": "用内置引擎离线生成一个完整场景",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T057"
@@ -1990,7 +1990,21 @@
       "verification": [
         "在 T057 的运行环境回放一组成功与一组失败输入，核对输出结构、动作目标及外部 Provider 请求数为零。"
       ],
-      "commit_lookup": "Task-Completed: PHASE-2-T058"
+      "commit_lookup": "Task-Completed: PHASE-2-T058",
+      "started_at": "2026-12-02T15:43:25",
+      "completed_at": "2026-12-02T15:47:29",
+      "verification_results": [
+        {
+          "command": "docker build --progress=plain --tag edumind-backend-om ./backend；docker run --rm --network none --read-only --workdir / --entrypoint node edumind-backend-om --test /workspace/backend/om-engine/engine.test.mjs",
+          "result": "无网络、无挂载镜像中 5 项通过。真实 OM 子进程读取三份原版模板，依次得到大纲、画面、授课动作并组装。两段讲稿按顺序与 4 → NULL、7 → 4 → NULL 的两个画面元素绑定。三个阶段的回调错误均返回对应阶段和状态码 1；错误内容在动作前停止，无半成品。真实 Provider 请求 0。",
+          "evidence": "backend/om-engine/engine.test.mjs；/tmp/edumind-t058-replay.log"
+        },
+        {
+          "command": "docker run --rm --network none --read-only --entrypoint node edumind-backend-om om-engine/engine.mjs check；对两个 MJS 文件执行 node --check；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "Node 22.22.0 与 OM 0.3.28 的三个原版模板安装检查、语法和账本检查通过。",
+          "evidence": "backend/om-engine/README.md；process_2.txt"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T059",
