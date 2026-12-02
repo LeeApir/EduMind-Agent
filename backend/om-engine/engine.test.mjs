@@ -29,7 +29,7 @@ const firstSpeech = '插入 4 时，先将新节点的 next 指向原来的空�
 const secondSpeech = '插入 7 时，先让 7 的 next 指向 4，再把 head 更新为 7，因此得到 7 → 4 → NULL。';
 const stages = ['outline', 'scene-content', 'scene-actions'];
 
-function respond({ stage, user }) {
+function respond({ stage, user }, firstAction = 'spotlight') {
   switch (stage) {
     case 'outline':
       return {
@@ -58,7 +58,7 @@ function respond({ stage, user }) {
         '第二次插入后：7 → 4 → NULL',
       ]);
       return [
-        { type: 'action', name: 'spotlight', params: { elementId: targets[0][1] } },
+        { type: 'action', name: firstAction, params: { elementId: targets[0][1] } },
         { type: 'text', content: firstSpeech },
         { type: 'action', name: 'spotlight', params: { elementId: targets[1][1] } },
         { type: 'text', content: secondSpeech },
@@ -91,8 +91,10 @@ async function replay(context, reply) {
   return { messages, exitCode: (await closed)[0] };
 }
 
-function modelResponse(request) {
-  return { type: 'model_response', stage: request.stage, text: JSON.stringify(respond(request)) };
+function modelResponse(request, firstAction) {
+  return {
+    type: 'model_response', stage: request.stage, text: JSON.stringify(respond(request, firstAction)),
+  };
 }
 
 test('produces an assembled slide and narration through the installed engine', { timeout: 5000 }, async (context) => {
@@ -130,6 +132,24 @@ test('produces an assembled slide and narration through the installed engine', {
   assert.equal(scene.actions[1].text, firstSpeech);
   assert.equal(scene.actions[2].elementId, elements[1].id);
   assert.equal(scene.actions[3].text, secondSpeech);
+});
+
+test('rejects play_video on a text element that accepts spotlight', { timeout: 5000 }, async (context) => {
+  const spotlight = await replay(context, modelResponse);
+  assert.equal(spotlight.exitCode, 0);
+  const result = spotlight.messages.at(-1);
+  assert.equal(result.type, 'result');
+  const [target] = result.scene.content.canvas.elements;
+  assert.equal(target.type, 'text');
+  assert.equal(result.scene.actions[0].type, 'spotlight');
+  assert.equal(result.scene.actions[0].elementId, target.id);
+
+  const { messages, exitCode } = await replay(context, (request) => modelResponse(request, 'play_video'));
+  assert.equal(exitCode, 1);
+  assert.deepEqual(messages.map(({ type }) => type), [
+    'model_request', 'model_request', 'model_request', 'error',
+  ]);
+  assert.deepEqual(messages.at(-1), { type: 'error', stage: 'assembly', code: 'generation_failed' });
 });
 
 for (const stage of stages) {

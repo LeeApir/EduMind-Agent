@@ -380,3 +380,6 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-02T15:54:38] [PHASE-2-T059] BLOCKED | executor=Codex
 改动摘要：T057 独立打包通过，T058 的动作目标校验需修复。 | 验证结果：从 1ef11e5 的 Git 后端目录构建 edumind-t059-review:1ef11e5。在 --network none --read-only、工作目录 /、无挂载的容器内核实 Node 22.22.0、OM 0.3.28 和三份模板；与上游 959909c5 比对 41 个模板、片段及许可文件的 SHA-256 全部一致。engine.test.mjs 五项通过。额外队列案例选择第二页 slide，讲稿及 spotlight 正确对应画面；动作回调失败返回 model_callback_failed/1。只将 spotlight 改为 play_video、保留真实 text 目标 ID，子进程返回 result/0。真实 Provider 0。 | 遗留问题：engine.mjs:105–112 只检查目标 ID 是否存在；上游 slide-actions/system.md 要求 play_video 绑定 video。当前无效播放动作可随成功场景交给后续持久化；本次未验证真实模型质量。 | 下一步：组装时补目标类型校验，覆盖“已存在但类型错误”的正式子进程回放，要求返回阶段错误且无 result，保留正常聚焦。复验后再关闭 T059。
+
+[2026-12-02T16:00:32] [PHASE-2-T059] RESUME | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：组装时要求 play_video 指向 video 元素，新增同一文字目标的播放与聚焦子进程回归 | 验证结果：修复前复现 result/0；修复后只读断网镜像 6 项通过。队列文字框聚焦成功、播放在 assembly 失败且退出 1、合法视频目标通过组装。原版模板检查通过，真实 Provider 0 | 遗留问题：实现端修复已验证，T059 待独立复验 | 下一步：独立复验后关闭 T059。

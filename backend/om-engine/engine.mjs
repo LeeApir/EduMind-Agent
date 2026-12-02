@@ -102,14 +102,16 @@ async function generate() {
 
     stage = 'assembly';
     const scene = buildCompleteScene(outline, content, actions, request.stageId);
-    const elementIds = new Set(content.elements.map((element) => element.id));
+    const elementTypes = new Map(content.elements.map(({ id, type }) => [id, type]));
     const targetedActions = actions.filter(
       ({ type }) => type === 'spotlight' || type === 'laser' || type === 'play_video',
     );
     if (
       !validateScene(scene).valid
       || !actions.some((action) => action.type === 'speech' && hasText(action.text))
-      || targetedActions.some((action) => !elementIds.has(action.elementId))
+      || targetedActions.some(({ type, elementId }) => (
+        type === 'play_video' ? elementTypes.get(elementId) !== 'video' : !elementTypes.has(elementId)
+      ))
     ) {
       throw new Error('Invalid assembled scene');
     }
