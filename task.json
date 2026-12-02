@@ -2134,7 +2134,7 @@
       "id": "PHASE-2-T062",
       "phase": "Phase 2",
       "title": "在本地首页走通目标提交到新课重开",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T061"
@@ -2150,7 +2150,26 @@
       "verification": [
         "从真实 Vue 首页以受控响应完成提交、刷新、播放与重开，另走一次失败分支并验证 catalog_only。"
       ],
-      "commit_lookup": "Task-Completed: PHASE-2-T062"
+      "commit_lookup": "Task-Completed: PHASE-2-T062",
+      "started_at": "2026-12-02T16:57:14",
+      "completed_at": "2026-12-02T17:09:41",
+      "verification_results": [
+        {
+          "command": "pnpm build；backend/.venv/bin/python /tmp/edumind_t060_env.py edumind_catalog_p2_t062_browser /tmp/edumind_t062_playwright.py。",
+          "result": "同一正式构建经临时 IPv6 5217 与目录 5297 验收真实 Vue / FastAPI / PostgreSQL / Node。成功分支从首页提交目标，模拟回执丢失后刷新并以同一键重试，返回同一任务；大纲刷新保留 courseId，待课件状态完成后播放 7 → 4 → NULL 并核对字幕、聚焦动作；首页「再次打开」及个人课程卡重开同一课程。限流分支刷新保留失败及原因，课件未开放。目录模式保存目标和原共享课通过，匿名新访客读不到他人的任务，生成 POST 为 0。受控回调 4 次，真实 Provider 0。",
+          "evidence": "/tmp/edumind-t062-e2e.log；/tmp/edumind-t062-e2e/progress.png；/tmp/edumind-t062-e2e/classroom.png；/tmp/edumind-t062-e2e/failure.png"
+        },
+        {
+          "command": "pnpm test run；pnpm exec eslint 检查受影响 Vue/TS；backend/.venv/bin/python /tmp/edumind_t060_env.py edumind_catalog_p15_t020_om_t061 pytest -q --tb=short tests/test_om_course_jobs.py tests/test_om_classrooms.py tests/test_catalog_mode.py tests/test_legacy_course_retirement.py；ruff check、scripts/check_catalog_workflow.py 与 git diff --check。",
+          "result": "320 项前端、25 项隔离 PG 测试通过，构建及静态检查通过。已关闭或目录模式不宣告生成能力，旧生成写入口仍关闭。构建保留既有 OM 播放器块体积提示。",
+          "evidence": "/tmp/edumind-t062-vitest.log；/tmp/edumind-t062-pytest.log；web/tests/learning-home.spec.ts"
+        },
+        {
+          "command": "调用 web.tests.e2e.t131_classroom.verify_public_demos(p, 'http://127.0.0.1:5217/')；尝试 scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing。",
+          "result": "现有 IPv4 5217 九门共享课浏览器复验通过，覆盖栈和二分的原句续学、讲解及练习。旧私有回归脚本因原开发库未应用 0051 迁移而无法运行，原库保持现状。新私有任务和课件在迁移后的隔离环境完成验收。",
+          "evidence": "/tmp/edumind-t062-shared.log；/tmp/edumind-t062-existing.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T063",

@@ -159,6 +159,9 @@ def test_concurrent_submission_and_atomic_private_publication(setup, monkeypatch
     adapter, builds = setup
     adapter.pause = "scene-content"
     with TestClient(app, base_url="https://testserver") as client:
+        assert client.get("/api/runtime").json() == {
+            "mode": "dynamic", "om_generation_available": True,
+        }
         headers = guest(client)
         with ThreadPoolExecutor(max_workers=2) as pool:
             first, second = pool.map(lambda _: submit(client, headers), range(2))
@@ -289,12 +292,14 @@ def test_catalog_default_and_csrf_requirements(setup, monkeypatch):
     adapter, builds = setup
     monkeypatch.setenv("EDUMIND_PRODUCT_MODE", "catalog_only")
     with TestClient(app, base_url="https://testserver") as client:
+        assert client.get("/api/runtime").json() == {"mode": "catalog_only"}
         headers = guest(client)
         assert submit(client, headers).status_code == 409
         assert submit(client, {"Idempotency-Key": headers["Idempotency-Key"]}).status_code == 403
     monkeypatch.setenv("EDUMIND_PRODUCT_MODE", "dynamic")
     monkeypatch.delenv("EDUMIND_OM_GENERATION_DEV")
     with TestClient(app, base_url="https://testserver", cookies=dict(client.cookies)) as disabled:
+        assert disabled.get("/api/runtime").json() == {"mode": "dynamic"}
         assert submit(disabled, headers).status_code == 409
     assert not builds and not adapter.calls
 

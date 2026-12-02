@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
-import { ensureCatalogSession, loadProductMode } from "./api/catalog";
+import { ensureCatalogSession, loadRuntimeScope } from "./api/catalog";
 import WorkspaceShell from "./components/WorkspaceShell.vue";
 import WorkspaceState from "./components/WorkspaceState.vue";
 import { FreeCourseError, readStored, writeStored, type Course } from "./api/freeCourses";
 import { readAccessibleCourse, type DemoLesson } from "./api/demoCourses";
+import { readOmCourseJob, type OmCourseJob } from './api/omCourseJobs';
 import { useRoute, useRouter } from 'vue-router';
 import { courseLocation } from './router';
 import type { LessonView } from './components/LessonTabs.vue';
 import { saveBookmark } from './lessons/bookmark';
 import CourseOutline from "./components/CourseOutline.vue";
+import OmCourseJobOutline from './components/OmCourseJobOutline.vue';
 import DemoCourse from "./components/DemoCourse.vue";
 import CourseWorkspace from "./components/CourseWorkspace.vue";
 import LearningHome from "./components/LearningHome.vue";
@@ -25,6 +27,7 @@ const legacyGenerationAvailable = false;
 const route = useRoute();
 const router = useRouter();
 const page = computed(() => String(route.name ?? 'learning'));
+const outlinePage = computed(() => page.value === 'outline');
 const courseId = computed(() => typeof route.params.courseId === 'string' ? route.params.courseId : '');
 const lessonView = computed(() => (route.params.view ?? 'classroom') as LessonView);
 const opened = ref(new Set(['learning']));
@@ -32,6 +35,7 @@ watch(page, value => opened.value.add(value), { immediate: true });
 
 const owner = ref('');
 const mode = ref<'' | 'catalog_only' | 'dynamic'>('');
+const omGenerationAvailable = ref(false);
 const error = ref('');
 const goalSuggestion = ref('');
 const settingsReturn = ref('/');
@@ -50,14 +54,15 @@ function suggestGoal(value: string) { goalSuggestion.value = value; navigate('le
 async function load() {
   error.value = '';
   try {
-    const runtime = await loadProductMode();
+    const runtime = await loadRuntimeScope();
     owner.value = (await ensureCatalogSession()).owner;
     const returnPath = readStored<string>(`edumind:settings:return:${owner.value}`);
     if (typeof returnPath === 'string' && returnPath.startsWith('/') && !returnPath.startsWith('//')
       && !['connections', 'preferences', 'not-found'].includes(String(router.resolve(returnPath).name))) {
       settingsReturn.value = returnPath;
     }
-    mode.value = runtime;
+    omGenerationAvailable.value = runtime.omGenerationAvailable;
+    mode.value = runtime.mode;
   } catch { error.value = '无法读取课程入口，请重试。'; }
 }
 onMounted(load);
@@ -71,10 +76,11 @@ const selectedVersion = ref(1);
 const resumeCue = ref(false);
 const autoEnter = ref(false);
 const selection = ref<Selection>();
-const access = ref<{ course: Course } | { demo: DemoLesson }>();
+const access = ref<{ course: Course } | { demo: DemoLesson } | { job: OmCourseJob }>();
 const owned = computed(() => access.value && 'course' in access.value ? access.value.course : undefined);
 const omClassroom = computed(() => owned.value?.om_classroom);
 const shared = computed(() => access.value && 'demo' in access.value ? access.value.demo : undefined);
+const omJob = computed(() => access.value && 'job' in access.value ? access.value.job : undefined);
 const failure = ref<'error' | 'forbidden' | ''>('');
 const retry = ref(0);
 
@@ -109,7 +115,7 @@ function learn(version: number, scene: string) {
 }
 function selectView(view: LessonView) { void router.push(courseLocation(courseId.value, view)); }
 
-watch([courseId, mode, retry], async ([id, runtime], _old, onCleanup) => {
+watch([courseId, mode, retry, outlinePage], async ([id, runtime, , outline], [oldId, oldMode], onCleanup) => {
   access.value = undefined;
   failure.value = '';
   if (!id || !runtime) return;
@@ -118,13 +124,26 @@ watch([courseId, mode, retry], async ([id, runtime], _old, onCleanup) => {
   const controller = new AbortController();
   onCleanup(() => controller.abort());
   const { signal } = controller;
-  resumeCue.value = Boolean(intent?.resume);
-  autoEnter.value = Boolean(intent?.autoEnter);
-  selection.value = intent?.historical;
-  selectedCourse.value = id;
-  position(1);
-  setOperation(intent?.operation || readStored<string>(`edumind:free:operation:${owner.value}:${id}`) || '');
+  if (id !== oldId || runtime !== oldMode || intent) {
+    resumeCue.value = Boolean(intent?.resume);
+    autoEnter.value = Boolean(intent?.autoEnter);
+    selection.value = intent?.historical;
+    selectedCourse.value = id;
+    position(1);
+    setOperation(intent?.operation || readStored<string>(`edumind:free:operation:${owner.value}:${id}`) || '');
+  }
   try {
+    if (outline) {
+      const job = await readOmCourseJob(id, signal).catch(error => {
+        if (error instanceof FreeCourseError && [404, 422].includes(error.status)) return undefined;
+        throw error;
+      });
+      if (signal.aborted) return;
+      if (job) {
+        access.value = { job };
+        return;
+      }
+    }
     const result = await readAccessibleCourse(id, signal);
     if (signal.aborted) return;
     if (result.course) {
@@ -149,7 +168,7 @@ watch([courseId, mode, retry], async ([id, runtime], _old, onCleanup) => {
 }, { immediate: true });
 
 watch([access, page, lessonView], () => {
-  if (!access.value || !courseId.value) return;
+  if (!access.value || !courseId.value || omJob.value) return;
   if (omClassroom.value) {
     if (page.value === 'course' && lessonView.value === 'classroom') {
       saveBookmark(owner.value, { course: courseId.value });
@@ -198,6 +217,7 @@ watch([access, page, lessonView], () => {
           :active="page === 'learning'"
           :mode="mode"
           :generation-available="legacyGenerationAvailable"
+          :om-generation-available="omGenerationAvailable"
           :suggested-goal="goalSuggestion"
           @clear-suggestion="goalSuggestion = ''"
           @open="openCourse"
@@ -206,6 +226,7 @@ watch([access, page, lessonView], () => {
           @catalog="navigate('catalog')"
           @history="navigate('history')"
           @demo="(id, resume) => openClassroom(id, '', resume)"
+          @om-job="id => enter(id, 'outline')"
         />
       </section>
       <template v-if="courseId">
@@ -220,6 +241,13 @@ watch([access, page, lessonView], () => {
           v-else-if="!access || page === 'course-entry'"
           kind="loading"
           detail="正在读取课程。"
+        />
+        <OmCourseJobOutline
+          v-else-if="outlinePage && omJob"
+          :key="omJob.job_id"
+          :initial-job="omJob"
+          @home="navigate('learning')"
+          @play="selectView('classroom')"
         />
         <main
           v-else-if="omClassroom && page === 'course' && lessonView === 'classroom'"

@@ -1,0 +1,135 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { FreeCourseError } from '../api/freeCourses';
+import { omJobStages, readOmCourseJob, type OmCourseJob } from '../api/omCourseJobs';
+import WorkspaceState from './WorkspaceState.vue';
+
+const props = defineProps<{ initialJob: OmCourseJob }>();
+const emit = defineEmits<{ home: []; play: [] }>();
+const job = ref(props.initialJob);
+const readError = ref<'error' | 'forbidden' | ''>('');
+const abort = new AbortController();
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+const phases = {
+  outline: '规划课程大纲',
+  'scene-content': '生成课堂画面',
+  'scene-actions': '编排讲解与动作',
+  assembly: '组装课堂',
+};
+const labels = { queued: '排队中', running: '生成中', succeeded: '课堂已就绪', failed: '生成失败' };
+const failureMessages: Record<string, string> = {
+  INTERRUPTED: '生成过程中断，请返回首页重新提交目标。',
+  GENERATION_TIMEOUT: '生成超时，请返回首页重试。',
+  PROVIDER_RATE_LIMITED: '模型服务请求过多，请稍后重试。',
+  PROVIDER_TIMEOUT: '模型服务响应超时，请稍后重试。',
+  PROVIDER_TEMPORARILY_UNAVAILABLE: '模型服务暂时不可用，请稍后重试。',
+  PROVIDER_CONFIGURATION_MISSING: '模型服务尚未配置。',
+  PROVIDER_AUTHENTICATION_FAILED: '模型服务认证失败。',
+  PROVIDER_INVALID_TARGET: '当前模型服务地址不可用，请检查服务端配置。',
+  PROVIDER_CAPABILITY_UNAVAILABLE: '当前模型服务无法处理此生成任务。',
+  PROVIDER_INVALID_OUTPUT: '模型返回的内容未通过格式检查。',
+  ENGINE_UNAVAILABLE: '课堂引擎暂时不可用。',
+  ENGINE_EXITED: '课堂引擎意外退出。',
+  ENGINE_PROTOCOL_ERROR: '课堂引擎返回的进度信息无效。',
+  ENGINE_REJECTED_OUTPUT: '课堂引擎未能组装模型返回的内容。',
+  ARTIFACT_REJECTED: '课件未通过播放检查。',
+  GENERATION_FAILED: '课程生成遇到内部错误，请稍后重试。',
+};
+const errorMessage = computed(() => failureMessages[job.value.error_code ?? ''] ?? '暂时无法完成这门课程，请稍后重试。');
+const current = computed(() => job.value.stage ? omJobStages.indexOf(job.value.stage) : -1);
+const active = computed(() => job.value.status === 'queued' || job.value.status === 'running');
+
+function schedule() {
+  if (!abort.signal.aborted && active.value && !readError.value) timer = setTimeout(refresh, 1000);
+}
+
+async function refresh() {
+  readError.value = '';
+  try {
+    const latest = await readOmCourseJob(job.value.course_id, abort.signal);
+    if (abort.signal.aborted) return;
+    if (latest.job_id !== job.value.job_id) throw new FreeCourseError(502, 'INVALID_RESPONSE');
+    job.value = latest;
+    schedule();
+  } catch (error) {
+    if (abort.signal.aborted) return;
+    readError.value = error instanceof FreeCourseError && [401, 403, 404].includes(error.status) ? 'forbidden' : 'error';
+  }
+}
+onMounted(schedule);
+onBeforeUnmount(() => {
+  clearTimeout(timer);
+  abort.abort();
+});
+</script>
+
+<template>
+  <main class="page-view">
+    <button
+      class="secondary"
+      type="button"
+      @click="emit('home')"
+    >
+      ← 我的学习
+    </button>
+    <h1>课程大纲</h1>
+    <WorkspaceState
+      v-if="readError === 'forbidden'"
+      kind="forbidden"
+      detail="课程不存在，或当前身份无权访问。"
+    />
+    <template v-else>
+      <p class="page-lead job-goal">
+        {{ job.goal }}
+      </p>
+      <section
+        class="surface"
+        aria-label="课程生成进度"
+      >
+        <h2 aria-live="polite">
+          {{ labels[job.status] }}
+        </h2>
+        <ol class="job-phases">
+          <li
+            v-for="(phase, index) in omJobStages"
+            :key="phase"
+            :aria-current="active && index === current ? 'step' : undefined"
+          >
+            {{ phases[phase] }}
+            <span v-if="job.status === 'succeeded' || index < current">已完成</span>
+            <span v-else-if="index === current">{{ job.status === 'failed' ? '未完成' : '进行中' }}</span>
+          </li>
+        </ol>
+        <p
+          v-if="job.status === 'failed'"
+          role="alert"
+        >
+          {{ errorMessage }}
+        </p>
+        <button
+          v-if="job.status === 'succeeded'"
+          class="primary"
+          type="button"
+          @click="emit('play')"
+        >
+          进入课堂
+        </button>
+      </section>
+      <WorkspaceState
+        v-if="readError"
+        kind="error"
+        detail="暂时无法读取生成进度，可以重新读取同一任务。"
+        retry
+        @retry="refresh"
+      />
+    </template>
+  </main>
+</template>
+
+<style scoped>
+.job-goal { white-space: pre-wrap; overflow-wrap: anywhere; }
+.job-phases { display: grid; gap: 8px; padding-inline-start: 24px; }
+.job-phases span { margin-inline-start: 8px; color: var(--muted); }
+.job-phases [aria-current="step"] { font-weight: 650; }
+</style>

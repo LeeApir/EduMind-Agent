@@ -33,10 +33,14 @@ function invalid(): never { throw new CatalogRequestError("课程响应无效，
 function commandHeaders(csrf: string, key: string): Record<string, string> {
   return { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": key };
 }
-export async function loadProductMode(fetchImpl: FetchLike = fetch): Promise<"catalog_only" | "dynamic"> {
+export async function loadRuntimeScope(fetchImpl: FetchLike = fetch):
+  Promise<{ mode: "catalog_only" | "dynamic"; omGenerationAvailable: boolean }> {
   const data = await request("/api/runtime", {}, fetchImpl);
-  if (!object(data) || !["catalog_only", "dynamic"].includes(String(data.mode))) invalid();
-  return data.mode as "catalog_only" | "dynamic";
+  if (!object(data) || (data.mode !== "catalog_only" && data.mode !== "dynamic")) invalid();
+  return { mode: data.mode, omGenerationAvailable: data.mode === "dynamic" && data.om_generation_available === true };
+}
+export async function loadProductMode(fetchImpl: FetchLike = fetch): Promise<"catalog_only" | "dynamic"> {
+  return (await loadRuntimeScope(fetchImpl)).mode;
 }
 const pendingSessions = new WeakMap<FetchLike, Promise<{ owner: string; csrf: string }>>();
 export function ensureCatalogSession(fetchImpl: FetchLike = fetch): Promise<{ owner: string; csrf: string }> {

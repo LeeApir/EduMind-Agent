@@ -45,3 +45,5 @@ uv run python -m scripts.import_om_classroom --owner-id "$student_id" --course-i
 - 状态到达 `succeeded` 后，同一个课程 ID 可直接打开课堂。处理失败或中断时显示 `failed`。服务重启后会将运行期已过的任务收为中断。
 
 受控回归通过测试替身替换服务端 Gateway 的 Provider 适配器，模型响应驱动实际 Node 子进程。本地运行这些测试前，在 `backend/om-engine` 执行 `npm ci --omit=dev --ignore-scripts`。
+
+开发入口从「学习首页」输入目标并点击「生成我的课程」。大纲地址为 `/courses/:courseId/outline`，刷新会重新读取该课程的任务状态。成功后点击「进入课堂」，回到首页可用「再次打开」或个人课程卡继续。目录模式提供「保存学习目标」。

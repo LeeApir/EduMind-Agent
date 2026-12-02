@@ -4,7 +4,11 @@ import { describe, it, expect, vi } from 'vitest';
 import Shell from '../src/components/WorkspaceShell.vue';
 import State from '../src/components/WorkspaceState.vue';
 import Product from '../src/ProductApp.vue';
-vi.mock('../src/api/catalog', async importOriginal => ({ ...await importOriginal<typeof import('../src/api/catalog')>(), loadProductMode: vi.fn(async () => 'catalog_only'), ensureCatalogSession: vi.fn(async () => ({owner:'owner',csrf:'csrf'})) }));
+vi.mock('../src/api/catalog', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/api/catalog')>(),
+  loadRuntimeScope: vi.fn(async () => ({ mode: 'catalog_only', omGenerationAvailable: false })),
+  ensureCatalogSession: vi.fn(async () => ({ owner: 'owner', csrf: 'csrf' })),
+}));
 describe('workspace shell', () => {
   it('offers only implemented navigation, keyboard escape and page focus', async () => {
     const w = mount(Shell, { props: { page: 'learning' }, slots: { default: '<h1>学习</h1>' }, attachTo: document.body });
@@ -27,7 +31,7 @@ describe('workspace shell', () => {
   it('opens exact history in the current visit and resolves the latest version from a fresh URL', async () => {
     sessionStorage.clear();
     sessionStorage.setItem('edumind:free:location:owner', JSON.stringify({ page: 'history' }));
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => path.startsWith('/api/om-course-jobs/') ? new Response(null, { status: 404 }) : Response.json({
       course_id: 'c', original_goal: '课程', course_kind: 'ai_draft', endorsement: 'unendorsed',
       head: { course_id: 'c', version: 2, complete: true, scenes: [{ scene_id: 's2', title: '场景', scene_version_id: 'v2' }], node_links: [] },
     })));
@@ -68,7 +72,7 @@ describe('workspace shell', () => {
   });
   it('resolves an outline-only course at its explicit outline URL', async () => {
     const router = await workspaceRouter('/courses/outline-only');
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => path.startsWith('/api/om-course-jobs/') ? new Response(null, { status: 404 }) : Response.json({
       course_id: 'outline-only', original_goal: '只有大纲', course_kind: 'ai_draft', endorsement: 'unendorsed',
       head: {
         course_id: 'outline-only', version: 1, complete: false,

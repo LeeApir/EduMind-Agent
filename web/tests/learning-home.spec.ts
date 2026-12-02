@@ -135,3 +135,39 @@ it('renders one shared course list and omits the visitor’s incomplete private 
   expect(w.emitted('demo')).toEqual([['new-course']]);
   w.unmount();
 });
+
+it('keeps the OM request key after an unconfirmed submit and reload', async () => {
+  const course = 'fbd23548-7526-4a95-89f1-9d53fd7546ae';
+  const job = '77f1dc14-d442-42c1-8404-017d7cda2f8f';
+  vi.mocked(fetch).mockImplementation(async (path, init) => {
+    if (path === '/api/demo-courses') return new Response(null, { status: 404 });
+    if (init?.method === 'POST') {
+      expect(path).toBe('/api/om-course-jobs');
+      expect(JSON.parse(String(init.body))).toEqual({ goal: '学习头插法' });
+      state.posts.push(init);
+      if (state.posts.length === 1) throw new Error('network');
+      return Response.json({
+        job_id: job, course_id: course, goal: '学习头插法', status: 'running',
+        stage: 'outline', error_code: null,
+      });
+    }
+    return Response.json({ items: [], next_cursor: null });
+  });
+  const props = { mode: 'dynamic' as const, generationAvailable: false, omGenerationAvailable: true };
+  let home = mount(Home, { props });
+  await flushPromises();
+  await home.get('textarea').setValue('学习头插法');
+  await home.get('form').trigger('submit');
+  await flushPromises();
+  expect(home.get('[role="alert"]').text()).toContain('暂时无法确认提交');
+  home.unmount();
+  home = mount(Home, { props });
+  await flushPromises();
+  await home.get('form').trigger('submit');
+  await flushPromises();
+  expect(state.posts).toHaveLength(2);
+  expect(new Headers(state.posts[1]!.headers).get('Idempotency-Key'))
+    .toBe(new Headers(state.posts[0]!.headers).get('Idempotency-Key'));
+  expect(home.emitted('omJob')).toEqual([[course]]);
+  home.unmount();
+});

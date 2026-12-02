@@ -132,8 +132,11 @@ async def health_check() -> dict[str, str]:
 
 
 @app.get("/api/runtime", tags=["system"])
-async def runtime_scope() -> dict[str, str]:
-    return {"mode": "catalog_only" if catalog_only() else "dynamic"}
+async def runtime_scope() -> dict[str, str | bool]:
+    scope: dict[str, str | bool] = {"mode": "catalog_only" if catalog_only() else "dynamic"}
+    if om_generation_enabled():
+        scope["om_generation_available"] = True
+    return scope
 
 
 @app.exception_handler(SnapshotError)
