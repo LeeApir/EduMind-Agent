@@ -17,7 +17,7 @@ const emit = defineEmits<{ outline:[]; home:[]; position:[version:number,scene:s
 const {course,operation,owner,error,loading,reload,inaccessible}=useCourseFeed(toRef(props,'courseId'),toRef(props,'operationId'),toRef(props,'active'));
 const manifest=ref<Manifest>();const scene=ref<SceneProjection>();const selectedScene=ref(props.initialScene);const version=ref(props.initialVersion);
 const classroomLesson = computed(() => scene.value && bindClassroom(scene.value));
-const HeadInsertionPreview = defineAsyncComponent(() => import('./HeadInsertionPreview.vue'));
+const OmClassroomPlayer = defineAsyncComponent(() => import('./OmClassroomPlayer.vue'));
 const headInsertion = computed(() => props.courseId === 'fe1ba62e-991e-4283-a25e-a6e9f4fec618');
 const headPreview = computed(() => headInsertion.value && scene.value?.course_version === 2);
 const showReading = computed(() => !props.view || props.view === 'reading');
@@ -309,7 +309,7 @@ onBeforeUnmount(()=>{save();epoch+=1;manifestEpoch+=1;versionsEpoch+=1;controlle
             v-else-if="scene"
             class="scene-content"
           >
-            <HeadInsertionPreview v-if="headPreview && view === 'classroom'" />
+            <OmClassroomPlayer v-if="headPreview && view === 'classroom'" />
             <aside
               v-if="showReading && scene.generation_source?.origin === 'reviewed_archived_response_import'"
               class="replay-source"

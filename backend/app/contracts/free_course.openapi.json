@@ -2359,6 +2359,7 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "om_classroom": {"$ref": "#/components/schemas/OmClassroom"},
           "course_id": {
             "type": "string",
             "format": "uuid"
@@ -2408,10 +2409,211 @@
           "head"
         ]
       },
+      "OmClassroom": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "language_directive": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "scene": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "stageId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "outlineId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "type": {
+                "const": "slide"
+              },
+              "order": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "content": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "const": "slide"
+                  },
+                  "canvas": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "viewportSize": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "viewportRatio": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "theme": {
+                        "type": "object"
+                      },
+                      "background": {
+                        "type": "object"
+                      },
+                      "elements": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            },
+                            "type": {
+                              "enum": [
+                                "text",
+                                "shape",
+                                "line",
+                                "image",
+                                "latex"
+                              ]
+                            },
+                            "left": {
+                              "type": "number"
+                            },
+                            "top": {
+                              "type": "number"
+                            },
+                            "width": {
+                              "type": "number"
+                            },
+                            "height": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "type",
+                            "left",
+                            "top",
+                            "width"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "viewportSize",
+                      "viewportRatio",
+                      "theme",
+                      "elements"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "canvas"
+                ]
+              },
+              "actions": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "type": {
+                      "enum": [
+                        "speech",
+                        "spotlight",
+                        "laser"
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "elementId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type"
+                  ],
+                  "if": {
+                    "properties": {
+                      "type": {
+                        "const": "speech"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "text"
+                    ]
+                  },
+                  "else": {
+                    "required": [
+                      "elementId"
+                    ]
+                  }
+                }
+              }
+            },
+            "required": [
+              "id",
+              "stageId",
+              "outlineId",
+              "type",
+              "order",
+              "title",
+              "content",
+              "actions"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "language_directive",
+          "scene"
+        ]
+      },
       "CourseSummary": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "om_classroom_title": {"type": "string"},
           "course_id": {
             "type": "string",
             "format": "uuid"

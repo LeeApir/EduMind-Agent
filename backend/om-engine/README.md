@@ -24,3 +24,14 @@ docker run --rm --network none --read-only --entrypoint node edumind-backend-om 
 ```sh
 docker run --rm --network none --read-only --entrypoint node edumind-backend-om --test om-engine/engine.test.mjs
 ```
+
+## 导入并打开私有课堂
+
+生成请求的 `stageId` 使用课程 UUID。保存进程输出的最终 `result` JSON，随后在已迁移的后端环境中绑定到现有学生账号。
+
+```sh
+cd backend
+uv run python -m scripts.import_om_classroom --owner-id "$student_id" --course-id "$course_id" --goal "$goal" result.json
+```
+
+命令输出 `/courses/:courseId/classroom`。同一账号刷新或从学习记录打开该链接时，播放器会从数据库读取对应的课件并播放讲稿和动作。重复导入同一产物会保留原记录。私有单幕支持文本、形状、线条、公式、内联图片和字幕、聚焦、激光动作。页面资源限定在当前课件和随前端打包的播放器内。

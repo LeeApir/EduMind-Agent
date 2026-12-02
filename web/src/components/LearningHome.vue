@@ -39,7 +39,7 @@ async function loadRecent(token:number) {
       return;
     }
     const course = result.course;
-    accessibleName = course.original_goal;
+    accessibleName = course.om_classroom?.title ?? course.original_goal;
     const plan = planFor(saved.course);
     const index = bookmarkIndex(saved, saved.course);
     let cue = -1;
@@ -142,7 +142,8 @@ const cards = computed(() => {
     : courses.value.map(course => {
       const illustration = illustrationFor(course.course_id, course.head_version);
       return {
-        id: course.course_id, demo: undefined, course, title: illustration?.title ?? course.original_goal,
+        id: course.course_id, demo: undefined, course,
+        title: illustration?.title ?? course.om_classroom_title ?? course.original_goal,
         goal: course.original_goal, version: illustration?.plan.version ?? course.head_version, illustration,
       };
     });
@@ -159,7 +160,7 @@ function openCard(card: typeof cards.value[number]): void {
   const course = card.course;
   if (!course) return;
   const operation = readStored<string>(`edumind:free:operation:${owner.value}:${course.course_id}`) ?? '';
-  if (card.illustration) emit('classroom', course.course_id, operation);
+  if (card.illustration || course.om_classroom_title) emit('classroom', course.course_id, operation);
   else emit('open', course.course_id, operation);
 }
 watch(() => props.active, value => { if (value) void initialize(); });
@@ -403,17 +404,17 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
             </figure>
           </div>
           <div class="course-details">
-            <small class="course-state">{{ card.demo ? '可学习' : 'AI 生成草稿 · 未签核' }} · {{ card.version === null ? '尚无可学场景' : `v${card.version}` }}</small>
+            <small class="course-state">{{ card.demo ? '可学习' : 'AI 生成草稿 · 未签核' }} · {{ card.course?.om_classroom_title ? '可播放' : card.version === null ? '尚无可学场景' : `v${card.version}` }}</small>
             <h3>{{ card.title }}</h3>
             <p v-if="card.illustration">
               {{ card.illustration?.plan.goal ?? card.goal }}
             </p>
             <button
-              :class="card.demo || card.illustration ? 'primary' : 'secondary'"
+              :class="card.demo || card.illustration || card.course?.om_classroom_title ? 'primary' : 'secondary'"
               type="button"
               @click="openCard(card)"
             >
-              {{ card.demo || card.illustration ? '进入课堂' : '继续学习 →' }}
+              {{ card.demo || card.illustration || card.course?.om_classroom_title ? '进入课堂' : '继续学习 →' }}
             </button>
           </div>
         </article>

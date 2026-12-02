@@ -9,7 +9,7 @@ import CoursePresentation from './CoursePresentation.vue';
 import DemoQuestions from './DemoQuestions.vue';
 import WorkspaceState from './WorkspaceState.vue';
 
-const HeadInsertionPreview = defineAsyncComponent(() => import('./HeadInsertionPreview.vue'));
+const OmClassroomPlayer = defineAsyncComponent(() => import('./OmClassroomPlayer.vue'));
 const props = defineProps<{ demo: DemoLesson; owner: string; resume: boolean; view: LessonView | 'outline' }>();
 const emit = defineEmits<{ home: []; learn: []; view: [view: LessonView] }>();
 const lesson = computed(() => props.demo.scenes.length === 1 ? bindClassroom(props.demo.scenes[0]!.scene) : undefined);
@@ -103,7 +103,7 @@ function remember(index: number) {
         v-if="view === 'classroom'"
         aria-label="课堂"
       >
-        <HeadInsertionPreview v-if="head && demo.item.version === 2" />
+        <OmClassroomPlayer v-if="head && demo.item.version === 2" />
         <template v-else-if="visuals.length">
           <section
             v-for="entry in visuals"

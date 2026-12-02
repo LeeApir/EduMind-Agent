@@ -8,6 +8,7 @@ import { readAccessibleCourse, type DemoLesson } from "./api/demoCourses";
 import { useRoute, useRouter } from 'vue-router';
 import { courseLocation } from './router';
 import type { LessonView } from './components/LessonTabs.vue';
+import { saveBookmark } from './lessons/bookmark';
 import CourseOutline from "./components/CourseOutline.vue";
 import DemoCourse from "./components/DemoCourse.vue";
 import CourseWorkspace from "./components/CourseWorkspace.vue";
@@ -19,6 +20,7 @@ import GraphPaths from './components/GraphPaths.vue';
 import CatalogPage from "./components/CatalogPage.vue";
 
 const DynamicApp = defineAsyncComponent(() => import("./App.vue"));
+const OmClassroomPlayer = defineAsyncComponent(() => import('./components/OmClassroomPlayer.vue'));
 const legacyGenerationAvailable = false;
 const route = useRoute();
 const router = useRouter();
@@ -71,6 +73,7 @@ const autoEnter = ref(false);
 const selection = ref<Selection>();
 const access = ref<{ course: Course } | { demo: DemoLesson }>();
 const owned = computed(() => access.value && 'course' in access.value ? access.value.course : undefined);
+const omClassroom = computed(() => owned.value?.om_classroom);
 const shared = computed(() => access.value && 'demo' in access.value ? access.value.demo : undefined);
 const failure = ref<'error' | 'forbidden' | ''>('');
 const retry = ref(0);
@@ -145,9 +148,15 @@ watch([courseId, mode, retry], async ([id, runtime], _old, onCleanup) => {
   }
 }, { immediate: true });
 
-watch([access, page], () => {
+watch([access, page, lessonView], () => {
   if (!access.value || !courseId.value) return;
-  if (page.value === 'course-entry' || (page.value === 'course' && owned.value && !selection.value)) {
+  if (omClassroom.value) {
+    if (page.value === 'course' && lessonView.value === 'classroom') {
+      saveBookmark(owner.value, { course: courseId.value });
+    } else {
+      void router.replace(courseLocation(courseId.value, 'classroom'));
+    }
+  } else if (page.value === 'course-entry' || (page.value === 'course' && owned.value && !selection.value)) {
     void router.replace(courseLocation(courseId.value, shared.value || selection.value ? 'classroom' : 'outline'));
   }
 });
@@ -158,7 +167,7 @@ watch([access, page], () => {
     :page="courseId ? 'learning' : page"
     :focus-key="courseId ? courseId + (page === 'outline' ? ':outline' : '') : page"
     :dynamic="mode === 'dynamic'"
-    :compact-lesson="page === 'course' && ['stack', 'head'].includes(shared?.item.topic ?? '')"
+    :compact-lesson="page === 'course' && (Boolean(omClassroom) || ['stack', 'head'].includes(shared?.item.topic ?? ''))"
     :course-active="Boolean(courseId)
       || (page === 'catalog' && catalogCourseActive)
       || (page === 'legacy' && legacyCourseActive)"
@@ -212,8 +221,26 @@ watch([access, page], () => {
           kind="loading"
           detail="正在读取课程。"
         />
+        <main
+          v-else-if="omClassroom && page === 'course' && lessonView === 'classroom'"
+          :key="courseId"
+          class="om-course"
+        >
+          <header class="om-course-header">
+            <button
+              class="secondary"
+              type="button"
+              aria-label="返回我的学习"
+              @click="navigate('learning')"
+            >
+              ←
+            </button>
+            <h1>{{ omClassroom.title }}</h1>
+          </header>
+          <OmClassroomPlayer :artifact="omClassroom" />
+        </main>
         <CourseOutline
-          v-else-if="page === 'outline' && owned"
+          v-else-if="page === 'outline' && owned && !omClassroom"
           :key="courseId"
           :course-id="courseId"
           :operation-id="selectedOperation"
@@ -258,6 +285,7 @@ watch([access, page], () => {
         v-if="page === 'history'"
         @restore="restoreAt"
         @manage="manageCourse"
+        @classroom="openClassroom"
         @catalog="navigate('catalog')"
       />
       <ProfileMastery
@@ -298,3 +326,19 @@ watch([access, page], () => {
     </template>
   </WorkspaceShell>
 </template>
+
+<style scoped>
+.om-course-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 12px;
+}
+
+.om-course-header h1 {
+  margin: 0;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+</style>

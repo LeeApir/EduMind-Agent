@@ -12,7 +12,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
-from sqlalchemy import select, tuple_
+from sqlalchemy import and_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticated_session
@@ -114,38 +114,63 @@ async def courses(
     cursor: str | None = None,
 ) -> JSONResponse:
     async with sessions() as db:
-        query = select(FreeCourse).where(FreeCourse.user_id == current.user.id)
+        query = (
+            select(
+                FreeCourse.id,
+                FreeCourse.original_goal,
+                FreeCourse.course_kind,
+                FreeCourse.endorsement,
+                FreeCourse.created_at,
+                FreeCourse.om_classroom["title"].astext.label("om_classroom_title"),
+                FreeCourseVersion.version.label("head_version"),
+            )
+            .outerjoin(
+                FreeCourseVersion,
+                and_(
+                    FreeCourseVersion.id == FreeCourse.head_version_id,
+                    FreeCourseVersion.course_id == FreeCourse.id,
+                    FreeCourseVersion.user_id == FreeCourse.user_id,
+                ),
+            )
+            .where(FreeCourse.user_id == current.user.id)
+        )
         if cursor:
             try:
                 cid = UUID(cursor)
             except ValueError:
                 raise SnapshotError("INVALID_CURSOR") from None
-            anchor = await db.scalar(
-                select(FreeCourse).where(
-                    FreeCourse.id == cid, FreeCourse.user_id == current.user.id
+            anchor = (
+                await db.execute(
+                    select(FreeCourse.id, FreeCourse.created_at).where(
+                        FreeCourse.id == cid, FreeCourse.user_id == current.user.id
+                    )
                 )
-            )
+            ).one_or_none()
             if anchor is None:
                 raise SnapshotError("INVALID_CURSOR")
             query = query.where(
                 tuple_(FreeCourse.created_at, FreeCourse.id) < (anchor.created_at, anchor.id)
             )
         rows = (
-            await db.scalars(
+            await db.execute(
                 query.order_by(FreeCourse.created_at.desc(), FreeCourse.id.desc()).limit(limit + 1)
             )
         ).all()
         items = []
         for row in rows[:limit]:
-            owned = await SnapshotRepository(db, current.user.id).get_course(row.id)
             items.append(
                 dict(
                     course_id=str(row.id),
                     original_goal=row.original_goal,
                     course_kind=row.course_kind,
                     endorsement=row.endorsement,
-                    head_version=owned["head_version"],
+                    head_version=row.head_version,
                     created_at=row.created_at.isoformat(),
+                    **(
+                        {"om_classroom_title": row.om_classroom_title}
+                        if row.om_classroom_title
+                        else {}
+                    ),
                 )
             )
         return reply(

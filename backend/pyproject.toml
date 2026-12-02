@@ -17,6 +17,7 @@ dependencies = [
   "uvicorn[standard]==0.34.0",
   "mistune==3.4.0",
   "pycparser==3.0",
+  "nh3==0.3.8",
 ]
 
 [dependency-groups]

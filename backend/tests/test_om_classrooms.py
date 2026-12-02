@@ -1,0 +1,132 @@
+"""Private storage and projections for assembled embedded-engine slides."""
+
+from uuid import uuid4
+
+import pytest
+import test_free_course_api
+from fastapi.testclient import TestClient
+from test_free_course_api import dbwork
+
+from app.main import app
+from app.services.free_course_snapshots import SnapshotError
+from app.services.om_classrooms import save_om_classroom
+
+api = test_free_course_api.api
+migrate = test_free_course_api.migrate
+
+
+def artifact(course_id, title):
+    return {
+        "type": "result",
+        "courseTitle": title,
+        "languageDirective": "中文授课",
+        "scene": {
+            "id": "scene-a",
+            "stageId": str(course_id),
+            "outlineId": "slide-a",
+            "order": 1,
+            "type": "slide",
+            "title": title,
+            "content": {
+                "type": "slide",
+                "canvas": {
+                    "id": "canvas-a",
+                    "viewportSize": 1000,
+                    "viewportRatio": 0.5625,
+                    "theme": {"fontColor": "#222", "themeColors": ["#eef"]},
+                    "elements": [
+                        {
+                            "id": "text-a",
+                            "type": "text",
+                            "left": 50,
+                            "top": 50,
+                            "width": 600,
+                            "height": 60,
+                            "content": f'<p style="color: blue">{title}</p>',
+                        }
+                    ],
+                },
+            },
+            "actions": [
+                {"id": "effect", "type": "spotlight", "elementId": "text-a"},
+                {"id": "narration", "type": "speech", "text": f"讲解{title}"},
+            ],
+        },
+    }
+
+
+def save(owner, course_id, goal, result):
+    async def work(sessions):
+        async with sessions.begin() as db:
+            await save_om_classroom(db, owner, course_id, goal, result)
+
+    dbwork(work)
+
+
+def test_latest_private_course_routes_read_independent_artifacts(api, monkeypatch):
+    monkeypatch.setenv("EDUMIND_PRODUCT_MODE", "catalog_only")
+    client, owner, _ = api()
+    other, _, _ = api()
+    ids = [uuid4(), uuid4()]
+    titles = ["队首变化", "头插顺序"]
+    for course_id, title in zip(ids, titles, strict=True):
+        save(owner, course_id, title, artifact(course_id, title))
+
+    with TestClient(app, base_url="https://testserver", cookies=dict(client.cookies)) as reopened:
+        for course_id, title in zip(ids, titles, strict=True):
+            response = reopened.get(f"/api/free-courses/{course_id}")
+            assert response.status_code == 200
+            assert response.headers["Cache-Control"] == "no-store"
+            course = response.json()
+            assert course["head"] is None and course["endorsement"] == "unendorsed"
+            classroom = course["om_classroom"]
+            assert classroom["title"] == title and classroom["scene"]["stageId"] == str(course_id)
+            assert classroom["scene"]["actions"][1]["text"] == f"讲解{title}"
+            assert other.get(f"/api/free-courses/{course_id}").status_code == 404
+
+    result = client.get("/api/free-courses").json()
+    assert {c["om_classroom_title"] for c in result["items"]} == set(titles)
+    assert all("om_classroom" not in c for c in result["items"])
+    assert other.get("/api/free-courses").json()["items"] == []
+
+
+def test_import_sanitizes_html_and_refuses_write_conflicts(api):
+    client, owner, _ = api()
+    _, other, _ = api()
+    course_id = uuid4()
+    result = artifact(course_id, "队首变化")
+    element = result["scene"]["content"]["canvas"]["elements"][0]
+    element["content"] = (
+        '<p style="color: blue" data-fixture="disallowed"><b>队首</b>'
+        '<a href="/private">B</a><script>drop-me</script></p>'
+    )
+    save(owner, course_id, "观察队首", result)
+    save(owner, course_id, "观察队首", result)
+    with pytest.raises(SnapshotError, match="NOT_FOUND"):
+        save(other, course_id, "观察队首", result)
+    with pytest.raises(SnapshotError, match="OM_CLASSROOM_ALREADY_EXISTS"):
+        save(owner, course_id, "观察队首", artifact(course_id, "另一门课"))
+
+    stored = client.get(f"/api/free-courses/{course_id}").json()["om_classroom"]
+    saved_content = stored["scene"]["content"]["canvas"]["elements"][0]["content"]
+    assert saved_content == '<p style="color:blue"><b>队首</b>B</p>'
+
+
+@pytest.mark.parametrize("defect", ["bad_binding", "external_image", "incomplete", "broken_action"])
+def test_invalid_artifacts_create_no_course(api, defect):
+    client, owner, _ = api()
+    course_id = uuid4()
+    result = artifact(course_id, "队首变化")
+    if defect == "bad_binding":
+        result["scene"]["stageId"] = str(uuid4())
+    elif defect == "external_image":
+        result["scene"]["content"]["canvas"]["elements"][0].update(
+            type="image", src="/api/free-courses/other"
+        )
+    elif defect == "broken_action":
+        result["scene"]["actions"][0]["elementId"] = "missing"
+    else:
+        result["type"] = "error"
+    with pytest.raises(SnapshotError, match="INVALID_"):
+        save(owner, course_id, "观察队首", result)
+    assert client.get(f"/api/free-courses/{course_id}").status_code == 404

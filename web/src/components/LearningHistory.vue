@@ -8,7 +8,7 @@ import { readFeedback,type Feedback } from '../api/courseChanges';
 import { readTutorRecord,type TutorTurn } from '../api/courseTutor';
 import LegacyRecordRead from './LegacyRecordRead.vue';
 import WorkspaceState from './WorkspaceState.vue';
-const emit=defineEmits<{restore:[course:string,version:number,scene:string,operation:string];manage:[course:string,operation:string];catalog:[]}>();
+const emit=defineEmits<{restore:[course:string,version:number,scene:string,operation:string];manage:[course:string,operation:string];classroom:[course:string];catalog:[]}>();
 const owner=ref('');const courses=ref<CourseSummary[]>([]);const courseCursor=ref<string|null>(null);const loading=ref(true);const listError=ref('');const course=ref<Course>();const courseId=ref('');const detailLoading=ref(false);const detailError=ref('');const kind=ref<RecordKind>('attempt');const refs=ref<RecordRef[]>([]);const recordCursor=ref<string|null>(null);const recordsLoading=ref(false);const recordsError=ref('');const versions=ref<{version:number;created_at:string}[]>([]);const versionCursor=ref<string|null>(null);const version=ref(0);const manifest=ref<Manifest>();const versionError=ref('');const versionListError=ref('');const versionsLoading=ref(false);const operation=ref<Operation>();const operationError=ref('');const savedPosition=ref<{version:number;scene:string;visited?:string[]}>();const restoring=ref(false);
 type Detail={kind:'attempt';value:Attempt}|{kind:'operation';value:Operation}|{kind:'feedback';value:Feedback}|{kind:'tutor';value:TutorTurn};
 const detail=ref<Detail>();const recordId=ref('');const readLoading=ref(false);const readError=ref('');let alive=true;let listEpoch=0;let courseEpoch=0;let recordEpoch=0;let readEpoch=0;let controller:AbortController|undefined;let recordsController:AbortController|undefined;let readController:AbortController|undefined;const listController=new AbortController();
@@ -78,10 +78,10 @@ onMounted(()=>initialize());onBeforeUnmount(()=>{alive=false;listEpoch+=1;course
               class="secondary"
               type="button"
               :aria-pressed="courseId===item.course_id"
-              @click="chooseCourse(item.course_id)"
+              @click="item.om_classroom_title ? emit('classroom', item.course_id) : chooseCourse(item.course_id)"
             >
-              {{ item.original_goal }}
-            </button><p>AI 生成草稿 · 未签核 · {{ item.head_version?`最新清单 v${item.head_version}`:'尚无可读清单' }}</p><small>{{ item.created_at }}</small>
+              {{ item.om_classroom_title ?? item.original_goal }}
+            </button><p>AI 生成草稿 · 未签核 · {{ item.om_classroom_title ? '可播放' : item.head_version ? `最新清单 v${item.head_version}` : '尚无可读清单' }}</p><small>{{ item.created_at }}</small>
           </li>
         </ul><button
           v-if="courseCursor"

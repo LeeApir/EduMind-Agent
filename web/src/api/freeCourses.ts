@@ -1,8 +1,21 @@
 import type { FetchLike } from './catalog';
-export interface CourseSummary { course_id: string; original_goal: string; course_kind: 'ai_draft'; endorsement: 'unendorsed'; head_version: number | null; created_at: string }
+export interface CourseSummary { course_id: string; original_goal: string; course_kind: 'ai_draft'; endorsement: 'unendorsed'; head_version: number | null; created_at: string; om_classroom_title?: string }
 export interface SceneBinding { scene_id: string; title: string; scene_version_id: string | null }
 export interface Manifest { course_id: string; version: number; plan_id: string; created_at: string; complete: boolean; scenes: SceneBinding[]; node_links: { scene_id: string | null; node_id: string; graph_version: string; relation: string; source: string }[] }
-export interface Course { course_id: string; original_goal: string; teaching_language: 'zh-CN'; code_language: 'c' | null; course_kind: 'ai_draft'; endorsement: 'unendorsed'; head: Manifest | null }
+export interface OmClassroom {
+  title: string;
+  language_directive: string;
+  scene: {
+    id: string;
+    stageId: string;
+    title: string;
+    order: number;
+    type: 'slide';
+    content: { type: 'slide'; canvas: { elements: unknown[] } };
+    actions: unknown[];
+  };
+}
+export interface Course { course_id: string; original_goal: string; teaching_language: 'zh-CN'; code_language: 'c' | null; course_kind: 'ai_draft'; endorsement: 'unendorsed'; head: Manifest | null; om_classroom?: OmClassroom }
 export interface CreatedCourse { course_id: string; operation_id: string }
 export interface CreateCourse { goal: string; teaching_language: 'zh-CN'; code_language: 'c' | null }
 export class FreeCourseError extends Error {
@@ -37,6 +50,13 @@ export async function createCourse(body: CreateCourse, csrf: string, key: string
 export async function readCourse(id: string, signal?: AbortSignal): Promise<Course> {
   const value = await courseRequest<Course>(`/${encodeURIComponent(id)}`, { signal });
   if (!value || value.course_id !== id || typeof value.original_goal !== 'string' || value.course_kind !== 'ai_draft' || value.endorsement !== 'unendorsed' || value.head !== null && (!validManifest(value.head) || value.head.course_id !== id)) throw new FreeCourseError(502, 'INVALID_RESPONSE');
+  const om = value.om_classroom;
+  if (om !== undefined && (!om || value.head !== null || typeof om.title !== 'string'
+    || typeof om.language_directive !== 'string' || om.scene?.type !== 'slide'
+    || om.scene.stageId !== id || om.scene.content?.type !== 'slide'
+    || !Array.isArray(om.scene.content.canvas?.elements) || !Array.isArray(om.scene.actions))) {
+    throw new FreeCourseError(502, 'INVALID_RESPONSE');
+  }
   return value;
 }
 export function readStored<T>(key: string): T | null { try { const value = sessionStorage.getItem(key); return value ? JSON.parse(value) as T : null; } catch { return null; } }

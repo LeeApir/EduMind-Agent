@@ -2052,7 +2052,7 @@
       "id": "PHASE-2-T060",
       "phase": "Phase 2",
       "title": "按课程 ID 保存和播放内置引擎的产物",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T059"
@@ -2068,7 +2068,26 @@
       "verification": [
         "在 5217 打开两条 /courses/:courseId/classroom 深链接，检查换课、刷新、播放、资源隔离及私有读取拒绝。"
       ],
-      "commit_lookup": "Task-Completed: PHASE-2-T060"
+      "commit_lookup": "Task-Completed: PHASE-2-T060",
+      "started_at": "2026-12-02T16:12:26",
+      "completed_at": "2026-12-02T16:33:42",
+      "verification_results": [
+        {
+          "command": "pnpm build；backend/.venv/bin/python /tmp/edumind_t060_env.py edumind_catalog_p2_t060_browser /tmp/edumind_t060_playwright.py。",
+          "result": "5217 IPv6 环回临时预览使用一次正式前端构建。两份断网 OM 实际输出经离线 CLI 导入，打开队列和头插两个课程 ID，核对各自图片、字幕及聚焦目标。后退、刷新、保留身份的新浏览器上下文重开、首页再次打开和学习记录切课均通过。另一访客打开两条深链接均被拒绝，同源 API 均为 404；原共享头插课堂播放通过。原 IPv4 5217 环境未被替换。真实 Provider 0。",
+          "evidence": "/tmp/edumind-t060-e2e-run.log；/tmp/edumind-t060-e2e/course-1.png；/tmp/edumind-t060-e2e/course-2.png"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/edumind_t060_env.py edumind_catalog_p15_t020_om_t060 pytest -q tests/test_om_classrooms.py tests/test_free_course_api.py tests/test_free_course_records_api.py tests/test_legacy_course_retirement.py tests/test_catalog_mode.py；PYTHONPATH=backend backend/.venv/bin/python /tmp/edumind_t060_verify_migration.py。",
+          "result": "实际 PostgreSQL 33 项通过。覆盖同一结果重导、不同产物和所有者冲突、无效绑定、外部图片、损坏动作、未完成产物、富文本清洗、非所有者私有读取拒绝与旧 API。0051 空课件库可升降，已有课件时拒绝回退并保留全部产物。",
+          "evidence": "backend/tests/test_om_classrooms.py；/tmp/edumind-t060-pytest.log"
+        },
+        {
+          "command": "pnpm test run；pnpm build；受影响文件 eslint、ruff check；python3 scripts/check_catalog_workflow.py；git diff --check；docker build --tag edumind-t060-backend ./backend 及断网容器 python -m scripts.import_om_classroom --help。",
+          "result": "前端 319 项通过，生产构建、后端镜像、镜像内导入入口及静态检查通过。保留既有 OM 播放器 chunk 尺寸提示及旧课堂组件 eslint 警告。",
+          "evidence": "web/tests/om-classroom-player.spec.ts；/tmp/edumind-t060-install-final.log；backend/om-engine/README.md"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T061",
