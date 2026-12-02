@@ -4,7 +4,7 @@ import { ensureCatalogSession,loadCatalog,type CatalogListing } from '../api/cat
 import { PathRequestError,loadGraph,loadGraphVersion,loadMastery,loadCurrentPath,planPath,replanPath,type GraphSnapshot,type MasterySnapshot,type LearningPath } from '../api/paths';
 import { readCourse,readManifest,readStored,writeStored,type Manifest } from '../api/freeCourses';
 import WorkspaceState from './WorkspaceState.vue';
-const props=withDefaults(defineProps<{courseId?:string;courseVersion?:number}>(),{courseId:'',courseVersion:1});
+const props=withDefaults(defineProps<{courseId?:string;courseVersion?:number;testCourseCatalog?:boolean}>(),{courseId:'',courseVersion:1});
 const emit=defineEmits<{goal:[value:string];catalog:[]}>();
 const owner=ref('');const graph=ref<GraphSnapshot>();const currentGraph=ref('');const requestedGraph=ref('');const mastery=ref<MasterySnapshot>();const catalog=ref<CatalogListing>();const path=ref<LearningPath|null>(null);const selectedId=ref('');const targetId=ref('');const view=ref<'graph'|'list'>('graph');const loading=ref(true);const busy=ref(false);const error=ref('');const pathError=ref('');const evidenceError=ref('');const courseError=ref('');const originalGoal=ref('');const courseManifest=ref<Manifest>();let alive=true;let sequence=0;
 interface Pending {kind:'plan'|'replan';target:string;key:string;expected?:number}
@@ -225,6 +225,7 @@ onMounted(initialize);onBeforeUnmount(()=>{alive=false;sequence+=1;persist();});
               签核课程可用性尚未确认。
             </p><template v-else-if="signed">
               <p>已有签核课程 · {{ signed.version }}</p><button
+                v-if="!testCourseCatalog"
                 class="secondary"
                 type="button"
                 @click="emit('catalog')"

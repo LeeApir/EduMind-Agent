@@ -47,14 +47,16 @@ export async function createCourse(body: CreateCourse, csrf: string, key: string
   if (!result || typeof result.course_id !== 'string' || typeof result.operation_id !== 'string') throw new FreeCourseError(502, 'INVALID_RESPONSE');
   return result;
 }
+export function validOmClassroom(om: OmClassroom, id: string): boolean {
+  return Boolean(om && typeof om.title === 'string' && typeof om.language_directive === 'string'
+    && om.scene?.type === 'slide' && om.scene.stageId === id && om.scene.content?.type === 'slide'
+    && Array.isArray(om.scene.content.canvas?.elements) && Array.isArray(om.scene.actions));
+}
 export async function readCourse(id: string, signal?: AbortSignal): Promise<Course> {
   const value = await courseRequest<Course>(`/${encodeURIComponent(id)}`, { signal });
   if (!value || value.course_id !== id || typeof value.original_goal !== 'string' || value.course_kind !== 'ai_draft' || value.endorsement !== 'unendorsed' || value.head !== null && (!validManifest(value.head) || value.head.course_id !== id)) throw new FreeCourseError(502, 'INVALID_RESPONSE');
   const om = value.om_classroom;
-  if (om !== undefined && (!om || value.head !== null || typeof om.title !== 'string'
-    || typeof om.language_directive !== 'string' || om.scene?.type !== 'slide'
-    || om.scene.stageId !== id || om.scene.content?.type !== 'slide'
-    || !Array.isArray(om.scene.content.canvas?.elements) || !Array.isArray(om.scene.actions))) {
+  if (om !== undefined && (value.head !== null || !validOmClassroom(om, id))) {
     throw new FreeCourseError(502, 'INVALID_RESPONSE');
   }
   return value;

@@ -745,6 +745,7 @@ def serve(
         require_database(profile=LIVE_REUSE["head"])
         from scripts.live_demo_courses import router
 
+        app.state.test_course_catalog = True
         app.include_router(router())
     elif replay_only:
         from app.services.course_trial_replay import require_database

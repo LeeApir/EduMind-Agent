@@ -61,7 +61,10 @@ def verify_home_layout(page, *, catalog_only):
     expect(goal).to_have_value("验证只保存学习目标")
     expect(page.get_by_role("region", name="继续学习")).to_be_visible()
     expect(page.get_by_role("heading", name="课程", exact=True)).to_be_visible()
-    cards = page.locator(".course-cards article")
+    expect(page.locator(".course-cards article")).to_have_count(0)
+    page.get_by_role("button", name="打开测试课程目录").click()
+    expect(page.get_by_role("heading", name="测试课程目录", exact=True)).to_be_visible()
+    cards = page.get_by_role("list", name="测试课程").get_by_role("article")
     expect(cards.nth(0).get_by_role("heading")).to_have_text("栈与后进先出")
     expect(cards.nth(1).get_by_role("heading")).to_have_text("二分查找")
     expect(cards.nth(0).get_by_role("img")).to_be_visible()
@@ -71,13 +74,13 @@ def verify_home_layout(page, *, catalog_only):
     total = cards.count()
     assert cards.nth(0).bounding_box()["y"] == cards.nth(1).bounding_box()["y"]
 
-    keyword = page.get_by_role("searchbox")
+    keyword = page.get_by_role("searchbox", name="测试课程关键词")
     keyword.fill("查找")
-    page.get_by_role("button", name="找课程").click()
     expect(cards.first.get_by_role("heading")).to_have_text("二分查找")
     expect(cards.get_by_role("heading", name="栈与后进先出")).to_have_count(0)
     keyword.fill("")
     expect(cards).to_have_count(total)
+    page.get_by_role("button", name="学习首页", exact=True).click()
 
     navigation = page.get_by_role("navigation", name="主导航")
     expect(navigation.get_by_role("button", name="原学习入口")).to_have_count(0 if catalog_only else 1)
@@ -98,9 +101,9 @@ def verify_home_layout(page, *, catalog_only):
     expect(page).to_have_url(re.compile(r"/history$"))
     expect(page.get_by_role("heading", name="学习记录", exact=True)).to_be_visible()
     page.get_by_role("button", name="EduMind 学习首页").click()
-    page.get_by_role("button", name="打开签核课程目录").click()
+    page.get_by_role("button", name="打开测试课程目录").click()
     expect(page).to_have_url(re.compile(r"/catalog$"))
-    expect(page.get_by_role("heading", name="课程目录", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="测试课程目录", exact=True)).to_be_visible()
     navigation.get_by_role("button", name="学习首页").click()
     settings = page.get_by_role("navigation", name="设置", exact=True)
     expect(settings.get_by_role("button")).to_have_count(1)
@@ -348,11 +351,11 @@ def verify_public_demos(p, entry):
     try:
         page = browser.new_page(viewport={"width": 1440, "height": 900})
         page.goto(entry)
-        section = page.get_by_role("region", name="课程", exact=True)
+        expect(page.get_by_role("region", name="课程", exact=True).get_by_role("article")).to_have_count(0)
+        page.get_by_role("button", name="测试课程目录", exact=True).click()
+        section = page.get_by_role("list", name="测试课程")
         expect(section.get_by_role("article").first).to_be_visible()
         expect_sidebar(page, expanded=True)
-        expect(section.get_by_role("heading", name="我的课程")).to_have_count(0)
-        expect(section.get_by_role("heading", name="测试示范课程")).to_have_count(0)
 
         def get(path):
             return page.evaluate("""async path => {
@@ -375,6 +378,22 @@ def verify_public_demos(p, entry):
         for item in ordered_items + [item for item in items if item["topic"] not in first_topics]:
             topic, title = item["topic"], item["title"]
             payload = get("demo-courses/" + topic)["data"]
+            if "om_classroom" in payload:
+                assert set(payload) == {"item", "om_classroom"}
+                assert get("free-courses/" + item["course_id"])["status"] == 404
+                card = section.locator(f'article[data-course-key="{topic}"]')
+                if item["review"] == "teaching_failed":
+                    expect(card).to_contain_text("教学验收未通过")
+                card.get_by_role("button", name="进入课堂").click()
+                expect(page).to_have_url(f'{entry}courses/{item["course_id"]}/classroom')
+                frame = page.frame_locator("iframe.om-classroom")
+                frame.get_by_test_id("start-playback").click()
+                expect(frame.get_by_test_id("caption")).to_be_visible()
+                page.reload()
+                expect(frame.get_by_test_id("start-playback")).to_be_visible()
+                page.get_by_role("button", name="返回测试课程目录").click()
+                expect(card).to_be_visible()
+                continue
             assert sorted(payload) == ["item", "scenes"]
             assert payload["scenes"]
             for entry_scene in payload["scenes"]:
@@ -399,7 +418,7 @@ def verify_public_demos(p, entry):
             expect(page.get_by_role("heading", name=title, exact=True, level=1)).to_be_visible()
             sidebar_toggle = expect_sidebar(page, expanded=topic != "stack")
             nav = page.get_by_role("navigation", name="主导航", exact=True)
-            expect(nav.get_by_role("button", name="学习首页", exact=True)).to_have_attribute("aria-current", "page")
+            expect(nav.get_by_role("button", name="测试课程目录", exact=True)).to_have_attribute("aria-current", "page")
             home = page.get_by_role("button", name="← 我的学习", exact=True)
             if topic in {"stack", "binary-search"}:
                 if topic == "stack":
@@ -503,9 +522,9 @@ def verify_public_demos(p, entry):
                     home = nav.get_by_role("button", name="学习首页", exact=True)
                 home.click()
                 page.reload()
-                recent = page.get_by_role("region", name="继续学习", exact=True)
                 expect_sidebar(page, expanded=topic != "stack")
-                recent.get_by_role("button", name="继续学习", exact=True).click()
+                nav.get_by_role("button", name="测试课程目录", exact=True).click()
+                card.get_by_role("button", name="进入课堂").click()
                 expect(page.locator(".bs-narration")).to_have_text(cue, use_inner_text=True)
                 expect(page.get_by_role("button", name="开始讲解")).to_be_visible()
                 page.get_by_role("button", name="随堂练习", exact=True).click()
@@ -611,6 +630,7 @@ def verify_public_demos(p, entry):
             )
             expect(questions.get_by_role("button", name="提交本次作答")).to_have_count(0)
             home.click()
+            nav.get_by_role("button", name="测试课程目录", exact=True).click()
 
         page.set_viewport_size({"width": 390, "height": 844})
         expect(page.locator(".workspace-sidebar-toggle")).to_be_hidden()
@@ -633,6 +653,7 @@ def verify_course_routes(p, entry, guest_cookie, *, catalog_only):
         page = visitor.new_page()
         page.goto(entry)
         expect(page).to_have_url(entry)
+        page.get_by_role("button", name="测试课程目录", exact=True).click()
         page.locator('article[data-course-key="head"]').get_by_role("button", name="进入课堂").click()
         expect(page).to_have_url(course_url + "/classroom")
         views = page.get_by_role("navigation", name="课程视图")
@@ -652,8 +673,8 @@ def verify_course_routes(p, entry, guest_cookie, *, catalog_only):
         expect(page).to_have_url(course_url + "/classroom")
         expect(views.get_by_role("button", name="课堂", exact=True)).to_have_attribute("aria-pressed", "true")
         page.go_back()
-        expect(page).to_have_url(entry)
-        expect(page.get_by_role("heading", name="今天，你想弄懂什么？")).to_be_visible()
+        expect(page).to_have_url(entry + "catalog")
+        expect(page.get_by_role("heading", name="测试课程目录")).to_be_visible()
         page.go_forward()
         expect(page).to_have_url(course_url + "/classroom")
         page.go_forward()
@@ -694,9 +715,8 @@ def verify_course_routes(p, entry, guest_cookie, *, catalog_only):
         copied.get_by_role("button", name="下一步", exact=True).click()
         expect(cue).to_have_attribute("data-cue", "cover-plate")
         expect(copied).to_have_url(stack_url)
-        copied.goto(entry)
-        recent = copied.get_by_role("region", name="继续学习", exact=True)
-        recent.get_by_role("button", name="继续学习", exact=True).click()
+        copied.goto(entry + "catalog")
+        copied.locator('article[data-course-key="stack"]').get_by_role("button", name="进入课堂").click()
         expect(cue).to_have_attribute("data-cue", "cover-plate")
         copied.reload()
         expect(copied).to_have_url(stack_url)

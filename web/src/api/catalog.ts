@@ -34,10 +34,14 @@ function commandHeaders(csrf: string, key: string): Record<string, string> {
   return { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": key };
 }
 export async function loadRuntimeScope(fetchImpl: FetchLike = fetch):
-  Promise<{ mode: "catalog_only" | "dynamic"; omGenerationAvailable: boolean }> {
+  Promise<{ mode: "catalog_only" | "dynamic"; omGenerationAvailable: boolean; testCourseCatalog: boolean }> {
   const data = await request("/api/runtime", {}, fetchImpl);
   if (!object(data) || (data.mode !== "catalog_only" && data.mode !== "dynamic")) invalid();
-  return { mode: data.mode, omGenerationAvailable: data.mode === "dynamic" && data.om_generation_available === true };
+  return {
+    mode: data.mode,
+    omGenerationAvailable: data.mode === "dynamic" && data.om_generation_available === true,
+    testCourseCatalog: data.test_course_catalog === true,
+  };
 }
 export async function loadProductMode(fetchImpl: FetchLike = fetch): Promise<"catalog_only" | "dynamic"> {
   return (await loadRuntimeScope(fetchImpl)).mode;

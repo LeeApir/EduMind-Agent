@@ -132,10 +132,12 @@ async def health_check() -> dict[str, str]:
 
 
 @app.get("/api/runtime", tags=["system"])
-async def runtime_scope() -> dict[str, str | bool]:
+async def runtime_scope(request: Request) -> dict[str, str | bool]:
     scope: dict[str, str | bool] = {"mode": "catalog_only" if catalog_only() else "dynamic"}
     if om_generation_enabled():
         scope["om_generation_available"] = True
+    if getattr(request.app.state, "test_course_catalog", False):
+        scope["test_course_catalog"] = True
     return scope
 
 

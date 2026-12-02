@@ -2262,6 +2262,43 @@
         "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T066"
+    },
+    {
+      "id": "PHASE-2-T067",
+      "phase": "Phase 2",
+      "title": "将本地共享测试课程统一放入测试课程目录",
+      "status": "done",
+      "started_at": "2026-12-02T18:35:00",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T062"
+      ],
+      "scope": [
+        "在常驻 5217 的原目录路由集中共享测试课入口，接入现有示范课与可播放的 T063 课件。"
+      ],
+      "prd_source": "PRD §9.1 本地测试课程目录",
+      "acceptance_criteria": [
+        "本地侧栏与首页目录链接到测试课程目录，原示范课和 T063 可从同页按原课程 ID 打开。",
+        "T063 显示教学验收未通过，访客可播放已准入课件，刷新仍可打开。共享仅限显式登记的测试产物及已有示范课。",
+        "普通运行保留签核课程目录，测试课件无需新增 Provider 调用。"
+      ],
+      "verification": [
+        "运行共享目录与播放器回归，并在常驻 5217 核对真实浏览器入口、播放和刷新。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T067",
+      "completed_at": "2026-12-02T18:43:34",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --prepare / --start / --verify-classroom existing；PYTHONPATH=backend:. backend/.venv/bin/python -m scripts.om_test_courses --review teaching_failed /tmp/edumind-t063-live/private-course.json",
+          "result": "常驻 5217 已应用 0051、0052 并重启。访客从首页或侧栏进入测试目录，10 门共享课可打开；T063 显示教学验收未通过，按原 ID 播放、刷新和返回目录通过。栈和二分从目录重开保留暂停讲解，原访客权限制与课程路由回归通过。新增模型调用 0。",
+          "evidence": "web/tests/e2e/t131_classroom.py；本机 data/test-courses/f2938243-bf8e-49bd-bdee-e4664f63094e.json"
+        },
+        {
+          "command": "pnpm test run；pnpm build；改动文件 ESLint、Ruff；backend/.venv/bin/python /tmp/edumind_t060_env.py edumind_catalog_p15_t020_om_t067 pytest -q --tb=short tests/test_om_classrooms.py tests/test_om_course_jobs.py tests/test_catalog_mode.py tests/test_live_demo_courses.py；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "前端 320 项、后端 25 项通过。构建成功，保留既有播放器包体积提示。账本、静态和差异检查通过。",
+          "evidence": "backend/tests/test_live_demo_courses.py；web/tests/learning-home.spec.ts"
+        }
+      ]
     }
   ]
 }

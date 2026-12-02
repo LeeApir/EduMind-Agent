@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-const props = defineProps<{ page: string; focusKey?: string; dynamic?: boolean; compactLesson?: boolean; courseActive?: boolean }>();
+const props = defineProps<{ page: string; focusKey?: string; dynamic?: boolean; compactLesson?: boolean; courseActive?: boolean; testCourseCatalog?: boolean }>();
 const emit = defineEmits<{ navigate: [page: string] }>();
 const sidebarPreferenceKey = 'edumind:workspace:sidebar';
 function readSidebarPreference(): boolean | undefined {
@@ -39,14 +39,14 @@ function trap(event: KeyboardEvent): void {
 }
 async function toggle(): Promise<void> { open.value = !open.value; if (open.value) { await nextTick(); navigation.value?.querySelector<HTMLButtonElement>('nav button')?.focus(); } }
 watch(() => props.focusKey ?? props.page, async () => { open.value = false; await nextTick(); const heading = Array.from(content.value?.querySelectorAll<HTMLElement>('h1') ?? []).find(h => !h.closest('[style*="display: none"]')); if (heading) { heading.tabIndex = -1; heading.focus(); } else content.value?.focus(); });
-const links = [
+const links = computed(() => [
   { id: 'learning', label: '学习首页', icon: 'M3 5h8a3 3 0 0 1 3 3v12a3 3 0 0 0-3-3H3zm18 0h-4a3 3 0 0 0-3 3v12a3 3 0 0 1 3-3h4z' },
   { id: 'graph', label: '图谱与路径', icon: 'M9 7h6m-8 2v6m10-6v6m-8 2h6M5 5h4v4H5zm10 0h4v4h-4zM5 15h4v4H5zm10 0h4v4h-4z' },
   { id: 'profile', label: '画像与掌握度', icon: 'M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0zm-4 0a6 6 0 1 0-12 0 6 6 0 0 0 12 0z' },
   { id: 'history', label: '学习记录', icon: 'M21 12a9 9 0 1 0-18 0 9 9 0 0 0 18 0zm-9-6v6l3 2' },
-  { id: 'catalog', label: '签核课程目录', icon: 'M5 3h14v18H5zm3 5h8m-8 4h8m-8 4h5' },
+  { id: 'catalog', label: props.testCourseCatalog ? '测试课程目录' : '签核课程目录', icon: 'M5 3h14v18H5zm3 5h8m-8 4h8m-8 4h5' },
   { id: 'legacy', label: '原学习入口', icon: 'M14 3h7v7m0-7-9 9m8 1v7H4V4h7' },
-];
+]);
 function navigate(destination: string): void {
   if (open.value && destination === (props.focusKey ?? props.page)) close();
   emit('navigate', destination);

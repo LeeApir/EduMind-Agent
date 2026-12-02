@@ -70,7 +70,7 @@ def _clean_text(value: Any) -> str:
     return RICH_TEXT.clean(value)
 
 
-def _admit(course_id: UUID, result: dict[str, Any]) -> dict[str, Any]:
+def admit_om_classroom(course_id: UUID, result: dict[str, Any]) -> dict[str, Any]:
     try:
         size = len(json.dumps(result, ensure_ascii=False, allow_nan=False).encode())
     except (TypeError, ValueError, RecursionError):
@@ -132,7 +132,7 @@ async def save_om_classroom(
     """Insert the completed course atomically and allow an identical import to be replayed."""
     if not goal.strip() or len(goal) > 4000:
         raise SnapshotError("INVALID_OM_CLASSROOM")
-    artifact = _admit(course_id, result)
+    artifact = admit_om_classroom(course_id, result)
     if await db.scalar(select(User.id).where(User.id == owner_id)) is None:
         raise SnapshotError("NOT_FOUND")
     inserted = await db.scalar(

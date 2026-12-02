@@ -1,0 +1,109 @@
+"""Register admitted OpenMAIC artifacts for the loopback test catalog."""
+
+import argparse
+import json
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from uuid import UUID
+
+from app.services.free_course_snapshots import SnapshotError
+from app.services.om_classrooms import MAX_RESULT_BYTES, admit_om_classroom
+
+DIRECTORY = Path(__file__).resolve().parents[1] / "data" / "test-courses"
+REVIEWS = ("pending", "passed", "teaching_failed")
+
+
+def read_json(path: Path) -> dict:
+    with path.open("rb") as file:
+        contents = file.read(MAX_RESULT_BYTES + 1)
+    if len(contents) > MAX_RESULT_BYTES:
+        raise ValueError("Test course exceeds the artifact size limit")
+    value = json.loads(contents)
+    if not isinstance(value, dict):
+        raise ValueError("Expected a test course object")
+    return value
+
+
+def shared_view(course_id: UUID, artifact: dict, review: str) -> dict:
+    if review not in REVIEWS:
+        raise ValueError("Unknown teaching review status")
+    admitted = admit_om_classroom(
+        course_id,
+        {
+            "type": "result",
+            "courseTitle": artifact.get("title"),
+            "languageDirective": artifact.get("language_directive"),
+            "scene": artifact.get("scene"),
+        },
+    )
+    return {
+        "item": {
+            "topic": str(course_id),
+            "course_id": str(course_id),
+            "title": admitted["title"],
+            "version": 1,
+            "review": review,
+        },
+        "om_classroom": admitted,
+    }
+
+
+def read_shared_om(course_id: UUID) -> dict | None:
+    path = DIRECTORY / f"{course_id}.json"
+    if path.is_symlink():
+        return None
+    try:
+        saved = read_json(path)
+        return shared_view(course_id, saved["om_classroom"], saved["review"])
+    except (OSError, ValueError, SnapshotError, KeyError, AttributeError):
+        return None
+
+
+def list_shared_om():
+    for path in sorted(DIRECTORY.glob("*.json")):
+        try:
+            course_id = UUID(path.stem)
+        except ValueError:
+            continue
+        if path.stem == str(course_id) and (view := read_shared_om(course_id)):
+            yield view["item"]
+
+
+def register(course_id: UUID, artifact: dict, review: str) -> None:
+    if not isinstance(artifact, dict):
+        raise ValueError("Expected a saved OpenMAIC classroom")
+    view = shared_view(course_id, artifact, review)
+    saved = json.dumps(
+        {"review": review, "om_classroom": view["om_classroom"]},
+        ensure_ascii=False,
+        allow_nan=False,
+    ).encode()
+    if len(saved) > MAX_RESULT_BYTES:
+        raise ValueError("Test course exceeds the artifact size limit")
+    DIRECTORY.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=DIRECTORY, delete=False) as file:
+        staged = Path(file.name)
+        try:
+            file.write(saved)
+            file.close()
+            staged.replace(DIRECTORY / f"{course_id}.json")
+        finally:
+            staged.unlink(missing_ok=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("course", type=Path, help="Saved private course JSON response")
+    parser.add_argument("--review", required=True, choices=REVIEWS)
+    args = parser.parse_args()
+    try:
+        source = read_json(args.course)
+        course_id = UUID(source["course_id"])
+        register(course_id, source["om_classroom"], args.review)
+    except (OSError, ValueError, SnapshotError, KeyError, AttributeError) as error:
+        parser.error(str(error))
+    print(f"/courses/{course_id}/classroom")
+
+
+if __name__ == "__main__":
+    main()

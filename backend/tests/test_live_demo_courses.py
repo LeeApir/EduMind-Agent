@@ -5,7 +5,10 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
+from test_om_classrooms import artifact
+
 from scripts import live_demo_courses as demos
+from scripts import om_test_courses
 
 
 def test_complete_shared_version_keeps_every_scene_and_only_question_text(monkeypatch):
@@ -81,3 +84,33 @@ def test_explicitly_failed_reviews_are_excluded():
     assert not demos.teaching_available(
         {"replay_source": {"historical_stage": "first_draft_teaching_failed"}}
     )
+
+
+def test_registered_om_preview_exposes_only_admitted_artifact(monkeypatch, tmp_path):
+    monkeypatch.setattr(om_test_courses, "DIRECTORY", tmp_path)
+    course_id = uuid4()
+    result = artifact(course_id, "测试课")
+    element = result["scene"]["content"]["canvas"]["elements"][0]
+    element["content"] = "<p>测试课</p><script>drop-me</script>"
+    om_test_courses.register(
+        course_id,
+        {
+            "title": result["courseTitle"],
+            "language_directive": result["languageDirective"],
+            "scene": result["scene"],
+            "original_goal": "Do not share",
+        },
+        "teaching_failed",
+    )
+    view = om_test_courses.read_shared_om(course_id)
+    assert view["item"]["review"] == "teaching_failed"
+    assert set(view["om_classroom"]) == {"title", "language_directive", "scene"}
+    assert (
+        view["om_classroom"]["scene"]["content"]["canvas"]["elements"][0]["content"]
+        == "<p>测试课</p>"
+    )
+    assert om_test_courses.read_shared_om(uuid4()) is None
+    invalid_id = uuid4()
+    (tmp_path / f"{invalid_id}.json").write_text((tmp_path / f"{course_id}.json").read_text())
+    assert om_test_courses.read_shared_om(invalid_id) is None
+    assert list(om_test_courses.list_shared_om()) == [view["item"]]

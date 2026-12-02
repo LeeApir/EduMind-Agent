@@ -15,6 +15,7 @@ from app.core.database import database_session_factory
 from app.models.free_course import FreeCourse, FreeCourseVersion
 from app.services.free_course_snapshots import SnapshotError, SnapshotRepository
 from app.services.free_scene_availability import read_availability, read_ready_scene
+from scripts.om_test_courses import list_shared_om, read_shared_om
 
 ROOT = Path(__file__).resolve().parents[1]
 TITLES = {
@@ -204,7 +205,9 @@ def router() -> APIRouter:
     ):
         async with sessions() as db:
             items = [view["item"] async for view in ready_courses(db, aliases)]
-        return response({"items": items})
+        om = list(list_shared_om())
+        om_ids = {item["course_id"] for item in om}
+        return response({"items": [*om, *(item for item in items if item["course_id"] not in om_ids)]})
 
     @demos.get("/{topic}")
     async def demo_course(
@@ -219,6 +222,8 @@ def router() -> APIRouter:
                 raise HTTPException(
                     status_code=404, detail="Course unavailable."
                 ) from None
+        if shared_om := read_shared_om(cid):
+            return response(shared_om)
         async with sessions() as db:
             async for view in ready_courses(db, aliases, cid):
                 return response(view)

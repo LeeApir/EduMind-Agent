@@ -8,6 +8,7 @@ import { readFeedback,type Feedback } from '../api/courseChanges';
 import { readTutorRecord,type TutorTurn } from '../api/courseTutor';
 import LegacyRecordRead from './LegacyRecordRead.vue';
 import WorkspaceState from './WorkspaceState.vue';
+defineProps<{ testCourseCatalog?: boolean }>();
 const emit=defineEmits<{restore:[course:string,version:number,scene:string,operation:string];manage:[course:string,operation:string];classroom:[course:string];catalog:[]}>();
 const owner=ref('');const courses=ref<CourseSummary[]>([]);const courseCursor=ref<string|null>(null);const loading=ref(true);const listError=ref('');const course=ref<Course>();const courseId=ref('');const detailLoading=ref(false);const detailError=ref('');const kind=ref<RecordKind>('attempt');const refs=ref<RecordRef[]>([]);const recordCursor=ref<string|null>(null);const recordsLoading=ref(false);const recordsError=ref('');const versions=ref<{version:number;created_at:string}[]>([]);const versionCursor=ref<string|null>(null);const version=ref(0);const manifest=ref<Manifest>();const versionError=ref('');const versionListError=ref('');const versionsLoading=ref(false);const operation=ref<Operation>();const operationError=ref('');const savedPosition=ref<{version:number;scene:string;visited?:string[]}>();const restoring=ref(false);
 type Detail={kind:'attempt';value:Attempt}|{kind:'operation';value:Operation}|{kind:'feedback';value:Feedback}|{kind:'tutor';value:TutorTurn};
@@ -50,7 +51,7 @@ onMounted(()=>initialize());onBeforeUnmount(()=>{alive=false;listEpoch+=1;course
         type="button"
         @click="emit('catalog')"
       >
-        签核课程目录
+        {{ testCourseCatalog ? '测试课程目录' : '签核课程目录' }}
       </button>
     </div><WorkspaceState
       v-if="loading"

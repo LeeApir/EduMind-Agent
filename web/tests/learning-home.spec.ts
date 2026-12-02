@@ -115,24 +115,21 @@ it('filters only the current visitor’s loaded courses and keeps an empty searc
   w.unmount();
 });
 
-it('renders one shared course list and omits the visitor’s incomplete private draft', async () => {
-  vi.mocked(fetch)
-    .mockResolvedValueOnce(Response.json({
-      items: [{ course_id: 'incomplete', original_goal: '仅完成大纲', course_kind: 'ai_draft',
-        endorsement: 'unendorsed', head_version: 1, created_at: '' }],
-      next_cursor: null,
-    }))
-    .mockResolvedValueOnce(Response.json({
-      items: [{ topic: 'new-course', course_id: 'new-course', title: '完整新课程', version: 3 }],
-    }));
-  const w = mount(Home, { props: { mode: 'catalog_only' } });
+it('directs visitors to the local test catalog from the home page', async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+    items: [{ course_id: 'incomplete', original_goal: '仅完成大纲', course_kind: 'ai_draft',
+      endorsement: 'unendorsed', head_version: 1, created_at: '' }],
+    next_cursor: null,
+  }));
+  const w = mount(Home, { props: { mode: 'catalog_only', testCourseCatalog: true } });
   await flushPromises();
   const section = w.get('[aria-labelledby="course-list-title"]');
-  expect(section.get('h2').text()).toBe('课程');
-  expect(section.findAll('article')).toHaveLength(1);
+  expect(section.findAll('article')).toHaveLength(0);
   expect(section.text()).not.toContain('仅完成大纲');
-  await section.get('article button').trigger('click');
-  expect(w.emitted('demo')).toEqual([['new-course']]);
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => url === '/api/demo-courses')).toBe(false);
+  expect(section.get('.text-action').text()).toBe('打开测试课程目录');
+  await section.get('.text-action').trigger('click');
+  expect(w.emitted('catalog')).toHaveLength(1);
   w.unmount();
 });
 

@@ -1,26 +1,22 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { listDemoCourses, readAccessibleCourse, type DemoCourse } from '../api/demoCourses';
 import { ensureCatalogSession } from '../api/catalog';
-import { createCourse, listCourses, readScene, FreeCourseError, readStored, writeStored, type CourseSummary, type CreatedCourse, type CreateCourse } from '../api/freeCourses';
+import { createCourse, listCourses, readCourse, readScene, FreeCourseError, readStored, writeStored, type CourseSummary, type CreatedCourse, type CreateCourse } from '../api/freeCourses';
 import { submitOmCourseJob } from '../api/omCourseJobs';
 import { bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
 import { bindClassroom, planFor } from '../lessons/registry';
-import { stackPlan } from '../lessons/t127';
-import { binaryPlan, binaryValues } from '../lessons/t131';
-import StackPlates from './StackPlates.vue';
+import { illustrationFor, illustrationOrder, normalizeCourseSearch } from '../lessons/courseCards';
+import CourseCardIllustration from './CourseCardIllustration.vue';
 import WorkspaceState from './WorkspaceState.vue';
-const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string; generationAvailable?:boolean; omGenerationAvailable?: boolean }>(), {active:true,suggestedGoal:'',generationAvailable:true,omGenerationAvailable:false});
-const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [course: string, operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: []; history: []; demo: [courseId: string, resume?: boolean]; clearSuggestion:[]; omJob: [courseId: string] }>();
+const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string; generationAvailable?:boolean; omGenerationAvailable?: boolean; testCourseCatalog?: boolean }>(), {active:true,suggestedGoal:'',generationAvailable:true,omGenerationAvailable:false});
+const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [course: string, operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: []; history: []; clearSuggestion:[]; omJob: [courseId: string] }>();
 const goal = ref(''); const language = ref<'c' | ''>('c'); const owner = ref('');
 const loading = ref(true); const busy = ref(false); const error = ref(''); const listError = ref('');
 const courses = ref<CourseSummary[]>([]); const cursor = ref<string | null>(null);
-const demos = ref<DemoCourse[] | null>(null);
-const demoError = ref(false);
 const omEnabled = computed(() => props.mode === 'dynamic' && props.omGenerationAvailable);
 const canGenerate = computed(() => props.mode === 'dynamic' && (omEnabled.value || props.generationAvailable));
 const pendingOm = new Map<string, string>();
-const recent = ref<{course:string;name:string;cue:number;canOpenLesson:boolean;demo?:string}>();
+const recent = ref<{course:string;name:string;cue:number;canOpenLesson:boolean}>();
 const recentPlan = computed(() => recent.value && planFor(recent.value.course));
 const recentRound = computed(() => {
   const plan = recentPlan.value;
@@ -31,18 +27,11 @@ const recentError = ref('');
 async function loadRecent(token:number) {
   const id = owner.value;
   const saved = readBookmark(id);
-  if (!saved) return;
+  if (!saved || saved.demo) return;
   let accessibleName: string | undefined;
   try {
-    const result = await readAccessibleCourse(saved.course, controller.signal);
+    const course = await readCourse(saved.course, controller.signal);
     if (token !== epoch) return;
-    if (result.demo) {
-      const lesson = result.demo;
-      const cue = lesson.scenes.length === 1 && bindClassroom(lesson.scenes[0]!.scene) ? bookmarkIndex(saved, saved.course) : -1;
-      recent.value = { course: saved.course, name: lesson.item.title, cue, canOpenLesson: false, demo: lesson.item.topic };
-      return;
-    }
-    const course = result.course;
     accessibleName = course.om_classroom?.title ?? course.original_goal;
     const plan = planFor(saved.course);
     const index = bookmarkIndex(saved, saved.course);
@@ -66,7 +55,6 @@ async function loadRecent(token:number) {
 function resumeRecent() {
   const entry = recent.value;
   if (!entry) return;
-  if (entry.demo) { emit('demo', entry.course, entry.cue >= 0); return; }
   const op = readStored<string>(`edumind:free:operation:${owner.value}:${entry.course}`) ?? '';
   if (entry.canOpenLesson) emit('classroom',entry.course,op,entry.cue >= 0);
   else emit('classroom', entry.course, op, true);
@@ -75,20 +63,16 @@ let epoch = 0; const controller = new AbortController();
 type Pending = { signature: string; key: string; body: CreateCourse; receipt?: CreatedCourse };
 watch([goal, language], () => { if (owner.value) writeStored(`edumind:free:goal:${owner.value}`, { goal: goal.value, language: language.value }); });
 async function initialize(): Promise<void> {
-  const token = ++epoch; loading.value = true; listError.value = ''; demoError.value = false; recent.value = undefined; recentError.value = '';
+  const token = ++epoch; loading.value = true; listError.value = ''; recent.value = undefined; recentError.value = '';
   try {
     const session = await ensureCatalogSession(); if (token !== epoch) return;
     if (owner.value !== session.owner) { courses.value = []; cursor.value = null; goal.value = ''; owner.value = session.owner; const saved = readStored<{goal: string; language: string}>(`edumind:free:goal:${owner.value}`); if (saved && typeof saved.goal === 'string') { goal.value = saved.goal; language.value = saved.language === '' ? '' : 'c'; } }
-    const [drafts, , publicCourses] = await Promise.allSettled([
-      listCourses('', controller.signal), loadRecent(token), listDemoCourses(controller.signal),
-    ]);
+    const [drafts] = await Promise.allSettled([listCourses('', controller.signal), loadRecent(token)]);
     if (token !== epoch) return;
-    if (publicCourses.status === 'fulfilled') demos.value = publicCourses.value;
-    else demoError.value = true;
     if (drafts.status === 'fulfilled') {
       courses.value = drafts.value.items;
       cursor.value = drafts.value.next_cursor;
-    } else if (demos.value === null || omEnabled.value) {
+    } else {
       listError.value = '暂时无法读取个人课程，请重新读取。';
     }
   } catch { if (token === epoch) listError.value = '无法读取当前学习身份，请重试。'; }
@@ -147,48 +131,30 @@ async function start(): Promise<void> {
   }
   finally { if (token === epoch) busy.value = false; }
 }
-const illustratedCourses = [
-  { plan: stackPlan, kind: 'stack', title: '栈与后进先出', keywords: ['栈', '盘子', '后进先出', '先进后出', 'stack', 'push', 'pop', 'lifo'] },
-  { plan: binaryPlan, kind: 'binary', title: '二分查找', keywords: ['查找', '二分', '折半', '搜索', '有序数组', '升序数组', 'binary search'] },
-] as const;
-const plateCue = stackPlan.cues[1]!;
 const keyword = ref('');
 const appliedKeyword = ref('');
 watch(keyword, value => { if (!value.trim()) appliedKeyword.value = ''; });
-const normalize = (value: string) => value.trim().normalize('NFKC').toLowerCase();
-function illustrationFor(courseId: string, version: number | null) {
-  return illustratedCourses.find(item => item.plan.course === courseId && (version ?? 0) >= item.plan.version);
-}
-const illustrationOrder = (item: ReturnType<typeof illustrationFor>) =>
-  item ? illustratedCourses.indexOf(item) : illustratedCourses.length;
 const cards = computed(() => {
-  const demoCards = (demoError.value ? [] : demos.value ?? []).map(demo => ({
-    id: demo.topic, demo, course: undefined, title: demo.title, goal: '', version: demo.version,
-    illustration: illustrationFor(demo.course_id, demo.version),
-  }));
-  const personalCards = courses.value
-    .filter(course => (demos.value === null && !demoError.value) || course.om_classroom_title)
+  return courses.value
+    .filter(course => !props.testCourseCatalog || course.om_classroom_title)
     .map(course => {
       const illustration = illustrationFor(course.course_id, course.head_version);
       return {
-        id: course.course_id, demo: undefined, course,
+        id: course.course_id, course,
         title: illustration?.title ?? course.om_classroom_title ?? course.original_goal,
         goal: course.original_goal, version: illustration?.plan.version ?? course.head_version, illustration,
       };
-    });
-  return [...demoCards, ...personalCards]
+    })
     .sort((a, b) => illustrationOrder(a.illustration) - illustrationOrder(b.illustration));
 });
 const matches = computed(() => cards.value.filter(({goal, illustration, title}) => {
   const term = appliedKeyword.value;
-  return normalize(title).includes(term) || normalize(goal).includes(term) ||
+  return normalizeCourseSearch(title).includes(term) || normalizeCourseSearch(goal).includes(term) ||
     illustration?.keywords.some(alias => term.includes(alias));
 }));
 const visibleCards = computed(() => matches.value.length ? matches.value : cards.value);
 function openCard(card: typeof cards.value[number]): void {
-  if (card.demo) { emit('demo', card.demo.course_id); return; }
   const course = card.course;
-  if (!course) return;
   const operation = readStored<string>(`edumind:free:operation:${owner.value}:${course.course_id}`) ?? '';
   if (card.illustration || course.om_classroom_title) emit('classroom', course.course_id, operation);
   else emit('open', course.course_id, operation);
@@ -303,7 +269,7 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
         class="surface recent-course"
       >
         <div class="recent-description">
-          <h3>{{ recent.cue >= 0 ? (recent.demo ? recent.name : recentPlan?.title) : '上次打开 · '+recent.name }}</h3>
+          <h3>{{ recent.cue >= 0 ? recentPlan?.title : '上次打开 · '+recent.name }}</h3>
           <p>{{ recent.cue >= 0 ? recentRound : '仅有课程记录，将重新打开课程。' }}</p>
         </div>
         <button
@@ -339,7 +305,7 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
           type="button"
           @click="emit('catalog')"
         >
-          打开签核课程目录
+          {{ testCourseCatalog ? '打开测试课程目录' : '打开签核课程目录' }}
         </button>
       </div>
       <form
@@ -347,7 +313,7 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
         class="course-search"
         role="search"
         aria-label="查找已加载的课程"
-        @submit.prevent="appliedKeyword = normalize(keyword)"
+        @submit.prevent="appliedKeyword = normalizeCourseSearch(keyword)"
       >
         <label
           class="visually-hidden"
@@ -387,16 +353,9 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
         @retry="initialize"
       />
       <WorkspaceState
-        v-else-if="!loading && !demoError && !cards.length"
+        v-else-if="!loading && !cards.length"
         kind="empty"
-        :detail="demos === null ? '还没有自由课程。你的第一门课程会从这里继续。' : '暂无完整可学的课程。'"
-      />
-      <WorkspaceState
-        v-if="demoError"
-        kind="error"
-        detail="暂时无法读取课程。"
-        retry
-        @retry="initialize"
+        :detail="testCourseCatalog ? '还没有个人课程。' : '还没有自由课程。你的第一门课程会从这里继续。'"
       />
       <div
         v-if="visibleCards.length"
@@ -408,52 +367,28 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
           :data-course-key="card.id"
           class="surface course-card"
         >
-          <div
+          <CourseCardIllustration
             v-if="card.illustration"
-            class="course-preview"
-          >
-            <StackPlates
-              v-if="card.illustration.kind === 'stack'"
-              :cue="plateCue"
-              :animate="false"
-            />
-            <figure
-              v-else
-              class="search-preview"
-              role="img"
-              aria-label="升序数组 [2, 5, 8, 12, 16]，候选下标 0 到 1"
-            >
-              <figcaption><span>目标 <b>5</b></span><span>候选区间 <b>[0,1]</b></span></figcaption>
-              <div class="preview-array">
-                <div
-                  v-for="(value, index) in binaryValues"
-                  :key="value"
-                  :class="{ candidate: index < 2 }"
-                >
-                  <strong>{{ value }}</strong>
-                  <small>[{{ index }}]</small>
-                </div>
-              </div>
-            </figure>
-          </div>
+            :kind="card.illustration.kind"
+          />
           <div class="course-details">
-            <small class="course-state">{{ card.demo ? '可学习' : 'AI 生成草稿 · 未签核' }} · {{ card.course?.om_classroom_title ? '可播放' : card.version === null ? '尚无可学场景' : `v${card.version}` }}</small>
+            <small class="course-state">AI 生成草稿 · 未签核 · {{ card.course.om_classroom_title ? '可播放' : card.version === null ? '尚无可学场景' : `v${card.version}` }}</small>
             <h3>{{ card.title }}</h3>
             <p v-if="card.illustration">
               {{ card.illustration?.plan.goal ?? card.goal }}
             </p>
             <button
-              :class="card.demo || card.illustration || card.course?.om_classroom_title ? 'primary' : 'secondary'"
+              :class="card.illustration || card.course.om_classroom_title ? 'primary' : 'secondary'"
               type="button"
               @click="openCard(card)"
             >
-              {{ card.demo || card.illustration || card.course?.om_classroom_title ? '进入课堂' : '继续学习 →' }}
+              {{ card.illustration || card.course.om_classroom_title ? '进入课堂' : '继续学习 →' }}
             </button>
           </div>
         </article>
       </div>
       <button
-        v-if="cursor && (demos === null || omEnabled)"
+        v-if="cursor"
         class="secondary more-courses"
         type="button"
         :disabled="loading"
@@ -501,16 +436,6 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
 .learning-home .search-feedback { margin-top:7px; }
 .course-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:10px; }
 .course-card { display:flex; flex-direction:column; padding:10px; }
-.course-preview { display:grid; place-items:center; height:172px; border:1px solid var(--line); border-radius:9px; background:#edf2fa; }
-.course-preview :deep(.plates) { display:grid; place-items:center; width:100%; height:100%; padding:0; border:0; background:transparent; }
-.course-preview :deep(.plates figcaption) { display:none; }
-.course-preview :deep(.plates svg) { width:min(365px,100%); max-height:160px; }
-.search-preview { width:min(350px,100%); margin:0; padding:0 12px; font-family:ui-monospace,monospace; }
-.search-preview figcaption { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 8px; font-size:12px; }
-.preview-array { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; margin-top:9px; text-align:center; }
-.preview-array strong { display:grid; place-items:center; min-height:44px; border:1px solid #ced8e8; border-radius:6px; background:#e5eaf2; color:#536078; font-size:22px; }
-.preview-array .candidate strong { border-color:#4d63bc; background:#fff; color:var(--ink); }
-.preview-array small { display:block; margin-top:4px; color:var(--muted); }
 .course-details { flex:1; display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:center; align-items:center; gap:3px 10px; padding:10px 5px 4px; }
 .course-state,.course-details h3,.course-details p { grid-column:1; }
 .course-state { color:var(--warning); font-size:12px; }

@@ -81,6 +81,9 @@ web/.vite/
 web/.cache/
 web/coverage/
 *.tsbuildinfo
+
+# Locally shared OpenMAIC test artifacts
+/data/test-courses/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

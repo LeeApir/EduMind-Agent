@@ -4,7 +4,7 @@ import { ensureCatalogSession, loadRuntimeScope } from "./api/catalog";
 import WorkspaceShell from "./components/WorkspaceShell.vue";
 import WorkspaceState from "./components/WorkspaceState.vue";
 import { FreeCourseError, readStored, writeStored, type Course } from "./api/freeCourses";
-import { readAccessibleCourse, type DemoLesson } from "./api/demoCourses";
+import { readAccessibleCourse, testCourseReview, type DemoLesson, type DemoOmLesson } from "./api/demoCourses";
 import { readOmCourseJob, type OmCourseJob } from './api/omCourseJobs';
 import { useRoute, useRouter } from 'vue-router';
 import { courseLocation } from './router';
@@ -20,6 +20,7 @@ import LearningHistory from './components/LearningHistory.vue';
 import ProfileMastery from './components/ProfileMastery.vue';
 import GraphPaths from './components/GraphPaths.vue';
 import CatalogPage from "./components/CatalogPage.vue";
+import TestCourseCatalog from './components/TestCourseCatalog.vue';
 
 const DynamicApp = defineAsyncComponent(() => import("./App.vue"));
 const OmClassroomPlayer = defineAsyncComponent(() => import('./components/OmClassroomPlayer.vue'));
@@ -36,6 +37,7 @@ watch(page, value => opened.value.add(value), { immediate: true });
 const owner = ref('');
 const mode = ref<'' | 'catalog_only' | 'dynamic'>('');
 const omGenerationAvailable = ref(false);
+const testCourseCatalog = ref(false);
 const error = ref('');
 const goalSuggestion = ref('');
 const settingsReturn = ref('/');
@@ -62,6 +64,7 @@ async function load() {
       settingsReturn.value = returnPath;
     }
     omGenerationAvailable.value = runtime.omGenerationAvailable;
+    testCourseCatalog.value = runtime.testCourseCatalog;
     mode.value = runtime.mode;
   } catch { error.value = '无法读取课程入口，请重试。'; }
 }
@@ -76,9 +79,10 @@ const selectedVersion = ref(1);
 const resumeCue = ref(false);
 const autoEnter = ref(false);
 const selection = ref<Selection>();
-const access = ref<{ course: Course } | { demo: DemoLesson } | { job: OmCourseJob }>();
+const access = ref<{ course: Course } | { demo: DemoLesson } | { sharedOm: DemoOmLesson } | { job: OmCourseJob }>();
 const owned = computed(() => access.value && 'course' in access.value ? access.value.course : undefined);
-const omClassroom = computed(() => owned.value?.om_classroom);
+const sharedOm = computed(() => access.value && 'sharedOm' in access.value ? access.value.sharedOm : undefined);
+const omClassroom = computed(() => owned.value?.om_classroom ?? sharedOm.value?.om_classroom);
 const shared = computed(() => access.value && 'demo' in access.value ? access.value.demo : undefined);
 const omJob = computed(() => access.value && 'job' in access.value ? access.value.job : undefined);
 const failure = ref<'error' | 'forbidden' | ''>('');
@@ -158,9 +162,12 @@ watch([courseId, mode, retry, outlinePage], async ([id, runtime, , outline], [ol
       }
       if (selection.value) position(selection.value.version);
       access.value = { course: result.course };
-    } else {
+    } else if (result.demo) {
       position(result.demo.item.version);
       access.value = { demo: result.demo };
+    } else if (result.sharedOm) {
+      position(result.sharedOm.item.version);
+      access.value = { sharedOm: result.sharedOm };
     }
   } catch (cause) {
     if (!signal.aborted) failure.value = cause instanceof FreeCourseError && [401,403,404,422].includes(cause.status) ? 'forbidden' : 'error';
@@ -171,7 +178,7 @@ watch([access, page, lessonView], () => {
   if (!access.value || !courseId.value || omJob.value) return;
   if (omClassroom.value) {
     if (page.value === 'course' && lessonView.value === 'classroom') {
-      saveBookmark(owner.value, { course: courseId.value });
+      if (owned.value) saveBookmark(owner.value, { course: courseId.value });
     } else {
       void router.replace(courseLocation(courseId.value, 'classroom'));
     }
@@ -183,9 +190,10 @@ watch([access, page, lessonView], () => {
 
 <template>
   <WorkspaceShell
-    :page="courseId ? 'learning' : page"
+    :page="courseId ? (shared || sharedOm ? 'catalog' : 'learning') : page"
     :focus-key="courseId ? courseId + (page === 'outline' ? ':outline' : '') : page"
     :dynamic="mode === 'dynamic'"
+    :test-course-catalog="testCourseCatalog"
     :compact-lesson="page === 'course' && (Boolean(omClassroom) || ['stack', 'head'].includes(shared?.item.topic ?? ''))"
     :course-active="Boolean(courseId)
       || (page === 'catalog' && catalogCourseActive)
@@ -218,6 +226,7 @@ watch([access, page, lessonView], () => {
           :mode="mode"
           :generation-available="legacyGenerationAvailable"
           :om-generation-available="omGenerationAvailable"
+          :test-course-catalog="testCourseCatalog"
           :suggested-goal="goalSuggestion"
           @clear-suggestion="goalSuggestion = ''"
           @open="openCourse"
@@ -225,7 +234,6 @@ watch([access, page, lessonView], () => {
           @manage="manageCourse"
           @catalog="navigate('catalog')"
           @history="navigate('history')"
-          @demo="(id, resume) => openClassroom(id, '', resume)"
           @om-job="id => enter(id, 'outline')"
         />
       </section>
@@ -258,12 +266,15 @@ watch([access, page, lessonView], () => {
             <button
               class="secondary"
               type="button"
-              aria-label="返回我的学习"
-              @click="navigate('learning')"
+              :aria-label="sharedOm ? '返回测试课程目录' : '返回我的学习'"
+              @click="navigate(sharedOm ? 'catalog' : 'learning')"
             >
               ←
             </button>
             <h1>{{ omClassroom.title }}</h1>
+            <p v-if="sharedOm">
+              {{ testCourseReview(sharedOm.item.review) }}
+            </p>
           </header>
           <OmClassroomPlayer :artifact="omClassroom" />
         </main>
@@ -311,6 +322,7 @@ watch([access, page, lessonView], () => {
       </template>
       <LearningHistory
         v-if="page === 'history'"
+        :test-course-catalog="testCourseCatalog"
         @restore="restoreAt"
         @manage="manageCourse"
         @classroom="openClassroom"
@@ -324,12 +336,17 @@ watch([access, page, lessonView], () => {
         v-if="page === 'graph'"
         :course-id="selectedCourse"
         :course-version="selectedVersion"
+        :test-course-catalog="testCourseCatalog"
         @goal="suggestGoal"
         @catalog="navigate('catalog')"
       />
       <section v-show="page === 'catalog'">
+        <TestCourseCatalog
+          v-if="testCourseCatalog && page === 'catalog'"
+          @classroom="id => openClassroom(id, '', true)"
+        />
         <CatalogPage
-          v-if="opened.has('catalog')"
+          v-if="!testCourseCatalog && opened.has('catalog')"
           @course-active="catalogCourseActive = $event"
         />
       </section>

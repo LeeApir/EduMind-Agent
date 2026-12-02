@@ -47,3 +47,14 @@ uv run python -m scripts.import_om_classroom --owner-id "$student_id" --course-i
 受控回归通过测试替身替换服务端 Gateway 的 Provider 适配器，模型响应驱动实际 Node 子进程。本地运行这些测试前，在 `backend/om-engine` 执行 `npm ci --omit=dev --ignore-scripts`。
 
 开发入口从「学习首页」输入目标并点击「生成我的课程」。大纲地址为 `/courses/:courseId/outline`，刷新会重新读取该课程的任务状态。成功后点击「进入课堂」，回到首页可用「再次打开」或个人课程卡继续。目录模式提供「保存学习目标」。
+
+## 本地测试课程目录
+
+常驻 5217 的 `/catalog` 展示已有共享示范课和显式登记的 OM 课件。用已保存的私有课程 JSON 注册测试预览。命令从仓库根目录运行，教学验收状态可选 `pending`、`passed` 或 `teaching_failed`。
+
+```sh
+PYTHONPATH=backend:. backend/.venv/bin/python -m scripts.om_test_courses \
+  --review teaching_failed /path/to/saved-course.json
+```
+
+登记命令复用课件准入，只保存课件与验收标签到本机 `data/test-courses/`。重新打开目录即可按原课程 ID 播放。此功能由 `scripts/run_head_course_goal_dev.py --profile live-reuse` 启用。
