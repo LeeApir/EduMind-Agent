@@ -353,3 +353,6 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-02T14:57:15] [PHASE-2-T056] RESUME | executor=Codex | branch=codex/lean-delivery-rules
 改动摘要：按用户指示修复 P2。停止接口在同一事务完成从未领取的旧调度操作，已卡住的操作可重试并沿用原幂等收据。 | 验证结果：修复前复现红灯；实际 Vue 与正式 app 核对停止、重试、刷新及重开，持久终态与 SSE 通过，派发和真实 Provider 均为 0。隔离 PG 53 项、前端 15 项、构建和静态检查通过。 | 遗留问题：实现端已完成 P2 复验，P3 维持此前审查记录。 | 下一步：T056 待独立复验后关闭。
+
+[2026-12-02T15:09:50] [PHASE-2-T056] BLOCKED | executor=Codex
+改动摘要：独立复验 d1af8d6，首次排队与该类旧收据重试通过；重新排队场景仍阻断。 | 验证结果：重跑 /tmp/edumind-t056-p2-run-browser.py，正式 Vue/FastAPI 的停止、重复请求、刷新及新浏览器上下文通过。隔离 PG edumind_catalog_p15_t020_review56 运行 pytest -q tests/test_legacy_course_retirement.py tests/test_free_course_api.py tests/test_free_course_records_api.py，17 passed，覆盖终态 SSE 和重复收据。另运行 /tmp/edumind_t056_review_requeued.py：独立访客经 Scheduler.enqueue、claim、测试 expire 与 reconcile 模拟历史重排；确认 queued、尝试/派发/占槽全 0 后连续两次 POST cancel，GET 及新 lifespan 都为 cancel_requested，零真实 Provider。5217 Chromium 重跑目标配额故障，仍提示已保存且刷新为空。 | 遗留问题：free_course_scheduler.py:496 恢复 queued 时递增 epoch，free_course_recovery.py:82 仅接受停止后 epoch 为 1。P3 保存提示仍为非阻断；此次未重跑全量测试。 | 下一步：对可证明无在途请求、无占槽的旧调度重排记录完成单条停止，兼容已卡住的收据重试，保留未知结果隔离；补终态及单次 done 事件回归，再独立复验。

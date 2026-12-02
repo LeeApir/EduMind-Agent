@@ -1876,7 +1876,8 @@
       "id": "PHASE-2-T056",
       "phase": "Phase 2",
       "title": "阶段一审查：旧入口退役",
-      "status": "in_progress",
+      "status": "blocked",
+      "blocked_reason": "d1af8d6 已修复首次排队及其旧取消收据；仍有 P2：领取后零尝试、零派发且租约过期重新排队的旧操作，停止并重试后仍为 cancel_requested。待修复并独立复验。",
       "started_at": "2026-12-02T14:33:46",
       "priority": "P0",
       "depends_on": [
@@ -1910,6 +1911,11 @@
           "command": "web 下 pnpm test run tests/course-outline.spec.ts tests/course-revision.spec.ts、pnpm build、pnpm exec eslint src/components/CourseOutline.vue src/components/CourseRevision.vue；受影响文件 ruff check；python3 scripts/check_catalog_workflow.py；git diff --check",
           "result": "15 项前端测试、构建、静态检查、账本及 diff 检查通过。构建保留既有 OM 素材 chunk 体积提示。",
           "evidence": "process_2.txt"
+        },
+        {
+          "command": "独立重跑 T056 Chromium 停止旅程、隔离库 tests/test_legacy_course_retirement.py tests/test_free_course_api.py tests/test_free_course_records_api.py；另外从旧调度器 requeue 后经正式 API 停止并重读，5217 模拟目标存储写满。",
+          "result": "浏览器两条主路径通过，17 项后端通过。重新排队的旧操作仍卡在 cancel_requested，隔离样本在停止前尝试、派发及占槽均为 0。P3 目标保存失败仍报成功。T056 待修复后复验。",
+          "evidence": "process_2.txt，2026-12-02T15:09:50 T056 BLOCKED"
         }
       ]
     },
