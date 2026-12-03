@@ -2868,7 +2868,7 @@
       "id": "PHASE-2-T085",
       "phase": "Phase 2",
       "title": "第三阶段独立复验及真实预算确认入口",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T084"
@@ -2883,7 +2883,16 @@
       "verification": [
         "独立审查结果和预算门登记。"
       ],
-      "commit_lookup": "Task-Completed: PHASE-2-T085"
+      "commit_lookup": "Task-Completed: PHASE-2-T085",
+      "started_at": "2026-12-03T15:52:53",
+      "completed_at": "2026-12-03T15:54:32",
+      "verification_results": [
+        {
+          "command": "核对 T069 三份原件 SHA-256、前三幕规范 JSON、Chromium 截图与 API 日志；backend/.venv/bin/python tmp/om-live-20261203/run.py",
+          "result": "第三阶段独立证据复验通过，用户明确授权本轮真实预算 13 次请求及 256 KiB 提示词。真实运行完成跟踪：大纲 7 幕，已保存 3 幕，第 8 次请求在第 4 幕触发单次输出 token 上限，整课失败未发布。续做需另行授权。",
+          "evidence": "docs/design/phase-2-learning/om-compatibility.md，tmp/om-offline-verification/，tmp/om-live-20261203/"
+        }
+      ]
     }
   ]
 }
