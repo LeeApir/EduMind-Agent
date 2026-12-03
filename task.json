@@ -2404,48 +2404,62 @@
     {
       "id": "PHASE-2-T071",
       "phase": "Phase 2",
-      "title": "确认整课兼容范围和后续阶段",
-      "status": "todo",
+      "title": "确认首版整课的能力范围与延期项",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T070"
       ],
       "scope": [
-        "由用户决定必须能力、延期项以及后续阶段和复验次序。"
+        "记录用户确认的三项决策：大纲后立即报告缺口、头插法互动纳入首版、原生表格与图表延期。",
+        "登记相较固定 OpenMAIC 的其他暂缓能力。后续阶段和复验次序保留给 T081 确认。"
       ],
       "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
       "acceptance_criteria": [
-        "明确可生成的场景与互动子类型、代码运行边界、可选媒体和材料能力。",
-        "明确大纲选中未支持类型时的产品行为、成功判据与每阶段独立复验入口。"
+        "明确大纲完成后、首幕内容生成前的兼容性判定，以及后续才发现的元素和动作缺口的呈现。",
+        "明确头插法互动作为首版验收项，保留原版提示词、原大纲的幕数及顺序和同 ID 重开目标。",
+        "表格和图表登记为明确延期，其他未选能力单独列出。账本依赖确保本轮结束于范围记录。"
       ],
       "verification": [
-        "核对用户当轮批准的明确清单与账本依赖。"
+        "逐项将用户三项决定对照 PRD、兼容表和活动任务依赖，核对文档和账本。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T071",
-      "execution_gate": "待用户明确确认范围与第二、第三阶段安排。"
+      "execution_gate": "2026-12-03 用户明确给出三项首版决定并授权记录。后续实施和真实 Provider 调用另行授权。",
+      "started_at": "2026-12-03T12:08:40",
+      "completed_at": "2026-12-03T12:10:12",
+      "verification_results": [
+        {
+          "command": "python3 scripts/check_catalog_workflow.py；git diff --check；按用户三项决定核对文档、延期状态及 T081 的依赖。",
+          "result": "PRD、首版决定和账本一致。T072 要求大纲已知缺口在任何场景调用前呈现，T077 确认首版必需互动，T074/T075 标记延期。第二、第三阶段及各自独立复验由 T081 等待用户确认。文档和任务依赖检查通过。",
+          "evidence": "docs/PRD.md §9.1；docs/design/phase-2-learning/om-compatibility.md §T071；task.json"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T072",
       "phase": "Phase 2",
-      "title": "按原大纲保留互动子类型并报告兼容性缺口",
+      "title": "在大纲生成后预检兼容性并报告缺口",
       "status": "todo",
       "priority": "P0",
       "depends_on": [
-        "PHASE-2-T071"
+        "PHASE-2-T071",
+        "PHASE-2-T081"
       ],
       "scope": [
-        "把大纲的类型和互动子类型带到任务状态，按获准策略处理不支持的项目。"
+        "大纲完成即按首版能力检查场景类型、互动子类型及大纲已声明的能力，在首幕内容请求前向用户报告已知缺口。"
       ],
       "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
       "acceptance_criteria": [
-        "不改固定提示词字节。原序、ID、类型、子类型可追溯，任何获准的变化可见。",
-        "包含不支持项、预算不足与全承接大纲的固定回放分别验证停止和整课成功。"
+        "原版提示词保持原字节，大纲的 ID、类型、子类型和幕次可追溯。",
+        "若大纲含首版不支持项，标注幕次、能力和原因，进入明确停止状态，场景内容及动作请求为零。刷新读回同一结果。",
+        "大纲已声明的原生表格或图表进入预检。仅在课件或动作生成后才发现的缺口由该幕准入报告，保持类型和原顺序。",
+        "全受支持的大纲可继续完成，预算或场景生成失败有明确位置。"
       ],
       "verification": [
-        "用包含 T069 原始类型组合的固定大纲跑引擎与持久任务回归。"
+        "用获准的头插法互动、未支持互动类型、大纲已声明的延期元素分别跑固定回放，核对模型调用数及进度。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T072",
-      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+      "execution_gate": "待 T081 确认阶段顺序并取得实施授权。"
     },
     {
       "id": "PHASE-2-T073",
@@ -2454,7 +2468,8 @@
       "status": "todo",
       "priority": "P0",
       "depends_on": [
-        "PHASE-2-T071"
+        "PHASE-2-T071",
+        "PHASE-2-T081"
       ],
       "scope": [
         "让原生 code 元素显示完整 C 源码，按确认的上游接线方案保存。"
@@ -2468,13 +2483,13 @@
         "回放包含多行 C 源码的课件，在实际 Vue 浏览器路径检查保存、内容、刷新与安全负例。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T073",
-      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+      "execution_gate": "待 T081 确认阶段顺序并取得实施授权。"
     },
     {
       "id": "PHASE-2-T074",
       "phase": "Phase 2",
       "title": "幻灯片原生表格的准入与重开",
-      "status": "todo",
+      "status": "blocked",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T071"
@@ -2491,13 +2506,14 @@
         "固定表格响应运行生成、持久化、Vue 重开及窄屏验证。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T074",
-      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+      "execution_gate": "待用户后续明确纳入并授权实施。",
+      "blocked_reason": "2026-12-03 用户明确将原生表格延期，当前首版范围不含此能力。"
     },
     {
       "id": "PHASE-2-T075",
       "phase": "Phase 2",
       "title": "幻灯片原生图表的准入与重开",
-      "status": "todo",
+      "status": "blocked",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T071"
@@ -2514,7 +2530,8 @@
         "固定响应核对生成、保存、浏览器显示和畸形数据回归。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T075",
-      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+      "execution_gate": "待用户后续明确纳入并授权实施。",
+      "blocked_reason": "2026-12-03 用户明确将原生图表延期，当前首版范围不含此能力。"
     },
     {
       "id": "PHASE-2-T076",
@@ -2537,30 +2554,31 @@
         "用不依赖真实 Provider 的固定互动样例验证同 ID 重开与边界。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T076",
-      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+      "execution_gate": "待 T081 确认阶段顺序并取得实施授权。"
     },
     {
       "id": "PHASE-2-T077",
       "phase": "Phase 2",
-      "title": "验证头插法所需的互动代码场景",
+      "title": "交付首版头插法互动场景",
       "status": "todo",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T076"
       ],
       "scope": [
-        "在明确的语言和运行边界内覆盖 T069 选中的 interactive/code 教学行为。"
+        "承接头插法课程中的互动教学幕，让学生操作两次指针赋值并观察结果。互动执行边界依 T076 获准设计。"
       ],
       "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
       "acceptance_criteria": [
-        "区分 C 语法展示、学生可操作的状态和是否执行用户代码，按批准范围保留准确场景类型。",
-        "本地浏览器能操作并重开对应场景，既有草稿和共享课正常。"
+        "可在空表依次插入 4 和 7，学生能操作先改 next 或先改 head 并看到相应指针状态。",
+        "能观察到正确结果 7 → 4 → NULL，且能区分错误顺序的结果。课件保留原幕的类型、ID、顺序和可见内容。",
+        "浏览器用同一课程 ID 重开，学生能跨过互动幕学到最后一幕。"
       ],
       "verification": [
-        "用带 C 头插法的固定大纲，跑到第 4 幕并核对同课前后各幕。"
+        "用含 C 头插法互动幕的固定大纲验收两种赋值顺序、前后场景和整课刷新重开。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T077",
-      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+      "execution_gate": "待 T081 确认阶段顺序并取得实施授权。"
     },
     {
       "id": "PHASE-2-T078",
@@ -2583,7 +2601,7 @@
         "用一个固定变量仿真检查生成、保存、重开和控件动作。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T078",
-      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+      "execution_gate": "通用仿真暂未纳入首版，是否实施待后续单独确认。"
     },
     {
       "id": "PHASE-2-T079",
@@ -2606,7 +2624,7 @@
         "固定图解样例核对生成、保存、重开及点击节点。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T079",
-      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+      "execution_gate": "通用互动图解暂未纳入首版，是否实施待后续单独确认。"
     },
     {
       "id": "PHASE-2-T080",
@@ -2629,7 +2647,30 @@
         "固定讲稿含控件动作，验证有效操作、无效绑定、暂停与切幕。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T080",
-      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+      "execution_gate": "教师控件动作按头插法实际需要另行确认，阶段实施待 T081。"
+    },
+    {
+      "id": "PHASE-2-T081",
+      "phase": "Phase 2",
+      "title": "确认第二、第三阶段安排及独立复验",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T071"
+      ],
+      "scope": [
+        "在已确认的首版范围内，记录第二、第三阶段任务顺序与各自独立复验入口。"
+      ],
+      "prd_source": "PRD §9.1 首版整课范围",
+      "acceptance_criteria": [
+        "用户明确第二、第三阶段的交付和执行授权。",
+        "每阶段的独立复验入口、验收条件和任务依赖均可追踪。"
+      ],
+      "verification": [
+        "核对用户授权与活动账本，确认阶段和复验的依赖。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T081",
+      "execution_gate": "待用户确认第二、第三阶段安排。"
     }
   ]
 }
