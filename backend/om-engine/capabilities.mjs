@@ -1,5 +1,5 @@
 const sceneTypes = new Set(['slide', 'quiz']);
-const elementTypes = new Set(['text', 'shape', 'line', 'latex', 'image', 'code']);
+const elementTypes = new Set(['text', 'shape', 'line', 'latex', 'image', 'code', 'table']);
 
 export function summarizeOutline(outline) {
   const { id, order, type, title, widgetType, widgetOutline } = outline;

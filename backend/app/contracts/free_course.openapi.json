@@ -2499,7 +2499,8 @@
                                 "line",
                                 "image",
                                 "latex",
-                                "code"
+                                "code",
+                                "table"
                               ]
                             },
                             "left": {

@@ -2507,7 +2507,7 @@
       "id": "PHASE-2-T074",
       "phase": "Phase 2",
       "title": "幻灯片原生表格的准入与重开",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T071",
@@ -2525,7 +2525,16 @@
         "固定表格响应运行生成、持久化、Vue 重开及窄屏验证。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T074",
-      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。",
+      "started_at": "2026-12-03T12:21:45",
+      "completed_at": "2026-12-03T12:22:54",
+      "verification_results": [
+        {
+          "command": "隔离 PG tests/test_om_classrooms.py；离线 Playwright 表格刷新；ruff check。",
+          "result": "8 项后端回归通过，验证跨列与跨行范围、HTML 清理，以及浏览器原生表格和同 ID 刷新。",
+          "evidence": "backend/tests/test_om_classrooms.py；/tmp/edumind_om_elements.py"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T075",

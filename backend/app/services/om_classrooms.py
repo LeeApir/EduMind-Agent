@@ -135,6 +135,8 @@ def _admit_slide(scene: dict[str, Any]) -> set[str]:
             element["html"] = _clean_text(element["html"])
         elif kind == "code":
             canvas["elements"][index] = _admit_code(element)
+        elif kind == "table":
+            canvas["elements"][index] = _admit_table(element)
         elif kind == "image" and (
             not isinstance(element.get("src"), str) or not INLINE_IMAGE.fullmatch(element["src"])
         ):
@@ -188,6 +190,71 @@ def _admit_code(element: dict[str, Any]) -> dict[str, Any]:
     if type(font_size) in (int, float) and 8 <= font_size <= 64:
         result["fontSize"] = font_size
     return result
+
+
+def _admit_table(element: dict[str, Any]) -> dict[str, Any]:
+    rows, widths = element.get("data"), element.get("colWidths")
+    height = element.get("cellMinHeight", 32)
+    if (
+        not isinstance(rows, list)
+        or not 1 <= len(rows) <= 24
+        or not isinstance(widths, list)
+        or not 1 <= len(widths) <= 16
+        or not all(type(value) in (int, float) and 0 < value <= 1 for value in widths)
+        or abs(sum(widths) - 1) > 0.02
+        or type(height) not in (int, float)
+        or not 8 <= height <= 256
+    ):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    occupied: set[tuple[int, int]] = set()
+    ids: set[str] = set()
+    data = []
+    for row_order, row in enumerate(rows):
+        if not isinstance(row, list) or len(row) > len(widths):
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+        output = []
+        col = 0
+        for cell in row:
+            if not isinstance(cell, dict):
+                raise SnapshotError("INVALID_OM_CLASSROOM")
+            while (row_order, col) in occupied:
+                col += 1
+            cell_id, text = cell.get("id"), cell.get("text")
+            down, across = cell.get("rowspan", 1), cell.get("colspan", 1)
+            if (
+                not isinstance(cell_id, str)
+                or not cell_id.strip()
+                or len(cell_id) > 128
+                or cell_id in ids
+                or not isinstance(text, str)
+                or len(text) > 2000
+                or type(down) is not int
+                or not 1 <= down <= len(rows) - row_order
+                or type(across) is not int
+                or not 1 <= across <= len(widths) - col
+            ):
+                raise SnapshotError("INVALID_OM_CLASSROOM")
+            cells = {
+                (r, c) for r in range(row_order, row_order + down) for c in range(col, col + across)
+            }
+            if cells & occupied:
+                raise SnapshotError("INVALID_OM_CLASSROOM")
+            occupied.update(cells)
+            ids.add(cell_id)
+            output.append(
+                {"id": cell_id, "text": _clean_text(text), "rowspan": down, "colspan": across}
+            )
+            col += across
+        if any((row_order, c) not in occupied for c in range(len(widths))):
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+        data.append(output)
+    return {
+        **_element_box(element),
+        "data": data,
+        "colWidths": widths,
+        "cellMinHeight": height,
+        "outline": {"color": "#64748b", "width": 1, "style": "solid"},
+    }
 
 
 def admit_om_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:

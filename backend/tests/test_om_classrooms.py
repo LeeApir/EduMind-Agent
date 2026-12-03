@@ -81,6 +81,30 @@ def test_native_code_keeps_source_as_data():
         admit_om_classroom(course_id, result)
 
 
+def test_native_table_checks_merges_and_cleans_cell_text():
+    course_id = uuid4()
+    result = artifact(course_id, "表格")
+    elements = result["scene"]["content"]["canvas"]["elements"]
+    table = dict(
+        elements[0],
+        id="table-a",
+        type="table",
+        colWidths=[0.5, 0.5],
+        data=[
+            [{"id": "header", "text": "<b>合并标题</b><script>hidden</script>", "colspan": 2}],
+            [{"id": "left", "text": "左", "rowspan": 2}, {"id": "right", "text": "右"}],
+            [{"id": "last", "text": "下"}],
+        ],
+    )
+    elements.append(table)
+    checked = admit_om_classroom(course_id, result)["scene"]["content"]["canvas"]["elements"][1]
+    assert checked["data"][0][0]["text"] == "<b>合并标题</b>"
+    assert checked["data"][1][0]["rowspan"] == 2
+    table["data"][2][0]["colspan"] = 2
+    with pytest.raises(SnapshotError):
+        admit_om_classroom(course_id, result)
+
+
 def save(owner, course_id, goal, result):
     async def work(sessions):
         async with sessions.begin() as db:
