@@ -18,7 +18,7 @@ const numeric = value => Number.isFinite(value) && Math.abs(value) <= 1000000;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 export function supportsWidget(outline, goal) {
-  return (outline.widgetType === 'simulation' && object(outline.widgetOutline)) || Boolean(headInsertion(outline, goal));
+  return (['simulation', 'diagram'].includes(outline.widgetType) && object(outline.widgetOutline)) || Boolean(headInsertion(outline, goal));
 }
 
 function simulationData(config) {
@@ -50,15 +50,63 @@ function simulationData(config) {
   };
 }
 
+function diagramData(config, outline) {
+  if (config?.type !== 'diagram' || !arrayOf(config.nodes, 1, 12)
+      || !arrayOf(config.edges, 0, 36) || !arrayOf(config.revealOrder, config.nodes.length, config.nodes.length)) {
+    return null;
+  }
+  const nodes = new Map();
+  for (const node of config.nodes) {
+    if (!object(node)) return null;
+    const { id, label, icon = '', details = '' } = node;
+    if (typeof id !== 'string' || !identifier.test(id) || nodes.has(id) || !text(label, 1, 100)
+        || !text(icon, 0, 16) || !text(details, 0, 1000)) return null;
+    nodes.set(id, { id, label, icon, details });
+  }
+  const prescribed = outline.nodes ?? [];
+  if (!Array.isArray(prescribed) || (prescribed.length && (
+    prescribed.length !== nodes.size || new Set(prescribed.map(node => node?.id)).size !== nodes.size
+    || prescribed.some(node => !nodes.has(node?.id) || ['label', 'icon', 'details'].some(
+      key => node[key] !== undefined && node[key] !== nodes.get(node.id)[key],
+    ))
+  ))) return null;
+  if (!prescribed.length && Number.isInteger(outline.nodeCount) && outline.nodeCount < nodes.size) return null;
+  if (new Set(config.revealOrder).size !== nodes.size
+      || config.revealOrder.some(id => !nodes.has(id))) return null;
+
+  const pairs = new Set();
+  const connected = new Map([...nodes.keys()].map(id => [id, []]));
+  const edges = [];
+  for (const edge of config.edges) {
+    if (!object(edge)) return null;
+    const { from, to, label = '' } = edge;
+    const key = `${from}/${to}`;
+    if (!nodes.has(from) || !nodes.has(to) || from === to || pairs.has(key) || !text(label, 0, 100)) return null;
+    pairs.add(key);
+    connected.get(from).push(to);
+    connected.get(to).push(from);
+    edges.push({ from, to, label });
+  }
+  if (prescribed.some(node => node.parentId && !pairs.has(`${node.parentId}/${node.id}`))) return null;
+  const seen = new Set([config.revealOrder[0]]);
+  for (const id of seen) for (const neighbour of connected.get(id)) seen.add(neighbour);
+  if (seen.size !== nodes.size) return null;
+  return { kind: 'diagram', nodes: [...nodes.values()], edges, revealOrder: config.revealOrder };
+}
+
 export function widgetData(outline, goal, content) {
   if (!content?.html || content.widgetType !== outline.widgetType) return null;
   if (outline.widgetType === 'simulation') return simulationData(content.widgetConfig);
+  if (outline.widgetType === 'diagram') return diagramData(content.widgetConfig, outline.widgetOutline);
   return headInsertion(outline, goal);
 }
 
 function widgetInventory(data) {
   if (data.kind === 'simulation') {
     return data.variables.map(({ name }) => `<input id="variable-${name}" type="range">`).join('');
+  }
+  if (data.kind === 'diagram') {
+    return data.nodes.map(({ id }) => `<button id="node-${id}">图节点</button>`).join('');
   }
   return '<button id="assign-next">node-&gt;next = head</button>'
     + '<button id="assign-head">head = node</button>'

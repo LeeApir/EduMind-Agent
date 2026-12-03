@@ -2670,7 +2670,7 @@
       "id": "PHASE-2-T079",
       "phase": "Phase 2",
       "title": "确认范围内的互动图解场景",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T076"
@@ -2687,7 +2687,16 @@
         "固定图解样例核对生成、保存、重开及点击节点。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T079",
-      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。",
+      "started_at": "2026-12-03T12:37:00",
+      "completed_at": "2026-12-03T12:39:49",
+      "verification_results": [
+        {
+          "command": "node --test backend/om-engine/engine.test.mjs; pytest -q tests/test_om_classrooms.py; backend/.venv/bin/python /tmp/edumind_om_elements.py diagram; vue-tsc -b; eslint",
+          "result": "12 子进程和 12 PostgreSQL 测试通过；浏览器逐步展开及收起节点、显示连线和说明、刷新可重开；拒绝悬空或断开连线",
+          "evidence": "backend/om-engine/engine.test.mjs，backend/tests/test_om_classrooms.py，/tmp/edumind_om_elements.py"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T080",

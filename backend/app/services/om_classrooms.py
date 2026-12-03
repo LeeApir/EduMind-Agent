@@ -303,11 +303,40 @@ def _admit_chart(element: dict[str, Any]) -> dict[str, Any]:
 
 def _admit_widget(content: dict[str, Any]) -> None:
     data = content["data"]
-    expected = {"code": "head_insertion", "simulation": "simulation"}[content["widgetType"]]
+    expected = {"code": "head_insertion"}.get(content["widgetType"], content["widgetType"])
     if data["kind"] != expected:
         raise SnapshotError("INVALID_OM_CLASSROOM")
-    if expected != "simulation":
-        return
+    if expected == "diagram":
+        _check_diagram(data)
+    elif expected == "simulation":
+        _check_simulation(data)
+
+
+def _check_diagram(data: dict[str, Any]) -> None:
+    ids = {node["id"] for node in data["nodes"]}
+    if len(ids) != len(data["nodes"]) or ids != set(data["revealOrder"]):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    connected = {node_id: set() for node_id in ids}
+    edges: set[tuple[str, str]] = set()
+    for edge in data["edges"]:
+        start, end = edge["from"], edge["to"]
+        if start not in ids or end not in ids or start == end or (start, end) in edges:
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+        edges.add((start, end))
+        connected[start].add(end)
+        connected[end].add(start)
+    pending = [data["revealOrder"][0]]
+    seen: set[str] = set()
+    while pending:
+        node_id = pending.pop()
+        if node_id not in seen:
+            seen.add(node_id)
+            pending.extend(connected[node_id] - seen)
+    if seen != ids:
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+
+
+def _check_simulation(data: dict[str, Any]) -> None:
     variables = {item["name"]: item for item in data["variables"]}
     if len(variables) != len(data["variables"]) or any(
         item["min"] >= item["max"] or not item["min"] <= item["default"] <= item["max"]

@@ -238,3 +238,21 @@ test('projects simulation controls and rejects presets outside their variable ra
     }
   }
 });
+
+test('keeps prescribed diagram nodes and rejects missing edge targets', async (context) => {
+  const nodes = [{ id: 'start', label: '起点' }, { id: 'finish', label: '终点' }];
+  const planned = [{
+    ...outline[0], type: 'interactive', widgetType: 'diagram', widgetOutline: { nodes },
+  }];
+  for (const [target, exit] of [['finish', 0], ['unknown', 1]]) {
+    const result = await replay(context, planned, request => {
+      if (request.stage === 'outline') return fixedResponse(request, planned);
+      if (request.stage === 'scene-actions') return [{ type: 'text', content: '顺着连线查看节点。' }];
+      const config = { nodes, edges: [{ from: 'start', to: target, label: '下一步' }], revealOrder: ['start', 'finish'] };
+      return `<!doctype html><html><script type="application/json" id="widget-config">${JSON.stringify(config)}</script></html>`;
+    });
+    assert.equal(result.exitCode, exit);
+    if (exit === 0) assert.deepEqual(result.scenes[0].content.data.revealOrder, ['start', 'finish']);
+    else assert.equal(result.messages.at(-1).stage, 'scene-content');
+  }
+});

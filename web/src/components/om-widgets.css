@@ -11,3 +11,9 @@ button:disabled { opacity: 0.5; }
 #status { min-height: 2em; }
 .simulation-variable { display: grid; grid-template-columns: minmax(110px, 1fr) 2fr 120px 1fr; align-items: center; gap: 12px; margin-block: 14px; }
 .simulation-variable meter { width: 100%; }
+#diagram { position: relative; }
+#diagram svg { position: absolute; width: 100%; height: 100%; fill: #457691; }
+#diagram line { stroke: #457691; stroke-width: 3px; }
+#diagram button { position: absolute; transform: translate(-50%, -50%); width: 16%; padding-inline: 4px; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#diagram [aria-pressed="true"] { background: #dceffc; border-color: #18658e; }
+#diagram-edges { font-size: 18px; columns: 2; }

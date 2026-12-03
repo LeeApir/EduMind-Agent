@@ -23,15 +23,24 @@ export type OmWidgetData = { kind: 'head_insertion'; values: number[] } | {
   description: string;
   variables: { name: string; label: string; min: number; max: number; default: number; unit: string }[];
   presets: { name: string; variables: Record<string, number> }[];
+} | {
+  kind: 'diagram';
+  nodes: { id: string; label: string; icon: string; details: string }[];
+  edges: { from: string; to: string; label: string }[];
+  revealOrder: string[];
 };
 interface OmInteractive extends OmSceneMetadata {
   type: 'interactive';
-  content: { type: 'interactive'; widgetType: 'code' | 'simulation'; data: OmWidgetData };
+  content: { type: 'interactive'; widgetType: 'code' | 'simulation' | 'diagram'; data: OmWidgetData };
 }
 function validWidget(scene: OmInteractive, planned: OmPlannedScene): boolean {
   const content = scene.content;
   const data = content?.data;
   if (content?.type !== 'interactive' || content.widgetType !== planned.widget_type) return false;
+  if (content.widgetType === 'diagram') {
+    return data?.kind === 'diagram' && Array.isArray(data.nodes) && Array.isArray(data.edges)
+      && Array.isArray(data.revealOrder);
+  }
   if (content.widgetType === 'simulation') {
     return data?.kind === 'simulation' && typeof data.concept === 'string'
       && typeof data.description === 'string' && Array.isArray(data.variables) && Array.isArray(data.presets);

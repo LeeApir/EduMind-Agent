@@ -255,3 +255,22 @@ def test_simulation_checks_range_and_preset_bindings():
     data["presets"][0]["variables"]["angle"] = 91
     with pytest.raises(SnapshotError):
         admit_om_classroom(course_id, result)
+
+
+def test_diagram_requires_resolved_connected_edges_and_exact_reveal_order():
+    course_id = uuid4()
+    data = {
+        "kind": "diagram",
+        "nodes": [
+            {"id": "first", "label": "起点", "icon": "", "details": "第一步"},
+            {"id": "second", "label": "终点", "icon": "", "details": "第二步"},
+        ],
+        "edges": [{"from": "first", "to": "second", "label": "指向"}],
+        "revealOrder": ["first", "second"],
+    }
+    result = widget_artifact(course_id, "流程图", "diagram", data)
+    assert admit_om_classroom(course_id, result)["scenes"][0]["content"]["data"] == data
+    for target in ["missing", "first"]:
+        data["edges"][0]["to"] = target
+        with pytest.raises(SnapshotError):
+            admit_om_classroom(course_id, result)

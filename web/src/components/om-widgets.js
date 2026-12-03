@@ -104,10 +104,93 @@
     }
   }
 
+  function diagram(config) {
+    const graph = append(exercise, 'div', '', 'diagram');
+    const svg = (tag, parent, attributes) => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+      parent.append(node);
+      return node;
+    };
+    const board = svg('svg', graph, { 'aria-hidden': 'true' });
+    const defs = svg('defs', board, {});
+    const marker = svg('marker', defs, {
+      id: 'edge-arrow', viewBox: '0 0 10 10', refX: '9', refY: '5',
+      markerWidth: '5', markerHeight: '5', orient: 'auto',
+    });
+    svg('path', marker, { d: 'M 0 0 L 10 5 L 0 10 z' });
+    const byId = new Map(config.nodes.map(node => [node.id, node]));
+    const placed = new Map();
+    const step = append(exercise, 'div', '');
+    const back = append(step, 'button', '隐藏上一节点');
+    const forward = append(step, 'button', '显示下一节点');
+    const details = append(exercise, 'p', '', 'node-details');
+    details.setAttribute('aria-live', 'polite');
+    const relations = append(exercise, 'ul', '', 'diagram-edges');
+    relations.setAttribute('aria-label', '当前连线');
+    let visible = 1;
+    let selected = config.revealOrder[0];
+
+    config.revealOrder.forEach((id, index) => {
+      const node = byId.get(id);
+      const button = append(graph, 'button', [node.icon, node.label].filter(Boolean).join(' '), `node-${id}`);
+      const x = index % 4 * 25 + 12.5;
+      const y = Math.floor(index / 4) * 86 + 43;
+      button.style.left = `${x}%`;
+      button.style.top = `${y}px`;
+      button.addEventListener('click', () => {
+        selected = id;
+        render();
+      });
+      placed.set(id, { button, index, x, y });
+    });
+    graph.style.height = `${Math.ceil(config.nodes.length / 4) * 86}px`;
+    const links = config.edges.map(({ from, to, label }) => {
+      const start = placed.get(from);
+      const end = placed.get(to);
+      const horizontal = start.y === end.y;
+      const dx = horizontal ? Math.sign(end.x - start.x) * 7.9 : 0;
+      const dy = horizontal ? 0 : Math.sign(end.y - start.y) * 24;
+      const line = svg('line', board, {
+        x1: `${start.x + dx}%`, y1: start.y + dy, x2: `${end.x - dx}%`, y2: end.y - dy,
+        'marker-end': 'url(#edge-arrow)',
+      });
+      const text = append(relations, 'li', [byId.get(from).label, label ? `—${label}→` : '→', byId.get(to).label].join(' '));
+      return { start, end, line, text };
+    });
+
+    function render() {
+      for (const [id, { button, index }] of placed) {
+        button.hidden = index >= visible;
+        button.setAttribute('aria-pressed', String(id === selected));
+      }
+      for (const { start, end, line, text } of links) {
+        const hidden = Math.max(start.index, end.index) >= visible;
+        line.style.display = hidden ? 'none' : '';
+        text.hidden = hidden;
+      }
+      details.textContent = byId.get(selected).details;
+      back.disabled = visible <= 1;
+      forward.disabled = visible >= config.nodes.length;
+    }
+    back.addEventListener('click', () => {
+      visible--;
+      if (placed.get(selected).index >= visible) selected = config.revealOrder[visible - 1];
+      render();
+    });
+    forward.addEventListener('click', () => {
+      selected = config.revealOrder[visible++];
+      render();
+    });
+    render();
+  }
+
   if (data.kind === 'head_insertion') {
     headInsertion(data.values);
   } else if (data.kind === 'simulation') {
     simulation(data);
+  } else if (data.kind === 'diagram') {
+    diagram(data);
   } else {
     status.textContent = '当前互动课件无法显示。';
   }

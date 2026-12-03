@@ -19,7 +19,7 @@ function checkInstallation() {
   const { name, version } = JSON.parse(readFileSync(packageUrl, 'utf8'));
   const templates = [
     'requirements-to-outlines', 'slide-content', 'slide-actions', 'quiz-content', 'quiz-actions',
-    'code-content', 'simulation-content', 'interactive-actions',
+    'code-content', 'simulation-content', 'diagram-content', 'interactive-actions',
   ];
 
   for (const id of templates) {
