@@ -9,7 +9,7 @@ from test_free_course_api import dbwork
 
 from app.main import app
 from app.services.free_course_snapshots import SnapshotError
-from app.services.om_classrooms import save_om_classroom
+from app.services.om_classrooms import admit_om_classroom, save_om_classroom
 
 api = test_free_course_api.api
 migrate = test_free_course_api.migrate
@@ -53,6 +53,32 @@ def artifact(course_id, title):
             ],
         },
     }
+
+
+def test_native_code_keeps_source_as_data():
+    course_id = uuid4()
+    result = artifact(course_id, "头插 C 代码")
+    canvas = result["scene"]["content"]["canvas"]
+    lines = [
+        {"id": "first", "content": "#include <stdio.h>"},
+        {"id": "second", "content": 'printf("<script>literal</script>");'},
+    ]
+    code = dict(
+        canvas["elements"][0],
+        id="code-a",
+        type="code",
+        language="c",
+        lines=lines,
+        fileName="list.c",
+        src="https://example.invalid",
+    )
+    canvas["elements"].append(code)
+    checked = admit_om_classroom(course_id, result)["scene"]["content"]["canvas"]["elements"][1]
+    assert checked["lines"] == lines and checked["fileName"] == "list.c"
+    assert "src" not in checked
+    lines[1]["id"] = lines[0]["id"]
+    with pytest.raises(SnapshotError):
+        admit_om_classroom(course_id, result)
 
 
 def save(owner, course_id, goal, result):

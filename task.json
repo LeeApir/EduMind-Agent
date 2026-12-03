@@ -2474,7 +2474,7 @@
       "id": "PHASE-2-T073",
       "phase": "Phase 2",
       "title": "原生幻灯片代码块的生成与重开",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T071",
@@ -2492,7 +2492,16 @@
         "回放包含多行 C 源码的课件，在实际 Vue 浏览器路径检查保存、内容、刷新与安全负例。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T073",
-      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。",
+      "started_at": "2026-12-03T12:19:27",
+      "completed_at": "2026-12-03T12:21:11",
+      "verification_results": [
+        {
+          "command": "隔离 PG tests/test_om_classrooms.py；离线 Playwright 原生代码显示与刷新；ruff check。",
+          "result": "7 项准入与私有课件回归通过，浏览器按同 ID 刷新显示 C 代码及转义的源文本。",
+          "evidence": "backend/tests/test_om_classrooms.py；/tmp/edumind_om_elements.py"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T074",

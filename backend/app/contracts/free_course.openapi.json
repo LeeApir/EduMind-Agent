@@ -2498,7 +2498,8 @@
                                 "shape",
                                 "line",
                                 "image",
-                                "latex"
+                                "latex",
+                                "code"
                               ]
                             },
                             "left": {

@@ -120,7 +120,7 @@ def _admit_slide(scene: dict[str, Any]) -> set[str]:
         raise SnapshotError("INVALID_OM_CLASSROOM")
 
     element_ids: set[str] = set()
-    for element in canvas["elements"]:
+    for index, element in enumerate(canvas["elements"]):
         kind = element["type"]
         if element["id"] in element_ids:
             raise SnapshotError("INVALID_OM_CLASSROOM")
@@ -133,11 +133,61 @@ def _admit_slide(scene: dict[str, Any]) -> set[str]:
             element["text"]["content"] = _clean_text(element["text"].get("content"))
         elif kind == "latex" and "html" in element:
             element["html"] = _clean_text(element["html"])
+        elif kind == "code":
+            canvas["elements"][index] = _admit_code(element)
         elif kind == "image" and (
             not isinstance(element.get("src"), str) or not INLINE_IMAGE.fullmatch(element["src"])
         ):
             raise SnapshotError("INVALID_OM_CLASSROOM")
     return element_ids
+
+
+def _element_box(element: dict[str, Any]) -> dict[str, Any]:
+    if not all(0 < element[key] <= 10_000 for key in ("width", "height")) or not all(
+        abs(element[key]) <= 10_000 for key in ("top", "left")
+    ):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    return {key: element[key] for key in ("id", "type", "left", "top", "width", "height")}
+
+
+def _admit_code(element: dict[str, Any]) -> dict[str, Any]:
+    language, lines = element.get("language"), element.get("lines")
+    if (
+        not isinstance(language, str)
+        or not re.fullmatch(r"[A-Za-z0-9_+#-]{1,24}", language)
+        or not isinstance(lines, list)
+        or not 1 <= len(lines) <= 200
+    ):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    clean_lines: list[dict[str, str]] = []
+    ids = set()
+    for line in lines:
+        if not isinstance(line, dict):
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+        line_id, content = line.get("id"), line.get("content")
+        if (
+            not isinstance(line_id, str)
+            or not line_id.strip()
+            or len(line_id) > 256
+            or line_id in ids
+            or not isinstance(content, str)
+            or len(content) > 2000
+            or any(char in content for char in "\r\n\x00")
+        ):
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+        ids.add(line_id)
+        clean_lines.append({"id": line_id, "content": content})
+    result = {**_element_box(element), "language": language, "lines": clean_lines}
+    file_name, numbers, font_size = (
+        element.get(key) for key in ("fileName", "showLineNumbers", "fontSize")
+    )
+    if isinstance(file_name, str) and 0 < len(file_name) <= 128:
+        result["fileName"] = file_name
+    if isinstance(numbers, bool):
+        result["showLineNumbers"] = numbers
+    if type(font_size) in (int, float) and 8 <= font_size <= 64:
+        result["fontSize"] = font_size
+    return result
 
 
 def admit_om_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
