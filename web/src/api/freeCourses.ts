@@ -17,16 +17,26 @@ interface OmQuiz extends OmSceneMetadata {
   type: 'quiz';
   content: { type: 'quiz'; questions: unknown[] };
 }
-export type OmWidgetData = { kind: 'head_insertion'; values: number[] };
+export type OmWidgetData = { kind: 'head_insertion'; values: number[] } | {
+  kind: 'simulation';
+  concept: string;
+  description: string;
+  variables: { name: string; label: string; min: number; max: number; default: number; unit: string }[];
+  presets: { name: string; variables: Record<string, number> }[];
+};
 interface OmInteractive extends OmSceneMetadata {
   type: 'interactive';
-  content: { type: 'interactive'; widgetType: 'code'; data: OmWidgetData };
+  content: { type: 'interactive'; widgetType: 'code' | 'simulation'; data: OmWidgetData };
 }
 function validWidget(scene: OmInteractive, planned: OmPlannedScene): boolean {
   const content = scene.content;
   const data = content?.data;
-  return content?.type === 'interactive' && content.widgetType === 'code'
-    && content.widgetType === planned.widget_type && data?.kind === 'head_insertion'
+  if (content?.type !== 'interactive' || content.widgetType !== planned.widget_type) return false;
+  if (content.widgetType === 'simulation') {
+    return data?.kind === 'simulation' && typeof data.concept === 'string'
+      && typeof data.description === 'string' && Array.isArray(data.variables) && Array.isArray(data.presets);
+  }
+  return content.widgetType === 'code' && data?.kind === 'head_insertion'
     && Array.isArray(data.values) && data.values.length >= 1 && data.values.length <= 8
     && data.values.every(value => Number.isInteger(value) && value >= -2147483648 && value <= 2147483647);
 }

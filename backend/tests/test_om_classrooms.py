@@ -239,3 +239,19 @@ def test_interactive_admits_only_bound_data_and_speech(api):
     result["outlines"][0]["widget_type"] = "simulation"
     with pytest.raises(SnapshotError):
         admit_om_classroom(course_id, result)
+
+
+def test_simulation_checks_range_and_preset_bindings():
+    course_id = uuid4()
+    data = {
+        "kind": "simulation", "concept": "角度", "description": "",
+        "variables": [
+            {"name": "angle", "label": "角度", "min": 0, "max": 90, "default": 45, "unit": "°"},
+        ],
+        "presets": [{"name": "低角度", "variables": {"angle": 30}}],
+    }
+    result = widget_artifact(course_id, "参数探索", "simulation", data)
+    assert admit_om_classroom(course_id, result)["scenes"][0]["content"]["data"] == data
+    data["presets"][0]["variables"]["angle"] = 91
+    with pytest.raises(SnapshotError):
+        admit_om_classroom(course_id, result)

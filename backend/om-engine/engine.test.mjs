@@ -211,3 +211,30 @@ test('uses the original code and interactive action templates and sends only C p
     type: 'interactive', widgetType: 'code', data: { kind: 'head_insertion', values: [4, 7] },
   });
 });
+
+test('projects simulation controls and rejects presets outside their variable range', async (context) => {
+  const planned = [{
+    ...outline[0], type: 'interactive', widgetType: 'simulation', widgetOutline: { concept: 'angle' },
+  }];
+  for (const [presetValue, exit] of [[30, 0], [120, 1]]) {
+    const result = await replay(context, planned, request => {
+      if (request.stage === 'outline') return fixedResponse(request, planned);
+      if (request.stage === 'scene-actions') return [{ type: 'text', content: '调节角度。' }];
+      const configuration = {
+        type: 'simulation', concept: '角度', description: '调节发射角度',
+        variables: [{ name: 'angle', label: '角度', min: 0, max: 90, default: 45, unit: '°', code: 'ignored' }],
+        presets: [{ name: '低角度', variables: { angle: presetValue } }],
+      };
+      return `<!doctype html><html><script type="application/json" id="widget-config">${JSON.stringify(configuration)}</script></html>`;
+    });
+    assert.equal(result.exitCode, exit);
+    if (exit === 0) {
+      const { data } = result.scenes[0].content;
+      assert.equal(data.variables[0].default, 45);
+      assert.equal(data.presets[0].variables.angle, 30);
+      assert.equal(data.variables[0].code, undefined);
+    } else {
+      assert.equal(result.messages.at(-1).stage, 'scene-content');
+    }
+  }
+});

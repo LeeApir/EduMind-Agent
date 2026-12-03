@@ -2638,7 +2638,7 @@
       "id": "PHASE-2-T078",
       "phase": "Phase 2",
       "title": "确认范围内的互动仿真场景",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T076"
@@ -2655,7 +2655,16 @@
         "用一个固定变量仿真检查生成、保存、重开和控件动作。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T078",
-      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。",
+      "started_at": "2026-12-03T12:34:41",
+      "completed_at": "2026-12-03T12:36:59",
+      "verification_results": [
+        {
+          "command": "node --test backend/om-engine/engine.test.mjs; pytest -q tests/test_om_classrooms.py; backend/.venv/bin/python /tmp/edumind_om_elements.py simulation; vue-tsc -b; eslint",
+          "result": "11 子进程和 11 PostgreSQL 测试通过；Chromium 键盘调整角度后数值和刻度变化，预设及初始值重开正确；越界配置被拒绝",
+          "evidence": "backend/om-engine/engine.test.mjs，backend/tests/test_om_classrooms.py，/tmp/edumind_om_elements.py"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T079",

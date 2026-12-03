@@ -1,4 +1,4 @@
-import { headInsertion } from './widgets.mjs';
+import { supportsWidget } from './widgets.mjs';
 
 const sceneTypes = new Set(['slide', 'quiz']);
 const elementTypes = new Set(['text', 'shape', 'line', 'latex', 'image', 'code', 'table', 'chart']);
@@ -16,7 +16,7 @@ export function preflight(outlines, goal) {
   for (const outline of outlines) {
     const { order, type, widgetType, widgetOutline } = outline;
     const missing = new Set();
-    const supportedWidget = type === 'interactive' && headInsertion(outline, goal);
+    const supportedWidget = type === 'interactive' && supportsWidget(outline, goal);
     if (!sceneTypes.has(type) && !supportedWidget) {
       missing.add([type, widgetType, widgetOutline?.language].filter(Boolean).join('/'));
     }

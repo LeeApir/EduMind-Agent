@@ -301,6 +301,25 @@ def _admit_chart(element: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _admit_widget(content: dict[str, Any]) -> None:
+    data = content["data"]
+    expected = {"code": "head_insertion", "simulation": "simulation"}[content["widgetType"]]
+    if data["kind"] != expected:
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    if expected != "simulation":
+        return
+    variables = {item["name"]: item for item in data["variables"]}
+    if len(variables) != len(data["variables"]) or any(
+        item["min"] >= item["max"] or not item["min"] <= item["default"] <= item["max"]
+        for item in variables.values()
+    ):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    for preset in data["presets"]:
+        for name, value in preset["variables"].items():
+            if name not in variables or not variables[name]["min"] <= value <= variables[name]["max"]:
+                raise SnapshotError("INVALID_OM_CLASSROOM")
+
+
 def admit_om_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
     _check_size(raw, MAX_RESULT_BYTES)
     validate("OmGeneratedScene", raw)
@@ -312,6 +331,8 @@ def admit_om_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
     else:
         if scene["type"] == "quiz":
             _admit_quiz(scene)
+        else:
+            _admit_widget(scene["content"])
         element_ids = set()
     for action in scene["actions"]:
         if action["type"] == "speech":

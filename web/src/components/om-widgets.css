@@ -9,3 +9,5 @@ button:focus-visible, input:focus-visible { outline: 3px solid #125ca0; outline-
 button { margin-right: 12px; }
 button:disabled { opacity: 0.5; }
 #status { min-height: 2em; }
+.simulation-variable { display: grid; grid-template-columns: minmax(110px, 1fr) 2fr 120px 1fr; align-items: center; gap: 12px; margin-block: 14px; }
+.simulation-variable meter { width: 100%; }

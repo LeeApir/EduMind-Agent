@@ -63,8 +63,51 @@
     render();
   }
 
+  function simulation(config) {
+    append(exercise, 'p', config.description);
+    const controls = new Map();
+    for (const { name, label, min, max, default: initial, unit } of config.variables) {
+      const row = append(exercise, 'div', '');
+      row.className = 'simulation-variable';
+      const labelNode = append(row, 'label', label);
+      const slider = append(row, 'input', '', `variable-${name}`);
+      labelNode.htmlFor = slider.id;
+      slider.type = 'range';
+      slider.min = min;
+      slider.max = max;
+      slider.step = 'any';
+      slider.value = initial;
+      const result = append(row, 'output', '', `value-${name}`);
+      result.htmlFor = slider.id;
+      const meter = append(row, 'meter', '');
+      meter.min = min;
+      meter.max = max;
+      meter.setAttribute('aria-label', label);
+
+      function render() {
+        result.textContent = `${slider.value}${unit}`;
+        meter.value = slider.valueAsNumber;
+      }
+      slider.addEventListener('input', render);
+      controls.set(name, value => {
+        slider.value = value;
+        render();
+      });
+      render();
+    }
+    for (const preset of config.presets) {
+      const button = append(exercise, 'button', preset.name);
+      button.addEventListener('click', () => {
+        for (const [name, value] of Object.entries(preset.variables)) controls.get(name)(value);
+        status.textContent = `已应用参数 ${preset.name}`;
+      });
+    }
+  }
+
   if (data.kind === 'head_insertion') {
     headInsertion(data.values);
+  } else if (data.kind === 'simulation') {
+    simulation(data);
   } else {
     status.textContent = '当前互动课件无法显示。';
   }
