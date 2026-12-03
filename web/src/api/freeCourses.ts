@@ -22,6 +22,8 @@ export interface OmPlannedScene {
   title: string;
   type: string;
   order: number;
+  widget_type?: string | null;
+  widget_language?: string | null;
 }
 type OmScene = (OmSlide | OmQuiz) & { outlineId: string };
 export type OmClassroom = {

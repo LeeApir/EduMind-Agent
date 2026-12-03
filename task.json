@@ -2439,7 +2439,7 @@
       "id": "PHASE-2-T072",
       "phase": "Phase 2",
       "title": "在大纲生成后预检兼容性并报告缺口",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T071",
@@ -2459,7 +2459,16 @@
         "用获准的头插法互动、未支持互动类型、大纲已声明的延期元素分别跑固定回放，核对模型调用数及进度。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T072",
-      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。",
+      "started_at": "2026-12-03T12:16:42",
+      "completed_at": "2026-12-03T12:18:37",
+      "verification_results": [
+        {
+          "command": "node --test backend/om-engine/engine.test.mjs；隔离 PG tests/test_om_course_jobs.py；vue-tsc 与 eslint。",
+          "result": "9 项 Node 与 14 项 PG 通过，预检失败仅请求大纲，计划、多个缺口及状态可读。",
+          "evidence": "backend/om-engine/engine.test.mjs；backend/tests/test_om_course_jobs.py"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T073",

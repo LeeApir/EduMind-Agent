@@ -2674,6 +2674,35 @@
             "items": {
               "$ref": "#/components/schemas/OmOutlineItem"
             }
+          },
+          "generation_outlines": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "order": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "capability": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "order",
+                "capability"
+              ]
+            }
           }
         },
         "required": [
@@ -2704,6 +2733,16 @@
           "order": {
             "type": "integer",
             "minimum": 1
+          },
+          "widget_type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "widget_language": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": [

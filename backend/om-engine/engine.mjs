@@ -9,9 +9,9 @@ import {
   loadPrompt,
   parseActionsFromStructuredOutput,
 } from '@openmaic/generation';
+import { preflight, summarizeOutline } from './capabilities.mjs';
 
 const templateRevision = '959909c5e20f22c85b759312b29d53135a0c59c6';
-const supportedTypes = new Set(['slide', 'quiz']);
 
 function checkInstallation() {
   const packageUrl = new URL('../package.json', import.meta.resolve('@openmaic/generation'));
@@ -86,21 +86,24 @@ async function generate() {
       throw new Error('Invalid course outline');
     }
     const allTitles = outlines.map(({ title }) => title);
+    const issues = preflight(outlines);
     send({
       type: 'plan',
       courseTitle: courseTitle ?? allTitles[0].trim().slice(0, 120),
       languageDirective,
-      outlines: outlines.map(({ id, order, type, title }) => ({ id, order, type, title })),
+      outlines: outlines.map(summarizeOutline),
+      generationOutlines: outlines,
+      issues,
     });
+    if (issues.length) {
+      failure = 'unsupported_scene_type';
+      throw new Error('Unsupported outline');
+    }
 
     let previousSpeeches = [];
     for (const outline of outlines) {
       sceneOrder = outline.order;
       stage = 'scene-content';
-      if (!supportedTypes.has(outline.type)) {
-        failure = 'unsupported_scene_type';
-        throw new Error('Unsupported scene type');
-      }
       const content = await generateSceneContent(outline, askModel, { languageDirective });
       if (!(content?.elements?.length || content?.questions?.length)) {
         throw new Error('Empty scene content');

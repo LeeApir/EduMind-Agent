@@ -44,6 +44,7 @@ const current = computed(() => job.value.stage ? omJobStages.indexOf(job.value.s
 const active = computed(() => job.value.status === 'queued' || job.value.status === 'running');
 const progress = computed(() => job.value.progress);
 const currentScene = computed(() => progress.value?.scenes.find(scene => scene.order === progress.value?.scene_order));
+const issues = computed(() => progress.value?.issues ?? []);
 const sceneTypes = new Map([['slide', '幻灯片'], ['quiz', '测验'], ['interactive', '互动'], ['pbl', '项目式学习']]);
 
 function schedule() {
@@ -111,6 +112,7 @@ onBeforeUnmount(() => {
             >
               {{ scene.title }} · {{ sceneTypes.get(scene.type) ?? scene.type }}
               <span v-if="scene.order <= progress.completed">已完成</span>
+              <span v-else-if="issues.some(issue => issue.order === scene.order)">缺少支持</span>
               <span v-else-if="scene.order === currentScene?.order">
                 {{ job.status === 'failed' ? '停在这里' : job.stage ? phases[job.stage] : '准备中' }}
               </span>
@@ -147,6 +149,17 @@ onBeforeUnmount(() => {
         <p v-if="progress && job.error_code === 'MODEL_BUDGET_EXHAUSTED'">
           已使用 {{ progress.calls_used }} / {{ progress.call_limit }} 次模型请求额度。
         </p>
+        <ul
+          v-if="issues.length"
+          aria-label="大纲兼容性缺口"
+        >
+          <li
+            v-for="issue in issues"
+            :key="issue.order + ':' + issue.capability"
+          >
+            第 {{ issue.order }} 幕「{{ progress?.scenes[issue.order - 1]?.title }}」暂不支持 {{ issue.capability }}
+          </li>
+        </ul>
         <button
           v-if="job.status === 'succeeded'"
           class="primary"

@@ -110,6 +110,8 @@ async def run_engine(
             "title": message.get("courseTitle"),
             "language_directive": message.get("languageDirective"),
             "outlines": message.get("outlines"),
+            "generation_outlines": message.get("generationOutlines"),
+            "issues": message.get("issues"),
         }
         try:
             validate("OmCoursePlan", plan)
@@ -121,6 +123,8 @@ async def run_engine(
         ):
             raise OmEngineError("ENGINE_PROTOCOL_ERROR", "outline")
         await record_plan(plan)
+        if plan["issues"]:
+            raise OmEngineError("UNSUPPORTED_SCENE_TYPE", "outline")
         for order in range(1, len(outlines) + 1):
             await exchange("scene-content", order)
             await exchange("scene-actions", order)

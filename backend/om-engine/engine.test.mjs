@@ -165,15 +165,21 @@ for (const [stage, sceneOrder] of [['outline', null], ['scene-content', 2], ['sc
   });
 }
 
-test('reports the first unsupported scene and keeps the original plan', { timeout: 5000 }, async (context) => {
-  const planned = [outline[0], { ...outline[1], type: 'interactive' }, outline[2]];
+test('preflights every unsupported scene before generating any scene', { timeout: 5000 }, async (context) => {
+  const planned = [outline[0], { ...outline[1], type: 'interactive', widgetType: 'game' }, {
+    ...outline[2], type: 'pbl',
+  }];
   const { messages, scenes, calls, exitCode } = await replay(context, planned);
   assert.equal(exitCode, 1);
-  assert.deepEqual(messages[1].outlines.map(({ type }) => type), ['slide', 'interactive', 'slide']);
-  assert.equal(scenes.length, 1);
-  assert.equal(calls.length, 3);
+  assert.deepEqual(messages[1].outlines.map(({ type }) => type), ['slide', 'interactive', 'pbl']);
+  assert.deepEqual(messages[1].issues, [
+    { order: 2, capability: 'interactive/game' }, { order: 3, capability: 'pbl' },
+  ]);
+  assert.equal(messages[1].outlines[1].widget_type, 'game');
+  assert.equal(scenes.length, 0);
+  assert.equal(calls.length, 1);
   assert.deepEqual(messages.at(-1), {
-    type: 'error', stage: 'scene-content', sceneOrder: 2, code: 'unsupported_scene_type',
+    type: 'error', stage: 'outline', sceneOrder: null, code: 'unsupported_scene_type',
   });
 });
 

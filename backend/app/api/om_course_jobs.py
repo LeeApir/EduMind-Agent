@@ -32,6 +32,13 @@ class OmSceneProgress(BaseModel):
     order: int
     title: str
     type: str
+    widget_type: str | None = None
+    widget_language: str | None = None
+
+
+class OmCapabilityIssue(BaseModel):
+    order: int
+    capability: str
 
 
 class OmGenerationProgress(BaseModel):
@@ -43,6 +50,7 @@ class OmGenerationProgress(BaseModel):
     input_tokens: int | None
     output_tokens: int | None
     usage_reported_calls: int
+    issues: list[OmCapabilityIssue]
 
 
 class OmJobStatus(BaseModel):
@@ -77,6 +85,7 @@ def _status(job: OmCourseJob, now: datetime) -> OmJobStatus:
                 "input_tokens": progress.get("input_tokens"),
                 "output_tokens": progress.get("output_tokens"),
                 "usage_reported_calls": progress.get("usage_reported_calls", 0),
+                "issues": progress.get("plan", {}).get("issues", []),
             }
             if progress
             else None,

@@ -24,6 +24,7 @@ interface OmJobProgress {
   input_tokens: number | null;
   output_tokens: number | null;
   usage_reported_calls: number;
+  issues?: { order: number; capability: string }[];
 }
 
 function validProgress(progress: OmJobProgress): boolean {
@@ -34,7 +35,10 @@ function validProgress(progress: OmJobProgress): boolean {
     && count(progress.completed) && progress.completed <= progress.scenes.length
     && (progress.scene_order === null || progress.scene_order === progress.completed + 1
       && progress.scene_order <= progress.scenes.length)
-    && count(progress.calls_used) && count(progress.call_limit) && progress.calls_used <= progress.call_limit;
+    && count(progress.calls_used) && count(progress.call_limit) && progress.calls_used <= progress.call_limit
+    && (progress.issues === undefined || Array.isArray(progress.issues)
+      && progress.issues.every(issue => issue && count(issue.order) && issue.order > 0
+        && issue.order <= progress.scenes.length && typeof issue.capability === 'string'));
 }
 
 async function request(path: string, init: RequestInit): Promise<OmCourseJob> {

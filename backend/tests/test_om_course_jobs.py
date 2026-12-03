@@ -231,7 +231,7 @@ def test_concurrent_submission_and_atomic_private_publication(setup, monkeypatch
     ("types", "limit", "adapter_failure", "code", "completed", "stage", "calls"),
     [
         (["slide", "quiz", "slide"], 7, "", None, 3, "assembly", 7),
-        (["slide", "interactive", "quiz"], 7, "", "UNSUPPORTED_SCENE_TYPE", 1, "scene-content", 3),
+        (["slide", "interactive", "quiz"], 7, "", "UNSUPPORTED_SCENE_TYPE", 0, "outline", 1),
         (["slide", "slide", "quiz"], 4, "", "MODEL_BUDGET_EXHAUSTED", 1, "scene-actions", 4),
         (["slide", "slide", "quiz"], 7, "provider", "PROVIDER_RATE_LIMITED", 1, "scene-content", 4),
         (["slide", "slide", "quiz"], 7, "admission", "ARTIFACT_REJECTED", 1, "assembly", 5),
@@ -255,7 +255,9 @@ def test_course_plan_and_checkpoints_survive_reload(
     assert done["status"] == ("failed" if code else "succeeded")
     progress = done["progress"]
     assert progress["completed"] == completed
-    assert progress["scene_order"] == (2 if code else None)
+    preflight = code == "UNSUPPORTED_SCENE_TYPE"
+    assert progress["scene_order"] == (2 if code and not preflight else None)
+    assert progress["issues"] == ([{"order": 2, "capability": "interactive"}] if preflight else [])
     assert progress["calls_used"] == len(adapter.calls) == calls
     assert builds == [1]
     assert [item["type"] for item in progress["scenes"]] == types
@@ -277,11 +279,16 @@ def test_course_plan_and_checkpoints_survive_reload(
         course = reopened.get(f"/api/free-courses/{course_id}")
         if code:
             assert course.status_code == 404
-            assert [scene["order"] for scene in dbwork(checkpoints)] == [1]
+            assert [scene["order"] for scene in (dbwork(checkpoints) or [])] == list(
+                range(1, completed + 1)
+            )
         else:
             assert course.status_code == 200
             artifact = course.json()["om_classroom"]
-            assert artifact["outlines"] == progress["scenes"]
+            assert artifact["outlines"] == [
+                {key: value for key, value in item.items() if value is not None}
+                for item in progress["scenes"]
+            ]
             assert [scene["type"] for scene in artifact["scenes"]] == types
             assert [scene["stageId"] for scene in artifact["scenes"]] == [course_id] * completed
             assert dbwork(checkpoints) is None

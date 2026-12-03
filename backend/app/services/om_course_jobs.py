@@ -195,8 +195,13 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob)
                 current = await _running(db, job.id)
                 if "plan" in current.progress:
                     raise OmEngineError("ENGINE_PROTOCOL_ERROR", "outline")
-                current.stage = "scene-content"
-                current.progress = {**current.progress, "plan": plan, "scene_order": 1}
+                blocked = bool(plan["issues"])
+                current.stage = "outline" if blocked else "scene-content"
+                current.progress = {
+                    **current.progress,
+                    "plan": plan,
+                    "scene_order": None if blocked else 1,
+                }
 
         async def record_scene(raw: dict[str, Any]) -> None:
             scene = admit_om_scene(job.course_id, raw)
