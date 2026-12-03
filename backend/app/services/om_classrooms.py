@@ -19,6 +19,8 @@ from app.services.free_course_snapshots import SnapshotError
 MAX_RESULT_BYTES = 512 * 1024
 MAX_COURSE_BYTES = 8 * 1024 * 1024
 INLINE_IMAGE = re.compile(r"data:image/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}")
+CHART_TYPES = ("bar", "column", "line", "pie", "ring", "area", "radar", "scatter")
+CHART_COLOR = re.compile(r"#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})")
 RICH_TEXT = Cleaner(
     tags={
         "b",
@@ -137,6 +139,8 @@ def _admit_slide(scene: dict[str, Any]) -> set[str]:
             canvas["elements"][index] = _admit_code(element)
         elif kind == "table":
             canvas["elements"][index] = _admit_table(element)
+        elif kind == "chart":
+            canvas["elements"][index] = _admit_chart(element)
         elif kind == "image" and (
             not isinstance(element.get("src"), str) or not INLINE_IMAGE.fullmatch(element["src"])
         ):
@@ -254,6 +258,46 @@ def _admit_table(element: dict[str, Any]) -> dict[str, Any]:
         "colWidths": widths,
         "cellMinHeight": height,
         "outline": {"color": "#64748b", "width": 1, "style": "solid"},
+    }
+
+
+def _admit_chart(element: dict[str, Any]) -> dict[str, Any]:
+    kind, data, colors = (element.get(key) for key in ("chartType", "data", "themeColors"))
+    if (
+        kind not in CHART_TYPES
+        or not isinstance(data, dict)
+        or not isinstance(colors, list)
+        or not 1 <= len(colors) <= 16
+        or not all(isinstance(color, str) and CHART_COLOR.fullmatch(color) for color in colors)
+    ):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    labels, legends, series = (data.get(key) for key in ("labels", "legends", "series"))
+    if (
+        not isinstance(labels, list)
+        or not 1 <= len(labels) <= 80
+        or not isinstance(legends, list)
+        or not 1 <= len(legends) <= 12
+        or not isinstance(series, list)
+        or len(series) != len(legends)
+        or not all(isinstance(text, str) and 0 < len(text) <= 160 for text in labels + legends)
+    ):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    minimum = 0 if kind in ("pie", "ring") else -1_000_000_000
+    for values in series:
+        if (
+            not isinstance(values, list)
+            or len(values) != len(labels)
+            or not all(
+                type(value) in (int, float) and minimum <= value <= 1_000_000_000
+                for value in values
+            )
+        ):
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+    return {
+        **_element_box(element),
+        "chartType": kind,
+        "themeColors": colors,
+        "data": {"labels": labels, "legends": legends, "series": series},
     }
 
 

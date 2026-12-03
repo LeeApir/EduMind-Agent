@@ -2500,7 +2500,8 @@
                                 "image",
                                 "latex",
                                 "code",
-                                "table"
+                                "table",
+                                "chart"
                               ]
                             },
                             "left": {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import classroom from '../assets/openmaic/head-insertion.html.txt?raw';
 import type { OmClassroom } from '../api/freeCourses';
 import toolbarStyles from './om-classroom-toolbar.css?inline';
@@ -7,12 +7,36 @@ import directoryScript from './om-scene-directory.js?raw';
 
 const props = defineProps<{ artifact?: OmClassroom }>();
 const frame = ref<HTMLIFrameElement>();
+const charts = ref('');
+const chartError = ref(false);
 const manifestScript = /(<script type="application\/json" id="openmaic-classroom">)[\s\S]*?(<\/script>)/;
 const configScript = /(<script type="application\/json" id="openmaic-player-config">)([\s\S]*?)(<\/script>)/;
 
 function jsonScript(value: object) {
   return JSON.stringify(value).replaceAll('<', '\\u003c');
 }
+
+const needsCharts = computed(() => {
+  const artifact = props.artifact;
+  return Boolean(artifact && (artifact.scenes ?? [artifact.scene]).some(scene =>
+    scene.type === 'slide' && scene.content.canvas.elements.some(element =>
+      element && typeof element === 'object' && 'type' in element && element.type === 'chart')));
+});
+
+watch(needsCharts, async (needed) => {
+  if (!needed || charts.value) return;
+  chartError.value = false;
+  try {
+    const { default: runtime } = await import('echarts/dist/echarts.min.js?raw');
+    if (/<\/script/i.test(runtime)) throw new Error('Invalid inline chart runtime');
+    // The full distribution already registered its components. Adapt it to the
+    // optional module slots expected by OpenMAIC's standalone renderer.
+    charts.value = runtime + '\n;globalThis.__OPENMAIC_CHARTS__ = {' +
+      'core:{init:globalThis.echarts.init,use(){}},charts:{},components:{},renderers:{},features:{}};';
+  } catch {
+    chartError.value = true;
+  }
+}, { immediate: true });
 
 function privateDocument(artifact: OmClassroom, nonce: string) {
   // Use the bundled player and labels, with a fresh course manifest and no linked resources.
@@ -31,10 +55,13 @@ function privateDocument(artifact: OmClassroom, nonce: string) {
     .replace(configScript, (_match, start, json, end) => start + jsonScript({ strings: JSON.parse(json).strings }) + end)
     .replace(/<title>[^<]*<\/title>/, '<title>OpenMAIC</title>')
     .replace(/(<meta http-equiv="Content-Security-Policy" content=")[^"]*"/, (_match, start) => start + csp + '"')
-    .replace('\n<script>', `\n<script nonce="${nonce}">`);
+    .replace('\n<script>', `\n<script nonce="${nonce}">`)
+    .replace('</head>', () => needsCharts.value
+      ? `<script nonce="${nonce}">${charts.value}<\/script></head>` : '</head>');
 }
 
 const playerDocument = computed(() => {
+  if (needsCharts.value && !charts.value) return '';
   const nonce = props.artifact ? crypto.getRandomValues(new Uint32Array(4)).join('-') : '';
   const document = props.artifact ? privateDocument(props.artifact, nonce) : classroom;
   const scriptTag = nonce ? `<script nonce="${nonce}">` : '<script>';
@@ -53,7 +80,14 @@ onBeforeUnmount(() => document.removeEventListener('click', closePlayerDirectory
 </script>
 
 <template>
+  <p
+    v-if="chartError && needsCharts"
+    role="alert"
+  >
+    图表组件未能读取，请刷新后重试。
+  </p>
   <iframe
+    v-else-if="playerDocument"
     ref="frame"
     class="om-classroom"
     :title="`${artifact?.title ?? '单链表头插法微课'} · OpenMAIC 播放器`"
@@ -62,6 +96,12 @@ onBeforeUnmount(() => document.removeEventListener('click', closePlayerDirectory
     referrerpolicy="no-referrer"
     :srcdoc="playerDocument"
   />
+  <p
+    v-else
+    role="status"
+  >
+    正在准备图表。
+  </p>
 </template>
 
 <style scoped>

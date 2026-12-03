@@ -2540,7 +2540,7 @@
       "id": "PHASE-2-T075",
       "phase": "Phase 2",
       "title": "幻灯片原生图表的准入与重开",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T071",
@@ -2558,7 +2558,16 @@
         "固定响应核对生成、保存、浏览器显示和畸形数据回归。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T075",
-      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。",
+      "started_at": "2026-12-03T12:23:26",
+      "completed_at": "2026-12-03T12:29:15",
+      "verification_results": [
+        {
+          "command": "pytest -q tests/test_om_classrooms.py; pnpm build; backend/.venv/bin/python /tmp/edumind_om_elements.py chart",
+          "result": "9 PostgreSQL 测试通过；浏览器验证原生柱状图及刷新；生产构建通过，图表运行库按需载入",
+          "evidence": "backend/tests/test_om_classrooms.py，/tmp/edumind_om_elements.py"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T076",

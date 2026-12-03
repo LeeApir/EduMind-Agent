@@ -105,6 +105,28 @@ def test_native_table_checks_merges_and_cleans_cell_text():
         admit_om_classroom(course_id, result)
 
 
+def test_native_chart_checks_data_dimensions_and_palette():
+    course_id = uuid4()
+    result = artifact(course_id, "图表")
+    elements = result["scene"]["content"]["canvas"]["elements"]
+    data = {"labels": ["一", "二"], "legends": ["计数"], "series": [[4, 7]]}
+    chart = dict(
+        elements[0],
+        id="chart-a",
+        type="chart",
+        chartType="bar",
+        data=data,
+        themeColors=["#39a"],
+        options={"arbitrary": "ignored"},
+    )
+    elements.append(chart)
+    checked = admit_om_classroom(course_id, result)["scene"]["content"]["canvas"]["elements"][1]
+    assert checked["data"] == data and "options" not in checked
+    chart["data"]["series"][0].append(9)
+    with pytest.raises(SnapshotError):
+        admit_om_classroom(course_id, result)
+
+
 def save(owner, course_id, goal, result):
     async def work(sessions):
         async with sessions.begin() as db:
