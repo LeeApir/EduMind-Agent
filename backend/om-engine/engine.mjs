@@ -10,13 +10,17 @@ import {
   parseActionsFromStructuredOutput,
 } from '@openmaic/generation';
 import { preflight, summarizeOutline } from './capabilities.mjs';
+import { dataOnlyWidget, widgetActionInput, widgetData } from './widgets.mjs';
 
 const templateRevision = '959909c5e20f22c85b759312b29d53135a0c59c6';
 
 function checkInstallation() {
   const packageUrl = new URL('../package.json', import.meta.resolve('@openmaic/generation'));
   const { name, version } = JSON.parse(readFileSync(packageUrl, 'utf8'));
-  const templates = ['requirements-to-outlines', 'slide-content', 'slide-actions', 'quiz-content', 'quiz-actions'];
+  const templates = [
+    'requirements-to-outlines', 'slide-content', 'slide-actions', 'quiz-content', 'quiz-actions',
+    'code-content', 'interactive-actions',
+  ];
 
   for (const id of templates) {
     const prompt = loadPrompt(id);
@@ -86,7 +90,7 @@ async function generate() {
       throw new Error('Invalid course outline');
     }
     const allTitles = outlines.map(({ title }) => title);
-    const issues = preflight(outlines);
+    const issues = preflight(outlines, request.goal);
     send({
       type: 'plan',
       courseTitle: courseTitle ?? allTitles[0].trim().slice(0, 120),
@@ -104,8 +108,10 @@ async function generate() {
     for (const outline of outlines) {
       sceneOrder = outline.order;
       stage = 'scene-content';
-      const content = await generateSceneContent(outline, askModel, { languageDirective });
-      if (!(content?.elements?.length || content?.questions?.length)) {
+      const generated = await generateSceneContent(outline, askModel, { languageDirective });
+      const data = outline.type === 'interactive' ? widgetData(outline, request.goal, generated) : null;
+      const content = data ? widgetActionInput(data, outline.widgetType) : generated;
+      if (!(data || content?.elements?.length || content?.questions?.length)) {
         throw new Error('Empty scene content');
       }
 
@@ -132,7 +138,7 @@ async function generate() {
       ))) {
         throw new Error('Invalid assembled scene');
       }
-      send({ type: 'scene', scene });
+      send({ type: 'scene', scene: data ? dataOnlyWidget(scene, data) : scene });
       previousSpeeches = actions.filter(({ type }) => type === 'speech').map(({ text }) => text);
     }
     send({ type: 'result', sceneCount: outlines.length });

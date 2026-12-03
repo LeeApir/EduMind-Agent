@@ -2605,7 +2605,7 @@
       "id": "PHASE-2-T077",
       "phase": "Phase 2",
       "title": "交付首版头插法互动场景",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T076"
@@ -2623,7 +2623,16 @@
         "用含 C 头插法互动幕的固定大纲验收两种赋值顺序、前后场景和整课刷新重开。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T077",
-      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。",
+      "started_at": "2026-12-03T12:31:20",
+      "completed_at": "2026-12-03T12:34:40",
+      "verification_results": [
+        {
+          "command": "node --test backend/om-engine/engine.test.mjs; backend/.venv/bin/python /tmp/edumind_om_elements.py widget; pnpm --dir web exec eslint src/components/OmClassroomPlayer.vue src/api/freeCourses.ts src/components/om-widgets.js",
+          "result": "10 子进程测试通过；浏览器验证先插入 4、尝试错误顺序出现自环、重试得到 7 → 4 → NULL，刷新仍可练习",
+          "evidence": "backend/om-engine/engine.test.mjs，/tmp/edumind_om_elements.py"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T078",

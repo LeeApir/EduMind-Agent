@@ -75,7 +75,7 @@ function fixedResponse(request, planned, firstAction = 'spotlight') {
   ];
 }
 
-async function replay(context, planned, reply = (request) => fixedResponse(request, planned)) {
+async function replay(context, planned, reply = (request) => fixedResponse(request, planned), inputGoal = goal) {
   const child = spawn(process.execPath, [engine, 'generate'], { stdio: ['pipe', 'pipe', 'inherit'] });
   context.after(() => child.kill());
   const closed = once(child, 'close');
@@ -83,7 +83,7 @@ async function replay(context, planned, reply = (request) => fixedResponse(reque
   const write = (message) => child.stdin.write(`${JSON.stringify(message)}\n`);
   const messages = [];
 
-  write({ type: 'generate', goal, stageId });
+  write({ type: 'generate', goal: inputGoal, stageId });
   for await (const line of output) {
     const message = JSON.parse(line);
     messages.push(message);
@@ -92,7 +92,7 @@ async function replay(context, planned, reply = (request) => fixedResponse(reque
       const { stage, sceneOrder } = message;
       write(response === null
         ? { type: 'model_error', stage, sceneOrder }
-        : { type: 'model_response', stage, sceneOrder, text: JSON.stringify(response) });
+        : { type: 'model_response', stage, sceneOrder, text: typeof response === 'string' ? response : JSON.stringify(response) });
     } else if (message.type === 'result' || message.type === 'error') {
       child.stdin.end();
     }
@@ -193,4 +193,21 @@ test('stops on malformed content and does not replace missing narration with a d
     assert.equal(calls.at(-1).stage, stage);
     assert.deepEqual(messages.at(-1), { type: 'error', stage, sceneOrder: 1, code: 'generation_failed' });
   }
+});
+
+test('uses the original code and interactive action templates and sends only C pointer data', async (context) => {
+  const planned = [{
+    ...outline[0], type: 'interactive', widgetType: 'code', widgetOutline: { language: 'c' },
+  }];
+  const result = await replay(context, planned, request => {
+    if (request.stage === 'outline') return fixedResponse(request, planned);
+    if (request.stage === 'scene-content') return '<!doctype html><html><body>widget</body></html>';
+    assert.ok(request.user.includes('assign-next'));
+    return [{ type: 'text', content: firstSpeech }];
+  }, '用 C 语言教单链表头插法。从空链表依次插入 4 和 7。');
+  assert.equal(result.exitCode, 0, JSON.stringify(result.messages.at(-1)));
+  assert.equal(result.calls.length, 3);
+  assert.deepEqual(result.scenes[0].content, {
+    type: 'interactive', widgetType: 'code', data: { kind: 'head_insertion', values: [4, 7] },
+  });
 });

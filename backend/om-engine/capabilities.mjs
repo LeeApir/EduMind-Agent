@@ -1,3 +1,5 @@
+import { headInsertion } from './widgets.mjs';
+
 const sceneTypes = new Set(['slide', 'quiz']);
 const elementTypes = new Set(['text', 'shape', 'line', 'latex', 'image', 'code', 'table', 'chart']);
 
@@ -9,12 +11,13 @@ export function summarizeOutline(outline) {
   return summary;
 }
 
-export function preflight(outlines) {
+export function preflight(outlines, goal) {
   const issues = [];
   for (const outline of outlines) {
     const { order, type, widgetType, widgetOutline } = outline;
     const missing = new Set();
-    if (!sceneTypes.has(type)) {
+    const supportedWidget = type === 'interactive' && headInsertion(outline, goal);
+    if (!sceneTypes.has(type) && !supportedWidget) {
       missing.add([type, widgetType, widgetOutline?.language].filter(Boolean).join('/'));
     }
     for (const media of outline.mediaGenerations ?? []) {
