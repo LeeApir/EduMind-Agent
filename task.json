@@ -2798,7 +2798,7 @@
       "id": "PHASE-2-T083",
       "phase": "Phase 2",
       "title": "第二阶段独立复验",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T072",
@@ -2822,7 +2822,16 @@
       "verification": [
         "由独立审查者复验关键代码和测试，登记阻断项。"
       ],
-      "commit_lookup": "Task-Completed: PHASE-2-T083"
+      "commit_lookup": "Task-Completed: PHASE-2-T083",
+      "started_at": "2026-12-03T12:47:27",
+      "completed_at": "2026-12-03T12:57:19",
+      "verification_results": [
+        {
+          "command": "node --test backend/om-engine/engine.test.mjs; pytest -q tests/test_om_course_jobs.py tests/test_om_classrooms.py; /tmp/edumind-t083-review/browser.py; /tmp/edumind-t083-review/highlight.py; pnpm --dir web build",
+          "result": "独立复验通过，14 Node、34 PostgreSQL；真实 Vue 三幕续做到末幕测验 1/1，同 ID 首页重开/刷新；固定上游 41 文件逐字节相等；修复 C 高亮/插入序列和图表数据丢失，真实 Provider 0",
+          "evidence": "docs/design/phase-2-learning/om-compatibility.md，/tmp/edumind-t083-review/"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T084",

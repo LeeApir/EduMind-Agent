@@ -494,3 +494,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-03T12:47:27] [PHASE-2-T082] VERIFIED | executor=Codex
 改动摘要：同一课程 ID 的生成断点续做 | 验证结果：30 PostgreSQL 测试通过；以正式接口从未完成幕续做，前缀相等、幂等、越权、预算及未知结果均按预期处理；前端构建通过 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T12:47:27] [PHASE-2-T083] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：第二阶段独立复验 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T12:57:19] [PHASE-2-T083] VERIFIED | executor=Codex | reviewer=stage2_review
+改动摘要：第二阶段独立复验 | 验证结果：独立复验通过，14 Node、34 PostgreSQL；真实 Vue 三幕续做到末幕测验 1/1，同 ID 首页重开/刷新；固定上游 41 文件逐字节相等；修复 C 高亮/插入序列和图表数据丢失，真实 Provider 0 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。

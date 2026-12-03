@@ -32,6 +32,8 @@ POLL_SECONDS = 0.5
 MAX_MODEL_CALLS = 25
 MAX_PROMPT_BYTES = 800 * 1024
 MAX_RESUME_KEYS = 32
+# Bump when the bundled engine admits an outline it previously reported as unsupported.
+PREFLIGHT_REVISION = "om-v1"
 RESUMABLE_FAILURES = frozenset({
     "UNSUPPORTED_SCENE_TYPE",
     "ENGINE_REJECTED_OUTPUT",
@@ -117,7 +119,7 @@ def can_resume(job: OmCourseJob) -> bool:
         job.state != "failed"
         or job.failure_code not in RESUMABLE_FAILURES
         or not plan.get("generation_outlines")
-        or plan.get("issues")
+        or (plan.get("issues") and progress.get("preflight_revision") == PREFLIGHT_REVISION)
         or remaining <= 0
         or len(progress.get("resume_keys", [])) >= MAX_RESUME_KEYS
     ):
@@ -331,6 +333,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob)
                 current.progress = {
                     **current.progress,
                     "plan": plan,
+                    "preflight_revision": PREFLIGHT_REVISION,
                     "scene_order": None if blocked else start_order,
                 }
 

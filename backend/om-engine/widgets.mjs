@@ -1,10 +1,19 @@
+const headTopic = /头插|head insertion|insert(?:ion)? at (?:the )?head/i;
+
 export function headInsertion(outline, goal) {
   if (outline.widgetType !== 'code' || !/^c$/i.test(outline.widgetOutline?.language)
-      || !/头插|head insertion|insert(?:ion)? at (?:the )?head/i.test(goal)) return null;
+      || !headTopic.test(goal)) return null;
+  const scene = [outline.title, outline.description, outline.keyPoints].join(' ');
+  if (!headTopic.test(scene) && !(/\bhead\b/i.test(scene) && /\bnext\b/i.test(scene)
+      && /插入|\binsert/i.test(scene))) return null;
   const separator = /\s*(?:,|，|、|和|与|and|then)\s*/i;
-  const sequence = /(?:插入|\binsert)\s*([-+]?\d+(?:\s*(?:,|，|、|和|与|and|then)\s*[-+]?\d+)*)(?![\d.])/i;
-  const match = goal.match(sequence);
-  if (!match) return null;
+  const sequence = /(?:插入|\binsert)\s*([-+]?\d+(?:\s*(?:,|，|、|和|与|and|then)\s*[-+]?\d+)*)/gi;
+  const normalized = goal.normalize('NFKC');
+  const [match, another] = normalized.matchAll(sequence);
+  if (!match || another) return null;
+  const tail = normalized.slice(match.index + match[0].length);
+  const incompleteList = /^\s*(?:和|与|、|到|至|and\b|then\b|to\b|through\b|[-–—~]|,\s*[+-]?\.\d)/i;
+  if (/^(?:[\w]|\.\d)/.test(tail) || incompleteList.test(tail)) return null;
   const values = match[1].split(separator).map(Number);
   if (values.length > 8 || values.some(value =>
     !Number.isInteger(value) || value < -2147483648 || value > 2147483647)) return null;

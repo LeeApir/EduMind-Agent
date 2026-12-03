@@ -11,6 +11,8 @@ const props = defineProps<{ artifact?: OmClassroom }>();
 const frame = ref<HTMLIFrameElement>();
 const charts = ref('');
 const chartError = ref(false);
+const highlightedCode = ref<[string, string][] | null>(null);
+const bundledHighlighter = 'createHighlighter:()=>Zae});function Zae(){return new Promise(function(){})}';
 const manifestScript = /(<script type="application\/json" id="openmaic-classroom">)[\s\S]*?(<\/script>)/;
 const configScript = /(<script type="application\/json" id="openmaic-player-config">)([\s\S]*?)(<\/script>)/;
 
@@ -37,6 +39,35 @@ watch(needsCharts, async (needed) => {
       'core:{init:globalThis.echarts.init,use(){}},charts:{},components:{},renderers:{},features:{}};';
   } catch {
     chartError.value = true;
+  }
+}, { immediate: true });
+
+const cSamples = computed(() => {
+  const artifact = props.artifact;
+  const slides = (artifact?.scenes ?? (artifact ? [artifact.scene] : [])).filter(scene => scene.type === 'slide');
+  const unique: string[] = [];
+  for (const scene of slides) {
+    for (const element of scene.content.canvas.elements) {
+      if (!element || typeof element !== 'object' || !('type' in element) || element.type !== 'code'
+        || !('language' in element) || !/^c$/i.test(String(element.language))
+        || !('lines' in element) || !Array.isArray(element.lines)) continue;
+      unique.push(element.lines.map((line: { content: string }) => line.content).join('\n'));
+    }
+  }
+  return unique;
+});
+
+watch(cSamples, async (samples, _previous, onCleanup) => {
+  let active = true;
+  onCleanup(() => { active = false; });
+  highlightedCode.value = null;
+  if (!samples.length) return;
+  try {
+    const { highlightC } = await import('./om-code-highlighting');
+    const prepared = await highlightC(samples);
+    if (active) highlightedCode.value = prepared;
+  } catch {
+    if (active) highlightedCode.value = [];
   }
 }, { immediate: true });
 
@@ -70,7 +101,22 @@ function privateDocument(artifact: OmClassroom, nonce: string) {
     "default-src 'none'", `script-src 'nonce-${nonce}'`, "style-src 'unsafe-inline' data:",
     'img-src data:', 'font-src data:', "base-uri 'none'", "form-action 'none'",
   ].join('; ');
-  return classroom
+  let document = classroom;
+  const highlights = highlightedCode.value;
+  if (highlights?.length) {
+    // The fixed standalone export replaces Shiki with a never-settling stub.
+    // Supply precomputed C markup through its existing codeToHtml interface.
+    document = document
+      .replace(bundledHighlighter, () => `createHighlighter:()=>Zae});function Zae(){
+        const html = new Map(JSON.parse(document.getElementById("edumind-c-highlights").textContent));
+        return Promise.resolve({
+          getLoadedLanguages: () => ["c"],
+          codeToHtml: (source, { lang }) => lang.toLowerCase() === "c" ? html.get(source) ?? "" : "",
+        });
+      }`)
+      .replace('</head>', () => `<script type="application/json" id="edumind-c-highlights">${jsonScript(highlights)}<\/script></head>`);
+  }
+  return document
     .replace(manifestScript, (_match, start, end) => start + jsonScript(manifest) + end)
     .replace(configScript, (_match, start, json, end) => start + jsonScript({ strings: JSON.parse(json).strings }) + end)
     .replace(/<title>[^<]*<\/title>/, '<title>OpenMAIC</title>')
@@ -81,7 +127,7 @@ function privateDocument(artifact: OmClassroom, nonce: string) {
 }
 
 const playerDocument = computed(() => {
-  if (needsCharts.value && !charts.value) return '';
+  if ((needsCharts.value && !charts.value) || (cSamples.value.length && !highlightedCode.value)) return '';
   const nonce = props.artifact ? crypto.getRandomValues(new Uint32Array(4)).join('-') : '';
   const document = props.artifact ? privateDocument(props.artifact, nonce) : classroom;
   const scriptTag = nonce ? `<script nonce="${nonce}">` : '<script>';
@@ -120,7 +166,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closePlayerDirectory
     v-else
     role="status"
   >
-    正在准备图表。
+    正在准备课堂。
   </p>
 </template>
 

@@ -272,11 +272,12 @@ def _admit_chart(element: dict[str, Any]) -> dict[str, Any]:
     ):
         raise SnapshotError("INVALID_OM_CLASSROOM")
     labels, legends, series = (data.get(key) for key in ("labels", "legends", "series"))
+    series_limit = {"pie": 1, "ring": 1, "scatter": 2}.get(kind, 12)
     if (
         not isinstance(labels, list)
         or not 1 <= len(labels) <= 80
         or not isinstance(legends, list)
-        or not 1 <= len(legends) <= 12
+        or not 1 <= len(legends) <= series_limit
         or not isinstance(series, list)
         or len(series) != len(legends)
         or not all(isinstance(text, str) and 0 < len(text) <= 160 for text in labels + legends)
@@ -345,7 +346,8 @@ def _check_simulation(data: dict[str, Any]) -> None:
         raise SnapshotError("INVALID_OM_CLASSROOM")
     for preset in data["presets"]:
         for name, value in preset["variables"].items():
-            if name not in variables or not variables[name]["min"] <= value <= variables[name]["max"]:
+            limits = variables.get(name)
+            if limits is None or not limits["min"] <= value <= limits["max"]:
                 raise SnapshotError("INVALID_OM_CLASSROOM")
 
 
@@ -365,7 +367,9 @@ def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
         return
     state = action["state"]
     if kind == "head_insertion":
-        valid = all(key in ("showHint", "reset") and type(value) is bool for key, value in state.items())
+        valid = all(
+            key in ("showHint", "reset") and type(value) is bool for key, value in state.items()
+        )
     elif kind == "diagram":
         valid = set(state) == {"node"} and state["node"] in data["revealOrder"]
     else:
@@ -412,7 +416,10 @@ def bind_om_scene(outline: dict[str, Any], scene: dict[str, Any]) -> None:
         scene[field] != outline[field] for field in ("order", "type", "title")
     ):
         raise SnapshotError("INVALID_OM_CLASSROOM")
-    if scene["type"] == "interactive" and outline.get("widget_type") != scene["content"]["widgetType"]:
+    if (
+        scene["type"] == "interactive"
+        and outline.get("widget_type") != scene["content"]["widgetType"]
+    ):
         raise SnapshotError("INVALID_OM_CLASSROOM")
 
 

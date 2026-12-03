@@ -517,3 +517,29 @@ def test_resume_does_not_dispatch_with_insufficient_budget_or_unknown_result(
         assert client.post(f"{path}/resume", headers=headers).status_code == 409
         assert client.get(path).json() == failed
     assert builds == [1] and len(adapter.calls) == 4
+
+
+def test_old_preflight_issues_are_rechecked_without_model_dispatch(setup, monkeypatch):
+    adapter, builds = setup
+    adapter.scene_types = ["slide", "interactive"]
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "5")
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        cid = submit(client, headers).json()["course_id"]
+        path = f"{URL}/{cid}"
+        failed = wait_for(client, path, lambda job: job["status"] == "failed")
+        assert failed["error_code"] == "UNSUPPORTED_SCENE_TYPE" and not failed["resume_available"]
+
+        async def old_revision(sessions):
+            async with sessions.begin() as db:
+                job = await db.scalar(select(OmCourseJob).where(OmCourseJob.course_id == UUID(cid)))
+                job.progress = {**job.progress, "preflight_revision": "old-capabilities"}
+
+        dbwork(old_revision)
+        assert client.get(path).json()["resume_available"]
+        assert client.post(f"{path}/resume", headers=headers).status_code == 202
+        checked = wait_for(client, path, lambda job: job["status"] == "failed")
+        assert checked["job_id"] == failed["job_id"]
+        assert checked["error_code"] == failed["error_code"]
+        assert not checked["resume_available"] and checked["progress"] == failed["progress"]
+    assert builds == [1, 1] and adapter.calls == ["outline"]

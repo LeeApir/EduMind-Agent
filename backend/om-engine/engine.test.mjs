@@ -204,7 +204,7 @@ test('uses the original code and interactive action templates and sends only C p
     if (request.stage === 'scene-content') return '<!doctype html><html><body>widget</body></html>';
     assert.ok(request.user.includes('assign-next'));
     return [{ type: 'text', content: firstSpeech }];
-  }, '用 C 语言教单链表头插法。从空链表依次插入 4 和 7。');
+  }, '用 C 语言教单链表头插法。从空链表依次插入 4 和 ７。');
   assert.equal(result.exitCode, 0, JSON.stringify(result.messages.at(-1)));
   assert.equal(result.calls.length, 3);
   assert.deepEqual(result.scenes[0].content, {
@@ -278,5 +278,17 @@ test('requires known interactive targets and state without auto-run', async (con
     assert.equal(result.exitCode, exit);
     if (exit === 0) assert.equal(result.scenes[0].actions[0].type, name);
     else assert.equal(result.messages.at(-1).stage, 'assembly');
+  }
+});
+
+test('preflight never truncates an ambiguous head-insertion sequence', async (context) => {
+  const planned = [{
+    ...outline[0], type: 'interactive', widgetType: 'code', widgetOutline: { language: 'c' },
+  }];
+  for (const suffix of ['插入 4 和 7，插入 8。', '插入 4 和 7.5。', '插入 4 到 7。', '插入 4 和 x。', '插入 4 和 0x7。']) {
+    const result = await replay(context, planned, request => fixedResponse(request, planned), '用 C 教头插法。' + suffix);
+    assert.equal(result.exitCode, 1);
+    assert.equal(result.calls.length, 1);
+    assert.deepEqual(result.messages[1].issues, [{ order: 1, capability: 'interactive/code/c' }]);
   }
 });

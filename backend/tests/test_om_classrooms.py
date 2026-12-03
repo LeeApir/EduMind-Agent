@@ -281,7 +281,9 @@ def test_widget_actions_only_admit_bound_targets_and_state():
     result = widget_artifact(course_id, "头插顺序")
     scene = result["scenes"][0]
     state = {"id": "state", "type": "widget_setState", "state": {"showHint": True}}
-    target = {"id": "note", "type": "widget_annotation", "target": "#assign-next", "content": "先连接"}
+    target = {
+        "id": "note", "type": "widget_annotation", "target": "#assign-next", "content": "先连接",
+    }
     scene["actions"] += [state, target]
     assert admit_om_classroom(course_id, result)["scenes"][0]["actions"] == scene["actions"]
     target["target"] = "#unknown"
@@ -289,5 +291,25 @@ def test_widget_actions_only_admit_bound_targets_and_state():
         admit_om_classroom(course_id, result)
     target["target"] = "#assign-next"
     state["state"] = {"run": True}
+    with pytest.raises(SnapshotError):
+        admit_om_classroom(course_id, result)
+
+
+@pytest.mark.parametrize(("kind", "shown"), [("pie", 1), ("ring", 1), ("scatter", 2)])
+def test_chart_rejects_series_that_the_bundled_renderer_would_discard(kind, shown):
+    course_id = uuid4()
+    result = artifact(course_id, "图表")
+    data = {"labels": ["一", "二"], "legends": [], "series": []}
+    elements = result["scene"]["content"]["canvas"]["elements"]
+    elements.append(dict(
+        elements[0], id="chart-a", type="chart", chartType=kind, data=data, themeColors=["#39a"],
+    ))
+    for _ in range(shown):
+        data["legends"].append(f"序列{len(data['series']) + 1}")
+        data["series"].append([4, 7])
+    canvas = admit_om_classroom(course_id, result)["scene"]["content"]["canvas"]
+    assert canvas["elements"][1]["data"] == data
+    data["legends"].append("额外序列")
+    data["series"].append([1, 2])
     with pytest.raises(SnapshotError):
         admit_om_classroom(course_id, result)
