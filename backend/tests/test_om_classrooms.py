@@ -274,3 +274,20 @@ def test_diagram_requires_resolved_connected_edges_and_exact_reveal_order():
         data["edges"][0]["to"] = target
         with pytest.raises(SnapshotError):
             admit_om_classroom(course_id, result)
+
+
+def test_widget_actions_only_admit_bound_targets_and_state():
+    course_id = uuid4()
+    result = widget_artifact(course_id, "头插顺序")
+    scene = result["scenes"][0]
+    state = {"id": "state", "type": "widget_setState", "state": {"showHint": True}}
+    target = {"id": "note", "type": "widget_annotation", "target": "#assign-next", "content": "先连接"}
+    scene["actions"] += [state, target]
+    assert admit_om_classroom(course_id, result)["scenes"][0]["actions"] == scene["actions"]
+    target["target"] = "#unknown"
+    with pytest.raises(SnapshotError):
+        admit_om_classroom(course_id, result)
+    target["target"] = "#assign-next"
+    state["state"] = {"run": True}
+    with pytest.raises(SnapshotError):
+        admit_om_classroom(course_id, result)

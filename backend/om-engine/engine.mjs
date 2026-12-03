@@ -10,7 +10,7 @@ import {
   parseActionsFromStructuredOutput,
 } from '@openmaic/generation';
 import { preflight, summarizeOutline } from './capabilities.mjs';
-import { dataOnlyWidget, widgetActionInput, widgetData } from './widgets.mjs';
+import { checkWidgetActions, dataOnlyWidget, widgetActionInput, widgetData } from './widgets.mjs';
 
 const templateRevision = '959909c5e20f22c85b759312b29d53135a0c59c6';
 
@@ -117,9 +117,16 @@ async function generate() {
 
       stage = 'scene-actions';
       let generatedSpeech = false;
+      let rawWidgetActions;
+      let parsedWidgetActions;
       const actions = await generateSceneActions(outline, content, async (system, user) => {
         const text = await askModel(system, user);
-        generatedSpeech = hasSpeech(parseActionsFromStructuredOutput(text, outline.type));
+        const parsed = parseActionsFromStructuredOutput(text, data ? undefined : outline.type);
+        if (data) {
+          rawWidgetActions = text;
+          parsedWidgetActions = parsed;
+        }
+        generatedSpeech = hasSpeech(parsed);
         return text;
       }, {
         languageDirective,
@@ -128,6 +135,7 @@ async function generate() {
       if (!generatedSpeech || !hasSpeech(actions)) throw new Error('Missing generated narration');
 
       stage = 'assembly';
+      if (data) checkWidgetActions(data, parsedWidgetActions, rawWidgetActions);
       const scene = buildCompleteScene(outline, content, actions, request.stageId);
       const elementTypes = new Map((content.elements ?? []).map(({ id, type }) => [id, type]));
       const targetedActions = actions.filter(

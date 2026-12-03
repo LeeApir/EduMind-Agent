@@ -349,6 +349,35 @@ def _check_simulation(data: dict[str, Any]) -> None:
                 raise SnapshotError("INVALID_OM_CLASSROOM")
 
 
+def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
+    kind = data["kind"]
+    if kind == "simulation":
+        variables = {item["name"]: item for item in data["variables"]}
+        targets = {f"#{prefix}-{name}" for name in variables for prefix in ("variable", "value")}
+    elif kind == "diagram":
+        targets = {f"#node-{node_id}" for node_id in data["revealOrder"]}
+    else:
+        targets = {"#assign-next", "#assign-head", "#chain", "#pointer-hint"}
+
+    if action["type"] != "widget_setState":
+        if action["target"] not in targets:
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+        return
+    state = action["state"]
+    if kind == "head_insertion":
+        valid = all(key in ("showHint", "reset") and type(value) is bool for key, value in state.items())
+    elif kind == "diagram":
+        valid = set(state) == {"node"} and state["node"] in data["revealOrder"]
+    else:
+        valid = all(
+            name in variables and type(value) in (int, float)
+            and variables[name]["min"] <= value <= variables[name]["max"]
+            for name, value in state.items()
+        )
+    if not valid:
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+
+
 def admit_om_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
     _check_size(raw, MAX_RESULT_BYTES)
     validate("OmGeneratedScene", raw)
@@ -366,6 +395,8 @@ def admit_om_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
     for action in scene["actions"]:
         if action["type"] == "speech":
             action.pop("audioRef", None)
+        elif scene["type"] == "interactive":
+            _check_widget_action(scene["content"]["data"], action)
         elif action["elementId"] not in element_ids:
             raise SnapshotError("INVALID_OM_CLASSROOM")
     if not any(

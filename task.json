@@ -2702,7 +2702,7 @@
       "id": "PHASE-2-T080",
       "phase": "Phase 2",
       "title": "在互动代码场景验证教师控件动作",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T077"
@@ -2719,7 +2719,16 @@
         "固定讲稿含控件动作，验证有效操作、无效绑定、暂停与切幕。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T080",
-      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。",
+      "started_at": "2026-12-03T12:39:49",
+      "completed_at": "2026-12-03T12:42:52",
+      "verification_results": [
+        {
+          "command": "node --test backend/om-engine/engine.test.mjs; pytest -q tests/test_om_classrooms.py; backend/.venv/bin/python /tmp/edumind_om_elements.py actions; vue-tsc -b",
+          "result": "13 子进程和 13 PostgreSQL 测试通过；Chromium 实际播放验证高亮、批注、展开和状态切换；切换幕时旧消息被拒绝，重开一致",
+          "evidence": "backend/om-engine/engine.test.mjs，backend/tests/test_om_classrooms.py，/tmp/edumind_om_elements.py"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T081",

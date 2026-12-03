@@ -2798,7 +2798,13 @@
             "type": "array",
             "minItems": 1,
             "maxItems": 100,
-            "items": {"$ref": "#/components/schemas/OmWidgetSpeech"}
+            "items": {
+              "oneOf": [
+                {"$ref": "#/components/schemas/OmWidgetSpeech"},
+                {"$ref": "#/components/schemas/OmWidgetTargetAction"},
+                {"$ref": "#/components/schemas/OmWidgetStateAction"}
+              ]
+            }
           }
         },
         "required": ["id", "stageId", "outlineId", "type", "order", "title", "content", "actions"]
@@ -2894,6 +2900,30 @@
           }
         },
         "required": ["kind", "nodes", "edges", "revealOrder"]
+      },
+      "OmWidgetTargetAction": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "maxLength": 256},
+          "type": {"enum": ["widget_highlight", "widget_annotation", "widget_reveal"]},
+          "target": {"type": "string", "pattern": "^#[a-zA-Z][a-zA-Z0-9_-]{0,63}$"},
+          "content": {"type": "string", "minLength": 1, "maxLength": 300}
+        },
+        "required": ["id", "type", "target"]
+      },
+      "OmWidgetStateAction": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "maxLength": 256},
+          "type": {"const": "widget_setState"},
+          "state": {
+            "type": "object", "minProperties": 1, "maxProperties": 8,
+            "propertyNames": {"$ref": "#/components/schemas/OmWidgetIdentifier"},
+            "additionalProperties": {"type": ["boolean", "number", "string"], "maxLength": 40}
+          },
+          "content": {"type": "string", "minLength": 1, "maxLength": 300}
+        },
+        "required": ["id", "type", "state"]
       },
       "OmWidgetSpeech": {
         "type": "object",

@@ -101,28 +101,68 @@ export function widgetData(outline, goal, content) {
   return headInsertion(outline, goal);
 }
 
-function widgetInventory(data) {
-  if (data.kind === 'simulation') {
-    return data.variables.map(({ name }) => `<input id="variable-${name}" type="range">`).join('');
-  }
-  if (data.kind === 'diagram') {
-    return data.nodes.map(({ id }) => `<button id="node-${id}">图节点</button>`).join('');
-  }
-  return '<button id="assign-next">node-&gt;next = head</button>'
-    + '<button id="assign-head">head = node</button>'
-    + '<button id="retry">重试本次插入</button><output id="chain">当前链表</output>';
+const targetedActions = new Set(['widget_highlight', 'widget_annotation', 'widget_reveal']);
+
+function targetIds(data) {
+  if (data.kind === 'simulation') return data.variables.flatMap(({ name }) => [`variable-${name}`, `value-${name}`]);
+  if (data.kind === 'diagram') return data.nodes.map(({ id }) => `node-${id}`);
+  return ['assign-next', 'assign-head', 'chain', 'pointer-hint'];
+}
+
+function stateGuide(data) {
+  if (data.kind === 'diagram') return { node: data.revealOrder[0] };
+  if (data.kind === 'simulation') return Object.fromEntries(data.variables.map(({ name, default: value }) => [name, value]));
+  return { showHint: true };
 }
 
 export function widgetActionInput(data, widgetType) {
-  return { widgetType, widgetConfig: { type: widgetType, ...data }, html: widgetInventory(data) };
+  const html = targetIds(data).map(id => `<div id="${id}">${id}</div>`).join('');
+  return { widgetType, widgetConfig: { type: widgetType, ...data, teacherStateExample: stateGuide(data) }, html };
+}
+
+function validState(data, state) {
+  if (!object(state)) return false;
+  const pairs = Object.entries(state);
+  if (!pairs.length) return false;
+  if (data.kind === 'diagram') return pairs.length === 1 && data.revealOrder.includes(state.node);
+  if (data.kind === 'head_insertion') return pairs.every(([key, value]) =>
+    ['showHint', 'reset'].includes(key) && typeof value === 'boolean');
+  return pairs.every(([name, value]) => {
+    const variable = data.variables.find(item => item.name === name);
+    return variable && numeric(value) && value >= variable.min && value <= variable.max;
+  });
+}
+
+function widgetAction(data, action) {
+  const { id, type, content, target, state } = action;
+  if (type === 'speech') return { id, type, text: action.text };
+  const stateAction = type === 'widget_setState';
+  const fields = ['id', 'type', 'content', stateAction ? 'state' : 'target'];
+  if (Object.keys(action).some(key => !fields.includes(key)) || (content !== undefined && !text(content, 1, 300))
+      || (stateAction ? !validState(data, state) : !(targetedActions.has(type)
+        && targetIds(data).some(id => `#${id}` === target)))) {
+    throw new Error('Unsupported widget action');
+  }
+  return { id, type, ...(stateAction ? { state } : { target }), ...(content === undefined ? {} : { content }) };
+}
+
+export function checkWidgetActions(data, actions, raw) {
+  const items = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''));
+  if (!Array.isArray(items) || items.length !== actions.length || items.length > 100
+      || items.some(item => !object(item) || (item.type === 'action'
+        ? !['widget_setState', ...targetedActions].includes(item.name ?? item.tool_name)
+          || Object.hasOwn(item.params ?? item.parameters ?? {}, 'type')
+        : item.type !== 'text'))) {
+    throw new Error('Unsupported widget action');
+  }
+  for (const action of actions) widgetAction(data, action);
 }
 
 export function dataOnlyWidget(scene, data) {
   const { id, outlineId, stageId, type, title, order, content, actions } = scene;
-  if (actions.some(action => action.type !== 'speech')) throw new Error('Unsupported widget action');
   return {
     id, outlineId, stageId, type, title, order,
     content: { type, widgetType: content.widgetType, data },
-    actions: actions.map(({ id, type, text }) => ({ id, type, text })),
+    actions: actions.map(action => widgetAction(data, action)),
   };
 }

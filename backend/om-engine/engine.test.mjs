@@ -256,3 +256,27 @@ test('keeps prescribed diagram nodes and rejects missing edge targets', async (c
     else assert.equal(result.messages.at(-1).stage, 'scene-content');
   }
 });
+
+test('requires known interactive targets and state without auto-run', async (context) => {
+  const planned = [{
+    ...outline[0], type: 'interactive', widgetType: 'code', widgetOutline: { language: 'c' },
+  }];
+  const goal = '用 C 语言教单链表头插法。从空链表依次插入 4 和 7。';
+  for (const [name, params, exit] of [
+    ['widget_highlight', { target: '#assign-next' }, 0],
+    ['widget_reveal', { target: '#pointer-hint', content: '保留旧表头。' }, 0],
+    ['widget_setState', { state: { showHint: true } }, 0],
+    ['widget_annotation', { target: '#missing' }, 1],
+    ['widget_setState', { state: { run: 'program' } }, 1],
+    ['run', { type: 'widget_reveal', target: '#pointer-hint' }, 1],
+  ]) {
+    const result = await replay(context, planned, request => {
+      if (request.stage === 'outline') return fixedResponse(request, planned);
+      if (request.stage === 'scene-content') return '<!doctype html><html><body>widget</body></html>';
+      return [{ type: 'action', name, params }, { type: 'text', content: firstSpeech }];
+    }, goal);
+    assert.equal(result.exitCode, exit);
+    if (exit === 0) assert.equal(result.scenes[0].actions[0].type, name);
+    else assert.equal(result.messages.at(-1).stage, 'assembly');
+  }
+});

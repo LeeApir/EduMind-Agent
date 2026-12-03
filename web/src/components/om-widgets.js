@@ -1,5 +1,5 @@
 (() => {
-  const { title, data } = JSON.parse(document.getElementById('widget-data').textContent);
+  const { id: sceneId, title, data } = JSON.parse(document.getElementById('widget-data').textContent);
   document.getElementById('widget-title').textContent = title;
   const exercise = document.getElementById('exercise');
   const status = document.getElementById('status');
@@ -23,6 +23,8 @@
     const next = append(actions, 'button', 'node->next = head', 'assign-next');
     const head = append(actions, 'button', 'head = node', 'assign-head');
     const retry = append(actions, 'button', '重试本次插入', 'retry');
+    const hint = append(exercise, 'p', '先保留旧表头，再让 head 指向新节点。', 'pointer-hint');
+    hint.hidden = true;
 
     function render() {
       const value = values[step];
@@ -61,11 +63,29 @@
       next.focus();
     });
     render();
+    return {
+      targets: [next, head, diagram, hint],
+      applyState(state) {
+        if (!Object.entries(state).every(([key, value]) =>
+          ['showHint', 'reset'].includes(key) && typeof value === 'boolean')) return false;
+        if (state.reset) {
+          chain.length = 0;
+          step = 0;
+          first = null;
+          wrong = false;
+          status.textContent = '';
+          render();
+        }
+        if (typeof state.showHint === 'boolean') hint.hidden = !state.showHint;
+        return true;
+      },
+    };
   }
 
   function simulation(config) {
     append(exercise, 'p', config.description);
     const controls = new Map();
+    const targets = [];
     for (const { name, label, min, max, default: initial, unit } of config.variables) {
       const row = append(exercise, 'div', '');
       row.className = 'simulation-variable';
@@ -89,19 +109,35 @@
         meter.value = slider.valueAsNumber;
       }
       slider.addEventListener('input', render);
-      controls.set(name, value => {
-        slider.value = value;
-        render();
+      targets.push(slider, result);
+      controls.set(name, {
+        min, max,
+        set(value) {
+          slider.value = value;
+          render();
+        },
       });
       render();
     }
     for (const preset of config.presets) {
       const button = append(exercise, 'button', preset.name);
       button.addEventListener('click', () => {
-        for (const [name, value] of Object.entries(preset.variables)) controls.get(name)(value);
+        for (const [name, value] of Object.entries(preset.variables)) controls.get(name).set(value);
         status.textContent = `已应用参数 ${preset.name}`;
       });
     }
+    return {
+      targets,
+      applyState(state) {
+        const entries = Object.entries(state);
+        if (entries.some(([name, value]) => {
+          const control = controls.get(name);
+          return !control || !Number.isFinite(value) || value < control.min || value > control.max;
+        })) return false;
+        for (const [name, value] of entries) controls.get(name).set(value);
+        return true;
+      },
+    };
   }
 
   function diagram(config) {
@@ -183,15 +219,49 @@
       render();
     });
     render();
+    function showNode(id) {
+      const node = placed.get(id);
+      if (!node) return false;
+      visible = Math.max(visible, node.index + 1);
+      selected = id;
+      render();
+      return true;
+    }
+    return {
+      targets: [...placed.values()].map(node => node.button),
+      reveal: target => showNode(target.id.slice('node-'.length)),
+      applyState: state => Object.keys(state).length === 1 && showNode(state.node),
+    };
   }
 
-  if (data.kind === 'head_insertion') {
-    headInsertion(data.values);
-  } else if (data.kind === 'simulation') {
-    simulation(data);
-  } else if (data.kind === 'diagram') {
-    diagram(data);
-  } else {
+  const renderers = { head_insertion: headInsertion, simulation, diagram };
+  const controls = renderers[data.kind]?.(data.kind === 'head_insertion' ? data.values : data);
+  if (!controls) {
     status.textContent = '当前互动课件无法显示。';
+    return;
   }
+  const targets = new Map(controls.targets.map(node => [`#${node.id}`, node]));
+  const note = document.getElementById('teacher-note');
+  let highlighted;
+  window.addEventListener('message', event => {
+    if (event.source !== parent || event.data?.widgetSceneId !== sceneId) return;
+    const { type, target, state, content } = event.data;
+    if (content !== undefined && (typeof content !== 'string' || content.length > 300)) return;
+    if (type === 'SET_WIDGET_STATE') {
+      if (!state || typeof state !== 'object' || Array.isArray(state) || !Object.keys(state).length
+          || !controls.applyState(state)) return;
+    } else {
+      const node = targets.get(target);
+      if (!node) return;
+      if (type === 'REVEAL_ELEMENT') {
+        if (controls.reveal) controls.reveal(node);
+        else node.hidden = false;
+      } else if (type === 'HIGHLIGHT_ELEMENT' || type === 'ANNOTATE_ELEMENT') {
+        highlighted?.removeAttribute('data-teacher-focus');
+        node.setAttribute('data-teacher-focus', '');
+        highlighted = node;
+      } else return;
+    }
+    note.textContent = content ?? '';
+  });
 })();

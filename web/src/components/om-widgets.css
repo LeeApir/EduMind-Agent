@@ -17,3 +17,5 @@ button:disabled { opacity: 0.5; }
 #diagram button { position: absolute; transform: translate(-50%, -50%); width: 16%; padding-inline: 4px; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #diagram [aria-pressed="true"] { background: #dceffc; border-color: #18658e; }
 #diagram-edges { font-size: 18px; columns: 2; }
+[data-teacher-focus] { outline: 3px solid #146689; outline-offset: 4px; }
+#teacher-note:not(:empty) { background: #e2f2fb; border-left: 4px solid #146689; padding: 8px 16px; }

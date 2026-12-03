@@ -40,11 +40,11 @@ watch(needsCharts, async (needed) => {
   }
 }, { immediate: true });
 
-function widgetDocument(title: string, data: OmWidgetData, nonce: string) {
+function widgetDocument(id: string, title: string, data: OmWidgetData, nonce: string) {
   return `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
     <style>${widgetStyle}</style><main><h1 id="widget-title"></h1>
-    <div id="exercise"></div><p role="status" id="status"></p></main>
-    <script type="application/json" id="widget-data">${jsonScript({ title, data })}<\/script>
+    <div id="exercise"></div><p role="status" id="status"></p><p id="teacher-note" aria-live="polite"></p></main>
+    <script type="application/json" id="widget-data">${jsonScript({ id, title, data })}<\/script>
     <script nonce="${nonce}">${widgetScript}<\/script></html>`;
 }
 
@@ -55,9 +55,13 @@ function privateDocument(artifact: OmClassroom, nonce: string) {
     scenes: (artifact.scenes ?? [artifact.scene]).map(scene => {
       if (scene.type !== 'interactive') return scene;
       const { widgetType, data } = scene.content;
-      return { ...scene, content: {
-        type: 'interactive', widgetType, html: widgetDocument(scene.title, data, nonce),
-      } };
+      return {
+        ...scene,
+        actions: scene.actions.map(action => ({ ...action as object, widgetSceneId: scene.id })),
+        content: {
+          type: 'interactive', widgetType, html: widgetDocument(scene.id, scene.title, data, nonce),
+        },
+      };
     }),
     agents: [],
     mediaIndex: {},
