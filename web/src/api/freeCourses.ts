@@ -17,6 +17,19 @@ interface OmQuiz extends OmSceneMetadata {
   type: 'quiz';
   content: { type: 'quiz'; questions: unknown[] };
 }
+export type OmWidgetData = { kind: 'head_insertion'; values: number[] };
+interface OmInteractive extends OmSceneMetadata {
+  type: 'interactive';
+  content: { type: 'interactive'; widgetType: 'code'; data: OmWidgetData };
+}
+function validWidget(scene: OmInteractive, planned: OmPlannedScene): boolean {
+  const content = scene.content;
+  const data = content?.data;
+  return content?.type === 'interactive' && content.widgetType === 'code'
+    && content.widgetType === planned.widget_type && data?.kind === 'head_insertion'
+    && Array.isArray(data.values) && data.values.length >= 1 && data.values.length <= 8
+    && data.values.every(value => Number.isInteger(value) && value >= -2147483648 && value <= 2147483647);
+}
 export interface OmPlannedScene {
   id: string;
   title: string;
@@ -25,7 +38,7 @@ export interface OmPlannedScene {
   widget_type?: string | null;
   widget_language?: string | null;
 }
-type OmScene = (OmSlide | OmQuiz) & { outlineId: string };
+type OmScene = (OmSlide | OmQuiz | OmInteractive) & { outlineId: string };
 export type OmClassroom = {
   title: string;
   language_directive: string;
@@ -77,7 +90,8 @@ export function validOmClassroom(om: OmClassroom, id: string): boolean {
       && scene.outlineId === planned.id && scene.stageId === id && scene.type === planned.type
       && scene.title === planned.title && Array.isArray(scene.actions)
       && (scene.type === 'slide' ? validSlide(scene)
-        : scene.type === 'quiz' && scene.content?.type === 'quiz' && Array.isArray(scene.content.questions));
+        : scene.type === 'quiz' ? scene.content?.type === 'quiz' && Array.isArray(scene.content.questions)
+          : scene.type === 'interactive' && validWidget(scene, planned));
   });
 }
 export async function readCourse(id: string, signal?: AbortSignal): Promise<Course> {

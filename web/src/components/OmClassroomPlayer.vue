@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import classroom from '../assets/openmaic/head-insertion.html.txt?raw';
-import type { OmClassroom } from '../api/freeCourses';
+import type { OmClassroom, OmWidgetData } from '../api/freeCourses';
 import toolbarStyles from './om-classroom-toolbar.css?inline';
 import directoryScript from './om-scene-directory.js?raw';
+import widgetScript from './om-widgets.js?raw';
+import widgetStyle from './om-widgets.css?inline';
 
 const props = defineProps<{ artifact?: OmClassroom }>();
 const frame = ref<HTMLIFrameElement>();
@@ -38,11 +40,25 @@ watch(needsCharts, async (needed) => {
   }
 }, { immediate: true });
 
+function widgetDocument(title: string, data: OmWidgetData, nonce: string) {
+  return `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+    <style>${widgetStyle}</style><main><h1 id="widget-title"></h1>
+    <div id="exercise"></div><p role="status" id="status"></p></main>
+    <script type="application/json" id="widget-data">${jsonScript({ title, data })}<\/script>
+    <script nonce="${nonce}">${widgetScript}<\/script></html>`;
+}
+
 function privateDocument(artifact: OmClassroom, nonce: string) {
   // Use the bundled player and labels, with a fresh course manifest and no linked resources.
   const manifest = {
     stage: { name: artifact.title, language: artifact.language_directive },
-    scenes: artifact.scenes ?? [artifact.scene],
+    scenes: (artifact.scenes ?? [artifact.scene]).map(scene => {
+      if (scene.type !== 'interactive') return scene;
+      const { widgetType, data } = scene.content;
+      return { ...scene, content: {
+        type: 'interactive', widgetType, html: widgetDocument(scene.title, data, nonce),
+      } };
+    }),
     agents: [],
     mediaIndex: {},
   };

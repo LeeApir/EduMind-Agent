@@ -202,3 +202,40 @@ def test_invalid_artifacts_create_no_course(api, defect):
     with pytest.raises(SnapshotError, match="INVALID_"):
         save(owner, course_id, "观察队首", result)
     assert client.get(f"/api/free-courses/{course_id}").status_code == 404
+
+
+def widget_artifact(course_id, title, widget_type="code", data=None):
+    scene = artifact(course_id, title)["scene"]
+    scene.update(
+        type="interactive",
+        content={
+            "type": "interactive",
+            "widgetType": widget_type,
+            "data": data or {"kind": "head_insertion", "values": [4, 7]},
+        },
+        actions=[{"id": "speech", "type": "speech", "text": "请选择指针赋值顺序。"}],
+    )
+    outline = {
+        "id": scene["outlineId"], "type": scene["type"], "title": title,
+        "order": 1, "widget_type": widget_type,
+    }
+    return {
+        "type": "result", "courseTitle": title, "languageDirective": "中文授课",
+        "outlines": [outline], "scenes": [scene],
+    }
+
+
+def test_interactive_admits_only_bound_data_and_speech(api):
+    client, owner, _ = api()
+    course_id = uuid4()
+    result = widget_artifact(course_id, "头插顺序")
+    save(owner, course_id, "头插顺序", result)
+    stored = client.get(f"/api/free-courses/{course_id}").json()["om_classroom"]
+    assert stored["scenes"] == result["scenes"]
+    result["scenes"][0]["content"]["html"] = "<script>invalid</script>"
+    with pytest.raises(SnapshotError):
+        admit_om_classroom(course_id, result)
+    del result["scenes"][0]["content"]["html"]
+    result["outlines"][0]["widget_type"] = "simulation"
+    with pytest.raises(SnapshotError):
+        admit_om_classroom(course_id, result)

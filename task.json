@@ -2573,7 +2573,7 @@
       "id": "PHASE-2-T076",
       "phase": "Phase 2",
       "title": "建立互动课件保存和浏览器执行边界",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T072"
@@ -2590,7 +2590,16 @@
         "用不依赖真实 Provider 的固定互动样例验证同 ID 重开与边界。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T076",
-      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。",
+      "started_at": "2026-12-03T12:29:15",
+      "completed_at": "2026-12-03T12:31:20",
+      "verification_results": [
+        {
+          "command": "pytest -q tests/test_om_classrooms.py; pnpm --dir web build; backend/.venv/bin/python /tmp/edumind_om_elements.py widget",
+          "result": "10 PostgreSQL 测试通过；真实播放器重开保留字段，双层沙箱阻止父窗口 DOM 与外部网络，忽略非支持的状态消息",
+          "evidence": "backend/tests/test_om_classrooms.py，/tmp/edumind_om_elements.py"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T077",

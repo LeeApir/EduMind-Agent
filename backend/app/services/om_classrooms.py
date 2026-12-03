@@ -310,7 +310,8 @@ def admit_om_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
     if scene["type"] == "slide":
         element_ids = _admit_slide(scene)
     else:
-        _admit_quiz(scene)
+        if scene["type"] == "quiz":
+            _admit_quiz(scene)
         element_ids = set()
     for action in scene["actions"]:
         if action["type"] == "speech":
@@ -329,6 +330,8 @@ def bind_om_scene(outline: dict[str, Any], scene: dict[str, Any]) -> None:
     if scene["outlineId"] != outline["id"] or any(
         scene[field] != outline[field] for field in ("order", "type", "title")
     ):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    if scene["type"] == "interactive" and outline.get("widget_type") != scene["content"]["widgetType"]:
         raise SnapshotError("INVALID_OM_CLASSROOM")
 
 

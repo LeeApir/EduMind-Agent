@@ -2762,8 +2762,66 @@
           },
           {
             "$ref": "#/components/schemas/OmQuizScene"
+          },
+          {
+            "$ref": "#/components/schemas/OmInteractiveScene"
           }
         ]
+      },
+      "OmInteractiveScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "maxLength": 256},
+          "stageId": {"type": "string", "format": "uuid"},
+          "outlineId": {"type": "string", "minLength": 1, "maxLength": 256},
+          "type": {"const": "interactive"},
+          "order": {"type": "integer", "minimum": 1},
+          "title": {"type": "string", "minLength": 1, "maxLength": 256},
+          "content": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {"const": "interactive"},
+              "widgetType": {"const": "code"},
+              "data": {
+                "$ref": "#/components/schemas/OmHeadInsertion"
+              }
+            },
+            "required": ["type", "widgetType", "data"]
+          },
+          "actions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {"$ref": "#/components/schemas/OmWidgetSpeech"}
+          }
+        },
+        "required": ["id", "stageId", "outlineId", "type", "order", "title", "content", "actions"]
+      },
+      "OmHeadInsertion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {"const": "head_insertion"},
+          "values": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}
+          }
+        },
+        "required": ["kind", "values"]
+      },
+      "OmWidgetSpeech": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "maxLength": 256},
+          "type": {"const": "speech"},
+          "text": {"type": "string", "minLength": 1, "maxLength": 8000}
+        },
+        "required": ["id", "type", "text"]
       },
       "OmQuizScene": {
         "type": "object",
