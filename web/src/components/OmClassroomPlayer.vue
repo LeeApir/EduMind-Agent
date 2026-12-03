@@ -20,11 +20,54 @@ function jsonScript(value: object) {
   return JSON.stringify(value).replaceAll('<', '\\u003c');
 }
 
-const needsCharts = computed(() => {
+function plainText(markup: string) {
+  // Decode the admitted rich text without mounting its elements.
+  const template = document.createElement('template');
+  template.innerHTML = markup;
+  for (const line of template.content.querySelectorAll('br')) line.replaceWith('\n');
+  for (const block of template.content.querySelectorAll('p, div, li, pre')) block.after('\n');
+  return template.content.textContent?.trim() ?? '';
+}
+
+function completeCElement(element: unknown) {
+  if (!element || typeof element !== 'object' || !('type' in element) || element.type !== 'text'
+    || !('content' in element) || typeof element.content !== 'string'
+    || !/#\s*include\b/.test(element.content) || !/\bmain\s*\(/.test(element.content)) return element;
+  const source = plainText(element.content);
+  if (!/^#\s*include\s*<stdio\.h>/m.test(source) || !source.startsWith('#')
+    || !/\bint\s+main\s*\(/.test(source) || !source.endsWith('}')) return element;
+  const lines = source.split('\n');
+  if (lines.length > 200 || lines.some(line => line.length > 2000)) return element;
+
+  const { content: _markup, ...box } = element;
+  return {
+    ...box,
+    type: 'code',
+    language: 'c',
+    showLineNumbers: true,
+    fontSize: 14,
+    lines: lines.map((content, index) => ({ id: `c-line-${index + 1}`, content })),
+  };
+}
+
+const scenes = computed(() => {
   const artifact = props.artifact;
-  return Boolean(artifact && (artifact.scenes ?? [artifact.scene]).some(scene =>
-    scene.type === 'slide' && scene.content.canvas.elements.some(element =>
-      element && typeof element === 'object' && 'type' in element && element.type === 'chart')));
+  return (artifact?.scenes ?? (artifact ? [artifact.scene] : [])).map(scene => {
+    if (scene.type !== 'slide') return scene;
+    const { canvas } = scene.content;
+    return {
+      ...scene,
+      content: {
+        ...scene.content,
+        canvas: { ...canvas, elements: canvas.elements.map(completeCElement) },
+      },
+    };
+  });
+});
+
+const needsCharts = computed(() => {
+  return scenes.value.some(scene => scene.type === 'slide' && scene.content.canvas.elements.some(element =>
+    element && typeof element === 'object' && 'type' in element && element.type === 'chart'));
 });
 
 watch(needsCharts, async (needed) => {
@@ -43,8 +86,7 @@ watch(needsCharts, async (needed) => {
 }, { immediate: true });
 
 const cSamples = computed(() => {
-  const artifact = props.artifact;
-  const slides = (artifact?.scenes ?? (artifact ? [artifact.scene] : [])).filter(scene => scene.type === 'slide');
+  const slides = scenes.value.filter(scene => scene.type === 'slide');
   const unique: string[] = [];
   for (const scene of slides) {
     for (const element of scene.content.canvas.elements) {
@@ -79,30 +121,20 @@ function widgetDocument(id: string, title: string, data: OmWidgetData, nonce: st
     <script nonce="${nonce}">${widgetScript}<\/script></html>`;
 }
 
-function quizText(markup: string) {
-  // The quiz uses React text nodes. Decode the stored rich-text projection in an
-  // inert template and pass only text to the iframe, including for saved courses.
-  const template = document.createElement('template');
-  template.innerHTML = markup;
-  for (const line of template.content.querySelectorAll('br')) line.replaceWith('\n');
-  for (const block of template.content.querySelectorAll('p, div, li, pre')) block.after('\n');
-  return template.content.textContent?.trim() ?? '';
-}
-
 function privateDocument(artifact: OmClassroom, nonce: string) {
   // Use the bundled player and labels, with a fresh course manifest and no linked resources.
   const manifest = {
     stage: { name: artifact.title, language: artifact.language_directive },
-    scenes: (artifact.scenes ?? [artifact.scene]).map(scene => {
+    scenes: scenes.value.map(scene => {
       if (scene.type === 'quiz') return {
         ...scene,
         content: {
           ...scene.content,
           questions: scene.content.questions.map(question => ({
             ...question,
-            question: quizText(question.question),
-            analysis: question.analysis === undefined ? undefined : quizText(question.analysis),
-            options: question.options?.map(option => ({ ...option, label: quizText(option.label) })),
+            question: plainText(question.question),
+            analysis: question.analysis === undefined ? undefined : plainText(question.analysis),
+            options: question.options?.map(option => ({ ...option, label: plainText(option.label) })),
           })),
         },
       };

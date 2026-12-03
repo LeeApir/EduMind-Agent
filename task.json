@@ -2893,6 +2893,38 @@
           "evidence": "docs/design/phase-2-learning/om-compatibility.md，tmp/om-offline-verification/，tmp/om-live-20261203/"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T086",
+      "phase": "Phase 2",
+      "title": "完整显示真实课堂中以富文本生成的 C 示例",
+      "status": "done",
+      "priority": "P2",
+      "depends_on": [
+        "PHASE-2-T085"
+      ],
+      "scope": [
+        "仅在播放投影中将可识别的完整 C 富文本转成可滚动代码块，保留原课程、场景、元素和教师动作绑定。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "真实第 6 幕代码保留原源码和位置，能滚动读到 main 函数和示例结尾。",
+        "本地共享测试目录、指针练习、测验和同 ID 刷新通过。"
+      ],
+      "verification": [
+        "pnpm --dir web build",
+        "从 5217 测试课程目录打开真实七幕，验证第 4–7 幕及重开。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T086",
+      "started_at": "2026-12-03T16:02:22",
+      "completed_at": "2026-12-03T16:03:58",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web exec eslint src/components/OmClassroomPlayer.vue; pnpm --dir web build; backend/.venv/bin/python tmp/om-live-20261203-resumed/verify_catalog.py",
+          "result": "7/7 幕真实生成结束，原课程及前三幕相同；5217 目录和直达入口验证通过，指针、测验 25/25、完整 C 滚读、最后一幕、刷新与回目录重开通过",
+          "evidence": "docs/design/phase-2-learning/om-compatibility.md，tmp/om-live-20261203-resumed/"
+        }
+      ]
     }
   ]
 }
