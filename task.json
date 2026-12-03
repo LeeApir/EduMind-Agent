@@ -2459,7 +2459,7 @@
         "用获准的头插法互动、未支持互动类型、大纲已声明的延期元素分别跑固定回放，核对模型调用数及进度。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T072",
-      "execution_gate": "待 T081 确认阶段顺序并取得实施授权。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
     },
     {
       "id": "PHASE-2-T073",
@@ -2483,16 +2483,17 @@
         "回放包含多行 C 源码的课件，在实际 Vue 浏览器路径检查保存、内容、刷新与安全负例。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T073",
-      "execution_gate": "待 T081 确认阶段顺序并取得实施授权。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
     },
     {
       "id": "PHASE-2-T074",
       "phase": "Phase 2",
       "title": "幻灯片原生表格的准入与重开",
-      "status": "blocked",
+      "status": "todo",
       "priority": "P0",
       "depends_on": [
-        "PHASE-2-T071"
+        "PHASE-2-T071",
+        "PHASE-2-T081"
       ],
       "scope": [
         "保存并在课堂显示原生 table。"
@@ -2506,17 +2507,17 @@
         "固定表格响应运行生成、持久化、Vue 重开及窄屏验证。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T074",
-      "execution_gate": "待用户后续明确纳入并授权实施。",
-      "blocked_reason": "2026-12-03 用户明确将原生表格延期，当前首版范围不含此能力。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
     },
     {
       "id": "PHASE-2-T075",
       "phase": "Phase 2",
       "title": "幻灯片原生图表的准入与重开",
-      "status": "blocked",
+      "status": "todo",
       "priority": "P0",
       "depends_on": [
-        "PHASE-2-T071"
+        "PHASE-2-T071",
+        "PHASE-2-T081"
       ],
       "scope": [
         "接通批准范围内的 chart 数据与封装播放器。"
@@ -2530,8 +2531,7 @@
         "固定响应核对生成、保存、浏览器显示和畸形数据回归。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T075",
-      "execution_gate": "待用户后续明确纳入并授权实施。",
-      "blocked_reason": "2026-12-03 用户明确将原生图表延期，当前首版范围不含此能力。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
     },
     {
       "id": "PHASE-2-T076",
@@ -2554,7 +2554,7 @@
         "用不依赖真实 Provider 的固定互动样例验证同 ID 重开与边界。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T076",
-      "execution_gate": "待 T081 确认阶段顺序并取得实施授权。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
     },
     {
       "id": "PHASE-2-T077",
@@ -2578,7 +2578,7 @@
         "用含 C 头插法互动幕的固定大纲验收两种赋值顺序、前后场景和整课刷新重开。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T077",
-      "execution_gate": "待 T081 确认阶段顺序并取得实施授权。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
     },
     {
       "id": "PHASE-2-T078",
@@ -2590,7 +2590,7 @@
         "PHASE-2-T076"
       ],
       "scope": [
-        "接通 simulation 中获准的变量控件与状态变化。"
+        "接通上游 simulation 的有界变量、预设和状态显示，由 EduMind 可信播放器渲染数据。"
       ],
       "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
       "acceptance_criteria": [
@@ -2601,7 +2601,7 @@
         "用一个固定变量仿真检查生成、保存、重开和控件动作。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T078",
-      "execution_gate": "通用仿真暂未纳入首版，是否实施待后续单独确认。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
     },
     {
       "id": "PHASE-2-T079",
@@ -2613,7 +2613,7 @@
         "PHASE-2-T076"
       ],
       "scope": [
-        "接通 diagram 中获准的节点与边的交互。"
+        "接通上游 diagram 的节点、边和揭示顺序，由可信播放器支持节点操作。"
       ],
       "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
       "acceptance_criteria": [
@@ -2624,7 +2624,7 @@
         "固定图解样例核对生成、保存、重开及点击节点。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T079",
-      "execution_gate": "通用互动图解暂未纳入首版，是否实施待后续单独确认。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
     },
     {
       "id": "PHASE-2-T080",
@@ -2647,13 +2647,13 @@
         "固定讲稿含控件动作，验证有效操作、无效绑定、暂停与切幕。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T080",
-      "execution_gate": "教师控件动作按头插法实际需要另行确认，阶段实施待 T081。"
+      "execution_gate": "第二阶段已获本批离线实施授权，按任务依赖执行。"
     },
     {
       "id": "PHASE-2-T081",
       "phase": "Phase 2",
       "title": "确认第二、第三阶段安排及独立复验",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T071"
@@ -2670,7 +2670,112 @@
         "核对用户授权与活动账本，确认阶段和复验的依赖。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T081",
-      "execution_gate": "待用户确认第二、第三阶段安排。"
+      "execution_gate": "2026-12-03 用户明确授权第二阶段实施 T072–T080（含原生表格/图表及通用仿真/图解）、同 ID 续做和独立复验。第三阶段先用原始六幕和不同幕数离线验收并独立复验。真实模型预算留待另行确认。",
+      "started_at": "2026-12-03T12:15:11",
+      "completed_at": "2026-12-03T12:15:48",
+      "verification_results": [
+        {
+          "command": "python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "活动账本通过，第二阶段四项扩围、续做与两阶段独立复验的依赖和真实调用门已登记。",
+          "evidence": "task.json；docs/PRD.md"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T082",
+      "phase": "Phase 2",
+      "title": "同一课程 ID 的生成断点续做",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T077",
+        "PHASE-2-T080"
+      ],
+      "scope": [
+        "显式续做持久任务，复用已保存大纲和已准入场景，保留原课程 ID 与累计预算。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "从首个未完成幕继续，完整前缀与原 ID、幕次不变，回调只处理未完成幕。",
+        "同键重复、越权、预算不足及未确认结果保持安全。"
+      ],
+      "verification": [
+        "固定响应下运行私有续做 API、持久任务进度和浏览器重开回归。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T082"
+    },
+    {
+      "id": "PHASE-2-T083",
+      "phase": "Phase 2",
+      "title": "第二阶段独立复验",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T072",
+        "PHASE-2-T073",
+        "PHASE-2-T074",
+        "PHASE-2-T075",
+        "PHASE-2-T076",
+        "PHASE-2-T077",
+        "PHASE-2-T078",
+        "PHASE-2-T079",
+        "PHASE-2-T080",
+        "PHASE-2-T082"
+      ],
+      "scope": [
+        "由独立审查者核对实施范围、安全边界、续做与回归。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "核对真实 Vue 路由、私有保存、同 ID、离线运行与启动第三阶段的结论。"
+      ],
+      "verification": [
+        "由独立审查者复验关键代码和测试，登记阻断项。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T083"
+    },
+    {
+      "id": "PHASE-2-T084",
+      "phase": "Phase 2",
+      "title": "原始六幕大纲整课离线验收",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T083"
+      ],
+      "scope": [
+        "使用 T069 原始六幕大纲和前三幕，在隔离环境从第 4 幕续做。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "原课程 ID 和前三幕保持；第 4 幕可调整指针顺序，第 5 幕有完整 C，第 6 幕可作答。",
+        "可到最后一幕并从首页重开，另用其他幕数验证通用性；真实 Provider 为 0。"
+      ],
+      "verification": [
+        "用固定响应和 T069 原检查点走真实 Vue、FastAPI、PG 与 Node，记录原件及浏览器行为。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T084"
+    },
+    {
+      "id": "PHASE-2-T085",
+      "phase": "Phase 2",
+      "title": "第三阶段独立复验及真实预算确认入口",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T084"
+      ],
+      "scope": [
+        "独立复验离线证据，并记录后续预算待确认。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "核对原大纲、原前三幕、最后一幕和重开证据，真模型预算须由用户另行确认。"
+      ],
+      "verification": [
+        "独立审查结果和预算门登记。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T085"
     }
   ]
 }
