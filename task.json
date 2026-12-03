@@ -2363,6 +2363,273 @@
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T069",
       "execution_gate": "取得本批明确授权后才使用真实 Provider。按峰值非缓存费率估算约 US$0.17，以实际用量结算。"
+    },
+    {
+      "id": "PHASE-2-T070",
+      "phase": "Phase 2",
+      "title": "固定 OM 版本的端到端兼容性盘点与独立复验",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T068"
+      ],
+      "scope": [
+        "按 959909c5 对照生成、大纲、保存、Vue 重开和浏览器，以 T069 实测为缺口证据。"
+      ],
+      "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
+      "acceptance_criteria": [
+        "四类场景、六个互动子类型、原生元素和动作、材料和语音及多角色均有逐层记录。",
+        "按已有端到端证据、具体缺口或延期建议分类，区分固定回放、旧示范和真实调用。",
+        "候选任务有依赖和授权门，第一阶段由独立审查者复验。"
+      ],
+      "verification": [
+        "交叉核对固定源码、锁定模板、现有测试及真实失败证据，检查账本与文档引用后交独立复验。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T070",
+      "started_at": "2026-12-03T09:11:54",
+      "completed_at": "2026-12-03T09:22:33",
+      "verification_results": [
+        {
+          "command": "git show / git cat-file 对照固定上游 959909c5；逐字节核对发布包的 templates、snippets、prompts-pbl 与 LICENSE；python3 scripts/check_catalog_workflow.py；git diff --check。",
+          "result": "41 个文件与固定上游字节一致。核对 30 项四层兼容性及固定源码引用。T071–T080 均有用户确认门，未领取后两阶段。",
+          "evidence": "docs/design/phase-2-learning/om-compatibility.md；task.json"
+        },
+        {
+          "command": "node --test backend/om-engine/engine.test.mjs；backend/.venv/bin/python /tmp/edumind_t060_env.py edumind_catalog_p15_t020_om_t068_browser /tmp/edumind-t068-e2e/run.py。",
+          "result": "Node 固定响应 9 项通过。脚本等待首页会话初始化并核对实际提交目标后，实际 Vue/PG/Node 混合三幕、刷新重开、互动和预算停止复验通过。独立审查者核对源码与 T060/T062/T068/T069 证据，补正离线图片重开的证据范围，未发现阻断项。新增真实 Provider 0 次。",
+          "evidence": "backend/om-engine/engine.test.mjs；/tmp/edumind-t068-e2e/；process_2.txt"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T071",
+      "phase": "Phase 2",
+      "title": "确认整课兼容范围和后续阶段",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T070"
+      ],
+      "scope": [
+        "由用户决定必须能力、延期项以及后续阶段和复验次序。"
+      ],
+      "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
+      "acceptance_criteria": [
+        "明确可生成的场景与互动子类型、代码运行边界、可选媒体和材料能力。",
+        "明确大纲选中未支持类型时的产品行为、成功判据与每阶段独立复验入口。"
+      ],
+      "verification": [
+        "核对用户当轮批准的明确清单与账本依赖。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T071",
+      "execution_gate": "待用户明确确认范围与第二、第三阶段安排。"
+    },
+    {
+      "id": "PHASE-2-T072",
+      "phase": "Phase 2",
+      "title": "按原大纲保留互动子类型并报告兼容性缺口",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T071"
+      ],
+      "scope": [
+        "把大纲的类型和互动子类型带到任务状态，按获准策略处理不支持的项目。"
+      ],
+      "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
+      "acceptance_criteria": [
+        "不改固定提示词字节。原序、ID、类型、子类型可追溯，任何获准的变化可见。",
+        "包含不支持项、预算不足与全承接大纲的固定回放分别验证停止和整课成功。"
+      ],
+      "verification": [
+        "用包含 T069 原始类型组合的固定大纲跑引擎与持久任务回归。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T072",
+      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+    },
+    {
+      "id": "PHASE-2-T073",
+      "phase": "Phase 2",
+      "title": "原生幻灯片代码块的生成与重开",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T071"
+      ],
+      "scope": [
+        "让原生 code 元素显示完整 C 源码，按确认的上游接线方案保存。"
+      ],
+      "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
+      "acceptance_criteria": [
+        "固定原版提示词，核验上游实际产出形态及 code 数据准入。",
+        "同一课程刷新后源码、行序与高亮正确，展示入口无运行副作用。"
+      ],
+      "verification": [
+        "回放包含多行 C 源码的课件，在实际 Vue 浏览器路径检查保存、内容、刷新与安全负例。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T073",
+      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+    },
+    {
+      "id": "PHASE-2-T074",
+      "phase": "Phase 2",
+      "title": "幻灯片原生表格的准入与重开",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T071"
+      ],
+      "scope": [
+        "保存并在课堂显示原生 table。"
+      ],
+      "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
+      "acceptance_criteria": [
+        "常规表格和明确支持的合并单元格一致显示，限制尺寸与安全文本。",
+        "异常行列和越界合并返回可定位错误。"
+      ],
+      "verification": [
+        "固定表格响应运行生成、持久化、Vue 重开及窄屏验证。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T074",
+      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+    },
+    {
+      "id": "PHASE-2-T075",
+      "phase": "Phase 2",
+      "title": "幻灯片原生图表的准入与重开",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T071"
+      ],
+      "scope": [
+        "接通批准范围内的 chart 数据与封装播放器。"
+      ],
+      "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
+      "acceptance_criteria": [
+        "明确支持图表类型，数据维度、数值和资源约束有准入与拒绝证据。",
+        "同一课程重开仍显示同版数据及图例。"
+      ],
+      "verification": [
+        "固定响应核对生成、保存、浏览器显示和畸形数据回归。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T075",
+      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+    },
+    {
+      "id": "PHASE-2-T076",
+      "phase": "Phase 2",
+      "title": "建立互动课件保存和浏览器执行边界",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T072"
+      ],
+      "scope": [
+        "按批准的互动产物契约接通私有保存、隔离渲染和消息通道。"
+      ],
+      "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
+      "acceptance_criteria": [
+        "不支持的内容依正式规则停下，已支持样例保留场景和课程绑定。",
+        "实际浏览器验证网络隔离、权限隔离、跨场景消息与异常状态。"
+      ],
+      "verification": [
+        "用不依赖真实 Provider 的固定互动样例验证同 ID 重开与边界。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T076",
+      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+    },
+    {
+      "id": "PHASE-2-T077",
+      "phase": "Phase 2",
+      "title": "验证头插法所需的互动代码场景",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T076"
+      ],
+      "scope": [
+        "在明确的语言和运行边界内覆盖 T069 选中的 interactive/code 教学行为。"
+      ],
+      "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
+      "acceptance_criteria": [
+        "区分 C 语法展示、学生可操作的状态和是否执行用户代码，按批准范围保留准确场景类型。",
+        "本地浏览器能操作并重开对应场景，既有草稿和共享课正常。"
+      ],
+      "verification": [
+        "用带 C 头插法的固定大纲，跑到第 4 幕并核对同课前后各幕。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T077",
+      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+    },
+    {
+      "id": "PHASE-2-T078",
+      "phase": "Phase 2",
+      "title": "确认范围内的互动仿真场景",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T076"
+      ],
+      "scope": [
+        "接通 simulation 中获准的变量控件与状态变化。"
+      ],
+      "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
+      "acceptance_criteria": [
+        "固定样例参数可操作，状态变化可观察。",
+        "刷新后按同一课程 ID 重新打开该场景，异常输入按边界处理。"
+      ],
+      "verification": [
+        "用一个固定变量仿真检查生成、保存、重开和控件动作。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T078",
+      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+    },
+    {
+      "id": "PHASE-2-T079",
+      "phase": "Phase 2",
+      "title": "确认范围内的互动图解场景",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T076"
+      ],
+      "scope": [
+        "接通 diagram 中获准的节点与边的交互。"
+      ],
+      "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
+      "acceptance_criteria": [
+        "固定样例的节点和连线保存一致。",
+        "显示与互动可核对，刷新同一课仍能打开，异常引用有明确结果。"
+      ],
+      "verification": [
+        "固定图解样例核对生成、保存、重开及点击节点。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T079",
+      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
+    },
+    {
+      "id": "PHASE-2-T080",
+      "phase": "Phase 2",
+      "title": "在互动代码场景验证教师控件动作",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T077"
+      ],
+      "scope": [
+        "按获准动作集合接通播放器与互动控件。"
+      ],
+      "prd_source": "PRD §9.1 OpenMAIC 兼容性盘点",
+      "acceptance_criteria": [
+        "支持动作的目标、负载与重开结果有浏览器证据。",
+        "未知目标、场景切换后的迟到动作或未批准的自动运行被明确处理。"
+      ],
+      "verification": [
+        "固定讲稿含控件动作，验证有效操作、无效绑定、暂停与切幕。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T080",
+      "execution_gate": "候选任务。阶段安排与功能范围等用户确认，按明确指令领取。"
     }
   ]
 }
