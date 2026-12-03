@@ -45,12 +45,13 @@ class ReplayAdapter:
         self.pause = ""
         self.release = threading.Event()
         self.scene_types = ["slide"]
+        self.call_offset = 0
 
     async def generate_text(self, request: TextRequest) -> TextResult:
         system, user = request.messages
         assert (system.role, user.role) == ("system", "user")
         assert request.max_output_tokens and not request.images
-        order = (len(self.calls) + 1) // 2
+        order = (len(self.calls) + 1 + self.call_offset) // 2
         if system.content.startswith("# Scene Outline Generator"):
             stage = "outline"
             assert GOAL in user.content
@@ -131,8 +132,11 @@ class ReplayAdapter:
         if stage == self.pause:
             while not self.release.is_set():
                 await asyncio.sleep(0.01)
-        if self.failure == "provider" and order == self.fail_at and stage == "scene-content":
-            raise ProviderError(ProviderErrorCode.RATE_LIMITED)
+        if order == self.fail_at and stage == "scene-content":
+            if self.failure == "provider":
+                raise ProviderError(ProviderErrorCode.RATE_LIMITED)
+            if self.failure == "timeout":
+                raise ProviderError(ProviderErrorCode.TIMEOUT)
         return TextResult(
             json.dumps(value, ensure_ascii=False), "fixed-response", TokenUsage(13, 7)
         )
@@ -416,7 +420,8 @@ def test_shutdown_keeps_its_cancellation_if_the_failure_cannot_be_stored(setup, 
     async def check():
         started = asyncio.Event()
 
-        async def hold(*args):
+        async def hold(*args, checkpoint):
+            assert checkpoint is None
             started.set()
             await asyncio.Future()
 
@@ -433,3 +438,82 @@ def test_shutdown_keeps_its_cancellation_if_the_failure_cannot_be_stored(setup, 
             await asyncio.wait_for(worker, 1)
 
     asyncio.run(check())
+
+
+def test_resume_from_persisted_prefix_and_idempotent_owner_only_command(setup, monkeypatch):
+    adapter, builds = setup
+    adapter.scene_types = ["slide", "slide", "quiz"]
+    adapter.failure = "engine"
+    adapter.fail_at = 2
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "8")
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        course_id = submit(client, headers).json()["course_id"]
+        path = f"{URL}/{course_id}"
+        failed = wait_for(client, path, lambda job: job["status"] == "failed")
+        assert failed["resume_available"] and failed["progress"]["completed"] == 1
+        assert len(adapter.calls) == 4
+        cookies = dict(client.cookies)
+
+    async def prefix(sessions):
+        async with sessions() as db:
+            job = await db.scalar(
+                select(OmCourseJob).where(OmCourseJob.course_id == UUID(course_id))
+            )
+            return job.progress["scenes"]
+
+    initial = dbwork(prefix)
+    adapter.failure = ""
+    adapter.call_offset = -1  # Scene 2's failed content reply was already charged.
+    adapter.pause = "scene-content"
+    with (
+        TestClient(app, base_url="https://testserver", cookies=cookies) as reopened,
+        TestClient(app, base_url="https://testserver") as other,
+    ):
+        action = f"{path}/resume"
+        assert other.post(action, headers=guest(other)).status_code == 404
+        assert reopened.post(action, headers={"Idempotency-Key": "resume"}).status_code == 403
+        resumed = {**headers, "Idempotency-Key": "resume"}
+        start = reopened.post(action, headers=resumed)
+        assert start.status_code == 202 and start.json()["job_id"] == failed["job_id"]
+        assert start.json()["course_id"] == course_id and start.json()["progress"]["completed"] == 1
+        assert reopened.post(action, headers=resumed).status_code == 200
+        conflict = reopened.post(action, headers={**resumed, "Idempotency-Key": "second"})
+        assert conflict.status_code == 409
+        assert dbwork(prefix) == initial
+        adapter.release.set()
+        done = wait_for(reopened, path, lambda job: job["status"] in TERMINAL)
+        assert done["status"] == "succeeded", done
+        assert not done["resume_available"] and done["progress"]["calls_used"] == 8
+        assert reopened.post(action, headers=resumed).json() == done
+        course = reopened.get(f"/api/free-courses/{course_id}").json()["om_classroom"]
+        assert course["scenes"][:1] == initial
+        assert [scene["order"] for scene in course["scenes"]] == [1, 2, 3]
+    assert builds == [1, 1] and adapter.calls == [
+        "outline", "scene-content", "scene-actions", "scene-content",
+        "scene-content", "scene-actions", "scene-content", "scene-actions",
+    ]
+
+
+@pytest.mark.parametrize(
+    "limit,failure,expected",
+    [(7, "engine", "ENGINE_REJECTED_OUTPUT"), (8, "timeout", "PROVIDER_TIMEOUT")],
+)
+def test_resume_does_not_dispatch_with_insufficient_budget_or_unknown_result(
+    setup, monkeypatch, limit, failure, expected
+):
+    adapter, builds = setup
+    adapter.scene_types = ["slide", "slide", "quiz"]
+    adapter.failure = failure
+    adapter.fail_at = 2
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", str(limit))
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        course_id = submit(client, headers).json()["course_id"]
+        path = f"{URL}/{course_id}"
+        failed = wait_for(client, path, lambda job: job["status"] == "failed")
+        assert failed["error_code"] == expected and not failed["resume_available"]
+        assert failed["progress"]["completed"] == 1
+        assert client.post(f"{path}/resume", headers=headers).status_code == 409
+        assert client.get(path).json() == failed
+    assert builds == [1] and len(adapter.calls) == 4

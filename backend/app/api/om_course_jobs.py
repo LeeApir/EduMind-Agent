@@ -12,7 +12,7 @@ from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticat
 from app.core.database import database_session_factory
 from app.core.product_mode import om_generation_enabled
 from app.models.om_course_job import OmCourseJob
-from app.services.om_course_jobs import read_job, reserve_job
+from app.services.om_course_jobs import can_resume, read_job, reserve_job, resume_job
 
 router = APIRouter(prefix="/api/om-course-jobs", tags=["Private Classroom Jobs"])
 Owner = Annotated[AuthenticatedSession, Depends(require_authenticated_session)]
@@ -60,6 +60,7 @@ class OmJobStatus(BaseModel):
     status: Literal["queued", "running", "succeeded", "failed"]
     stage: Literal["outline", "scene-content", "scene-actions", "assembly"] | None
     error_code: str | None
+    resume_available: bool
     progress: OmGenerationProgress | None
     created_at: datetime
     updated_at: datetime
@@ -76,6 +77,7 @@ def _status(job: OmCourseJob, now: datetime) -> OmJobStatus:
             "status": "failed" if expired else job.state,
             "stage": job.stage,
             "error_code": "INTERRUPTED" if expired else job.failure_code,
+            "resume_available": not expired and om_generation_enabled() and can_resume(job),
             "progress": {
                 "scenes": progress.get("plan", {}).get("outlines", []),
                 "completed": progress.get("scenes_completed", 0),
@@ -124,4 +126,24 @@ async def read(
         job, now = await read_job(db, current.user.id, course_id)
         payload = _status(job, now)
     response.headers["Cache-Control"] = "no-store"
+    return payload
+
+
+@router.post("/{course_id}/resume", status_code=202, responses={200: {"model": OmJobStatus}})
+async def resume(
+    course_id: UUID, response: Response, current: Owner, sessions: Sessions, key: Key
+) -> OmJobStatus:
+    if not om_generation_enabled():
+        raise AuthFailure(
+            409, "OM_GENERATION_DISABLED", "Private classroom generation is unavailable."
+        )
+    async with sessions.begin() as db:
+        job, queued = await resume_job(db, current.user.id, course_id, key)
+        if queued:
+            await db.flush()
+            await db.refresh(job, attribute_names=["updated_at"])
+        payload = _status(job, datetime.now(timezone.utc))
+    response.status_code = 202 if queued else 200
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Location"] = f"/api/om-course-jobs/{payload.course_id}"
     return payload

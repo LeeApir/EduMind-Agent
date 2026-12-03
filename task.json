@@ -2766,7 +2766,7 @@
       "id": "PHASE-2-T082",
       "phase": "Phase 2",
       "title": "同一课程 ID 的生成断点续做",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T077",
@@ -2783,7 +2783,16 @@
       "verification": [
         "固定响应下运行私有续做 API、持久任务进度和浏览器重开回归。"
       ],
-      "commit_lookup": "Task-Completed: PHASE-2-T082"
+      "commit_lookup": "Task-Completed: PHASE-2-T082",
+      "started_at": "2026-12-03T12:42:53",
+      "completed_at": "2026-12-03T12:47:27",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/edumind_t060_env.py edumind_catalog_p15_t020_om_t072 pytest -q tests/test_om_course_jobs.py tests/test_om_classrooms.py; ruff check; eslint; pnpm --dir web build",
+          "result": "30 PostgreSQL 测试通过；以正式接口从未完成幕续做，前缀相等、幂等、越权、预算及未知结果均按预期处理；前端构建通过",
+          "evidence": "backend/tests/test_om_course_jobs.py，docs/design/phase-2-learning/om-compatibility.md"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T083",

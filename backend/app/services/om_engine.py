@@ -29,7 +29,13 @@ class OmEngineError(RuntimeError):
 
 
 async def run_engine(
-    goal: str, course_id: UUID, ask: ModelCallback, record_plan: Record, record_scene: Record
+    goal: str,
+    course_id: UUID,
+    ask: ModelCallback,
+    record_plan: Record,
+    record_scene: Record,
+    *,
+    checkpoint: dict[str, Any] | None = None,
 ) -> None:
     node = which("node")
     if not node:
@@ -103,8 +109,11 @@ async def run_engine(
         await send({"type": "model_response", "stage": stage, "sceneOrder": order, "text": text})
 
     try:
-        await send({"type": "generate", "goal": goal, "stageId": str(course_id)})
-        await exchange("outline", None)
+        await send({
+            "type": "generate", "goal": goal, "stageId": str(course_id), "checkpoint": checkpoint,
+        })
+        if checkpoint is None:
+            await exchange("outline", None)
         message = await receive("plan", "outline", None)
         plan = {
             "title": message.get("courseTitle"),
@@ -125,7 +134,8 @@ async def run_engine(
         await record_plan(plan)
         if plan["issues"]:
             raise OmEngineError("UNSUPPORTED_SCENE_TYPE", "outline")
-        for order in range(1, len(outlines) + 1):
+        start_order = checkpoint["startOrder"] if checkpoint else 1
+        for order in range(start_order, len(outlines) + 1):
             await exchange("scene-content", order)
             await exchange("scene-actions", order)
             scene = (await receive("scene", "assembly", order)).get("scene")

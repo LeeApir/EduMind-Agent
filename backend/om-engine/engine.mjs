@@ -75,18 +75,24 @@ async function generate() {
     }
 
     stage = 'outline';
-    const result = await generateSceneOutlinesFromRequirements(
+    const checkpoint = request.checkpoint;
+    const result = checkpoint ? null : await generateSceneOutlinesFromRequirements(
       { requirement: request.goal },
       undefined,
       undefined,
       askModel,
     );
-    if (!result.success || !result.data) {
-      throw new Error('Outline generation failed');
-    }
-    const { outlines, languageDirective, courseTitle } = result.data;
-    if (!outlines.length || new Set(outlines.map(({ id }) => id)).size !== outlines.length
-        || outlines.some(({ id, type, title }) => !hasText(id) || !hasText(type) || !hasText(title))) {
+    if (!checkpoint && (!result.success || !result.data)) throw new Error('Outline generation failed');
+    const { outlines, languageDirective, courseTitle } = checkpoint ?? result.data;
+    const startOrder = checkpoint?.startOrder ?? 1;
+    const priorNarration = checkpoint?.previousSpeeches ?? [];
+    if (!Array.isArray(outlines) || !outlines.length
+        || new Set(outlines.map(({ id }) => id)).size !== outlines.length
+        || outlines.some(({ id, type, title, order }, index) =>
+          !hasText(id) || !hasText(type) || !hasText(title) || order !== index + 1)
+        || !Number.isInteger(startOrder) || startOrder < 1 || startOrder > outlines.length
+        || !Array.isArray(priorNarration) || !priorNarration.every(hasText)
+        || (checkpoint && (!hasText(languageDirective) || !hasText(courseTitle)))) {
       throw new Error('Invalid course outline');
     }
     const allTitles = outlines.map(({ title }) => title);
@@ -104,8 +110,8 @@ async function generate() {
       throw new Error('Unsupported outline');
     }
 
-    let previousSpeeches = [];
-    for (const outline of outlines) {
+    let previousSpeeches = priorNarration;
+    for (const outline of outlines.slice(startOrder - 1)) {
       sceneOrder = outline.order;
       stage = 'scene-content';
       const generated = await generateSceneContent(outline, askModel, { languageDirective });

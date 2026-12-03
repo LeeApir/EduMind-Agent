@@ -12,6 +12,7 @@ export interface OmCourseJob {
   status: typeof states[number];
   stage: Stage | null;
   error_code: string | null;
+  resume_available?: boolean;
   progress?: OmJobProgress | null;
 }
 
@@ -54,6 +55,7 @@ async function request(path: string, init: RequestInit): Promise<OmCourseJob> {
     || typeof value.goal !== 'string' || !value.goal.trim() || !states.includes(value.status)
     || (value.stage !== null && !omJobStages.includes(value.stage))
     || (value.error_code !== null && typeof value.error_code !== 'string')
+    || (value.resume_available !== undefined && typeof value.resume_available !== 'boolean')
     || (value.progress != null && !validProgress(value.progress))) {
     throw new FreeCourseError(502, 'INVALID_RESPONSE');
   }
@@ -68,6 +70,14 @@ export async function submitOmCourseJob(goal: string, csrf: string, key: string)
 
 export async function readOmCourseJob(courseId: string, signal?: AbortSignal) {
   const job = await request(`/${encodeURIComponent(courseId)}`, { signal });
+  if (job.course_id !== courseId) throw new FreeCourseError(502, 'INVALID_RESPONSE');
+  return job;
+}
+
+export async function resumeOmCourseJob(courseId: string, csrf: string, key: string, signal?: AbortSignal) {
+  const job = await request(`/${encodeURIComponent(courseId)}/resume`, {
+    method: 'POST', headers: { 'X-CSRF-Token': csrf, 'Idempotency-Key': key }, signal,
+  });
   if (job.course_id !== courseId) throw new FreeCourseError(502, 'INVALID_RESPONSE');
   return job;
 }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { ensureCatalogSession } from '../api/catalog';
 import { FreeCourseError } from '../api/freeCourses';
-import { omJobStages, readOmCourseJob, type OmCourseJob } from '../api/omCourseJobs';
+import { omJobStages, readOmCourseJob, resumeOmCourseJob, type OmCourseJob } from '../api/omCourseJobs';
 import WorkspaceState from './WorkspaceState.vue';
 
 const props = defineProps<{ initialJob: OmCourseJob }>();
@@ -9,6 +10,9 @@ const emit = defineEmits<{ home: []; play: [] }>();
 const job = ref(props.initialJob);
 const readError = ref<'error' | 'forbidden' | ''>('');
 const abort = new AbortController();
+const resuming = ref(false);
+const resumeError = ref('');
+let resumeKey = '';
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 const phases = {
@@ -62,6 +66,26 @@ async function refresh() {
   } catch (error) {
     if (abort.signal.aborted) return;
     readError.value = error instanceof FreeCourseError && [401, 403, 404].includes(error.status) ? 'forbidden' : 'error';
+  }
+}
+async function resume() {
+  if (resuming.value) return;
+  resuming.value = true;
+  resumeError.value = '';
+  resumeKey ||= crypto.randomUUID();
+  try {
+    const { csrf } = await ensureCatalogSession();
+    if (abort.signal.aborted) return;
+    const latest = await resumeOmCourseJob(job.value.course_id, csrf, resumeKey, abort.signal);
+    if (abort.signal.aborted) return;
+    if (latest.job_id !== job.value.job_id) throw new FreeCourseError(502, 'INVALID_RESPONSE');
+    job.value = latest;
+    resumeKey = '';
+    schedule();
+  } catch {
+    if (!abort.signal.aborted) resumeError.value = '未能确认是否已继续生成，请重试或刷新查看。';
+  } finally {
+    resuming.value = false;
   }
 }
 onMounted(schedule);
@@ -160,6 +184,21 @@ onBeforeUnmount(() => {
             第 {{ issue.order }} 幕「{{ progress?.scenes[issue.order - 1]?.title }}」暂不支持 {{ issue.capability }}
           </li>
         </ul>
+        <button
+          v-if="job.resume_available"
+          class="primary"
+          type="button"
+          :disabled="resuming"
+          @click="resume"
+        >
+          {{ resuming ? '正在继续生成' : '继续生成' }}
+        </button>
+        <p
+          v-if="resumeError"
+          role="alert"
+        >
+          {{ resumeError }}
+        </p>
         <button
           v-if="job.status === 'succeeded'"
           class="primary"
