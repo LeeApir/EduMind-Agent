@@ -2837,7 +2837,7 @@
       "id": "PHASE-2-T084",
       "phase": "Phase 2",
       "title": "原始六幕大纲整课离线验收",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T083"
@@ -2853,7 +2853,16 @@
       "verification": [
         "用固定响应和 T069 原检查点走真实 Vue、FastAPI、PG 与 Node，记录原件及浏览器行为。"
       ],
-      "commit_lookup": "Task-Completed: PHASE-2-T084"
+      "commit_lookup": "Task-Completed: PHASE-2-T084",
+      "started_at": "2026-12-03T12:57:19",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web build; backend/.venv/bin/python web/tests/e2e/om_course_checkpoint.py --source /tmp/edumind-t069-live --output /tmp/edumind-om-full-offline",
+          "result": "原任务、课程 ID、大纲及前三幕一致；仅从 4–6 幕产生六次固定回调；浏览器通过指针练习、完整 C、单选 2/2、简答参考、首页重开和刷新；1、4 幕样例通过；真实 Provider 0，独立只读复验通过",
+          "evidence": "web/tests/e2e/om_course_checkpoint.py，tmp/om-offline-verification/"
+        }
+      ],
+      "completed_at": "2026-12-03T15:52:53"
     },
     {
       "id": "PHASE-2-T085",

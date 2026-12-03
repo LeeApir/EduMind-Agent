@@ -500,3 +500,18 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-03T12:57:19] [PHASE-2-T083] VERIFIED | executor=Codex | reviewer=stage2_review
 改动摘要：第二阶段独立复验 | 验证结果：独立复验通过，14 Node、34 PostgreSQL；真实 Vue 三幕续做到末幕测验 1/1，同 ID 首页重开/刷新；固定上游 41 文件逐字节相等；修复 C 高亮/插入序列和图表数据丢失，真实 Provider 0 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T12:57:19] [PHASE-2-T084] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：原始六幕大纲整课离线验收 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T15:40:58] [PHASE-2-T084] VERIFIED | executor=Codex
+改动摘要：原始六幕隔离副本从第 4 幕续做，并修正测验指针文本显示 | 验证结果：六幕、1 幕和 4 幕浏览器验收通过，真实 Provider 0 | 遗留问题：待本地完成提交及第三阶段独立复验 | 下一步：登记实际完成提交。
+
+[2026-12-03T15:40:58] [PHASE-2-T084] COMMIT_FAILED | executor=Codex
+改动摘要：仅拟暂存 T084 代码、复现入口、账本和记录 | 验证结果：自动审批额度耗尽，命令未执行 | 遗留问题：T084 保持 in_progress，T085 未领取 | 下一步：保留工作区和验收证据，等待 Git 写入权限恢复。
+
+[2026-12-03T15:43:34] [PHASE-2-T084] VERIFIED | executor=Codex | reviewer=compatibility_review
+改动摘要：核对原始六幕离线验收的独立证据 | 验证结果：原件 SHA-256、前三幕、原 ID、回调及浏览器截图一致，真实 Provider 0 | 遗留问题：T084 完成提交和 T085 正式领取待审批恢复 | 下一步：用户单独决定真实模型预算。
+
+[2026-12-03T15:52:53] [PHASE-2-T084] VERIFIED | executor=Codex | reviewer=compatibility_review
+改动摘要：原始六幕大纲整课离线验收 | 验证结果：原任务、课程 ID、大纲及前三幕一致；仅从 4–6 幕产生六次固定回调；浏览器通过指针练习、完整 C、单选 2/2、简答参考、首页重开和刷新；1、4 幕样例通过；真实 Provider 0，独立只读复验通过 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。

@@ -79,11 +79,33 @@ function widgetDocument(id: string, title: string, data: OmWidgetData, nonce: st
     <script nonce="${nonce}">${widgetScript}<\/script></html>`;
 }
 
+function quizText(markup: string) {
+  // The quiz uses React text nodes. Decode the stored rich-text projection in an
+  // inert template and pass only text to the iframe, including for saved courses.
+  const template = document.createElement('template');
+  template.innerHTML = markup;
+  for (const line of template.content.querySelectorAll('br')) line.replaceWith('\n');
+  for (const block of template.content.querySelectorAll('p, div, li, pre')) block.after('\n');
+  return template.content.textContent?.trim() ?? '';
+}
+
 function privateDocument(artifact: OmClassroom, nonce: string) {
   // Use the bundled player and labels, with a fresh course manifest and no linked resources.
   const manifest = {
     stage: { name: artifact.title, language: artifact.language_directive },
     scenes: (artifact.scenes ?? [artifact.scene]).map(scene => {
+      if (scene.type === 'quiz') return {
+        ...scene,
+        content: {
+          ...scene.content,
+          questions: scene.content.questions.map(question => ({
+            ...question,
+            question: quizText(question.question),
+            analysis: question.analysis === undefined ? undefined : quizText(question.analysis),
+            options: question.options?.map(option => ({ ...option, label: quizText(option.label) })),
+          })),
+        },
+      };
       if (scene.type !== 'interactive') return scene;
       const { widgetType, data } = scene.content;
       return {

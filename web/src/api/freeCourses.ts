@@ -13,9 +13,14 @@ interface OmSlide extends OmSceneMetadata {
   type: 'slide';
   content: { type: 'slide'; canvas: { elements: unknown[] } };
 }
+interface OmQuizQuestion {
+  question: string;
+  analysis?: string;
+  options?: { value: string; label: string }[];
+}
 interface OmQuiz extends OmSceneMetadata {
   type: 'quiz';
-  content: { type: 'quiz'; questions: unknown[] };
+  content: { type: 'quiz'; questions: OmQuizQuestion[] };
 }
 export type OmWidgetData = { kind: 'head_insertion'; values: number[] } | {
   kind: 'simulation';
