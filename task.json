@@ -3020,6 +3020,37 @@
           "evidence": "tmp/local-dev/process-simulation-replay/om-reference-scene-6.png；tmp/local-dev/process-simulation-replay/om-reference-scene-6-mobile.png；tmp/local-dev/om-reference-checkpoint/runner.log"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T090",
+      "phase": "Phase 2",
+      "title": "将头插法互动配色应用到仿真对比",
+      "status": "done",
+      "priority": "P2",
+      "depends_on": [
+        "PHASE-2-T089"
+      ],
+      "scope": [
+        "用《空链表头插》第 3 页的配色调整仿真对比播放器。以《进程与线程的区别》第 6 幕在电脑端验收。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "第 6 幕使用参考页的蓝灰底色、蓝色主操作和蓝/琥珀色轨迹。",
+        "原课程 ID、控件、动画与桌面和窄屏布局保持原有行为。"
+      ],
+      "verification": [
+        "前端构建、Chromium 对照两幕配色并回归原课程仿真。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T090",
+      "started_at": "2026-12-08T10:36:43",
+      "completed_at": "2026-12-08T10:39:09",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web exec eslint src/components/om-simulation-timeline.js; pnpm --dir web exec vitest run tests/om-classroom-player.spec.ts; pnpm --dir web build; EDUMIND_CATALOG_TEST_PG_CONTAINER=edumind-phase1-t037-pg backend/.venv/bin/python tmp/local-dev/check_simulation_palette.py",
+          "result": "Chromium 对照桌面原第 3 页和第 6 幕的底色、面板和按钮色，核对两条轨迹的实际像素。原课程第 6 幕的操作、刷新以及窄屏布局回归通过。2 Vitest、ESLint 和前端构建通过。",
+          "evidence": "tmp/local-dev/process-simulation-replay/head-insertion-palette-reference.png；tmp/local-dev/process-simulation-replay/head-palette-scene-6.png"
+        }
+      ]
     }
   ]
 }

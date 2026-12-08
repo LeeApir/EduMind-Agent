@@ -10,7 +10,7 @@ globalThis.createOmSimulationTimeline = function (panel, toggle, options, compar
   const duration = 3600;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const formatter = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 4 });
-  const colors = ['#7741d8', '#26788d', '#b15326', '#267455'];
+  const colors = ['#2563eb', '#d97706', '#475569', '#7c3aed'];
   const heading = add(panel, 'header', 'simulation-stage-heading');
   add(heading, 'h2', '', '仿真结果对比');
   const phaseStatus = add(heading, 'span', 'simulation-run-state', '准备就绪');
@@ -72,12 +72,12 @@ globalThis.createOmSimulationTimeline = function (panel, toggle, options, compar
       const playhead = start + plotWidth * extent * shown;
       const barHeight = height * .36;
       context.clearRect(0, 0, width, height);
-      context.fillStyle = '#eef0fa';
+      context.fillStyle = '#e2e8f0';
       for (let tick = 0; tick <= 8; tick++) {
         const x = start + tick * plotWidth / 8;
         context.fillRect(x, 0, 1, height);
       }
-      context.strokeStyle = '#d7dbed';
+      context.strokeStyle = '#cbd5e1';
       context.beginPath();
       context.moveTo(start, y);
       context.lineTo(width - start, y);

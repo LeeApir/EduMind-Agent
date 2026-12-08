@@ -23,21 +23,24 @@ button:disabled { opacity: 0.5; }
 #teacher-note:not(:empty) { background: #e2f2fb; border-left: 4px solid #146689; padding: 8px 16px; }
 
 :root[data-om-simulation] {
-  --lab-ink: #241d38;
-  --lab-muted: #685e79;
-  --lab-purple: #6337bb;
-  --lab-tint: #f0e8fb;
-  --lab-line: #e7e1f0;
+  /* Colors from the bundled OpenMAIC head-insertion scene. */
+  --lab-ink: #0f172a;
+  --lab-muted: #64748b;
+  --lab-accent: #2563eb;
+  --lab-accent-ink: #1e40af;
+  --lab-tint: #dbeafe;
+  --lab-line: #e2e8f0;
+  --lab-surface: #f8fafc;
   font: 17px/1.45 system-ui, sans-serif;
   color: var(--lab-ink);
-  background: #eeedf4;
+  background: #f1f5f9;
 }
 [data-om-simulation] body { padding: 16px; }
 [data-om-simulation] button,
 [data-om-simulation] select,
 [data-om-simulation] input { font: inherit; }
 [data-om-simulation] :is(button, select, input, summary):focus-visible {
-  outline: 3px solid var(--lab-purple);
+  outline: 3px solid var(--lab-accent);
   outline-offset: 3px;
 }
 .simulation-layout {
@@ -53,12 +56,12 @@ button:disabled { opacity: 0.5; }
   overscroll-behavior: contain;
   border: 1px solid var(--lab-line);
   background: #fff;
-  box-shadow: 0 4px 12px #2823440a;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
 }
 .simulation-controls { padding: 22px; border-radius: 10px; }
 .simulation-controls h1 {
   margin: 0;
-  color: var(--lab-purple);
+  color: var(--lab-ink);
   font-size: 25px;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -84,7 +87,7 @@ button:disabled { opacity: 0.5; }
 .simulation-controls output {
   justify-self: end;
   align-self: center;
-  color: var(--lab-purple);
+  color: var(--lab-accent-ink);
   font-family: ui-monospace, monospace;
   font-size: 16px;
 }
@@ -95,13 +98,13 @@ button:disabled { opacity: 0.5; }
   width: 100%;
   min-height: 44px;
   margin: 0;
-  accent-color: var(--lab-purple);
+  accent-color: var(--lab-accent);
   touch-action: manipulation;
 }
 .simulation-controls select {
-  background: #fbf8ff;
+  background: var(--lab-surface);
   color: var(--lab-ink);
-  border: 1px solid #dcd0f0;
+  border: 1px solid #cbd5e1;
   border-radius: 7px;
   padding-inline: 10px;
   font-size: 15px;
@@ -132,20 +135,23 @@ button:disabled { opacity: 0.5; }
   touch-action: manipulation;
 }
 .simulation-presets button {
-  background: var(--lab-tint);
-  color: #4d228f;
+  background: var(--lab-surface);
+  border-color: var(--lab-line);
+  color: #334155;
 }
-.simulation-presets button:hover { background: #e5d7f8; }
+.simulation-presets button:hover { background: var(--lab-tint); }
 .simulation-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .simulation-buttons button:first-child {
   color: white;
-  background: var(--lab-purple);
+  background: var(--lab-accent);
 }
-.simulation-buttons button:first-child:hover { background: #53299e; }
+.simulation-buttons button:first-child:hover { background: #1d4ed8; }
 .simulation-buttons button:last-child {
-  color: #40364f;
-  background: #edebf3;
+  color: var(--lab-ink);
+  background: #fff;
+  border-color: #cbd5e1;
 }
+.simulation-buttons button:last-child:hover { background: var(--lab-surface); }
 [data-om-simulation] #status {
   min-height: 0;
   margin: 7px 0 0;
@@ -158,7 +164,7 @@ button:disabled { opacity: 0.5; }
   flex-direction: column;
   padding: 26px 30px;
   border-radius: 12px;
-  background: #fcfbff;
+  background: var(--lab-surface);
 }
 .simulation-stage-heading {
   display: flex;
@@ -174,11 +180,11 @@ button:disabled { opacity: 0.5; }
   padding: 5px 12px;
   border-radius: 6px;
   background: var(--lab-tint);
-  color: #4d228f;
+  color: var(--lab-accent-ink);
   font-weight: 650;
   font-size: 15px;
 }
-[data-run-state=ended] .simulation-run-state { color: #1d6049; background: #e3f4eb; }
+[data-run-state=ended] .simulation-run-state { color: #166534; background: #dcfce7; }
 .simulation-plot {
   flex: 1 0 auto;
   display: flex;
@@ -200,7 +206,7 @@ button:disabled { opacity: 0.5; }
   border-radius: 9px;
   background: white;
 }
-.simulation-track[aria-current=true] { border-color: #b9a6e1; background: #f8f4ff; }
+.simulation-track[aria-current=true] { border-color: #93c5fd; background: #eff6ff; }
 .simulation-track-heading {
   display: flex;
   flex-wrap: wrap;
@@ -215,7 +221,7 @@ button:disabled { opacity: 0.5; }
   overflow-wrap: anywhere;
 }
 .simulation-track-value {
-  color: #382167;
+  color: #334155;
   font: 700 24px/1.15 ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
@@ -242,15 +248,15 @@ button:disabled { opacity: 0.5; }
 [data-om-simulation] details p { margin: 5px 0; }
 .simulation-layout [data-teacher-focus],
 .simulation-variable:has(.simulation-visually-hidden[data-teacher-focus]) select {
-  outline: 3px solid var(--lab-purple);
+  outline: 3px solid #8b5cf6;
   outline-offset: 1px;
 }
 .simulation-layout #teacher-note:not(:empty) {
   margin: 12px 0 0;
   padding: 9px 12px;
-  border-left: 3px solid var(--lab-purple);
-  background: var(--lab-tint);
-  color: #4d228f;
+  border-left: 3px solid #8b5cf6;
+  background: #f5f3ff;
+  color: #4c1d95;
   font-size: 16px;
 }
 .simulation-layout #teacher-note:empty { display: none; }
