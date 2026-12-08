@@ -6,6 +6,7 @@ import toolbarStyles from './om-classroom-toolbar.css?inline';
 import directoryScript from './om-scene-directory.js?raw';
 import widgetScript from './om-widgets.js?raw';
 import simulationTimeline from './om-simulation-timeline.js?raw';
+import { simulationDocument } from './om-simulation-document';
 import widgetStyle from './om-widgets.css?inline';
 
 const props = defineProps<{ artifact?: OmClassroom }>();
@@ -114,7 +115,7 @@ watch(cSamples, async (samples, _previous, onCleanup) => {
   }
 }, { immediate: true });
 
-function widgetDocument(id: string, title: string, data: OmWidgetData, nonce: string) {
+function widgetDocument(id: string, title: string, data: Exclude<OmWidgetData, { kind: 'simulation_html' }>, nonce: string) {
   const simulation = data.kind === 'simulation' && Boolean(data.comparison);
   return `<!doctype html><html lang="zh-CN"${simulation ? ' data-om-simulation="comparison"' : ''}><meta charset="utf-8">
     <style>${widgetStyle}</style><main><h1 id="widget-title"></h1>
@@ -126,6 +127,7 @@ ${widgetScript}<\/script></html>`;
 
 function privateDocument(artifact: OmClassroom, nonce: string) {
   // Use the bundled player and labels, with a fresh course manifest and no linked resources.
+  const eventHashes = new Set<string>();
   const manifest = {
     stage: { name: artifact.title, language: artifact.language_directive },
     scenes: scenes.value.map(scene => {
@@ -143,11 +145,20 @@ function privateDocument(artifact: OmClassroom, nonce: string) {
       };
       if (scene.type !== 'interactive') return scene;
       const { widgetType, data } = scene.content;
+      if (data.kind === 'simulation_html') {
+        for (const hash of data.eventHashes) {
+          if (/^[A-Za-z0-9+/]{43}=$/.test(hash)) eventHashes.add(`'sha256-${hash}'`);
+        }
+      }
       return {
         ...scene,
         actions: scene.actions.map(action => ({ ...action as object, widgetSceneId: scene.id })),
         content: {
-          type: 'interactive', widgetType, html: widgetDocument(scene.id, scene.title, data, nonce),
+          type: 'interactive',
+          widgetType,
+          html: data.kind === 'simulation_html'
+            ? simulationDocument(data.html, nonce, scene.id)
+            : widgetDocument(scene.id, scene.title, data, nonce),
         },
       };
     }),
@@ -156,9 +167,10 @@ function privateDocument(artifact: OmClassroom, nonce: string) {
   };
   const csp = [
     "default-src 'none'", `script-src 'nonce-${nonce}'`, "style-src 'unsafe-inline' data:",
-    'img-src data:', 'font-src data:', "base-uri 'none'", "form-action 'none'",
+    'img-src data:', 'font-src data:', "base-uri 'none'", "form-action 'none'", "frame-src 'none'",
+    eventHashes.size ? `script-src-attr 'unsafe-hashes' ${[...eventHashes].join(' ')}` : "script-src-attr 'none'",
   ].join('; ');
-  let document = classroom;
+  let document = classroom.replace('allow-scripts allow-forms allow-popups', 'allow-scripts');
   const highlights = highlightedCode.value;
   if (highlights?.length) {
     // The fixed standalone export replaces Shiki with a never-settling stub.

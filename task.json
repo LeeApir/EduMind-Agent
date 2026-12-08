@@ -3051,6 +3051,37 @@
           "evidence": "tmp/local-dev/process-simulation-replay/head-insertion-palette-reference.png；tmp/local-dev/process-simulation-replay/head-palette-scene-6.png"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T091",
+      "phase": "Phase 2",
+      "title": "保存并隔离播放 OM 仿真 HTML",
+      "status": "done",
+      "priority": "P2",
+      "depends_on": [
+        "PHASE-2-T090"
+      ],
+      "scope": [
+        "保留新生成仿真的 HTML 原件，由同一课程自己的课堂播放器隔离运行。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "固定响应走正式生成、私有保存和按课程 ID 打开；页面原有控件驱动课件。",
+        "刷新后重开，验证独立源、受限网络和消息边界，历史数据版仍可播放。"
+      ],
+      "verification": [
+        "Node、PostgreSQL 及 Chromium 固定响应验收。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T091",
+      "started_at": "2026-12-08T11:29:35",
+      "completed_at": "2026-12-08T11:42:40",
+      "verification_results": [
+        {
+          "command": "node --test backend/om-engine/engine.test.mjs; pytest -q tests/test_om_classrooms.py tests/test_om_course_jobs.py（专用 PostgreSQL）; ruff check; pnpm --dir web exec vitest run tests/om-classroom-player.spec.ts; pnpm --dir web build; backend/.venv/bin/python web/tests/e2e/om_course_checkpoint.py --source <冻结输入> --output <独立目录> --simulation-html <原始固定HTML>; backend/.venv/bin/python tmp/local-dev/check_simulation_palette.py",
+          "result": "15 Node、36 PostgreSQL、3 Vitest、Ruff、ESLint、构建通过。固定混沌摆从首页生成并保存，原件等字节，原课程 URL 通过原滑块、按钮、画布、刷新、权限和消息隔离。六幕头插与 1/4 幕、历史九幕数据仿真回归通过。已重启本地 API，真实模型 0。",
+          "evidence": "tmp/local-dev/om-native-simulation/native-simulation.json；tmp/local-dev/om-native-simulation/native-simulation.png；tmp/local-dev/om-native-simulation/runner.log"
+        }
+      ]
     }
   ]
 }

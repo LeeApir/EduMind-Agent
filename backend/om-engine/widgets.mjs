@@ -84,6 +84,7 @@ export function widgetData(outline, goal, content) {
 const targetedActions = new Set(['widget_highlight', 'widget_annotation', 'widget_reveal']);
 
 function targetIds(data) {
+  if (data.kind === 'simulation_html') return data.targets;
   if (data.kind === 'simulation') {
     const controls = data.variables.flatMap(({ name }) => [`variable-${name}`, `value-${name}`]);
     if (data.comparison) controls.push('simulation-comparison');
@@ -95,13 +96,15 @@ function targetIds(data) {
 
 function stateGuide(data) {
   if (data.kind === 'diagram') return { node: data.revealOrder[0] };
-  if (data.kind === 'simulation') return Object.fromEntries(data.variables.map(({ name, default: value }) => [name, value]));
+  if (data.kind === 'simulation' || data.kind === 'simulation_html') {
+    return Object.fromEntries(data.variables.map(({ name, default: value }) => [name, value]));
+  }
   return { showHint: true };
 }
 
 export function widgetActionInput(data, widgetType) {
-  const html = targetIds(data).map(id => `<div id="${id}">${id}</div>`).join('');
-  return { widgetType, widgetConfig: { type: widgetType, ...data, teacherStateExample: stateGuide(data) }, html };
+  const { html = targetIds(data).map(id => `<div id="${id}">${id}</div>`).join(''), eventHashes, ...config } = data;
+  return { widgetType, widgetConfig: { type: widgetType, ...config, teacherStateExample: stateGuide(data) }, html };
 }
 
 function validState(data, state) {

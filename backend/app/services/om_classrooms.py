@@ -305,6 +305,9 @@ def _admit_chart(element: dict[str, Any]) -> dict[str, Any]:
 def _admit_widget(content: dict[str, Any]) -> None:
     data = content["data"]
     expected = {"code": "head_insertion"}.get(content["widgetType"], content["widgetType"])
+    if expected == "simulation" and data["kind"] == "simulation_html":
+        _check_simulation(data)
+        return
     if data["kind"] != expected:
         raise SnapshotError("INVALID_OM_CLASSROOM")
     if expected == "diagram":
@@ -358,7 +361,7 @@ def _check_simulation(data: dict[str, Any]) -> None:
             raise SnapshotError("INVALID_OM_CLASSROOM")
         if not _valid_simulation_value(variable, variable["default"]):
             raise SnapshotError("INVALID_OM_CLASSROOM")
-    for preset in data["presets"]:
+    for preset in data.get("presets", []):
         if not all(
             _valid_simulation_value(variables.get(name), value)
             for name, value in preset["variables"].items()
@@ -378,8 +381,10 @@ def _check_simulation(data: dict[str, Any]) -> None:
 
 def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
     kind = data["kind"]
-    if kind == "simulation":
-        variables = {item["name"]: item for item in data["variables"]}
+    variables = {item["name"]: item for item in data.get("variables", [])}
+    if kind == "simulation_html":
+        targets = {f"#{target}" for target in data["targets"]}
+    elif kind == "simulation":
         targets = {f"#{prefix}-{name}" for name in variables for prefix in ("variable", "value")}
         if "comparison" in data:
             targets.add("#simulation-comparison")

@@ -125,12 +125,14 @@ async function generate() {
           if (error instanceof SimulationOutputError) failure = error.code;
           throw error;
         }
-        // The upstream generator still prepares the scene. Only our parsed data is used;
-        // the original response's HTML and JavaScript never reach the playable artifact.
-        return '<!doctype html><html><body></body></html>';
+        return simulation.inputHtml;
       } : askModel, { languageDirective });
       const data = outline.type === 'interactive'
-        ? simulation ?? widgetData(outline, request.goal, generated) : null;
+        ? (simulation ? generated && simulation.data : widgetData(outline, request.goal, generated)) : null;
+      if (simulationScene && !data) {
+        failure = 'SIMULATION_HTML_INVALID';
+        throw new Error('Invalid simulation document');
+      }
       const content = data ? widgetActionInput(data, outline.widgetType) : generated;
       if (!(data || content?.elements?.length || content?.questions?.length)) {
         throw new Error('Empty scene content');
@@ -141,7 +143,9 @@ async function generate() {
       let rawWidgetActions;
       let parsedWidgetActions;
       const actions = await generateSceneActions(outline, content, async (system, user) => {
-        const text = await askModel(system, user);
+        const text = await askModel(system, simulationScene
+          ? user + '\nFor widget targets use only actual #IDs. Only use SET_WIDGET_STATE for variables in widget-config.'
+          : user);
         const parsed = parseActionsFromStructuredOutput(text, data ? undefined : outline.type);
         if (data) {
           rawWidgetActions = text;

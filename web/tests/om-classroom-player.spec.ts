@@ -2,8 +2,28 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import type { OmClassroom } from '../src/api/freeCourses';
 import OmClassroomPlayer from '../src/components/OmClassroomPlayer.vue';
+import { simulationDocument } from '../src/components/om-simulation-document';
 
 describe('OpenMAIC classroom documents', () => {
+  it('allows the original inline script only inside a prepared simulation document', () => {
+    const source = `<!doctype html><html><head>
+      <meta http-equiv="refresh" content="1; url=/outside">
+      <script src="/outside.js"></script></head><body class="simulation">
+      <script nonce="authored">document.formula = 42;</script>
+      <input id="controls" oninput="update()">
+      <a href="/outside">external</a><iframe src="/outside"></iframe>
+      </body></html>`;
+    const document = new DOMParser().parseFromString(simulationDocument(source, 'nonce', 'scene'), 'text/html');
+    const policy = document.head.firstElementChild;
+    expect(policy?.getAttribute('http-equiv')).toBe('Content-Security-Policy');
+    expect(policy?.getAttribute('content')).toContain("default-src 'none'");
+    expect(document.querySelector('script[src], meta[http-equiv="refresh"], iframe, a[href]')).toBeNull();
+    expect(document.querySelectorAll('script[nonce="nonce"]')).toHaveLength(2);
+    expect(document.querySelectorAll('script')[1]?.textContent).toContain('document.formula = 42;');
+    expect(document.getElementById('controls')?.getAttribute('oninput')).toBe('update()');
+    expect(document.body.className).toBe('simulation');
+  });
+
   it('embeds only the requested manifest with a nonce for the bundled scripts', () => {
     const artifact: OmClassroom = {
       title: '私有课堂 </script> 文字',

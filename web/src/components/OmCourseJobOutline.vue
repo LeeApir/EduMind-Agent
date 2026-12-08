@@ -37,6 +37,7 @@ const failureMessages: Record<string, string> = {
   ENGINE_EXITED: '课堂引擎意外退出。',
   ENGINE_PROTOCOL_ERROR: '课堂引擎返回的进度信息无效。',
   ENGINE_REJECTED_OUTPUT: '课堂引擎未能组装模型返回的内容。',
+  SIMULATION_HTML_INVALID: '模型返回的仿真 HTML 不完整，或缺少可运行的内联脚本。',
   SIMULATION_CONFIG_MISSING: '模型返回的内容缺少互动仿真配置。',
   SIMULATION_CONFIG_INVALID: '互动仿真配置的格式无法读取。',
   SIMULATION_VARIABLE_INVALID: '互动仿真的变量范围、默认值或选项无效。',

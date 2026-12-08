@@ -16,6 +16,7 @@ from app.services.om_classrooms import MAX_RESULT_BYTES
 MAX_WIRE_LINE = 2 * MAX_RESULT_BYTES
 ENGINE_DIR = Path(__file__).resolve().parents[2] / "om-engine"
 SIMULATION_OUTPUT_ERRORS = frozenset({
+    "SIMULATION_HTML_INVALID",
     "SIMULATION_CONFIG_MISSING",
     "SIMULATION_CONFIG_INVALID",
     "SIMULATION_VARIABLE_INVALID",

@@ -212,11 +212,12 @@ test('uses the original code and interactive action templates and sends only C p
   });
 });
 
-test('projects simulation controls and rejects presets outside their variable range', async (context) => {
+test('preserves simulation markup and rejects presets outside their variable range', async (context) => {
   const planned = [{
     ...outline[0], type: 'interactive', widgetType: 'simulation', widgetOutline: { concept: 'angle' },
   }];
   for (const [presetValue, exit] of [[30, 0], [120, 1]]) {
+    let source;
     const result = await replay(context, planned, request => {
       if (request.stage === 'outline') return fixedResponse(request, planned);
       if (request.stage === 'scene-actions') return [{ type: 'text', content: '调节角度。' }];
@@ -225,13 +226,19 @@ test('projects simulation controls and rejects presets outside their variable ra
         variables: [{ name: 'angle', label: '角度', min: 0, max: 90, default: 45, unit: '°', code: 'ignored' }],
         presets: [{ name: '低角度', variables: { angle: presetValue } }],
       };
-      return `<!doctype html><html><script type="application/json" id="widget-config">${JSON.stringify(configuration)}</script></html>`;
+      source = `<!doctype html><html><body><button id="angle-btn" onclick="this.textContent = '30'">45</button>
+        <script type="application/json" id="widget-config">${JSON.stringify(configuration)}</script>
+        <script>document.title = '角度';</script></body></html>`;
+      return source;
     });
     assert.equal(result.exitCode, exit);
     if (exit === 0) {
       const { data } = result.scenes[0].content;
       assert.equal(data.variables[0].default, 45);
-      assert.equal(data.presets[0].variables.angle, 30);
+      assert.equal(data.kind, 'simulation_html');
+      assert.equal(data.html, source);
+      assert.deepEqual(data.targets, ['angle-btn']);
+      assert.equal(data.eventHashes.length, 1);
       assert.equal(data.variables[0].code, undefined);
     } else {
       assert.equal(result.messages.at(-1).stage, 'scene-content');
@@ -309,13 +316,17 @@ test('loads mixed simulation controls from the HTML config and gives specific fa
     comparison: { label: '示意开销', unit: '单位', note: '使用假设值，非实际测量。',
       input: 'count', choice: 'mode', rates: [4, 1] },
   };
-  // A script that is never sent for browser execution must not invalidate otherwise usable data.
-  const html = data => `<html><script id='widget-config'
-    type = 'application/json'>${JSON.stringify(data)}</script><script>function (</script></html>`;
+  const html = (data, script = 'document.title = "对比";') => `<html><body>
+    <div id="simulation-comparison"></div><script id='widget-config'
+    type = 'application/json'>${JSON.stringify(data)}</script><script>${script}</script></body></html>`;
+  const missingConfig = '<!doctype html><html><body><button id="simulation-comparison">比较</button>'
+    + '<script>document.title = "示例";</script></body></html>';
   const fixtures = [
     [html(valid), null],
-    ['<html><body>missing</body></html>', 'SIMULATION_CONFIG_MISSING'],
-    ["<script id='widget-config' type='application/json'>{invalid}</script>", 'SIMULATION_CONFIG_INVALID'],
+    [missingConfig, null],
+    ['<html><body>missing</body></html>', 'SIMULATION_HTML_INVALID'],
+    [html(valid, 'function ('), 'SIMULATION_HTML_INVALID'],
+    [html(null), 'SIMULATION_CONFIG_INVALID'],
     [html({ ...valid, variables: [valid.variables[0], { ...valid.variables[1], default: 'other' }] }),
       'SIMULATION_VARIABLE_INVALID'],
     [html({ ...valid, presets: [{ name: '未知模式', variables: { mode: 'other' } }] }),
@@ -333,7 +344,9 @@ test('loads mixed simulation controls from the HTML config and gives specific fa
       }
       assert.match(request.user, /#simulation-comparison/);
       return [
-        { type: 'action', name: 'widget_setState', params: { state: { mode: 'process' } } },
+        ...(reply === missingConfig ? [] : [
+          { type: 'action', name: 'widget_setState', params: { state: { mode: 'process' } } },
+        ]),
         { type: 'text', content: '观察切换类型如何影响示意结果。' },
       ];
     });
@@ -346,10 +359,12 @@ test('loads mixed simulation controls from the HTML config and gives specific fa
     } else {
       assert.equal(output.exitCode, 0, JSON.stringify(output.messages.at(-1)));
       const [scene] = output.scenes;
-      assert.equal(scene.content.html, undefined);
-      assert.deepEqual(scene.content.data.variables[1], valid.variables[1]);
-      assert.deepEqual(scene.content.data.comparison, valid.comparison);
-      assert.deepEqual(scene.actions[0].state, { mode: 'process' });
+      assert.equal(scene.content.data.html, reply);
+      if (reply === missingConfig) assert.deepEqual(scene.content.data.variables, []);
+      else {
+        assert.deepEqual(scene.content.data.variables[1], valid.variables[1]);
+        assert.deepEqual(scene.actions[0].state, { mode: 'process' });
+      }
     }
   }
 });

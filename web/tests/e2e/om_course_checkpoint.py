@@ -15,6 +15,8 @@ from uuid import UUID, uuid4
 
 ROOT = Path(__file__).resolve().parents[3]
 JOBS = "/api/om-course-jobs"
+SIMULATION_GOAL = "通过互动仿真观察混沌摆如何随驱动振幅变化。"
+SIMULATION_TITLE = "混沌摆：调整驱动振幅"
 EXACT_SHA256 = {
     "01-outline.txt": "408e428d6fc047b0477fd861fb2c007d464a5d54dbec6b2663a419780ce21aa9",
     "checkpoints.json": "231a0e8ef5e3ca830691adff7c87cd003885a3a0ca938929e2d1a70cefb76068",
@@ -192,8 +194,9 @@ def model_response(number, system, user, plan, previous):
 
 
 async def seed(owner, source, database_url):
-    from app.models.om_course_job import OmCourseJob
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from app.models.om_course_job import OmCourseJob
 
     receipt, progress = originals(source)
     engine = create_async_engine(database_url)
@@ -218,6 +221,7 @@ async def seed(owner, source, database_url):
 
 def serve(args):
     import uvicorn
+
     from app.core import provider_factory
     from app.main import app
     from app.services.provider_gateway import ProviderGateway, TextResult
@@ -229,13 +233,39 @@ def serve(args):
     sys.path.insert(0, str(ROOT / "backend/tests"))
     from test_om_course_jobs import ReplayAdapter
 
+    def native_simulation(system, user):
+        if system.startswith("# Scene Outline Generator"):
+            assert SIMULATION_GOAL in user
+            return json.dumps({
+                "courseTitle": "混沌摆",
+                "languageDirective": "用中文讲解",
+                "outlines": [{
+                    "id": "pendulum", "title": SIMULATION_TITLE, "type": "interactive",
+                    "widgetType": "simulation", "widgetOutline": {"concept": "混沌摆"},
+                    "description": SIMULATION_GOAL, "keyPoints": ["调整振幅并启动绘图"],
+                }],
+            }, ensure_ascii=False)
+        if system.startswith("# Simulation Widget Content Generator"):
+            return args.simulation_html.read_bytes().decode("utf-8")
+        assert system.startswith("# Interactive Scene Action Generator")
+        assert "driveAmpSlider" in user and "plotCanvas" in user
+        return json.dumps([{"type": "text", "content": "请调整旋钮，观察原课件的摆与相图。"}],
+                          ensure_ascii=False)
+
     class FixedSuffix:
         def __init__(self):
             self.next = 0
             self.other = None
+            self.simulation = False
 
         async def generate_text(self, request):
             system, user = (message.content for message in request.messages)
+            if self.simulation or (
+                args.simulation_html and system.startswith("# Scene Outline Generator")
+                and SIMULATION_GOAL in user
+            ):
+                self.simulation = True
+                return TextResult(native_simulation(system, user), "fixed-offline", None)
             if self.other is not None:
                 return await self.other.generate_text(request)
             if system.startswith("# Scene Outline Generator"):
@@ -266,6 +296,105 @@ def serve(args):
 
     provider_factory.build_default_provider_gateway = lambda: ProviderGateway(FixedSuffix())
     uvicorn.run(app, host="127.0.0.1", port=args.api_port)
+
+
+def browser_native_simulation(page, base, read, args):
+    from playwright.sync_api import expect
+
+    page.goto(base)
+    page.wait_for_load_state("networkidle")
+    page.get_by_label("这次学习的目标").fill(SIMULATION_GOAL)
+    with page.expect_response(
+        lambda r: r.url.endswith(JOBS) and r.request.method == "POST"
+    ) as submitted:
+        page.get_by_role("button", name="生成我的课程", exact=True).click()
+    assert submitted.value.status == 202
+    course_id = submitted.value.json()["course_id"]
+    expect(page.get_by_text("已完成 1 / 1 幕")).to_be_visible()
+    assert read(f"{JOBS}/{course_id}")[1]["progress"]["calls_used"] == 3
+    status, saved = read(f"/api/free-courses/{course_id}")
+    assert status == 200
+    data = saved["om_classroom"]["scenes"][0]["content"]["data"]
+    assert data["kind"] == "simulation_html"
+    assert data["html"].encode() == args.simulation_html.read_bytes()
+
+    classroom = f"{base}/courses/{course_id}/classroom"
+    page.get_by_role("button", name="进入课堂").click()
+    expect(page).to_have_url(classroom)
+    frame = page.frame_locator("iframe.om-classroom")
+    assert frame.owner.get_attribute("sandbox") == "allow-scripts"
+    expect(frame.get_by_test_id("scene-title")).to_have_text(SIMULATION_TITLE)
+    frame.get_by_test_id("start-playback").click()
+    widget = frame.frame_locator("iframe")
+    assert widget.owner.get_attribute("sandbox") == "allow-scripts"
+    expect(widget.get_by_role("heading", name="Chaotic pendulum")).to_be_visible()
+    assert widget.locator("#simulation-comparison, #widget-data").count() == 0
+    expect(widget.locator("#driveAmpReadout")).to_have_text("0.50")
+    widget.locator("#driveAmpSlider").press("End")
+    expect(widget.locator("#driveAmpReadout")).to_have_text("2.00")
+    canvas = widget.locator("#plotCanvas")
+    initial_plot = canvas.evaluate("canvas => canvas.toDataURL()")
+    start = widget.locator("#startButton")
+    start.click()
+    expect(start).to_have_value("Pause")
+    widget.locator("body").evaluate("""initial => new Promise((resolve, reject) => {
+        const deadline = performance.now() + 2000;
+        function check() {
+            if (document.querySelector('#plotCanvas').toDataURL() !== initial) resolve();
+            else if (performance.now() >= deadline) reject(Error('The plot did not change'));
+            else requestAnimationFrame(check);
+        }
+        requestAnimationFrame(check);
+    })""", initial_plot)
+    start.click()
+    page.screenshot(path=args.output / "native-simulation.png")
+
+    observed = []
+    probe = f"{base}/widget-isolation-probe"
+    page.route(probe, lambda route: (observed.append(route.request.url), route.abort()))
+    assert widget.locator("body").evaluate("""async (body, url) => {
+        const denies = action => {
+            try { action(); return false; } catch (error) { return error.name === 'SecurityError'; }
+        };
+        const isolated = denies(() => parent.document.body) && denies(() => localStorage.length)
+            && typeof RTCPeerConnection === 'undefined';
+        const network = await fetch(url).then(() => true, () => false);
+        return isolated && !network;
+    }""", probe)
+    assert not observed
+    widget.locator("body").evaluate("""body => {
+        window.addEventListener('message', event => {
+            body.dataset.messageProbe = event.data.probe;
+        });
+        window.postMessage({widgetSceneId: 'wrong-source', probe: 'ignored'}, '*');
+    }""")
+    scene_id = saved["om_classroom"]["scenes"][0]["id"]
+    widget.owner.evaluate("""(iframe, sceneId) => {
+        iframe.contentWindow.postMessage({widgetSceneId: sceneId, probe: 'accepted'}, '*');
+        iframe.contentWindow.postMessage({widgetSceneId: 'other-scene', probe: 'ignored'}, '*');
+    }""", scene_id)
+    expect(widget.locator("body")).to_have_attribute("data-message-probe", "accepted")
+    with page.context.browser.new_context() as other:
+        visitor = other.new_page()
+        visitor.goto(base)
+        statuses = visitor.evaluate("""async course => {
+            let auth = await fetch('/api/auth/session');
+            if (auth.status === 401) auth = await fetch('/api/auth/guest', {method: 'POST'});
+            const courseResponse = await fetch('/api/free-courses/' + course);
+            return [auth.ok, courseResponse.status];
+        }""", course_id)
+        assert statuses == [True, 404]
+    page.reload()
+    expect(page).to_have_url(classroom)
+    frame.get_by_test_id("start-playback").click()
+    expect(widget.locator("#driveAmpReadout")).to_have_text("0.50")
+    widget.locator("#driveAmpSlider").press("ArrowRight")
+    expect(widget.locator("#driveAmpReadout")).to_have_text("0.51")
+    (args.output / "native-simulation.json").write_text(json.dumps({
+        "course_id": course_id, "classroom": classroom,
+        "fixture_sha256": hashlib.sha256(args.simulation_html.read_bytes()).hexdigest(), "calls": 3,
+    }))
+    print("PASS original HTML, private classroom, native slider and plot, isolation, and refresh.")
 
 
 def browser(args, database_url):
@@ -408,6 +537,7 @@ def browser(args, database_url):
         )
         for length, suffix in [(1, "（一幕）"), (4, "（四幕）")]:
             page.goto(base)
+            page.wait_for_load_state("networkidle")
             page.get_by_label("这次学习的目标").fill(
                 "空表依次插入 4 和 7，解释两次指针赋值顺序" + suffix
             )
@@ -433,6 +563,8 @@ def browser(args, database_url):
                 ).to_be_visible()
             expect(next_page).to_be_disabled()
         print("PASS one and four scenes through the same real app and Chromium.")
+        if args.simulation_html:
+            browser_native_simulation(page, base, read, args)
 
 
 def main():
@@ -448,10 +580,15 @@ def main():
     )
     parser.add_argument("--api-port", type=int, default=8398)
     parser.add_argument("--web-port", type=int, default=5298)
+    parser.add_argument(
+        "--simulation-html", type=Path, help="Original Daniel V. Schroeder Chaotic Pendulum HTML"
+    )
     parser.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     args.source = args.source.resolve()
     args.output = args.output.resolve()
+    if args.simulation_html:
+        args.simulation_html = args.simulation_html.resolve()
     if args.output.is_relative_to(args.source) or not args.database.startswith(
         "edumind_catalog_p15_t020_om_offline_"
     ):

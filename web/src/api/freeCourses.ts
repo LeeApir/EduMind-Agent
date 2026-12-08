@@ -22,15 +22,23 @@ interface OmQuiz extends OmSceneMetadata {
   type: 'quiz';
   content: { type: 'quiz'; questions: OmQuizQuestion[] };
 }
-export type OmWidgetData = { kind: 'head_insertion'; values: number[] } | {
+type OmSimulationVariable = {
+  name: string; label: string; min: number; max: number; default: number; unit: string;
+} | {
+  name: string; label: string; default: string; options: { value: string; label: string }[];
+};
+export type OmSimulationHtml = {
+  kind: 'simulation_html';
+  html: string;
+  targets: string[];
+  eventHashes: string[];
+  variables: OmSimulationVariable[];
+};
+export type OmWidgetData = { kind: 'head_insertion'; values: number[] } | OmSimulationHtml | {
   kind: 'simulation';
   concept: string;
   description: string;
-  variables: ({
-    name: string; label: string; min: number; max: number; default: number; unit: string;
-  } | {
-    name: string; label: string; default: string; options: { value: string; label: string }[];
-  })[];
+  variables: OmSimulationVariable[];
   presets: { name: string; variables: Record<string, number | string> }[];
   comparison?: { label: string; unit: string; note: string; input: string; choice: string; rates: number[] };
 } | {
@@ -52,6 +60,11 @@ function validWidget(scene: OmInteractive, planned: OmPlannedScene): boolean {
       && Array.isArray(data.revealOrder);
   }
   if (content.widgetType === 'simulation') {
+    if (data?.kind === 'simulation_html') {
+      return typeof data.html === 'string' && data.html.length > 0 && data.html.length <= 512 * 1024
+        && Array.isArray(data.eventHashes) && data.eventHashes.length <= 128
+        && data.eventHashes.every(hash => typeof hash === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(hash));
+    }
     return data?.kind === 'simulation' && typeof data.concept === 'string'
       && typeof data.description === 'string' && Array.isArray(data.variables) && Array.isArray(data.presets);
   }

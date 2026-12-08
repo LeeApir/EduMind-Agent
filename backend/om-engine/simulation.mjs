@@ -1,31 +1,16 @@
-import { parse } from 'parse5';
+import { createHash } from 'node:crypto';
+import { parse, serialize } from 'parse5';
 
 export const simulationContract = `
 
 ## EduMind simulation playback contract
 
-Keep the HTML response and embed one application/json script with id="widget-config".
-EduMind renders the config as a native control panel. Use JSON data for all controls
-and comparison results, including any behavior also shown by the HTML. Do not
-rely on custom scripts, graphics or external assets for the learning task.
-
-Use type "simulation", concept, description, variables and optional presets.
-Declare 1–8 variables. Use unique ASCII names (letters first, then letters,
-digits, underscore or hyphen, up to 40 characters as for option values).
-For a slider use name, label, min, max, default and optional unit. Use finite
-numbers from -1000000 to 1000000, min < max, and a default in range.
-For a choice use name, label, options (2–8 objects with value and label)
-and default (one of those values). Use this for modes like process versus thread.
-Presets use name and variables; set only declared variables to in-range numbers
-or declared option values. Use at most eight presets.
-
-For a quantitative mode comparison include "comparison" with label, unit, note,
-input (the name of one non-negative slider), choice (the name of one choice
-variable), and rates (one non-negative numeric rate per option, in option order).
-The panel shows slider value × rate for each option and marks the selected one.
-The rates must be illustrative, with assumptions explained in note. Do not
-present invented values as benchmarks. Keep labels at most 100 characters,
-units at most 24, concept at most 256, and description and note at most 1000.
+EduMind plays the HTML in a separate sandbox using only the document's own
+inline styles and scripts. Keep it self-contained. Use Canvas/SVG and ordinary
+DOM event listeners without remote resources, imports, network APIs, storage,
+or generated code execution (such as eval or Function).
+Keep the original widget-config schema and allow the student controls to work
+independently of teacher messages. Use simple unique IDs for teacher targets.
 `;
 
 export class SimulationOutputError extends Error {
@@ -41,8 +26,8 @@ const text = (value, low, high) => typeof value === 'string' && value.trim().len
 const numeric = value => Number.isFinite(value) && Math.abs(value) <= 1000000;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-function readConfig(html) {
-  const stack = [parse(html)];
+function readConfig(document) {
+  const stack = [document];
   let script;
   while (stack.length) {
     const node = stack.pop();
@@ -56,7 +41,7 @@ function readConfig(html) {
     }
     for (const child of node.childNodes ?? []) stack.push(child);
   }
-  if (!script) throw new SimulationOutputError('SIMULATION_CONFIG_MISSING');
+  if (!script) return undefined;
   try {
     return JSON.parse(script.childNodes.map(node => node.value).join(''));
   } catch {
@@ -98,8 +83,9 @@ function readComparison(comparison, variables) {
   return { label, unit, note, input, choice, rates };
 }
 
-export function readSimulationResponse(html) {
-  const config = readConfig(html);
+function readSimulationConfig(document) {
+  const config = readConfig(document);
+  if (config === undefined) return [];
   if (config?.type !== 'simulation' || !text(config.concept, 1, 256) || !text(config.description ?? '', 0, 1000)) {
     throw new SimulationOutputError('SIMULATION_CONFIG_INVALID');
   }
@@ -111,7 +97,7 @@ export function readSimulationResponse(html) {
     variables.set(variable.name, variable);
   }
   if (!arrayOf(config.presets ?? [], 0, 8)) throw new SimulationOutputError('SIMULATION_PRESET_INVALID');
-  const presets = (config.presets ?? []).map(preset => {
+  for (const preset of config.presets ?? []) {
     if (!text(preset?.name, 1, 100) || !object(preset.variables)) {
       throw new SimulationOutputError('SIMULATION_PRESET_INVALID');
     }
@@ -119,12 +105,44 @@ export function readSimulationResponse(html) {
     if (!entries.length || entries.some(([name, value]) => !supportedSimulationValue(variables.get(name), value))) {
       throw new SimulationOutputError('SIMULATION_PRESET_INVALID');
     }
-    return { name: preset.name, variables: Object.fromEntries(entries) };
-  });
-  const data = {
-    kind: 'simulation', concept: config.concept, description: config.description ?? '',
-    variables: [...variables.values()], presets,
+  }
+  if (Object.hasOwn(config, 'comparison')) readComparison(config.comparison, variables);
+  return [...variables.values()];
+}
+
+export function readSimulationResponse(response) {
+  const html = response.match(/^\s*```(?:html)?[^\S\r\n]*\r?\n([\s\S]*?)\r?\n```\s*$/i)?.[1] ?? response;
+  const document = parse(html, { sourceCodeLocationInfo: true });
+  const root = document.childNodes.find(node => node.tagName === 'html');
+  const hasDocument = root?.sourceCodeLocation?.startTag
+    || document.childNodes.some(node => node.nodeName === '#documentType');
+  if (!hasDocument || !root?.childNodes.some(node => node.tagName === 'body' && node.sourceCodeLocation?.endTag)) {
+    throw new SimulationOutputError('SIMULATION_HTML_INVALID');
+  }
+  const targets = new Set();
+  const eventHashes = new Set();
+  let interactiveScript = false;
+  const stack = [root];
+  while (stack.length) {
+    const node = stack.pop();
+    const attrs = new Map(node.attrs?.map(({ name, value }) => [name, value]));
+    if (node.tagName === 'script' && !attrs.has('src')
+        && /^(?:|module|text\/javascript|application\/javascript)$/i.test(attrs.get('type')?.trim() ?? '')
+        && node.childNodes.some(child => child.value?.trim())) interactiveScript = true;
+    const id = attrs.get('id');
+    if (id && !['meta', 'script', 'style', 'link'].includes(node.tagName)
+        && /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(id)) targets.add(id);
+    for (const [name, value] of attrs) {
+      if (/^on[a-z]+$/.test(name)) eventHashes.add(createHash('sha256').update(value).digest('base64'));
+    }
+    for (const child of node.childNodes ?? []) stack.push(child);
+  }
+  if (!interactiveScript || targets.size > 256 || eventHashes.size > 128) {
+    throw new SimulationOutputError('SIMULATION_HTML_INVALID');
+  }
+  return {
+    inputHtml: serialize(document),
+    data: { kind: 'simulation_html', html, targets: [...targets], eventHashes: [...eventHashes],
+      variables: readSimulationConfig(document) },
   };
-  if (Object.hasOwn(config, 'comparison')) data.comparison = readComparison(config.comparison, variables);
-  return data;
 }

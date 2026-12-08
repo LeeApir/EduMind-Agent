@@ -257,6 +257,35 @@ def test_simulation_checks_range_and_preset_bindings():
         admit_om_classroom(course_id, result)
 
 
+def test_native_simulation_preserves_source_and_binds_actions(api):
+    client, owner, _ = api()
+    course_id = uuid4()
+    data = {
+        "kind": "simulation_html",
+        "html": (
+            '<html><body><button id="start">开始</button>'
+            '<script>/* inline */</script></body></html>\n'
+        ),
+        "targets": ["start"],
+        "eventHashes": [],
+        "variables": [],
+    }
+    result = widget_artifact(course_id, "混沌摆", "simulation", data)
+    actions = result["scenes"][0]["actions"]
+    focus = {"id": "focus", "type": "widget_highlight", "target": "#start"}
+    actions.append(focus)
+    save(owner, course_id, "混沌摆", result)
+    stored = client.get(f"/api/free-courses/{course_id}").json()["om_classroom"]
+    assert stored["scenes"][0]["content"]["data"] == data
+    focus["target"] = "#from-another-scene"
+    with pytest.raises(SnapshotError):
+        admit_om_classroom(course_id, result)
+    focus["target"] = "#start"
+    actions.append({"id": "state", "type": "widget_setState", "state": {"undeclared": 1}})
+    with pytest.raises(SnapshotError):
+        admit_om_classroom(course_id, result)
+
+
 def test_diagram_requires_resolved_connected_edges_and_exact_reveal_order():
     course_id = uuid4()
     data = {

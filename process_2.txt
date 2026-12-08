@@ -551,3 +551,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-08T10:39:09] [PHASE-2-T090] VERIFIED | executor=Codex
 改动摘要：仿真对比采用头插互动配色 | 验证结果：Chromium 对照桌面原第 3 页和第 6 幕的底色、面板和按钮色，核对两条轨迹的实际像素。原课程第 6 幕的操作、刷新以及窄屏布局回归通过。2 Vitest、ESLint 和前端构建通过。 | 遗留问题：无 | 下一步：通过原 ID 重开课堂。
+
+[2026-12-08T11:29:35] [PHASE-2-T091] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：保存原生仿真 HTML，开发隔离课件播放 | 验证结果：已核对固定上游的提示词、HTML 和 iframe 分派 | 遗留问题：新课当前丢弃 HTML | 下一步：验证既有仿真作为固定生成响应。
+
+[2026-12-08T11:42:40] [PHASE-2-T091] VERIFIED | executor=Codex
+改动摘要：原生仿真 HTML 保存与隔离播放 | 验证结果：15 Node、36 PostgreSQL、3 Vitest、Ruff、ESLint、构建通过。固定混沌摆从首页生成并保存，原件等字节，原课程 URL 通过原滑块、按钮、画布、刷新、权限和消息隔离。六幕头插与 1/4 幕、历史九幕数据仿真回归通过。已重启本地 API，真实模型 0。 | 遗留问题：无 | 下一步：通过原 ID 重开课堂。

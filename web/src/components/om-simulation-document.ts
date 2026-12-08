@@ -1,0 +1,61 @@
+import { defaultTreeAdapter as tree, html, parse, serialize } from 'parse5';
+import type { DefaultTreeAdapterTypes } from 'parse5';
+
+type Element = DefaultTreeAdapterTypes.Element;
+const blockedTags = new Set(['base', 'link', 'frame', 'iframe', 'object', 'embed', 'portal', 'fencedframe']);
+const inlineScript = /^(?:|module|text\/javascript|application\/javascript)$/i;
+
+function meta(attrs: Record<string, string>) {
+  return tree.createElement('meta', html.NS.HTML, Object.entries(attrs).map(([name, value]) => ({ name, value })));
+}
+
+export function simulationDocument(source: string, nonce: string, sceneId: string) {
+  const document = parse(source);
+  const root = document.childNodes.find((node): node is Element => tree.isElementNode(node) && node.tagName === 'html')!;
+  const head = root.childNodes.find((node): node is Element => tree.isElementNode(node) && node.tagName === 'head')!;
+  const pending: DefaultTreeAdapterTypes.ChildNode[] = [root];
+  while (pending.length) {
+    const node = pending.pop()!;
+    if (!tree.isElementNode(node)) continue;
+    const { tagName, attrs } = node;
+    const has = (name: string) => attrs.some(attr => attr.name === name);
+    if (blockedTags.has(tagName) || (tagName === 'meta' && has('http-equiv'))
+      || (tagName === 'script' && (has('src') || node.namespaceURI !== html.NS.HTML))) {
+      tree.detachNode(node);
+      continue;
+    }
+    node.attrs = attrs.filter(({ name, value }) => name !== 'nonce' && name !== 'ping'
+      && !(tagName === 'a' && name === 'href' && !value.startsWith('#')));
+    if (tagName === 'script' && inlineScript.test(attrs.find(attr => attr.name === 'type')?.value.trim() ?? '')) {
+      node.attrs.push({ name: 'nonce', value: nonce });
+    }
+    for (const child of node.childNodes) pending.push(child);
+  }
+
+  const bootstrap = tree.createElement('script', html.NS.HTML, [{ name: 'nonce', value: nonce }]);
+  const expected = JSON.stringify(sceneId).replaceAll('<', '\\u003c');
+  tree.insertText(bootstrap, `
+    // WebRTC transports are outside connect-src.
+    for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'mozRTCPeerConnection']) {
+      Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });
+    }
+    window.addEventListener('message', event => {
+      if (event.source !== parent || event.data?.widgetSceneId !== ${expected}) event.stopImmediatePropagation();
+    }, true);
+  `);
+  const prefix = [
+    meta({ 'http-equiv': 'Content-Security-Policy', content: [
+      "default-src 'none'", "script-src 'unsafe-inline'", "style-src 'unsafe-inline'",
+      'img-src data:', "base-uri 'none'", "form-action 'none'", "frame-src 'none'",
+    ].join('; ') }),
+    meta({ name: 'referrer', content: 'no-referrer' }),
+    meta({ 'http-equiv': 'x-dns-prefetch-control', content: 'off' }),
+    bootstrap,
+  ];
+  const first = head.childNodes[0];
+  for (const node of prefix) {
+    if (first) tree.insertBefore(head, node, first);
+    else tree.appendChild(head, node);
+  }
+  return serialize(document);
+}
