@@ -168,3 +168,40 @@ it('keeps the OM request key after an unconfirmed submit and reload', async () =
   expect(home.emitted('omJob')).toEqual([[course]]);
   home.unmount();
 });
+
+it('finds an unfinished course on returning home and reopens its progress', async () => {
+  const course = 'e2f8e4d2-a249-4e92-9079-814ec966f703';
+  const job = {
+    job_id: '77f1dc14-d442-42c1-8404-017d7cda2f8f', course_id: course,
+    goal: '我要学习进程和线程的区别', status: 'failed', stage: 'scene-content',
+    error_code: 'ENGINE_REJECTED_OUTPUT',
+    progress: {
+      scenes: [{ id: 'a', type: 'slide', title: '进程', order: 1 }],
+      completed: 0, scene_order: 1, calls_used: 2, call_limit: 25,
+    },
+  };
+  let unfinished = false;
+  vi.mocked(fetch).mockImplementation(async (path, init) => {
+    expect(init?.method).toBeUndefined();
+    return path === '/api/om-course-jobs'
+      ? Response.json(unfinished ? [job] : [])
+      : Response.json({ items: [], next_cursor: null });
+  });
+  const w = mount(Home, { props: { mode: 'dynamic', omGenerationAvailable: true } });
+  await flushPromises();
+  expect(w.find('[aria-labelledby="generation-records-title"]').exists()).toBe(false);
+  await w.setProps({ active: false });
+  unfinished = true;
+  await w.setProps({ active: true });
+  await flushPromises();
+  const record = w.get('[aria-labelledby="generation-records-title"]');
+  expect(record.text()).toContain(job.goal);
+  expect(record.text()).toContain('生成失败');
+  await record.findAll('button').find(button => button.text() === '查看进度')!.trigger('click');
+  expect(w.emitted('omJob')).toEqual([[course]]);
+  unfinished = false;
+  await record.findAll('button').find(button => button.text() === '刷新生成记录')!.trigger('click');
+  await flushPromises();
+  expect(w.find('[aria-labelledby="generation-records-title"]').exists()).toBe(false);
+  w.unmount();
+});

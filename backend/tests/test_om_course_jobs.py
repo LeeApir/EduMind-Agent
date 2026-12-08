@@ -203,17 +203,23 @@ def test_concurrent_submission_and_atomic_private_publication(setup, monkeypatch
         course_id = first.json()["course_id"]
         assert first.headers["Location"] == second.headers["Location"] == f"{URL}/{course_id}"
         path = first.headers["Location"]
-        wait_for(client, path, lambda job: job["stage"] == "scene-content")
+        running = wait_for(client, path, lambda job: job["stage"] == "scene-content")
+        listing = client.get(URL)
+        assert listing.status_code == 200 and listing.headers["Cache-Control"] == "no-store"
+        assert listing.json() == [running]
         assert client.get(f"/api/free-courses/{course_id}").status_code == 404
         assert submit(client, headers, "同一键下的另一个目标").status_code == 409
         with TestClient(app, base_url="https://testserver") as other:
+            assert other.get(URL).status_code == 401
             guest(other)
+            assert other.get(URL).json() == []
             assert other.get(path).status_code == 404
             assert other.get(f"/api/free-courses/{course_id}").status_code == 404
             assert builds == [1]
             adapter.release.set()
             done = wait_for(client, path, lambda job: job["status"] in TERMINAL)
             assert done["status"] == "succeeded" and done["stage"] == "assembly", done
+            assert client.get(URL).json() == []
             assert other.get(f"/api/free-courses/{course_id}").status_code == 404
         assert submit(client, headers).json() == done
         cookies = dict(client.cookies)
@@ -282,6 +288,7 @@ def test_course_plan_and_checkpoints_survive_reload(
         assert reopened.get(path).json() == done
         course = reopened.get(f"/api/free-courses/{course_id}")
         if code:
+            assert reopened.get(URL).json() == [{**done, "resume_available": False}]
             assert course.status_code == 404
             assert [scene["order"] for scene in (dbwork(checkpoints) or [])] == list(
                 range(1, completed + 1)

@@ -42,7 +42,7 @@ function validProgress(progress: OmJobProgress): boolean {
         && issue.order <= progress.scenes.length && typeof issue.capability === 'string'));
 }
 
-async function request(path: string, init: RequestInit): Promise<OmCourseJob> {
+async function requestJson(path: string, init: RequestInit) {
   const response = await fetch(`/api/om-course-jobs${path}`, {
     credentials: 'same-origin', cache: 'no-store', ...init,
   });
@@ -50,6 +50,10 @@ async function request(path: string, init: RequestInit): Promise<OmCourseJob> {
   if (!response.ok) {
     throw new FreeCourseError(response.status, typeof value?.code === 'string' ? value.code : '');
   }
+  return value;
+}
+
+function parseJob(value: OmCourseJob | null): OmCourseJob {
   if (!value || typeof value.job_id !== 'string' || !uuid.test(value.job_id)
     || typeof value.course_id !== 'string' || !uuid.test(value.course_id)
     || typeof value.goal !== 'string' || !value.goal.trim() || !states.includes(value.status)
@@ -60,6 +64,16 @@ async function request(path: string, init: RequestInit): Promise<OmCourseJob> {
     throw new FreeCourseError(502, 'INVALID_RESPONSE');
   }
   return value;
+}
+
+async function request(path: string, init: RequestInit): Promise<OmCourseJob> {
+  return parseJob(await requestJson(path, init));
+}
+
+export async function listUnfinishedOmJobs(signal?: AbortSignal): Promise<OmCourseJob[]> {
+  const value: unknown = await requestJson('', { signal });
+  if (!Array.isArray(value) || value.length > 20) throw new FreeCourseError(502, 'INVALID_RESPONSE');
+  return value.map(parseJob);
 }
 
 export async function submitOmCourseJob(goal: string, csrf: string, key: string) {

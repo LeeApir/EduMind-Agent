@@ -2925,6 +2925,39 @@
           "evidence": "docs/design/phase-2-learning/om-compatibility.md，tmp/om-live-20261203-resumed/"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T087",
+      "phase": "Phase 2",
+      "title": "从首页找回未完成的课程生成任务",
+      "status": "done",
+      "priority": "P2",
+      "depends_on": [
+        "PHASE-2-T086"
+      ],
+      "scope": [
+        "从现有任务表读取当前学习身份的最近未完成任务，首页提供原 ID 的进度入口。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "离开进度页或刷新首页后，可重新打开同一排队、生成中或失败任务。",
+        "只读请求不触发模型调用，其他身份看不到任务；生成成功后使用已有个人课程入口。"
+      ],
+      "verification": [
+        "pytest -q tests/test_om_course_jobs.py",
+        "pnpm --dir web exec vitest run tests/learning-home.spec.ts",
+        "浏览器验证本地首页重开原真实任务进度。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T087",
+      "started_at": "2026-12-08T09:32:47",
+      "completed_at": "2026-12-08T09:37:30",
+      "verification_results": [
+        {
+          "command": "pytest -q tests/test_om_course_jobs.py --tb=short；pnpm --dir web exec vitest run tests/learning-home.spec.ts；pnpm --dir web exec vue-tsc -b；backend/.venv/bin/python tmp/local-dev/check_records.py",
+          "result": "18 PostgreSQL 与 11 前端测试通过。Chromium 使用真实任务的只读投影验证离开、刷新后重开，真实 API 确认新访客无权读取。未产生模型请求。",
+          "evidence": "backend/tests/test_om_course_jobs.py；web/tests/learning-home.spec.ts；tmp/local-dev/check_records.py"
+        }
+      ]
     }
   ]
 }

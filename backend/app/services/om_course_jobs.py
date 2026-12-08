@@ -101,6 +101,18 @@ async def read_job(
     return row[0], row[1]
 
 
+async def list_unfinished_jobs(
+    db: AsyncSession, owner_id: UUID
+) -> list[tuple[OmCourseJob, datetime]]:
+    rows = await db.execute(
+        select(OmCourseJob, func.now())
+        .where(OmCourseJob.user_id == owner_id, OmCourseJob.published_course_id.is_(None))
+        .order_by(OmCourseJob.updated_at.desc(), OmCourseJob.id.desc())
+        .limit(20)
+    )
+    return [(job, now) for job, now in rows]
+
+
 def _effective_limits(progress: dict[str, Any]) -> tuple[int, int]:
     return (
         min(progress["call_limit"], _budget_limit("EDUMIND_OM_MAX_MODEL_CALLS", MAX_MODEL_CALLS)),

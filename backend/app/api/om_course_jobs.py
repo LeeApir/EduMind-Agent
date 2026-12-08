@@ -12,7 +12,13 @@ from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticat
 from app.core.database import database_session_factory
 from app.core.product_mode import om_generation_enabled
 from app.models.om_course_job import OmCourseJob
-from app.services.om_course_jobs import can_resume, read_job, reserve_job, resume_job
+from app.services.om_course_jobs import (
+    can_resume,
+    list_unfinished_jobs,
+    read_job,
+    reserve_job,
+    resume_job,
+)
 
 router = APIRouter(prefix="/api/om-course-jobs", tags=["Private Classroom Jobs"])
 Owner = Annotated[AuthenticatedSession, Depends(require_authenticated_session)]
@@ -115,6 +121,18 @@ async def create(
     response.status_code = 202 if created else 200
     response.headers["Cache-Control"] = "no-store"
     response.headers["Location"] = f"/api/om-course-jobs/{payload.course_id}"
+    return payload
+
+
+@router.get("")
+async def list_unfinished(
+    response: Response, current: Owner, sessions: Sessions
+) -> list[OmJobStatus]:
+    """Return the current learner's recent tasks that have no playable classroom yet."""
+    async with sessions() as db:
+        jobs = await list_unfinished_jobs(db, current.user.id)
+        payload = [_status(job, now) for job, now in jobs]
+    response.headers["Cache-Control"] = "no-store"
     return payload
 
 

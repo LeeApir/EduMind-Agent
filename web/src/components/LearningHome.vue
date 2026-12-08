@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ensureCatalogSession } from '../api/catalog';
 import { createCourse, listCourses, readCourse, readScene, FreeCourseError, readStored, writeStored, type CourseSummary, type CreatedCourse, type CreateCourse } from '../api/freeCourses';
-import { submitOmCourseJob } from '../api/omCourseJobs';
+import { listUnfinishedOmJobs, submitOmCourseJob, type OmCourseJob } from '../api/omCourseJobs';
 import { bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
 import { bindClassroom, planFor } from '../lessons/registry';
 import { illustrationFor, illustrationOrder, normalizeCourseSearch } from '../lessons/courseCards';
@@ -15,6 +15,9 @@ const loading = ref(true); const busy = ref(false); const error = ref(''); const
 const courses = ref<CourseSummary[]>([]); const cursor = ref<string | null>(null);
 const omEnabled = computed(() => props.mode === 'dynamic' && props.omGenerationAvailable);
 const canGenerate = computed(() => props.mode === 'dynamic' && (omEnabled.value || props.generationAvailable));
+const unfinished = ref<OmCourseJob[]>([]);
+const jobsError = ref(false);
+const jobLabels = { queued: '排队中', running: '生成中', failed: '生成失败', succeeded: '已完成' };
 const pendingOm = new Map<string, string>();
 const recent = ref<{course:string;name:string;cue:number;canOpenLesson:boolean}>();
 const recentPlan = computed(() => recent.value && planFor(recent.value.course));
@@ -63,12 +66,18 @@ let epoch = 0; const controller = new AbortController();
 type Pending = { signature: string; key: string; body: CreateCourse; receipt?: CreatedCourse };
 watch([goal, language], () => { if (owner.value) writeStored(`edumind:free:goal:${owner.value}`, { goal: goal.value, language: language.value }); });
 async function initialize(): Promise<void> {
-  const token = ++epoch; loading.value = true; listError.value = ''; recent.value = undefined; recentError.value = '';
+  const token = ++epoch; loading.value = true; listError.value = ''; jobsError.value = false; recent.value = undefined; recentError.value = '';
   try {
     const session = await ensureCatalogSession(); if (token !== epoch) return;
-    if (owner.value !== session.owner) { courses.value = []; cursor.value = null; goal.value = ''; owner.value = session.owner; const saved = readStored<{goal: string; language: string}>(`edumind:free:goal:${owner.value}`); if (saved && typeof saved.goal === 'string') { goal.value = saved.goal; language.value = saved.language === '' ? '' : 'c'; } }
-    const [drafts] = await Promise.allSettled([listCourses('', controller.signal), loadRecent(token)]);
+    if (owner.value !== session.owner) { unfinished.value = []; courses.value = []; cursor.value = null; goal.value = ''; owner.value = session.owner; const saved = readStored<{goal: string; language: string}>(`edumind:free:goal:${owner.value}`); if (saved && typeof saved.goal === 'string') { goal.value = saved.goal; language.value = saved.language === '' ? '' : 'c'; } }
+    const [drafts, , jobs] = await Promise.allSettled([
+      listCourses('', controller.signal),
+      loadRecent(token),
+      props.omGenerationAvailable || props.testCourseCatalog ? listUnfinishedOmJobs(controller.signal) : [],
+    ]);
     if (token !== epoch) return;
+    if (jobs.status === 'fulfilled') unfinished.value = jobs.value;
+    else jobsError.value = true;
     if (drafts.status === 'fulfilled') {
       courses.value = drafts.value.items;
       cursor.value = drafts.value.next_cursor;
@@ -295,6 +304,55 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
       </p>
     </section>
 
+    <section
+      v-if="unfinished.length || jobsError"
+      aria-labelledby="generation-records-title"
+    >
+      <div class="home-section-heading">
+        <h2 id="generation-records-title">
+          课程生成记录
+        </h2>
+        <button
+          class="text-action"
+          type="button"
+          :disabled="loading || busy"
+          @click="initialize"
+        >
+          刷新生成记录
+        </button>
+      </div>
+      <p
+        v-if="jobsError"
+        class="surface recent-empty"
+        role="status"
+      >
+        暂时无法读取生成记录。
+      </p>
+      <ul class="generation-records">
+        <li
+          v-for="job in unfinished"
+          :key="job.job_id"
+          class="surface recent-course"
+        >
+          <div class="recent-description">
+            <h3>{{ job.goal }}</h3>
+            <p>
+              {{ jobLabels[job.status] }}<template v-if="job.progress?.scenes.length">
+                · 已保存 {{ job.progress.completed }} / {{ job.progress.scenes.length }} 幕
+              </template>
+            </p>
+          </div>
+          <button
+            class="secondary"
+            type="button"
+            @click="emit('omJob', job.course_id)"
+          >
+            查看进度
+          </button>
+        </li>
+      </ul>
+    </section>
+
     <section aria-labelledby="course-list-title">
       <div class="home-section-heading">
         <h2 id="course-list-title">
@@ -355,7 +413,7 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
       <WorkspaceState
         v-else-if="!loading && !cards.length"
         kind="empty"
-        :detail="testCourseCatalog ? '还没有个人课程。' : '还没有自由课程。你的第一门课程会从这里继续。'"
+        :detail="unfinished.length ? '生成完成后，课程会出现在这里。' : testCourseCatalog ? '还没有个人课程。' : '还没有自由课程。你的第一门课程会从这里继续。'"
       />
       <div
         v-if="visibleCards.length"
@@ -429,6 +487,8 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
 .recent-description h3 { font-size:15px; }
 .recent-description p,.recent-empty,.search-feedback { color:var(--muted); font-size:14px; }
 .recent-empty { padding:12px 16px; }
+.generation-records { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.generation-records h3 { overflow-wrap:anywhere; }
 
 .course-search { display:flex; gap:7px; max-width:375px; }
 .course-search input { flex:1; width:0; min-width:0; padding:7px 10px; }
