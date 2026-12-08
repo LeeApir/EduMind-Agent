@@ -2989,6 +2989,37 @@
           "evidence": "backend/om-engine/engine.test.mjs，backend/tests/test_om_classrooms.py，tmp/local-dev/process-simulation-replay/"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T089",
+      "phase": "Phase 2",
+      "title": "复现 OpenMAIC 仿真示例的分栏动画",
+      "status": "done",
+      "priority": "P2",
+      "depends_on": [
+        "PHASE-2-T088"
+      ],
+      "scope": [
+        "使用固定上游仿真示例作为视觉参考，为已保存仿真对比提供原版风格的动画、状态和控件。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "第 6 幕左侧控制栏、右侧动画画布，支持启动、暂停、继续和重置。",
+        "原课程 ID 可直接重播。使用原参数和教师动作，验证桌面和窄屏布局。"
+      ],
+      "verification": [
+        "前端构建、Chromium 核对原课程仿真与其他互动幕。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T089",
+      "started_at": "2026-12-08T10:12:50",
+      "completed_at": "2026-12-08T10:25:51",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web build; pnpm --dir web exec eslint; pnpm --dir web exec vitest run tests/om-classroom-player.spec.ts; node --test backend/om-engine/engine.test.mjs; backend/.venv/bin/python tmp/local-dev/check_reference_simulation.py; backend/.venv/bin/python web/tests/e2e/om_course_checkpoint.py --source <绝对路径> --output <独立目录>",
+          "result": "Chromium 只读回放原九幕课件，桌面和窄屏布局、启动/暂停/继续/重置、数值和课程刷新通过。六幕头插断点和 1/4 幕离线回归通过。2 Vitest、15 Node、ESLint 和前端构建通过。本轮真实 Provider 0。",
+          "evidence": "tmp/local-dev/process-simulation-replay/om-reference-scene-6.png；tmp/local-dev/process-simulation-replay/om-reference-scene-6-mobile.png；tmp/local-dev/om-reference-checkpoint/runner.log"
+        }
+      ]
     }
   ]
 }

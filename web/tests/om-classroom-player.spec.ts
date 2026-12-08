@@ -41,4 +41,57 @@ describe('OpenMAIC classroom documents', () => {
       wrapper.unmount();
     }
   });
+
+  it('loads the trusted timeline only for simulations with a comparison', () => {
+    const description = '课件说明 </script><b>由数据提供</b>';
+    const data = {
+      kind: 'simulation' as const,
+      concept: '切换开销',
+      description,
+      variables: [
+        { name: 'count', label: '任务数', min: 0, max: 20, default: 8, unit: '' },
+        { name: 'mode', label: '切换类型', default: 'process', options: [
+          { value: 'process', label: '进程' }, { value: 'thread', label: '线程' },
+        ] },
+      ],
+      presets: [],
+    };
+    const artifact: OmClassroom = {
+      title: '进程与线程',
+      language_directive: '中文',
+      outlines: ['comparison', 'sliders'].map((id, index) => ({
+        id, title: '切换开销', order: index + 1, type: 'interactive', widget_type: 'simulation',
+      })),
+      scenes: ['comparison', 'sliders'].map((id, index) => ({
+        id, outlineId: id, stageId: 'course', title: '切换开销', order: index + 1, type: 'interactive',
+        actions: [],
+        content: {
+          type: 'interactive', widgetType: 'simulation',
+          data: index === 0 ? {
+            ...data,
+            comparison: { label: '示意开销', note: '', unit: 'ns', input: 'count', choice: 'mode', rates: [1200, 300] },
+          } : data,
+        },
+      })),
+    };
+    const wrapper = mount(OmClassroomPlayer, { props: { artifact } });
+    try {
+      const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+      const document = parse(wrapper.get('iframe').attributes('srcdoc'));
+      const nonce = document.querySelector('script[nonce]')!.getAttribute('nonce');
+      const manifest = JSON.parse(document.getElementById('openmaic-classroom')!.textContent!);
+      const [comparison, sliders] = manifest.scenes.map((scene: { content: { html: string } }) => parse(scene.content.html));
+      expect(comparison.documentElement.dataset.omSimulation).toBe('comparison');
+      expect(sliders.documentElement.dataset.omSimulation).toBeUndefined();
+      const code = comparison.querySelectorAll('script:not([type])');
+      expect(code).toHaveLength(1);
+      expect(code[0]!.getAttribute('nonce')).toBe(nonce);
+      expect(code[0]!.textContent).toContain('createOmSimulationTimeline =');
+      expect(sliders.querySelector('script:not([type])')!.textContent).not.toContain('createOmSimulationTimeline =');
+      expect(JSON.parse(comparison.getElementById('widget-data')!.textContent!).data.description).toBe(description);
+      expect(comparison.querySelector('b')).toBeNull();
+    } finally {
+      wrapper.unmount();
+    }
+  });
 });

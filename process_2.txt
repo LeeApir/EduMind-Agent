@@ -539,3 +539,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-08T09:57:51] [PHASE-2-T088] VERIFIED | executor=Codex
 改动摘要：仿真配置与播放器修复 | 验证结果：15 Node、35 PostgreSQL、前端构建及原 9 幕大纲离线回放通过。保留前 5 幕，8 次固定响应完成第 6–9 幕。Chromium 核对进程与线程选择、滑块、对比结果、末幕和刷新重开。本次真实 Provider 0。 | 遗留问题：原真实任务待续做 | 下一步：保留前五幕和原任务 ID。
+
+[2026-12-08T10:12:50] [PHASE-2-T089] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：复现上游仿真界面和动态反馈 | 验证结果：原课已生成 9 / 9 幕 | 遗留问题：现有第 6 幕仅有静态比较 | 下一步：实现可控制的双轨动画。
+
+[2026-12-08T10:25:51] [PHASE-2-T089] VERIFIED | executor=Codex
+改动摘要：OpenMAIC 仿真分栏及动画 | 验证结果：Chromium 只读回放原九幕课件，桌面和窄屏布局、启动/暂停/继续/重置、数值和课程刷新通过。六幕头插断点和 1/4 幕离线回归通过。2 Vitest、15 Node、ESLint 和前端构建通过。本轮真实 Provider 0。 | 遗留问题：数值仍按原有示意比较模型计算 | 下一步：通过原 ID 重开课堂。

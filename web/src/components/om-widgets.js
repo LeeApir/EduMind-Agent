@@ -83,12 +83,22 @@
   }
 
   function simulation(config) {
-    append(exercise, 'p', config.description);
+    const comparison = config.comparison;
+    const rail = comparison ? append(exercise, 'aside', '') : exercise;
+    const comparisonInput = comparison && config.variables.find(variable => variable.name === comparison.input);
+    if (comparison) {
+      exercise.className = 'simulation-layout';
+      rail.className = 'simulation-controls';
+      rail.prepend(document.getElementById('widget-title'));
+      append(rail, 'p', `调整「${comparisonInput.label}」，启动演示以比较各选项。`);
+    } else if (config.description) {
+      append(rail, 'p', config.description);
+    }
     const controls = new Map();
     const targets = [];
     for (const variable of config.variables) {
       const { name, label, min, max, default: initial, unit, options } = variable;
-      const row = append(exercise, 'div', '');
+      const row = append(rail, 'div', '');
       row.className = 'simulation-variable';
       const labelNode = append(row, 'label', label);
       const input = append(row, options ? 'select' : 'input', '', `variable-${name}`);
@@ -103,7 +113,8 @@
       }
       const result = append(row, 'output', '', `value-${name}`);
       result.htmlFor = input.id;
-      const meter = options ? null : append(row, 'meter', '');
+      const meter = options || comparison ? null : append(row, 'meter', '');
+      if (options && comparison) result.classList.add('simulation-visually-hidden');
       if (meter) {
         meter.min = min;
         meter.max = max;
@@ -113,7 +124,7 @@
       function render() {
         result.textContent = options
           ? input.selectedOptions[0].textContent
-          : `${input.value}${unit}`;
+          : `${input.value}${comparison && unit ? ' ' : ''}${unit}`;
         if (meter) meter.value = input.valueAsNumber;
       }
       input.addEventListener('input', () => {
@@ -122,6 +133,7 @@
       });
       targets.push(input, result);
       controls.set(name, {
+        initial,
         read: () => options ? input.value : input.valueAsNumber,
         accepts(value) {
           return options ? options.some(option => option.value === value)
@@ -135,48 +147,77 @@
       controls.get(name).set(initial);
     }
 
-    const comparison = config.comparison;
-    const resultRows = [];
+    let timeline;
+    let toggle;
+    let reset;
+    const presets = config.presets.length ? append(rail, 'div', '') : rail;
+    if (config.presets.length && comparison) {
+      presets.className = 'simulation-presets';
+      append(presets, 'h2', '预设');
+    }
+    for (const preset of config.presets) {
+      const button = append(presets, 'button', preset.name);
+      button.addEventListener('click', () => {
+        if (applyState(preset.variables, true)) status.textContent = `已应用参数 ${preset.name}`;
+      });
+    }
+
     if (comparison) {
+      const buttons = append(rail, 'div', '');
+      buttons.className = 'simulation-buttons';
+      toggle = append(buttons, 'button', '启动');
+      reset = append(buttons, 'button', '重置');
+      rail.append(status);
       const panel = append(exercise, 'section', '', 'simulation-comparison');
-      append(panel, 'h2', comparison.label);
-      append(panel, 'p', comparison.note);
-      const list = append(panel, 'ul', '');
-      list.setAttribute('aria-live', 'polite');
       const { options } = config.variables.find(variable => variable.name === comparison.choice);
-      for (const [index, option] of options.entries()) {
-        const row = append(list, 'li', '');
-        resultRows.push({ row, option, rate: comparison.rates[index] });
+      timeline = globalThis.createOmSimulationTimeline(panel, toggle, options, comparison);
+      const details = append(panel, 'details', '');
+      append(details, 'summary', '计算假设');
+      append(details, 'p', `示意结果 = ${comparisonInput.label} × 各选项的示意系数。`);
+      const otherVariables = config.variables.filter(variable => variable.name !== comparison.input && variable.name !== comparison.choice);
+      if (otherVariables.length) {
+        append(details, 'p', `「${otherVariables.map(variable => variable.label).join('」、「')}」为独立参数，未纳入这组计算。`);
       }
+      if (config.description || comparison.note) {
+        const original = append(panel, 'details', '');
+        append(original, 'summary', '课件说明');
+        if (config.description) append(original, 'p', config.description);
+        append(original, 'p', comparison.label);
+        if (comparison.note) append(original, 'p', comparison.note);
+      }
+      panel.append(document.getElementById('teacher-note'));
+      reset.addEventListener('click', () => {
+        for (const control of controls.values()) control.set(control.initial);
+        status.textContent = '已恢复默认参数。';
+        renderComparison(true);
+      });
+      document.addEventListener('keydown', event => {
+        if (event.repeat || event.altKey || event.ctrlKey || event.metaKey
+          || event.target?.closest?.('button, input, select, summary, textarea')) return;
+        if (event.key === ' ') {
+          event.preventDefault();
+          toggle.click();
+        } else if (event.key.toLowerCase() === 'r') reset.click();
+      });
       targets.push(panel);
       renderComparison();
     }
 
-    function renderComparison() {
-      if (!comparison) return;
+    function renderComparison(resetAnimation = false) {
+      if (!timeline) return;
       const amount = controls.get(comparison.input).read();
       const selected = controls.get(comparison.choice).read();
-      for (const { row, option, rate } of resultRows) {
-        const value = (amount * rate).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
-        row.textContent = `${option.label}：${value} ${comparison.unit}`.trimEnd();
-        if (selected === option.value) row.setAttribute('aria-current', 'true');
-        else row.removeAttribute('aria-current');
-      }
+      timeline.update(comparison.rates.map(rate => amount * rate), selected, resetAnimation);
     }
 
-    function applyState(state) {
+    function applyState(state, resetAnimation = false) {
       const entries = Object.entries(state);
       if (entries.some(([name, value]) => !controls.get(name)?.accepts(value))) return false;
       for (const [name, value] of entries) controls.get(name).set(value);
-      renderComparison();
+      renderComparison(resetAnimation);
       return true;
     }
-    for (const preset of config.presets) {
-      const button = append(exercise, 'button', preset.name);
-      button.addEventListener('click', () => {
-        if (applyState(preset.variables)) status.textContent = `已应用参数 ${preset.name}`;
-      });
-    }
+
     return { targets, applyState };
   }
 

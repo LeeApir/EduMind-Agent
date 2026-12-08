@@ -105,3 +105,17 @@ footer [data-testid="captions-toggle"] { position: absolute; right: 56px; }
   header > button { right: 2px; }
   footer [data-testid="captions-toggle"] { right: 42px; }
 }
+
+@media (max-width: 680px) {
+  /* Give the responsive comparison its real viewport instead of the fixed slide scale. */
+  div:has(> iframe[srcdoc*='data-om-simulation="comparison"']) {
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  iframe[srcdoc*='data-om-simulation="comparison"'] {
+    width: 100% !important;
+    height: 100% !important;
+    transform: none !important;
+  }
+}

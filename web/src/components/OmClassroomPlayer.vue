@@ -5,6 +5,7 @@ import type { OmClassroom, OmWidgetData } from '../api/freeCourses';
 import toolbarStyles from './om-classroom-toolbar.css?inline';
 import directoryScript from './om-scene-directory.js?raw';
 import widgetScript from './om-widgets.js?raw';
+import simulationTimeline from './om-simulation-timeline.js?raw';
 import widgetStyle from './om-widgets.css?inline';
 
 const props = defineProps<{ artifact?: OmClassroom }>();
@@ -114,11 +115,13 @@ watch(cSamples, async (samples, _previous, onCleanup) => {
 }, { immediate: true });
 
 function widgetDocument(id: string, title: string, data: OmWidgetData, nonce: string) {
-  return `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+  const simulation = data.kind === 'simulation' && Boolean(data.comparison);
+  return `<!doctype html><html lang="zh-CN"${simulation ? ' data-om-simulation="comparison"' : ''}><meta charset="utf-8">
     <style>${widgetStyle}</style><main><h1 id="widget-title"></h1>
     <div id="exercise"></div><p role="status" id="status"></p><p id="teacher-note" aria-live="polite"></p></main>
     <script type="application/json" id="widget-data">${jsonScript({ id, title, data })}<\/script>
-    <script nonce="${nonce}">${widgetScript}<\/script></html>`;
+    <script nonce="${nonce}">${simulation ? simulationTimeline : ''}
+${widgetScript}<\/script></html>`;
 }
 
 function privateDocument(artifact: OmClassroom, nonce: string) {
