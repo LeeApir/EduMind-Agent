@@ -337,18 +337,43 @@ def _check_diagram(data: dict[str, Any]) -> None:
         raise SnapshotError("INVALID_OM_CLASSROOM")
 
 
+def _valid_simulation_value(variable: dict[str, Any] | None, value: Any) -> bool:
+    if variable is None:
+        return False
+    if "options" in variable:
+        return any(value == option["value"] for option in variable["options"])
+    return type(value) in (int, float) and variable["min"] <= value <= variable["max"]
+
+
 def _check_simulation(data: dict[str, Any]) -> None:
     variables = {item["name"]: item for item in data["variables"]}
-    if len(variables) != len(data["variables"]) or any(
-        item["min"] >= item["max"] or not item["min"] <= item["default"] <= item["max"]
-        for item in variables.values()
-    ):
+    if len(variables) != len(data["variables"]):
         raise SnapshotError("INVALID_OM_CLASSROOM")
-    for preset in data["presets"]:
-        for name, value in preset["variables"].items():
-            limits = variables.get(name)
-            if limits is None or not limits["min"] <= value <= limits["max"]:
+    for variable in variables.values():
+        if "options" in variable:
+            options = variable["options"]
+            if len({option["value"] for option in options}) != len(options):
                 raise SnapshotError("INVALID_OM_CLASSROOM")
+        elif variable["min"] >= variable["max"]:
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+        if not _valid_simulation_value(variable, variable["default"]):
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+    for preset in data["presets"]:
+        if not all(
+            _valid_simulation_value(variables.get(name), value)
+            for name, value in preset["variables"].items()
+        ):
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+    comparison = data.get("comparison")
+    if comparison is not None:
+        source = variables.get(comparison["input"])
+        choice = variables.get(comparison["choice"])
+        if (
+            not source or "options" in source or source["min"] < 0
+            or not choice or "options" not in choice
+            or len(comparison["rates"]) != len(choice["options"])
+        ):
+            raise SnapshotError("INVALID_OM_CLASSROOM")
 
 
 def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
@@ -356,6 +381,8 @@ def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
     if kind == "simulation":
         variables = {item["name"]: item for item in data["variables"]}
         targets = {f"#{prefix}-{name}" for name in variables for prefix in ("variable", "value")}
+        if "comparison" in data:
+            targets.add("#simulation-comparison")
     elif kind == "diagram":
         targets = {f"#node-{node_id}" for node_id in data["revealOrder"]}
     else:
@@ -374,8 +401,7 @@ def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
         valid = set(state) == {"node"} and state["node"] in data["revealOrder"]
     else:
         valid = all(
-            name in variables and type(value) in (int, float)
-            and variables[name]["min"] <= value <= variables[name]["max"]
+            _valid_simulation_value(variables.get(name), value)
             for name, value in state.items()
         )
     if not valid:

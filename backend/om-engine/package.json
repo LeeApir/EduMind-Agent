@@ -7,6 +7,7 @@
   },
   "dependencies": {
     "@openmaic/dsl": "0.12.0",
-    "@openmaic/generation": "0.3.28"
+    "@openmaic/generation": "0.3.28",
+    "parse5": "8.1.1"
   }
 }

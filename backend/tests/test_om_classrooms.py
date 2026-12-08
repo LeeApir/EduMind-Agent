@@ -313,3 +313,40 @@ def test_chart_rejects_series_that_the_bundled_renderer_would_discard(kind, show
     data["series"].append([1, 2])
     with pytest.raises(SnapshotError):
         admit_om_classroom(course_id, result)
+
+
+def test_simulation_choice_and_comparison_validate_presets_and_teacher_state():
+    course_id = uuid4()
+    data = {
+        "kind": "simulation", "concept": "上下文切换", "description": "对照选项和次数。",
+        "variables": [
+            {"name": "count", "label": "次数", "min": 1, "max": 100, "default": 10, "unit": ""},
+            {
+                "name": "mode", "label": "切换类型", "default": "thread",
+                "options": [
+                    {"value": "process", "label": "进程"}, {"value": "thread", "label": "线程"},
+                ],
+            },
+        ],
+        "presets": [{"name": "进程", "variables": {"mode": "process"}}],
+        "comparison": {
+            "label": "示意开销", "unit": "单位", "note": "假设值。",
+            "input": "count", "choice": "mode", "rates": [4, 1],
+        },
+    }
+    result = widget_artifact(course_id, "切换开销", "simulation", data)
+    actions = result["scenes"][0]["actions"]
+    actions.extend([
+        {"id": "state", "type": "widget_setState", "state": {"mode": "process"}},
+        {"id": "focus", "type": "widget_highlight", "target": "#simulation-comparison"},
+    ])
+    checked = admit_om_classroom(course_id, result)["scenes"][0]
+    assert checked["content"]["data"] == data and checked["actions"] == actions
+    for action_value in ["unknown", 1]:
+        actions[1]["state"]["mode"] = action_value
+        with pytest.raises(SnapshotError):
+            admit_om_classroom(course_id, result)
+    actions[1]["state"]["mode"] = "process"
+    data["comparison"]["input"] = "mode"
+    with pytest.raises(SnapshotError):
+        admit_om_classroom(course_id, result)

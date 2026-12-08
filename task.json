@@ -2958,6 +2958,37 @@
           "evidence": "backend/tests/test_om_course_jobs.py；web/tests/learning-home.spec.ts；tmp/local-dev/check_records.py"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T088",
+      "phase": "Phase 2",
+      "title": "修复互动仿真配置生成与分类对比",
+      "status": "done",
+      "priority": "P2",
+      "depends_on": [
+        "PHASE-2-T087"
+      ],
+      "scope": [
+        "保持固定上游模板，补齐仿真配置解析、数值与选项控件、失败原因及同幕续做。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "原始仿真模板与兼容性说明生成受校验的纯数据；无效数据提供明确错误。",
+        "用原九幕大纲和已保存的五幕，从第 6 幕离线续做，分类选择与计算示例可播放，前缀及课程 ID 保持。"
+      ],
+      "verification": [
+        "Node 子进程、PostgreSQL 任务回归和实际浏览器复验。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T088",
+      "started_at": "2026-12-08T09:48:46",
+      "completed_at": "2026-12-08T09:57:51",
+      "verification_results": [
+        {
+          "command": "node --test backend/om-engine/engine.test.mjs；pytest -q tests/test_om_course_jobs.py tests/test_om_classrooms.py；pnpm --dir web build；backend/.venv/bin/python tmp/local-dev/replay_process_simulation.py",
+          "result": "15 Node、35 PostgreSQL、前端构建及原 9 幕大纲离线回放通过。保留前 5 幕，8 次固定响应完成第 6–9 幕。Chromium 核对进程与线程选择、滑块、对比结果、末幕和刷新重开。本次真实 Provider 0。",
+          "evidence": "backend/om-engine/engine.test.mjs，backend/tests/test_om_classrooms.py，tmp/local-dev/process-simulation-replay/"
+        }
+      ]
     }
   ]
 }

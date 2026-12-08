@@ -86,58 +86,98 @@
     append(exercise, 'p', config.description);
     const controls = new Map();
     const targets = [];
-    for (const { name, label, min, max, default: initial, unit } of config.variables) {
+    for (const variable of config.variables) {
+      const { name, label, min, max, default: initial, unit, options } = variable;
       const row = append(exercise, 'div', '');
       row.className = 'simulation-variable';
       const labelNode = append(row, 'label', label);
-      const slider = append(row, 'input', '', `variable-${name}`);
-      labelNode.htmlFor = slider.id;
-      slider.type = 'range';
-      slider.min = min;
-      slider.max = max;
-      slider.step = 'any';
-      slider.value = initial;
+      const input = append(row, options ? 'select' : 'input', '', `variable-${name}`);
+      labelNode.htmlFor = input.id;
+      if (options) {
+        for (const option of options) append(input, 'option', option.label).value = option.value;
+      } else {
+        input.type = 'range';
+        input.min = min;
+        input.max = max;
+        input.step = 'any';
+      }
       const result = append(row, 'output', '', `value-${name}`);
-      result.htmlFor = slider.id;
-      const meter = append(row, 'meter', '');
-      meter.min = min;
-      meter.max = max;
-      meter.setAttribute('aria-label', label);
+      result.htmlFor = input.id;
+      const meter = options ? null : append(row, 'meter', '');
+      if (meter) {
+        meter.min = min;
+        meter.max = max;
+        meter.setAttribute('aria-label', label);
+      }
 
       function render() {
-        result.textContent = `${slider.value}${unit}`;
-        meter.value = slider.valueAsNumber;
+        result.textContent = options
+          ? input.selectedOptions[0].textContent
+          : `${input.value}${unit}`;
+        if (meter) meter.value = input.valueAsNumber;
       }
-      slider.addEventListener('input', render);
-      targets.push(slider, result);
+      input.addEventListener('input', () => {
+        render();
+        renderComparison();
+      });
+      targets.push(input, result);
       controls.set(name, {
-        min, max,
+        read: () => options ? input.value : input.valueAsNumber,
+        accepts(value) {
+          return options ? options.some(option => option.value === value)
+            : Number.isFinite(value) && value >= min && value <= max;
+        },
         set(value) {
-          slider.value = value;
+          input.value = value;
           render();
         },
       });
-      render();
+      controls.get(name).set(initial);
+    }
+
+    const comparison = config.comparison;
+    const resultRows = [];
+    if (comparison) {
+      const panel = append(exercise, 'section', '', 'simulation-comparison');
+      append(panel, 'h2', comparison.label);
+      append(panel, 'p', comparison.note);
+      const list = append(panel, 'ul', '');
+      list.setAttribute('aria-live', 'polite');
+      const { options } = config.variables.find(variable => variable.name === comparison.choice);
+      for (const [index, option] of options.entries()) {
+        const row = append(list, 'li', '');
+        resultRows.push({ row, option, rate: comparison.rates[index] });
+      }
+      targets.push(panel);
+      renderComparison();
+    }
+
+    function renderComparison() {
+      if (!comparison) return;
+      const amount = controls.get(comparison.input).read();
+      const selected = controls.get(comparison.choice).read();
+      for (const { row, option, rate } of resultRows) {
+        const value = (amount * rate).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
+        row.textContent = `${option.label}：${value} ${comparison.unit}`.trimEnd();
+        if (selected === option.value) row.setAttribute('aria-current', 'true');
+        else row.removeAttribute('aria-current');
+      }
+    }
+
+    function applyState(state) {
+      const entries = Object.entries(state);
+      if (entries.some(([name, value]) => !controls.get(name)?.accepts(value))) return false;
+      for (const [name, value] of entries) controls.get(name).set(value);
+      renderComparison();
+      return true;
     }
     for (const preset of config.presets) {
       const button = append(exercise, 'button', preset.name);
       button.addEventListener('click', () => {
-        for (const [name, value] of Object.entries(preset.variables)) controls.get(name).set(value);
-        status.textContent = `已应用参数 ${preset.name}`;
+        if (applyState(preset.variables)) status.textContent = `已应用参数 ${preset.name}`;
       });
     }
-    return {
-      targets,
-      applyState(state) {
-        const entries = Object.entries(state);
-        if (entries.some(([name, value]) => {
-          const control = controls.get(name);
-          return !control || !Number.isFinite(value) || value < control.min || value > control.max;
-        })) return false;
-        for (const [name, value] of entries) controls.get(name).set(value);
-        return true;
-      },
-    };
+    return { targets, applyState };
   }
 
   function diagram(config) {

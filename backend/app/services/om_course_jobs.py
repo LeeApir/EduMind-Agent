@@ -18,7 +18,7 @@ from app.models.om_course_job import OmCourseJob
 from app.services.free_course_contract import validate
 from app.services.free_course_snapshots import SnapshotError
 from app.services.om_classrooms import admit_om_scene, bind_om_scene, save_om_classroom
-from app.services.om_engine import OmEngineError, run_engine
+from app.services.om_engine import SIMULATION_OUTPUT_ERRORS, OmEngineError, run_engine
 from app.services.provider_gateway import (
     P0_DEFAULT_MAX_OUTPUT_TOKENS,
     ChatMessage,
@@ -35,6 +35,7 @@ MAX_RESUME_KEYS = 32
 # Bump when the bundled engine admits an outline it previously reported as unsupported.
 PREFLIGHT_REVISION = "om-v1"
 RESUMABLE_FAILURES = frozenset({
+    *SIMULATION_OUTPUT_ERRORS,
     "UNSUPPORTED_SCENE_TYPE",
     "ENGINE_REJECTED_OUTPUT",
     "ARTIFACT_REJECTED",

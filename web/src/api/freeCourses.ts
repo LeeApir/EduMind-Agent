@@ -26,8 +26,13 @@ export type OmWidgetData = { kind: 'head_insertion'; values: number[] } | {
   kind: 'simulation';
   concept: string;
   description: string;
-  variables: { name: string; label: string; min: number; max: number; default: number; unit: string }[];
-  presets: { name: string; variables: Record<string, number> }[];
+  variables: ({
+    name: string; label: string; min: number; max: number; default: number; unit: string;
+  } | {
+    name: string; label: string; default: string; options: { value: string; label: string }[];
+  })[];
+  presets: { name: string; variables: Record<string, number | string> }[];
+  comparison?: { label: string; unit: string; note: string; input: string; choice: string; rates: number[] };
 } | {
   kind: 'diagram';
   nodes: { id: string; label: string; icon: string; details: string }[];

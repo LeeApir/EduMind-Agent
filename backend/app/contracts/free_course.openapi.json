@@ -2835,18 +2835,13 @@
           "variables": {
             "type": "array", "minItems": 1, "maxItems": 8,
             "items": {
-              "type": "object", "additionalProperties": false,
-              "properties": {
-                "name": {"$ref": "#/components/schemas/OmWidgetIdentifier"},
-                "label": {"type": "string", "minLength": 1, "maxLength": 100},
-                "min": {"$ref": "#/components/schemas/OmSimulationNumber"},
-                "max": {"$ref": "#/components/schemas/OmSimulationNumber"},
-                "default": {"$ref": "#/components/schemas/OmSimulationNumber"},
-                "unit": {"type": "string", "maxLength": 24}
-              },
-              "required": ["name", "label", "min", "max", "default", "unit"]
+              "oneOf": [
+                {"$ref": "#/components/schemas/OmSimulationRange"},
+                {"$ref": "#/components/schemas/OmSimulationChoice"}
+              ]
             }
           },
+          "comparison": {"$ref": "#/components/schemas/OmSimulationComparison"},
           "presets": {
             "type": "array", "maxItems": 8,
             "items": {
@@ -2856,7 +2851,12 @@
                 "variables": {
                   "type": "object", "minProperties": 1, "maxProperties": 8,
                   "propertyNames": {"$ref": "#/components/schemas/OmWidgetIdentifier"},
-                  "additionalProperties": {"$ref": "#/components/schemas/OmSimulationNumber"}
+                  "additionalProperties": {
+                    "oneOf": [
+                      {"$ref": "#/components/schemas/OmSimulationNumber"},
+                      {"$ref": "#/components/schemas/OmWidgetIdentifier"}
+                    ]
+                  }
                 }
               },
               "required": ["name", "variables"]
@@ -2864,6 +2864,53 @@
           }
         },
         "required": ["kind", "concept", "description", "variables", "presets"]
+      },
+      "OmSimulationRange": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "name": {"$ref": "#/components/schemas/OmWidgetIdentifier"},
+          "label": {"type": "string", "minLength": 1, "maxLength": 100},
+          "min": {"$ref": "#/components/schemas/OmSimulationNumber"},
+          "max": {"$ref": "#/components/schemas/OmSimulationNumber"},
+          "default": {"$ref": "#/components/schemas/OmSimulationNumber"},
+          "unit": {"type": "string", "maxLength": 24}
+        },
+        "required": ["name", "label", "min", "max", "default", "unit"]
+      },
+      "OmSimulationChoice": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "name": {"$ref": "#/components/schemas/OmWidgetIdentifier"},
+          "label": {"type": "string", "minLength": 1, "maxLength": 100},
+          "default": {"$ref": "#/components/schemas/OmWidgetIdentifier"},
+          "options": {
+            "type": "array", "minItems": 2, "maxItems": 8,
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "properties": {
+                "value": {"$ref": "#/components/schemas/OmWidgetIdentifier"},
+                "label": {"type": "string", "minLength": 1, "maxLength": 100}
+              },
+              "required": ["value", "label"]
+            }
+          }
+        },
+        "required": ["name", "label", "default", "options"]
+      },
+      "OmSimulationComparison": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "label": {"type": "string", "minLength": 1, "maxLength": 100},
+          "unit": {"type": "string", "maxLength": 24},
+          "note": {"type": "string", "minLength": 1, "maxLength": 1000},
+          "input": {"$ref": "#/components/schemas/OmWidgetIdentifier"},
+          "choice": {"$ref": "#/components/schemas/OmWidgetIdentifier"},
+          "rates": {
+            "type": "array", "minItems": 2, "maxItems": 8,
+            "items": {"type": "number", "minimum": 0, "maximum": 1000000}
+          }
+        },
+        "required": ["label", "unit", "note", "input", "choice", "rates"]
       },
       "OmDiagram": {
         "type": "object", "additionalProperties": false,

@@ -15,6 +15,14 @@ from app.services.om_classrooms import MAX_RESULT_BYTES
 
 MAX_WIRE_LINE = 2 * MAX_RESULT_BYTES
 ENGINE_DIR = Path(__file__).resolve().parents[2] / "om-engine"
+SIMULATION_OUTPUT_ERRORS = frozenset({
+    "SIMULATION_CONFIG_MISSING",
+    "SIMULATION_CONFIG_INVALID",
+    "SIMULATION_VARIABLE_INVALID",
+    "SIMULATION_PRESET_INVALID",
+    "SIMULATION_COMPARISON_INVALID",
+})
+
 ModelCallback = Callable[[str, int | None, str, str], Awaitable[str]]
 Record = Callable[[dict[str, Any]], Awaitable[None]]
 
@@ -86,6 +94,10 @@ async def run_engine(
                 raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage)
             if failure_stage == "scene-content" and message.get("code") == "unsupported_scene_type":
                 raise OmEngineError("UNSUPPORTED_SCENE_TYPE", failure_stage)
+            code = message.get("code")
+            if failure_stage == "scene-content" and isinstance(code, str):
+                if code in SIMULATION_OUTPUT_ERRORS:
+                    raise OmEngineError(code, failure_stage)
             raise OmEngineError("ENGINE_REJECTED_OUTPUT", failure_stage)
         if message.get("type") != kind:
             raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage)

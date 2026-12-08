@@ -10,6 +10,7 @@ import {
   parseActionsFromStructuredOutput,
 } from '@openmaic/generation';
 import { preflight, summarizeOutline } from './capabilities.mjs';
+import { readSimulationResponse, simulationContract, SimulationOutputError } from './simulation.mjs';
 import { checkWidgetActions, dataOnlyWidget, widgetActionInput, widgetData } from './widgets.mjs';
 
 const templateRevision = '959909c5e20f22c85b759312b29d53135a0c59c6';
@@ -114,8 +115,22 @@ async function generate() {
     for (const outline of outlines.slice(startOrder - 1)) {
       sceneOrder = outline.order;
       stage = 'scene-content';
-      const generated = await generateSceneContent(outline, askModel, { languageDirective });
-      const data = outline.type === 'interactive' ? widgetData(outline, request.goal, generated) : null;
+      let simulation;
+      const simulationScene = outline.type === 'interactive' && outline.widgetType === 'simulation';
+      const generated = await generateSceneContent(outline, simulationScene ? async (system, user, images) => {
+        const response = await askModel(system, user + simulationContract, images);
+        try {
+          simulation = readSimulationResponse(response);
+        } catch (error) {
+          if (error instanceof SimulationOutputError) failure = error.code;
+          throw error;
+        }
+        // The upstream generator still prepares the scene. Only our parsed data is used;
+        // the original response's HTML and JavaScript never reach the playable artifact.
+        return '<!doctype html><html><body></body></html>';
+      } : askModel, { languageDirective });
+      const data = outline.type === 'interactive'
+        ? simulation ?? widgetData(outline, request.goal, generated) : null;
       const content = data ? widgetActionInput(data, outline.widgetType) : generated;
       if (!(data || content?.elements?.length || content?.questions?.length)) {
         throw new Error('Empty scene content');

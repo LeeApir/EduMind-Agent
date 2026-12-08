@@ -292,3 +292,64 @@ test('preflight never truncates an ambiguous head-insertion sequence', async (co
     assert.deepEqual(result.messages[1].issues, [{ order: 1, capability: 'interactive/code/c' }]);
   }
 });
+
+test('loads mixed simulation controls from the HTML config and gives specific failures', async (context) => {
+  const planned = [{
+    ...outline[0], type: 'interactive', widgetType: 'simulation',
+    widgetOutline: { concept: '上下文切换', keyVariables: ['次数', '切换类型'] },
+  }];
+  const valid = {
+    type: 'simulation', concept: '上下文切换',
+    variables: [
+      { name: 'count', label: '切换次数', min: 1, max: 100, default: 10 },
+      { name: 'mode', label: '切换类型', default: 'thread',
+        options: [{ value: 'process', label: '进程' }, { value: 'thread', label: '线程' }] },
+    ],
+    presets: [{ name: '进程对照', variables: { mode: 'process', count: 20 } }],
+    comparison: { label: '示意开销', unit: '单位', note: '使用假设值，非实际测量。',
+      input: 'count', choice: 'mode', rates: [4, 1] },
+  };
+  // A script that is never sent for browser execution must not invalidate otherwise usable data.
+  const html = data => `<html><script id='widget-config'
+    type = 'application/json'>${JSON.stringify(data)}</script><script>function (</script></html>`;
+  const fixtures = [
+    [html(valid), null],
+    ['<html><body>missing</body></html>', 'SIMULATION_CONFIG_MISSING'],
+    ["<script id='widget-config' type='application/json'>{invalid}</script>", 'SIMULATION_CONFIG_INVALID'],
+    [html({ ...valid, variables: [valid.variables[0], { ...valid.variables[1], default: 'other' }] }),
+      'SIMULATION_VARIABLE_INVALID'],
+    [html({ ...valid, presets: [{ name: '未知模式', variables: { mode: 'other' } }] }),
+      'SIMULATION_PRESET_INVALID'],
+    [html({ ...valid, comparison: { ...valid.comparison, rates: [4] } }),
+      'SIMULATION_COMPARISON_INVALID'],
+  ];
+  for (const [reply, error] of fixtures) {
+    const output = await replay(context, planned, request => {
+      if (request.stage === 'outline') return fixedResponse(request, planned);
+      if (request.stage === 'scene-content') {
+        assert.match(request.system, /^# Simulation Widget Content Generator/);
+        assert.match(request.user, /EduMind simulation playback contract/);
+        return reply;
+      }
+      assert.match(request.user, /#simulation-comparison/);
+      return [
+        { type: 'action', name: 'widget_setState', params: { state: { mode: 'process' } } },
+        { type: 'text', content: '观察切换类型如何影响示意结果。' },
+      ];
+    });
+    if (error) {
+      assert.equal(output.exitCode, 1);
+      assert.equal(output.calls.length, 2);
+      assert.deepEqual(output.messages.at(-1), {
+        type: 'error', stage: 'scene-content', sceneOrder: 1, code: error,
+      });
+    } else {
+      assert.equal(output.exitCode, 0, JSON.stringify(output.messages.at(-1)));
+      const [scene] = output.scenes;
+      assert.equal(scene.content.html, undefined);
+      assert.deepEqual(scene.content.data.variables[1], valid.variables[1]);
+      assert.deepEqual(scene.content.data.comparison, valid.comparison);
+      assert.deepEqual(scene.actions[0].state, { mode: 'process' });
+    }
+  }
+});
