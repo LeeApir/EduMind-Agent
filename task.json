@@ -3082,6 +3082,37 @@
           "evidence": "tmp/local-dev/om-native-simulation/native-simulation.json；tmp/local-dev/om-native-simulation/native-simulation.png；tmp/local-dev/om-native-simulation/runner.log"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T092",
+      "phase": "Phase 2",
+      "title": "细分仿真校验失败并在原任务续做",
+      "status": "done",
+      "priority": "P2",
+      "depends_on": [
+        "PHASE-2-T091"
+      ],
+      "scope": [
+        "区分仿真结构、脚本和语法失败，并带校验反馈从失败幕续做。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "大纲页显示失败场景和具体校验原因，合法 HTML 可隔离回放。",
+        "沿用预算、课程 ID 和已有前缀，带反馈修复失败场景后继续后续幕。"
+      ],
+      "verification": [
+        "Node、PostgreSQL 及 Chromium 固定响应验收。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T092",
+      "started_at": "2026-12-08T19:17:36",
+      "completed_at": "2026-12-08T19:43:26",
+      "verification_results": [
+        {
+          "command": "node --test backend/om-engine/engine.test.mjs; pytest -q tests/test_om_classrooms.py tests/test_om_course_jobs.py（隔离 PostgreSQL）; pnpm --dir web exec vitest run tests/om-classroom-player.spec.ts; pnpm --dir web build; Ruff/ESLint; web/tests/e2e/om_course_checkpoint.py（固定 HTML）; Edge 原访客实际续做与刷新",
+          "result": "15 Node、38 PostgreSQL、3 Vitest、构建和离线浏览器通过。真实原课程完成 9/9，前五幕摘要一致，实际新增 9 次请求，累计 21/25。Edge 验证进程 5.50 μs、线程 1.20 μs、调频和累计开销、末幕及刷新。旧失败细项无留存；首次续做明确定位变量配置。",
+          "evidence": "tmp/local-dev/process-repair-evidence.json；tmp/local-dev/process-repair-scene6.png；/tmp/edumind-om-simulation-repair-e2e.log"
+        }
+      ]
     }
   ]
 }

@@ -212,11 +212,11 @@ test('uses the original code and interactive action templates and sends only C p
   });
 });
 
-test('preserves simulation markup and rejects presets outside their variable range', async (context) => {
+test('preserves simulation markup and excludes invalid teacher presets', async (context) => {
   const planned = [{
     ...outline[0], type: 'interactive', widgetType: 'simulation', widgetOutline: { concept: 'angle' },
   }];
-  for (const [presetValue, exit] of [[30, 0], [120, 1]]) {
+  for (const presetValue of [30, 120]) {
     let source;
     const result = await replay(context, planned, request => {
       if (request.stage === 'outline') return fixedResponse(request, planned);
@@ -231,17 +231,18 @@ test('preserves simulation markup and rejects presets outside their variable ran
         <script>document.title = '角度';</script></body></html>`;
       return source;
     });
-    assert.equal(result.exitCode, exit);
-    if (exit === 0) {
-      const { data } = result.scenes[0].content;
+    assert.equal(result.exitCode, 0);
+    const { data } = result.scenes[0].content;
+    assert.equal(data.kind, 'simulation_html');
+    assert.equal(data.html, source);
+    assert.deepEqual(data.targets, ['angle-btn']);
+    assert.equal(data.eventHashes.length, 1);
+    if (presetValue === 30) {
       assert.equal(data.variables[0].default, 45);
-      assert.equal(data.kind, 'simulation_html');
-      assert.equal(data.html, source);
-      assert.deepEqual(data.targets, ['angle-btn']);
-      assert.equal(data.eventHashes.length, 1);
       assert.equal(data.variables[0].code, undefined);
     } else {
-      assert.equal(result.messages.at(-1).stage, 'scene-content');
+      assert.deepEqual(data.variables, []);
+      assert.equal(data.teacherConfigWarning, 'SIMULATION_PRESET_INVALID');
     }
   }
 });
@@ -321,20 +322,30 @@ test('loads mixed simulation controls from the HTML config and gives specific fa
     type = 'application/json'>${JSON.stringify(data)}</script><script>${script}</script></body></html>`;
   const missingConfig = '<!doctype html><html><body><button id="simulation-comparison">比较</button>'
     + '<script>document.title = "示例";</script></body></html>';
+  const optionalTags = '<!doctype html><title>仿真</title><main id="simulation-comparison"></main>'
+    + '<script type="module">await Promise.resolve();</script>';
+  const eventOnly = '<button id="simulation-comparison" onclick="this.textContent = \'已更新\'">比较</button>';
+  const wrappedHtml = '生成的课件如下：\n```html\n' + eventOnly + '\n```\n以上为全部内容。';
+  const noState = [missingConfig, optionalTags, eventOnly, wrappedHtml];
   const fixtures = [
     [html(valid), null],
-    [missingConfig, null],
-    ['<html><body>missing</body></html>', 'SIMULATION_HTML_INVALID'],
-    [html(valid, 'function ('), 'SIMULATION_HTML_INVALID'],
-    [html(null), 'SIMULATION_CONFIG_INVALID'],
+    ...noState.map(reply => [reply, null]),
+    ['生成中…', 'SIMULATION_HTML_INCOMPLETE'],
+    ['<html><body><script>const value = 1;', 'SIMULATION_HTML_INCOMPLETE'],
+    ['<html><body>missing</body></html>', 'SIMULATION_INLINE_SCRIPT_MISSING'],
+    ['<script src="simulation.js"></script>', 'SIMULATION_INLINE_SCRIPT_MISSING'],
+    [html(valid, 'function ('), 'SIMULATION_JS_SYNTAX_ERROR'],
+    ['<script type="module">await ;</script>', 'SIMULATION_JS_SYNTAX_ERROR'],
+    ['<script type="module">import "./simulation.js";</script>', 'SIMULATION_SCRIPT_IMPORT_UNSUPPORTED'],
+    [html(null), null, 'SIMULATION_CONFIG_INVALID'],
     [html({ ...valid, variables: [valid.variables[0], { ...valid.variables[1], default: 'other' }] }),
-      'SIMULATION_VARIABLE_INVALID'],
+      null, 'SIMULATION_VARIABLE_INVALID'],
     [html({ ...valid, presets: [{ name: '未知模式', variables: { mode: 'other' } }] }),
-      'SIMULATION_PRESET_INVALID'],
+      null, 'SIMULATION_PRESET_INVALID'],
     [html({ ...valid, comparison: { ...valid.comparison, rates: [4] } }),
-      'SIMULATION_COMPARISON_INVALID'],
+      null, 'SIMULATION_COMPARISON_INVALID'],
   ];
-  for (const [reply, error] of fixtures) {
+  for (const [reply, error, warning] of fixtures) {
     const output = await replay(context, planned, request => {
       if (request.stage === 'outline') return fixedResponse(request, planned);
       if (request.stage === 'scene-content') {
@@ -344,7 +355,7 @@ test('loads mixed simulation controls from the HTML config and gives specific fa
       }
       assert.match(request.user, /#simulation-comparison/);
       return [
-        ...(reply === missingConfig ? [] : [
+        ...(noState.includes(reply) || warning ? [] : [
           { type: 'action', name: 'widget_setState', params: { state: { mode: 'process' } } },
         ]),
         { type: 'text', content: '观察切换类型如何影响示意结果。' },
@@ -359,8 +370,11 @@ test('loads mixed simulation controls from the HTML config and gives specific fa
     } else {
       assert.equal(output.exitCode, 0, JSON.stringify(output.messages.at(-1)));
       const [scene] = output.scenes;
-      assert.equal(scene.content.data.html, reply);
-      if (reply === missingConfig) assert.deepEqual(scene.content.data.variables, []);
+      assert.equal(scene.content.data.html, reply === wrappedHtml ? eventOnly : reply);
+      if (noState.includes(reply) || warning) {
+        assert.deepEqual(scene.content.data.variables, []);
+        assert.equal(scene.content.data.teacherConfigWarning, warning);
+      }
       else {
         assert.deepEqual(scene.content.data.variables[1], valid.variables[1]);
         assert.deepEqual(scene.actions[0].state, { mode: 'process' });

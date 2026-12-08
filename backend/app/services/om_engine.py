@@ -15,14 +15,46 @@ from app.services.om_classrooms import MAX_RESULT_BYTES
 
 MAX_WIRE_LINE = 2 * MAX_RESULT_BYTES
 ENGINE_DIR = Path(__file__).resolve().parents[2] / "om-engine"
-SIMULATION_OUTPUT_ERRORS = frozenset({
-    "SIMULATION_HTML_INVALID",
-    "SIMULATION_CONFIG_MISSING",
-    "SIMULATION_CONFIG_INVALID",
-    "SIMULATION_VARIABLE_INVALID",
-    "SIMULATION_PRESET_INVALID",
-    "SIMULATION_COMPARISON_INVALID",
-})
+SIMULATION_REPAIR_GUIDANCE = {
+    "SIMULATION_HTML_INVALID": (
+        "The old validator did not record an exact cause. Return a complete, self-contained "
+        "HTML page with working inline JavaScript."
+    ),
+    "SIMULATION_HTML_INCOMPLETE": (
+        "The previous HTML was missing or ended inside an unfinished tag, comment, or script. "
+        "Return the whole document, including closed script tags."
+    ),
+    "SIMULATION_INLINE_SCRIPT_MISSING": (
+        "The previous HTML contained no executable inline script or event handler. "
+        "Put the complete student interaction in an inline script."
+    ),
+    "SIMULATION_JS_SYNTAX_ERROR": (
+        "The previous inline JavaScript had a syntax error. Check each script or handler "
+        "for valid JavaScript, including balanced syntax and quoting."
+    ),
+    "SIMULATION_OUTPUT_TRUNCATED": (
+        "The previous response reached the output token limit. Return shorter complete HTML "
+        "with the required controls and interaction."
+    ),
+    "SIMULATION_SCRIPT_IMPORT_UNSUPPORTED": (
+        "The previous inline module imported another resource. Write the code inline "
+        "without imports or external dependencies."
+    ),
+    "SIMULATION_HTML_LIMIT_EXCEEDED": (
+        "The previous HTML had too many named elements or inline event handlers. "
+        "Use no more than 256 element IDs and 128 distinct inline handlers."
+    ),
+    "SIMULATION_CONFIG_MISSING": "Include the required widget-config if using teacher state.",
+    "SIMULATION_CONFIG_INVALID": "Correct the simulation widget-config and use valid JSON.",
+    "SIMULATION_VARIABLE_INVALID": (
+        "The previous widget-config had invalid variables or defaults. Use one to eight "
+        "short ASCII variable names and in-range defaults, or omit widget-config and make "
+        "the student controls work entirely in the HTML."
+    ),
+    "SIMULATION_PRESET_INVALID": "Use declared variables and in-range values in the presets.",
+    "SIMULATION_COMPARISON_INVALID": "Fix the comparison variable references or rates.",
+}
+SIMULATION_OUTPUT_ERRORS = frozenset(SIMULATION_REPAIR_GUIDANCE)
 
 ModelCallback = Callable[[str, int | None, str, str], Awaitable[str]]
 Record = Callable[[dict[str, Any]], Awaitable[None]]

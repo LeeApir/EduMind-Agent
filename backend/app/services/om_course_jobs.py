@@ -18,10 +18,16 @@ from app.models.om_course_job import OmCourseJob
 from app.services.free_course_contract import validate
 from app.services.free_course_snapshots import SnapshotError
 from app.services.om_classrooms import admit_om_scene, bind_om_scene, save_om_classroom
-from app.services.om_engine import SIMULATION_OUTPUT_ERRORS, OmEngineError, run_engine
+from app.services.om_engine import (
+    SIMULATION_OUTPUT_ERRORS,
+    SIMULATION_REPAIR_GUIDANCE,
+    OmEngineError,
+    run_engine,
+)
 from app.services.provider_gateway import (
     P0_DEFAULT_MAX_OUTPUT_TOKENS,
     ChatMessage,
+    OutputFailureReason,
     ProviderError,
     TextRequest,
     TokenUsage,
@@ -205,10 +211,20 @@ async def resume_job(
         checkpoint = _checkpoint(job.progress, course_id)
     except SnapshotError:
         raise SnapshotError("OM_CHECKPOINT_INVALID") from None
+    order = checkpoint["startOrder"]
+    repair_code = (
+        job.failure_code
+        if job.stage == "scene-content"
+        and job.progress.get("scene_order") == order
+        and job.progress["plan"]["outlines"][order - 1].get("widget_type") == "simulation"
+        and job.failure_code in SIMULATION_OUTPUT_ERRORS
+        else None
+    )
     job.progress = {
         **job.progress,
         "resume_keys": [*keys, key],
-        "scene_order": checkpoint["startOrder"],
+        "scene_order": order,
+        "repair_code": repair_code,
     }
     job.state = "queued"
     job.stage = "scene-content"
@@ -282,6 +298,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob)
             if (job.progress or {}).get("resume_keys")
             else None
         )
+        repair_code = job.progress.get("repair_code") if checkpoint else None
         gateway = provider_factory.build_default_provider_gateway()
 
         async def record_usage(usage: TokenUsage | None) -> None:
@@ -298,12 +315,24 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob)
                 }
 
         async def ask(stage: str, order: int | None, system: str, user: str) -> str:
+            if (checkpoint and order == checkpoint["startOrder"]
+                    and stage == "scene-content" and repair_code in SIMULATION_OUTPUT_ERRORS):
+                guidance = SIMULATION_REPAIR_GUIDANCE[repair_code]
+                user += (
+                    f"\n\n## Repair this simulation scene ({repair_code})\n{guidance}\n"
+                    "Keep the original scene topic and teaching goals. "
+                    "Return the complete replacement HTML for this scene only."
+                )
             async with sessions.begin() as db:
                 current = await _running(db, job.id)
                 current.stage = stage
                 progress = current.progress
                 if progress.get("scene_order") != order:
                     raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage)
+                simulation_content = (
+                    stage == "scene-content" and order is not None
+                    and progress["plan"]["outlines"][order - 1].get("widget_type") == "simulation"
+                )
                 calls = progress.get("calls_used", 0)
                 size = progress.get("prompt_bytes", 0) + len(system.encode()) + len(user.encode())
                 call_limit, byte_limit = _effective_limits(progress)
@@ -325,6 +354,11 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob)
                 )
             except ProviderError as error:
                 await record_usage(error.usage)
+                if (
+                    simulation_content
+                    and error.output_failure_reason is OutputFailureReason.OUTPUT_TOKEN_LIMIT
+                ):
+                    raise OmEngineError("SIMULATION_OUTPUT_TRUNCATED", stage) from None
                 raise
             await record_usage(answer.usage)
             return answer.text

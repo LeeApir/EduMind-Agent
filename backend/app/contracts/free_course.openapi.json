@@ -2838,6 +2838,10 @@
             "type": "array", "maxItems": 128, "uniqueItems": true,
             "items": {"type": "string", "pattern": "^[A-Za-z0-9+/]{43}=$"}
           },
+          "teacherConfigWarning": {
+            "enum": ["SIMULATION_CONFIG_INVALID", "SIMULATION_VARIABLE_INVALID",
+              "SIMULATION_PRESET_INVALID", "SIMULATION_COMPARISON_INVALID"]
+          },
           "variables": {
             "type": "array", "maxItems": 8,
             "items": {

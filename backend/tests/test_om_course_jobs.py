@@ -20,6 +20,7 @@ from app.main import app
 from app.models.om_course_job import OmCourseJob
 from app.services import om_course_jobs
 from app.services.provider_gateway import (
+    OutputFailureReason,
     ProviderError,
     ProviderErrorCode,
     ProviderGateway,
@@ -46,6 +47,8 @@ class ReplayAdapter:
         self.release = threading.Event()
         self.scene_types = ["slide"]
         self.call_offset = 0
+        self.simulation_html = None
+        self.simulation_prompts = []
 
     async def generate_text(self, request: TextRequest) -> TextResult:
         system, user = request.messages
@@ -65,6 +68,8 @@ class ReplayAdapter:
                         "title": SLIDE if index == 1 else f"第 {index} 幕",
                         "description": "对照 next 和 head 的顺序。",
                         "keyPoints": ["先接旧链"],
+                        **({"widgetType": "simulation", "widgetOutline": {"concept": "比较"}}
+                           if kind == "interactive" and self.simulation_html is not None else {}),
                     }
                     for index, kind in enumerate(self.scene_types, 1)
                 ],
@@ -111,6 +116,14 @@ class ReplayAdapter:
                 {"type": "action", "name": "spotlight", "params": {"elementId": ID.group(1)}},
                 {"type": "text", "content": CAPTION},
             ]
+        elif system.content.startswith("# Simulation Widget Content Generator"):
+            stage = "scene-content"
+            self.simulation_prompts.append(user.content)
+            value = self.simulation_html
+        elif system.content.startswith("# Interactive Scene Action Generator"):
+            stage = "scene-actions"
+            assert "switches" in user.content
+            value = [{"type": "text", "content": "调整切换次数并查看开销。"}]
         elif system.content.startswith("# Quiz Content Generator"):
             stage = "scene-content"
             value = [
@@ -137,8 +150,14 @@ class ReplayAdapter:
                 raise ProviderError(ProviderErrorCode.RATE_LIMITED)
             if self.failure == "timeout":
                 raise ProviderError(ProviderErrorCode.TIMEOUT)
+            if self.failure == "simulation-output-limit":
+                raise ProviderError(
+                    ProviderErrorCode.INVALID_OUTPUT,
+                    output_failure_reason=OutputFailureReason.OUTPUT_TOKEN_LIMIT,
+                )
         return TextResult(
-            json.dumps(value, ensure_ascii=False), "fixed-response", TokenUsage(13, 7)
+            value if isinstance(value, str) else json.dumps(value, ensure_ascii=False),
+            "fixed-response", TokenUsage(13, 7),
         )
 
 
@@ -500,6 +519,55 @@ def test_resume_from_persisted_prefix_and_idempotent_owner_only_command(setup, m
         "outline", "scene-content", "scene-actions", "scene-content",
         "scene-content", "scene-actions", "scene-content", "scene-actions",
     ]
+
+
+@pytest.mark.parametrize("truncated", [False, True])
+def test_simulation_resume_feeds_back_only_the_failed_scene(setup, monkeypatch, truncated):
+    adapter, _ = setup
+    adapter.scene_types = ["slide"] * 5 + ["interactive", "slide", "quiz", "slide"]
+    adapter.simulation_html = "<main>切换开销</main><script>function (</script>"
+    if truncated:
+        adapter.failure = "simulation-output-limit"
+        adapter.fail_at = 6
+    reason = "SIMULATION_OUTPUT_TRUNCATED" if truncated else "SIMULATION_JS_SYNTAX_ERROR"
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "20")
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        course_id = submit(client, headers).json()["course_id"]
+        path = f"{URL}/{course_id}"
+        failed = wait_for(client, path, lambda job: job["status"] == "failed")
+        assert failed["error_code"] == reason
+        assert failed["progress"]["scene_order"] == 6
+        assert failed["progress"]["completed"] == 5
+        assert failed["progress"]["calls_used"] == 12 and failed["resume_available"]
+
+        async def prefix(sessions):
+            async with sessions() as db:
+                job = await db.scalar(
+                    select(OmCourseJob).where(OmCourseJob.course_id == UUID(course_id))
+                )
+                return job.progress["scenes"]
+
+        saved = dbwork(prefix)
+        adapter.simulation_html = (
+            '<main><button id="switches" onclick="this.textContent=4">2</button></main>'
+        )
+        adapter.call_offset = -1
+        adapter.failure = ""
+        assert client.post(f"{path}/resume", headers=headers).status_code == 202
+        done = wait_for(client, path, lambda job: job["status"] in TERMINAL)
+        assert done["status"] == "succeeded", done
+        assert done["course_id"] == course_id
+        assert done["progress"]["calls_used"] == 20
+        course = client.get(f"/api/free-courses/{course_id}").json()["om_classroom"]
+        assert course["scenes"][:5] == saved
+        assert course["scenes"][5]["content"]["data"]["html"] == adapter.simulation_html
+        assert len(course["scenes"]) == 9
+    first, repaired = adapter.simulation_prompts
+    assert "Repair this simulation scene" not in first
+    assert reason in repaired
+    assert "replacement HTML for this scene only" in repaired
+    assert adapter.calls.count("outline") == 1
 
 
 @pytest.mark.parametrize(

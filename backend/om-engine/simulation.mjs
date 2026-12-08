@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { parse, serialize } from 'parse5';
+import { parse as parseJavaScript } from 'acorn';
+import { html as htmlSyntax, parse } from 'parse5';
 
 export const simulationContract = `
 
@@ -9,8 +10,11 @@ EduMind plays the HTML in a separate sandbox using only the document's own
 inline styles and scripts. Keep it self-contained. Use Canvas/SVG and ordinary
 DOM event listeners without remote resources, imports, network APIs, storage,
 or generated code execution (such as eval or Function).
-Keep the original widget-config schema and allow the student controls to work
-independently of teacher messages. Use simple unique IDs for teacher targets.
+Allow the student controls to work independently of teacher messages. If you
+include widget-config for teacher-controlled state, use the original schema
+with 1–8 unique ASCII variable names and in-range defaults. You can omit
+widget-config when the document handles all student controls itself.
+Use simple unique IDs for teacher targets.
 `;
 
 export class SimulationOutputError extends Error {
@@ -111,38 +115,70 @@ function readSimulationConfig(document) {
 }
 
 export function readSimulationResponse(response) {
-  const html = response.match(/^\s*```(?:html)?[^\S\r\n]*\r?\n([\s\S]*?)\r?\n```\s*$/i)?.[1] ?? response;
-  const document = parse(html, { sourceCodeLocationInfo: true });
+  const wrapped = !response.trimStart().startsWith('<')
+    && response.match(/^[\t ]*```(?:html)?[\t ]*\r?\n([\s\S]*?)\r?\n[\t ]*```[\t ]*$/im);
+  const html = wrapped ? wrapped[1] : response;
+  let incomplete = false;
+  const document = parse(html, {
+    sourceCodeLocationInfo: true,
+    onParseError: ({ code }) => { if (code.startsWith('eof-')) incomplete = true; },
+  });
   const root = document.childNodes.find(node => node.tagName === 'html');
-  const hasDocument = root?.sourceCodeLocation?.startTag
-    || document.childNodes.some(node => node.nodeName === '#documentType');
-  if (!hasDocument || !root?.childNodes.some(node => node.tagName === 'body' && node.sourceCodeLocation?.endTag)) {
-    throw new SimulationOutputError('SIMULATION_HTML_INVALID');
-  }
+  if (incomplete) throw new SimulationOutputError('SIMULATION_HTML_INCOMPLETE');
+  let hasMarkup = false;
   const targets = new Set();
   const eventHashes = new Set();
-  let interactiveScript = false;
-  const stack = [root];
+  const scripts = [];
+  const stack = [...(root ? [root] : [])];
   while (stack.length) {
     const node = stack.pop();
+    if (node.sourceCodeLocation?.startTag) hasMarkup = true;
+    if (['base', 'link', 'frame', 'iframe', 'object', 'embed', 'portal', 'fencedframe'].includes(node.tagName)) continue;
     const attrs = new Map(node.attrs?.map(({ name, value }) => [name, value]));
-    if (node.tagName === 'script' && !attrs.has('src')
-        && /^(?:|module|text\/javascript|application\/javascript)$/i.test(attrs.get('type')?.trim() ?? '')
-        && node.childNodes.some(child => child.value?.trim())) interactiveScript = true;
+    if (node.tagName === 'script' && node.namespaceURI === htmlSyntax.NS.HTML && !attrs.has('src')) {
+      const type = attrs.get('type')?.trim().toLowerCase() ?? '';
+      if (type === 'module' || (!attrs.has('nomodule')
+          && /^(?:|(?:application|text)\/(?:java|ecma)script)$/.test(type))) {
+        const source = node.childNodes.map(child => child.value ?? '').join('');
+        if (source.trim()) scripts.push([source, type === 'module' ? 'module' : 'script']);
+      }
+    }
     const id = attrs.get('id');
     if (id && !['meta', 'script', 'style', 'link'].includes(node.tagName)
         && /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(id)) targets.add(id);
     for (const [name, value] of attrs) {
-      if (/^on[a-z]+$/.test(name)) eventHashes.add(createHash('sha256').update(value).digest('base64'));
+      if (/^on[a-z]+$/.test(name) && value.trim()) {
+        eventHashes.add(createHash('sha256').update(value).digest('base64'));
+        scripts.push([`function handler(event) {\n${value}\n}`, 'script']);
+      }
     }
     for (const child of node.childNodes ?? []) stack.push(child);
   }
-  if (!interactiveScript || targets.size > 256 || eventHashes.size > 128) {
-    throw new SimulationOutputError('SIMULATION_HTML_INVALID');
+  if (!hasMarkup) throw new SimulationOutputError('SIMULATION_HTML_INCOMPLETE');
+  if (!scripts.length) throw new SimulationOutputError('SIMULATION_INLINE_SCRIPT_MISSING');
+  if (targets.size > 256 || eventHashes.size > 128) {
+    throw new SimulationOutputError('SIMULATION_HTML_LIMIT_EXCEEDED');
   }
-  return {
-    inputHtml: serialize(document),
-    data: { kind: 'simulation_html', html, targets: [...targets], eventHashes: [...eventHashes],
-      variables: readSimulationConfig(document) },
+  for (const [source, sourceType] of scripts) {
+    let parsed;
+    try {
+      parsed = parseJavaScript(source, { ecmaVersion: 'latest', sourceType });
+    } catch (error) {
+      if (error instanceof SyntaxError) throw new SimulationOutputError('SIMULATION_JS_SYNTAX_ERROR');
+      throw error;
+    }
+    if (sourceType === 'module' && parsed.body.some(statement => statement.source)) {
+      throw new SimulationOutputError('SIMULATION_SCRIPT_IMPORT_UNSUPPORTED');
+    }
+  }
+  const authored = {
+    kind: 'simulation_html', html, targets: [...targets], eventHashes: [...eventHashes],
   };
+  try {
+    return { ...authored, variables: readSimulationConfig(document) };
+  } catch (error) {
+    // Metadata guides teacher messages. It must not block the HTML's own controls.
+    if (!(error instanceof SimulationOutputError)) throw error;
+    return { ...authored, variables: [], teacherConfigWarning: error.code };
+  }
 }

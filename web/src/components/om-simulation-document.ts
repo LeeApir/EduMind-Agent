@@ -3,14 +3,17 @@ import type { DefaultTreeAdapterTypes } from 'parse5';
 
 type Element = DefaultTreeAdapterTypes.Element;
 const blockedTags = new Set(['base', 'link', 'frame', 'iframe', 'object', 'embed', 'portal', 'fencedframe']);
-const inlineScript = /^(?:|module|text\/javascript|application\/javascript)$/i;
+const inlineScript = /^(?:|module|(?:application|text)\/(?:java|ecma)script)$/i;
 
 function meta(attrs: Record<string, string>) {
   return tree.createElement('meta', html.NS.HTML, Object.entries(attrs).map(([name, value]) => ({ name, value })));
 }
 
 export function simulationDocument(source: string, nonce: string, sceneId: string) {
-  const document = parse(source);
+  // Previously saved model responses may still include a Markdown wrapper.
+  const wrapped = !source.trimStart().startsWith('<')
+    && source.match(/^[\t ]*```(?:html)?[\t ]*\r?\n([\s\S]*?)\r?\n[\t ]*```[\t ]*$/im);
+  const document = parse(wrapped ? wrapped[1]! : source);
   const root = document.childNodes.find((node): node is Element => tree.isElementNode(node) && node.tagName === 'html')!;
   const head = root.childNodes.find((node): node is Element => tree.isElementNode(node) && node.tagName === 'head')!;
   const pending: DefaultTreeAdapterTypes.ChildNode[] = [root];

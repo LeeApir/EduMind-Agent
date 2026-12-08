@@ -103,7 +103,8 @@ function stateGuide(data) {
 }
 
 export function widgetActionInput(data, widgetType) {
-  const { html = targetIds(data).map(id => `<div id="${id}">${id}</div>`).join(''), eventHashes, ...config } = data;
+  const { html = targetIds(data).map(id => `<div id="${id}">${id}</div>`).join(''),
+    eventHashes, teacherConfigWarning, ...config } = data;
   return { widgetType, widgetConfig: { type: widgetType, ...config, teacherStateExample: stateGuide(data) }, html };
 }
 

@@ -13,7 +13,8 @@ describe('OpenMAIC classroom documents', () => {
       <input id="controls" oninput="update()">
       <a href="/outside">external</a><iframe src="/outside"></iframe>
       </body></html>`;
-    const document = new DOMParser().parseFromString(simulationDocument(source, 'nonce', 'scene'), 'text/html');
+    const wrapped = 'Model introduction\n```html\n' + source + '\n```\nModel explanation';
+    const document = new DOMParser().parseFromString(simulationDocument(wrapped, 'nonce', 'scene'), 'text/html');
     const policy = document.head.firstElementChild;
     expect(policy?.getAttribute('http-equiv')).toBe('Content-Security-Policy');
     expect(policy?.getAttribute('content')).toContain("default-src 'none'");
@@ -22,6 +23,8 @@ describe('OpenMAIC classroom documents', () => {
     expect(document.querySelectorAll('script')[1]?.textContent).toContain('document.formula = 42;');
     expect(document.getElementById('controls')?.getAttribute('oninput')).toBe('update()');
     expect(document.body.className).toBe('simulation');
+    expect(document.body.textContent).not.toContain('Model introduction');
+    expect(document.body.textContent).not.toContain('Model explanation');
   });
 
   it('embeds only the requested manifest with a nonce for the bundled scripts', () => {

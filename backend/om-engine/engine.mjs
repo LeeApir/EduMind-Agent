@@ -125,14 +125,12 @@ async function generate() {
           if (error instanceof SimulationOutputError) failure = error.code;
           throw error;
         }
-        return simulation.inputHtml;
+        // The simulation is validated as the browser will receive it. Keep the
+        // upstream prompt and assembly without its separate classic-only parser.
+        return '<!doctype html><html><body></body></html>';
       } : askModel, { languageDirective });
       const data = outline.type === 'interactive'
-        ? (simulation ? generated && simulation.data : widgetData(outline, request.goal, generated)) : null;
-      if (simulationScene && !data) {
-        failure = 'SIMULATION_HTML_INVALID';
-        throw new Error('Invalid simulation document');
-      }
+        ? simulation ?? widgetData(outline, request.goal, generated) : null;
       const content = data ? widgetActionInput(data, outline.widgetType) : generated;
       if (!(data || content?.elements?.length || content?.questions?.length)) {
         throw new Error('Empty scene content');
@@ -144,7 +142,10 @@ async function generate() {
       let parsedWidgetActions;
       const actions = await generateSceneActions(outline, content, async (system, user) => {
         const text = await askModel(system, simulationScene
-          ? user + '\nFor widget targets use only actual #IDs. Only use SET_WIDGET_STATE for variables in widget-config.'
+          ? user + '\nFor widget targets use only actual #IDs. '
+            + (data.variables.length
+              ? 'Only use widget_setState for validated variables listed in the configuration above.'
+              : 'No teacher state variables are available. Do not return a widget_setState action.')
           : user);
         const parsed = parseActionsFromStructuredOutput(text, data ? undefined : outline.type);
         if (data) {
