@@ -3206,6 +3206,37 @@
           "evidence": "tmp/local-dev/om-slide-view-without-zoom.png"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T096",
+      "phase": "Phase 2",
+      "title": "使 OM 场景目录显示在教学特效上方",
+      "status": "done",
+      "priority": "P2",
+      "depends_on": [
+        "PHASE-2-T095"
+      ],
+      "scope": [
+        "将课堂特效限制在舞台堆叠上下文内，使展开的场景目录始终在画面上方。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "真实课件播放聚光灯时，展开的场景目录不被遮挡。",
+        "目录可切换场景，原有关闭行为保留。"
+      ],
+      "verification": [
+        "前端回归、构建及原课课堂目录和聚光灯同时出现时的浏览器检查。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T096",
+      "started_at": "2026-12-09T19:00:13",
+      "completed_at": "2026-12-09T19:01:49",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web exec vitest run tests/om-classroom-player.spec.ts tests/course-workspace.spec.ts；pnpm --dir web build；Playwright 运行 tmp/local-dev/check_scene_directory_layer.cjs",
+          "result": "13 项前端测试和构建通过。1440×940 桌面原课修复前复现遮挡。修复后桌面、390px 窄屏均确认目录位于聚光灯上方，可点选场景并点画面关闭目录。",
+          "evidence": "tmp/local-dev/om-scene-directory-before-1440.png；tmp/local-dev/om-scene-directory-after-1440.png；tmp/local-dev/om-scene-directory-after-390.png"
+        }
+      ]
     }
   ]
 }

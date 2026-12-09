@@ -64,7 +64,8 @@
   transform: translateX(1px);
 }
 
-/* The menu must accept selections above the initial centered play overlay. */
+/* Keep spotlight and playback overlays within the stage, below its sibling menu. */
+[data-testid="scene"] { isolation: isolate; }
 nav[aria-label]:has(button[aria-current="step"]) { z-index: 50; }
 
 /* These rules run inside the sandboxed OpenMAIC standalone player. */
