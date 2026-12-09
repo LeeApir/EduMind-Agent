@@ -15,10 +15,13 @@
 
 /* Size the sheet before OM measures it so text and teaching overlays scale together. */
 [data-scene-type="slide"] { container-type: size; background: white; }
-[data-scene-type="slide"] > .p-4 {
-  width: min(100cqw, 177.77778cqh);
+[data-scene-type="slide"] > .p-4,
+.edumind-slide-viewport > .p-4 {
+  --edumind-sheet-aspect: var(--edumind-slide-aspect, 1.77777778);
+  --edumind-fit-width: min(100cqw, calc(100cqh * var(--edumind-sheet-aspect)));
+  width: var(--edumind-fit-width);
   height: auto;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--edumind-sheet-aspect);
   margin: auto;
   padding: 0;
   display: grid;
@@ -29,13 +32,46 @@
 }
 
 /* Draw the OM paper edge on the viewport so its overflow clip cannot cut off the shadow. */
-[data-scene-type="slide"] > .p-4 > div {
+[data-scene-type="slide"] > .p-4 > div,
+.edumind-slide-viewport > .p-4 > div {
   border-radius: 8px;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 1%), 0 0 12px rgb(0 0 0 / 10%);
 }
 [data-scene-type="slide"] > [data-testid="start-overlay"] {
   background: transparent;
 }
+
+.edumind-slide-view,
+.edumind-slide-viewport {
+  position: absolute;
+  inset: 0;
+}
+.edumind-slide-viewport {
+  container-type: size;
+  overflow: hidden;
+}
+.edumind-slide-viewport[data-zoomed] { overflow: auto; }
+.edumind-slide-viewport[data-zoomed] > .p-4 {
+  position: relative;
+  inset: auto;
+  width: calc(var(--edumind-fit-width) * 1.75);
+  margin-block: 0;
+}
+.edumind-slide-zoom {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 11;
+  padding: 5px 10px;
+  border: 1px solid #d5dce7;
+  border-radius: 6px;
+  background: white;
+  color: var(--accent-dark);
+  font: 500 13px/1.4 system-ui, sans-serif;
+  cursor: pointer;
+}
+.edumind-slide-zoom:hover { background: var(--accent-soft); }
+.edumind-slide-zoom:focus-visible { outline: 2px solid var(--focus); }
 
 [data-testid="start-playback"] {
   width: 56px;

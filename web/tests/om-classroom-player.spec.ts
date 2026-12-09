@@ -3,6 +3,28 @@ import { describe, expect, it } from 'vitest';
 import type { OmClassroom } from '../src/api/freeCourses';
 import OmClassroomPlayer from '../src/components/OmClassroomPlayer.vue';
 import { simulationDocument } from '../src/components/om-simulation-document';
+import { expandedSlideBounds } from '../src/components/om-slide-bounds';
+
+describe('slide playback bounds', () => {
+  it('expands for rotated foreground and negative origins while keeping the authored canvas', () => {
+    expect(expandedSlideBounds({
+      viewportSize: 800,
+      viewportRatio: .5,
+      elements: [
+        { type: 'chart', left: 720, top: 325, width: 70, height: 120, rotate: 90 },
+        { type: 'text', left: -18, top: -10, width: 200, height: 42 },
+      ],
+    })).toEqual({ offsetX: 33, offsetY: 25, width: 863, height: 460 });
+  });
+
+  it('uses the original viewport for in-bounds material and decorative bleed', () => {
+    expect(expandedSlideBounds({ elements: [
+      { type: 'text', left: 20, top: 508, width: 300, height: 40 },
+      { type: 'shape', left: -10, top: -10, width: 1040, height: 580 },
+      { type: 'line', left: -20, top: 545, width: 900, height: 90 },
+    ] })).toBeUndefined();
+  });
+});
 
 describe('OpenMAIC classroom documents', () => {
   it('allows the original inline script only inside a prepared simulation document', () => {
@@ -57,9 +79,34 @@ describe('OpenMAIC classroom documents', () => {
       const nonce = scripts[0]!.getAttribute('nonce');
       expect(nonce).toBeTruthy();
       expect(scripts[1]!.getAttribute('nonce')).toBe(nonce);
+      expect(scripts[0]!.textContent).toContain('globalThis.edumindWrapSlide =');
+      expect(scripts[1]!.textContent).toContain('zF=globalThis.edumindWrapSlide(qy,zF)');
       const policy = document.querySelector('meta[http-equiv="Content-Security-Policy"]');
       expect(policy?.getAttribute('content')).toContain(`script-src 'nonce-${nonce}'`);
       expect(frame.attributes('sandbox')).toBe('allow-scripts');
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('keeps authored positions and adds playback bounds for an overflowing text box', () => {
+    const element = { type: 'text', id: 'practice', left: 60, top: 586, width: 880, height: 49 };
+    const artifact: OmClassroom = {
+      title: '课程', language_directive: '中文',
+      scene: {
+        id: 'slide', stageId: 'course', title: '总结', order: 1, type: 'slide',
+        content: { type: 'slide', canvas: { elements: [element] } },
+        actions: [{ type: 'spotlight', elementId: 'practice' }],
+      },
+    };
+    const wrapper = mount(OmClassroomPlayer, { props: { artifact } });
+    try {
+      const document = new DOMParser().parseFromString(wrapper.get('iframe').attributes('srcdoc'), 'text/html');
+      const [scene] = JSON.parse(document.getElementById('openmaic-classroom')!.textContent!).scenes;
+      expect(scene.content.canvas.edumindPlaybackBounds).toEqual({ offsetX: 0, offsetY: 0, width: 1000, height: 650 });
+      expect(scene.content.canvas.elements).toEqual([element]);
+      expect(scene.actions).toEqual(artifact.scene.actions);
+      expect(artifact.scene.content.canvas).toEqual({ elements: [element] });
     } finally {
       wrapper.unmount();
     }

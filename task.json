@@ -3144,6 +3144,37 @@
           "evidence": "tmp/local-dev/local-workspace-courses.png（本地浏览器）；数据库审计表 om_course_owner_transfers"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T094",
+      "phase": "Phase 2",
+      "title": "桌面 OM 播放器适配越界幻灯片",
+      "status": "done",
+      "priority": "P2",
+      "depends_on": [
+        "PHASE-2-T093"
+      ],
+      "scope": [
+        "仅在桌面播放时适配原始 OM 幻灯片边界，提供放大、平移和回到整页。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "原进程与线程课程第 8 幕默认显示完整正文，刷新后可重开。",
+        "覆盖越界、放大平移、原尺寸页面、动作绑定、窄屏和原始课件数据。"
+      ],
+      "verification": [
+        "Vitest、类型与构建检查；Chromium 重开三门真实课程。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T094",
+      "started_at": "2026-12-09T10:46:15",
+      "completed_at": "2026-12-09T18:48:04",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web exec vitest run tests/om-classroom-player.spec.ts tests/course-workspace.spec.ts；pnpm --dir web build；定向 ESLint；Playwright 在本机 5217 运行 tmp/local-dev/check_slide_view.cjs",
+          "result": "13 项前端测试、ESLint 和构建通过。Chromium 在 1440×940 与 1920×1080 从原课程 ID 打开第 8 幕，可见完整实践建议正文，刷新通过。放大、横纵滚动、回到整页和 390px 窄屏回归通过。另外两门原课的画幅和聚光灯动作通过。仅改播放端，真实 Provider 0。",
+          "evidence": "tmp/local-dev/om-slide-view-desktop.png；tmp/local-dev/check_slide_view.cjs"
+        }
+      ]
     }
   ]
 }

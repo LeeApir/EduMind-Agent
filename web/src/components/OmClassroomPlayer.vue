@@ -4,6 +4,8 @@ import classroom from '../assets/openmaic/head-insertion.html.txt?raw';
 import type { OmClassroom, OmWidgetData } from '../api/freeCourses';
 import toolbarStyles from './om-classroom-toolbar.css?inline';
 import directoryScript from './om-scene-directory.js?raw';
+import { expandedSlideBounds } from './om-slide-bounds';
+import slideViewScript from './om-slide-view.js?raw';
 import widgetScript from './om-widgets.js?raw';
 import simulationTimeline from './om-simulation-timeline.js?raw';
 import { simulationDocument } from './om-simulation-document';
@@ -15,6 +17,7 @@ const charts = ref('');
 const chartError = ref(false);
 const highlightedCode = ref<[string, string][] | null>(null);
 const bundledHighlighter = 'createHighlighter:()=>Zae});function Zae(){return new Promise(function(){})}';
+const bundledSlideRenderer = 'var qy=V(ie());function UF';
 const manifestScript = /(<script type="application\/json" id="openmaic-classroom">)[\s\S]*?(<\/script>)/;
 const configScript = /(<script type="application\/json" id="openmaic-player-config">)([\s\S]*?)(<\/script>)/;
 
@@ -131,6 +134,15 @@ function privateDocument(artifact: OmClassroom, nonce: string) {
   const manifest = {
     stage: { name: artifact.title, language: artifact.language_directive },
     scenes: scenes.value.map(scene => {
+      if (scene.type === 'slide') {
+        const { canvas } = scene.content;
+        const bounds = expandedSlideBounds(canvas);
+        if (!bounds) return scene;
+        return {
+          ...scene,
+          content: { ...scene.content, canvas: { ...canvas, edumindPlaybackBounds: bounds } },
+        };
+      }
       if (scene.type === 'quiz') return {
         ...scene,
         content: {
@@ -186,6 +198,8 @@ function privateDocument(artifact: OmClassroom, nonce: string) {
       .replace('</head>', () => `<script type="application/json" id="edumind-c-highlights">${jsonScript(highlights)}<\/script></head>`);
   }
   return document
+    // Wrap the fixed standalone renderer and leave its element and action rendering intact.
+    .replace(bundledSlideRenderer, 'var qy=V(ie());zF=globalThis.edumindWrapSlide(qy,zF);function UF')
     .replace(manifestScript, (_match, start, end) => start + jsonScript(manifest) + end)
     .replace(configScript, (_match, start, json, end) => start + jsonScript({ strings: JSON.parse(json).strings }) + end)
     .replace(/<title>[^<]*<\/title>/, '<title>OpenMAIC</title>')
@@ -201,7 +215,7 @@ const playerDocument = computed(() => {
   const document = props.artifact ? privateDocument(props.artifact, nonce) : classroom;
   const scriptTag = nonce ? `<script nonce="${nonce}">` : '<script>';
   return document.replace('</head>', () =>
-    `<style>${toolbarStyles}</style>${scriptTag}${directoryScript}<\/script></head>`
+    `<style>${toolbarStyles}</style>${scriptTag}${directoryScript}\n${nonce ? slideViewScript : ''}<\/script></head>`
   );
 });
 
