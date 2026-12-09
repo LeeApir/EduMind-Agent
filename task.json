@@ -3113,6 +3113,37 @@
           "evidence": "tmp/local-dev/process-repair-evidence.json；tmp/local-dev/process-repair-scene6.png；/tmp/edumind-om-simulation-repair-e2e.log"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T093",
+      "phase": "Phase 2",
+      "title": "固定本地学习身份并归并三门 OM 课程",
+      "status": "done",
+      "priority": "P2",
+      "depends_on": [
+        "PHASE-2-T092"
+      ],
+      "scope": [
+        "只在本机入口启用固定学习身份，迁移三门获准的 OM 课程与生成记录。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "无 Cookie 的本地浏览器连接同一个持久用户，写入沿用会话和 CSRF。",
+        "三门课程 ID、内容和任务记录保持原值，其他身份不能自动获得本地访问。"
+      ],
+      "verification": [
+        "隔离 PostgreSQL 核对会话与迁移；Chromium 重开三门真课。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T093",
+      "started_at": "2026-12-09T09:31:48",
+      "completed_at": "2026-12-09T09:43:11",
+      "verification_results": [
+        {
+          "command": "隔离库 backend/.venv/bin/python -m pytest tests/test_auth.py tests/test_om_classrooms.py tests/test_om_course_jobs.py（从 backend 运行）；Ruff 定向检查；backend/.venv/bin/python tmp/local-dev/migrate_fixed_workspace.py；backend/.venv/bin/python tmp/local-dev/check_fixed_workspace.py",
+          "result": "隔离库 46 项通过，Ruff 通过。实际三门课程及其生成记录归到固定身份，迁移仅变更两组所有者。独立浏览器、清除 Cookie、原课堂刷新均通过，真实 Provider 调用 0。",
+          "evidence": "tmp/local-dev/local-workspace-courses.png（本地浏览器）；数据库审计表 om_course_owner_transfers"
+        }
+      ]
     }
   ]
 }

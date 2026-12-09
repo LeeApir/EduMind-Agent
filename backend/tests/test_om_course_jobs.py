@@ -442,6 +442,25 @@ def test_catalog_default_and_csrf_requirements(setup, monkeypatch):
     assert not builds and not adapter.calls
 
 
+def test_local_workspace_shares_new_generation_between_browsers(setup, monkeypatch):
+    address = "https://127.0.0.1:5217"
+    with TestClient(app, base_url=address) as original:
+        identity = original.post("/api/auth/guest").json()["user"]["id"]
+    monkeypatch.setattr(app.state, "local_workspace_owner", UUID(identity), raising=False)
+    local = ("127.0.0.1", 32400)
+    with (
+        TestClient(app, base_url=address, client=local) as first,
+        TestClient(app, base_url=address, client=local) as reopened,
+    ):
+        result = submit(first, guest(first))
+        assert result.status_code == 202
+        course_id = result.json()["course_id"]
+        guest(reopened)
+        done = wait_for(reopened, f"{URL}/{course_id}", lambda job: job["status"] in TERMINAL)
+        assert done["status"] == "succeeded"
+        assert reopened.get(f"/api/free-courses/{course_id}").status_code == 200
+
+
 def test_shutdown_keeps_its_cancellation_if_the_failure_cannot_be_stored(setup, monkeypatch):
     async def check():
         started = asyncio.Event()

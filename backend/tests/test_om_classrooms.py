@@ -5,9 +5,13 @@ from uuid import uuid4
 import pytest
 import test_free_course_api
 from fastapi.testclient import TestClient
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from test_free_course_api import dbwork
 
 from app.main import app
+from app.models.free_course import FreeCourse
+from app.models.om_course_job import OmCourseJob
 from app.services.free_course_snapshots import SnapshotError
 from app.services.om_classrooms import admit_om_classroom, save_om_classroom
 
@@ -133,6 +137,54 @@ def save(owner, course_id, goal, result):
             await save_om_classroom(db, owner, course_id, goal, result)
 
     dbwork(work)
+
+
+def test_local_workspace_merges_only_explicit_om_courses_and_jobs(api):
+    from scripts.local_om_workspace import merge_saved_om_courses
+
+    anchor, private, untouched = [uuid4() for _ in range(3)]
+    target_client, target_owner, _ = api()
+    source_client, source_owner, _ = api()
+    for cid, owner in [(anchor, target_owner), (private, source_owner), (untouched, source_owner)]:
+        save(owner, cid, "课程", artifact(cid, "课程"))
+
+    async def seed(sessions):
+        async with sessions.begin() as db:
+            for cid, owner in [
+                (anchor, target_owner), (private, source_owner), (untouched, source_owner),
+            ]:
+                db.add(OmCourseJob(
+                    id=uuid4(), user_id=owner, course_id=cid, published_course_id=cid,
+                    state="succeeded", goal="课程", idempotency_key=str(cid),
+                    progress={"call_limit": 7, "calls_used": 3},
+                ))
+
+    async def move(sessions, *, apply):
+        async with sessions.begin() as db:
+            return await merge_saved_om_courses(db, anchor, [anchor, private], apply=apply)
+
+    async def unaudited(sessions):
+        async with sessions.begin() as db:
+            await db.execute(
+                update(FreeCourse).where(FreeCourse.id == private).values(user_id=target_owner)
+            )
+
+    dbwork(seed)
+    with pytest.raises(IntegrityError, match="free course origin is immutable"):
+        dbwork(unaudited)
+    path = f"/api/free-courses/{private}"
+    job_path = f"/api/om-course-jobs/{private}"
+    original = source_client.get(path).json()
+    job = source_client.get(job_path).json()
+    assert dbwork(lambda sessions: move(sessions, apply=False))["owner"] == str(target_owner)
+    assert target_client.get(path).status_code == 404
+    assert len(dbwork(lambda sessions: move(sessions, apply=True))["changes"]) == 1
+    assert target_client.get(path).json() == original
+    assert target_client.get(job_path).json() == job
+    assert source_client.get(path).status_code == 404
+    assert source_client.get(job_path).status_code == 404
+    assert source_client.get(f"/api/free-courses/{untouched}").status_code == 200
+    assert dbwork(lambda sessions: move(sessions, apply=True))["changes"] == []
 
 
 def test_latest_private_course_routes_read_independent_artifacts(api, monkeypatch):
