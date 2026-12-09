@@ -3175,6 +3175,37 @@
           "evidence": "tmp/local-dev/om-slide-view-desktop.png；tmp/local-dev/check_slide_view.cjs"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T095",
+      "phase": "Phase 2",
+      "title": "移除 OM 幻灯片放大按钮",
+      "status": "done",
+      "priority": "P2",
+      "depends_on": [
+        "PHASE-2-T094"
+      ],
+      "scope": [
+        "移除桌面播放的放大按钮、相关交互与样式，保留默认整页显示。"
+      ],
+      "prd_source": "PRD §9.1 首版整课实施与离线复验",
+      "acceptance_criteria": [
+        "课堂不再显示额外的放大或回到整页按钮。",
+        "原课程第 8 幕默认完整显示，含实践建议正文。"
+      ],
+      "verification": [
+        "前端回归、构建和浏览器复验第 8 幕。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T095",
+      "started_at": "2026-12-09T18:55:01",
+      "completed_at": "2026-12-09T18:55:57",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web exec vitest run tests/om-classroom-player.spec.ts tests/course-workspace.spec.ts；pnpm --dir web exec eslint src/components/om-slide-view.js；pnpm --dir web build；Playwright 打开本机原课程第 8 幕",
+          "result": "13 项前端测试、定向 ESLint 与构建通过。Chromium 验证第 8 幕的实践建议正文在画布内，课堂不再出现放大或回到整页按钮。",
+          "evidence": "tmp/local-dev/om-slide-view-without-zoom.png"
+        }
+      ]
     }
   ]
 }
