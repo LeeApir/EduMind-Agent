@@ -3124,7 +3124,7 @@
       "id": "PHASE-2-T111",
       "phase": "Phase 2",
       "title": "封闭旧课程生成的剩余写入口",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T056",
@@ -3142,7 +3142,19 @@
         "正式 API 退役回归、导师读取和前端相关检查。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T111",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-20T22:44:50",
+      "completed_at": "2026-12-20T22:46:03",
+      "verification_results": [
+        {
+          "command": "EDUMIND_CATALOG_TEST_PG_CONTAINER=edumind-phase1-t037-pg；scripts.run_catalog_db_tests.test_environment(edumind_catalog_p15_t020_t111)；pytest -q tests/test_legacy_course_retirement.py tests/test_free_course_tutor_api.py tests/test_free_course_records_api.py",
+          "result": "13 passed；正式入口两种模式拒绝新导师请求，CSRF 与历史读取兼容；新生成请求实际派发 0。"
+        },
+        {
+          "command": "pnpm exec vitest run tests/course-tutor.spec.ts tests/course-workspace.spec.ts；ruff check app/api/free_courses.py tests/conftest.py tests/test_legacy_course_retirement.py",
+          "result": "15 passed；前端旧问答禁发且可读、可停止；Ruff 通过。"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T112",

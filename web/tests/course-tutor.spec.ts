@@ -4,7 +4,7 @@ import Tutor from '../src/components/CourseTutor.vue';
 const state=vi.hoisted(()=>({owner:'owner',status:'queued',posts:[] as {path:string;init:RequestInit}[],fail:false,unknown:false}));
 vi.mock('../src/api/catalog',()=>({ensureCatalogSession:vi.fn(async()=>({owner:state.owner,csrf:'csrf'}))}));
 class Stream{static instances:Stream[]=[];closed=false;listeners=new Map<string,EventListener>();onerror:((event:Event)=>void)|null=null;constructor(readonly url:string){Stream.instances.push(this);}addEventListener(t:string,f:EventListener){this.listeners.set(t,f);}close(){this.closed=true;}send(type='tutor_ready'){this.listeners.get(type)?.(new MessageEvent(type,{data:JSON.stringify({schema_version:'free-course-events-v1',operation_id:'op',seq:3,type})}));}}
-const props={courseId:'c',courseVersion:1,sceneId:'s',sceneVersionId:'sv',headVersion:1,mode:'dynamic' as const,generationActive:false,modelValue:'请再解释一次'};
+const props={courseId:'c',courseVersion:1,sceneId:'s',sceneVersionId:'sv',headVersion:1,mode:'dynamic' as const,generationActive:false,generationAvailable:true,modelValue:'请再解释一次'};
 function json(value:unknown){return new Response(JSON.stringify(value));}
 beforeEach(()=>{sessionStorage.clear();Stream.instances=[];state.owner='owner';state.status='queued';state.posts=[];state.fail=false;state.unknown=false;vi.stubGlobal('EventSource',Stream);
   vi.stubGlobal('fetch',vi.fn(async(path:string,init:RequestInit={})=>{
@@ -17,6 +17,13 @@ beforeEach(()=>{sessionStorage.clear();Stream.instances=[];state.owner='owner';s
 async function click(w:ReturnType<typeof mount>,text:string){await w.findAll('button').find(b=>b.text()===text)!.trigger('click');await flushPromises();}
 async function send(w:ReturnType<typeof mount>){await w.get('input[type=checkbox]').setValue(true);await w.get('form').trigger('submit');await flushPromises();}
 describe('exact-context tutor panel',()=>{
+  it('keeps retired tutor records readable and exposes no new send in dynamic mode',async()=>{
+    sessionStorage.setItem('edumind:free:tutor:owner:c:1:sv',JSON.stringify({receipt:{operation_id:'op',turn_id:'turn'},history:[{operation_id:'op',turn_id:'turn'}]}));
+    const w=mount(Tutor,{props:{...props,generationAvailable:false}});await flushPromises();
+    expect(w.text()).toContain('历史导师问答可继续读取或停止');expect(w.text()).not.toContain('发送本次提问');
+    await w.get('form').trigger('submit');expect(state.posts).toHaveLength(0);
+    await click(w,'停止本次提问');expect(state.posts.map(p=>p.path)).toEqual(['/api/free-courses/c/operations/op/cancel']);w.unmount();
+  });
   it('never sends on mount, requires explicit assisted-practice acknowledgement and exact binding',async()=>{
     const w=mount(Tutor,{props});await flushPromises();expect(state.posts).toHaveLength(0);await w.get('form').trigger('submit');expect(state.posts).toHaveLength(0);await send(w);expect(state.posts).toHaveLength(1);
     expect(JSON.parse(String(state.posts[0]!.init.body))).toEqual({course_version:1,scene_id:'s',scene_version_id:'sv',message:'请再解释一次',acknowledge_assisted_practice:true});expect(w.text()).toContain('等待导师回复');w.unmount();

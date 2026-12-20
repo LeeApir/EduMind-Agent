@@ -4,7 +4,7 @@ import { ensureCatalogSession } from '../api/catalog';
 import { cancelOperation,readStored,terminalOperation,writeStored } from '../api/freeCourses';
 import { createTutor,readTutor,type TutorReceipt,type TutorRequest,type TutorTurn } from '../api/courseTutor';
 import { useCourseFeed } from '../composables/useCourseFeed';
-const props=withDefaults(defineProps<{courseId:string;courseVersion:number;sceneId:string;sceneVersionId:string;headVersion:number|null;mode:'catalog_only'|'dynamic';generationActive:boolean;modelValue:string;active?:boolean}>(),{active:true});
+const props=withDefaults(defineProps<{courseId:string;courseVersion:number;sceneId:string;sceneVersionId:string;headVersion:number|null;mode:'catalog_only'|'dynamic';generationActive:boolean;modelValue:string;active?:boolean;generationAvailable?:boolean}>(),{active:true,generationAvailable:false});
 const emit=defineEmits<{'update:modelValue':[value:string]}>();
 const question=computed({get:()=>props.modelValue,set:value=>emit('update:modelValue',value)});
 const owner=ref('');const loading=ref(true);const busy=ref(false);const error=ref('');const acknowledged=ref(false);const receipt=ref<TutorReceipt>();const turn=ref<TutorTurn>();
@@ -15,7 +15,7 @@ const {operation,error:feedError,reload,inaccessible}=useCourseFeed(toRef(props,
 const opActive=computed(()=>Boolean(receipt.value)&&(!operation.value||!terminalOperation(operation.value.state)));
 const unresolved=computed(()=>Boolean(operation.value?.budget?.usage_unknown||operation.value?.reason_code?.includes('UNKNOWN')));
 const stale=computed(()=>props.headVersion!==props.courseVersion);
-const canSend=computed(()=>!loading.value&&!busy.value&&!pending.value&&!receipt.value&&props.active&&props.mode==='dynamic'&&!props.generationActive&&!stale.value&&acknowledged.value&&question.value.trim().length>0&&question.value.trim().length<=2000);
+const canSend=computed(()=>props.generationAvailable&&!loading.value&&!busy.value&&!pending.value&&!receipt.value&&props.active&&props.mode==='dynamic'&&!props.generationActive&&!stale.value&&acknowledged.value&&question.value.trim().length>0&&question.value.trim().length<=2000);
 let alive=true;let epoch=0;let controller:AbortController|undefined;
 const storageKey=()=>`edumind:free:tutor:${owner.value}:${props.courseId}:${props.courseVersion}:${props.sceneVersionId}`;
 function persist():void{if(owner.value)writeStored(storageKey(),{pending:pending.value,receipt:receipt.value,history:history.value});}
@@ -46,7 +46,7 @@ async function send():Promise<void>{
   pending.value={key:crypto.randomUUID(),body:{course_version:props.courseVersion,scene_id:props.sceneId,scene_version_id:props.sceneVersionId,message:question.value.trim(),acknowledge_assisted_practice:true}};persist();await confirmRequest();
 }
 async function confirmRequest():Promise<void>{
-  if(!pending.value||busy.value||props.mode!=='dynamic'||!props.active)return;busy.value=true;error.value='';const request=pending.value;
+  if(!props.generationAvailable||!pending.value||busy.value||props.mode!=='dynamic'||!props.active)return;busy.value=true;error.value='';const request=pending.value;
   try{const session=await ensureCatalogSession();if(!alive)return;if(session.owner!==owner.value){turn.value=undefined;throw new Error('学习身份已变化，请重新打开导师。');}
     const result=request.receipt??await createTutor(props.courseId,request.body,session.csrf,request.key);if(!alive)return;
     request.receipt=result;receipt.value=result;if(!history.value.some(r=>r.turn_id===result.turn_id))history.value.push(result);pending.value=undefined;persist();acknowledged.value=false;await refreshTurn();
@@ -73,11 +73,13 @@ onMounted(initialize);onBeforeUnmount(()=>{alive=false;epoch+=1;controller?.abor
     aria-label="当前场景导师问答"
   >
     <p>导师只作补充解释，不修改课程，也不授予评分或签核。要修改正文需另走课程修订确认。</p>
-    <p v-if="generationActive">
+    <p v-if="generationAvailable && generationActive">
       当前生成仍在进行。请等待完成，或在大纲页主动停止后再提问；不会自动停止生成。
-    </p><p v-if="stale">
+    </p><p v-if="generationAvailable && stale">
       这是准确历史版本，只能读取原提问，不向新版本发送。
-    </p><p v-if="mode==='catalog_only'">
+    </p><p v-if="!generationAvailable">
+      历史导师问答可继续读取或停止。新问题可以记在本地。
+    </p><p v-else-if="mode==='catalog_only'">
       当前只开放签核课程，可以读取已有回复或停止原提问，暂不能发送新的草稿导师请求。
     </p>
     <form @submit.prevent="send">
@@ -92,19 +94,20 @@ onMounted(initialize);onBeforeUnmount(()=>{alive=false;epoch+=1;controller?.abor
         role="alert"
       >
         问题超过2000字符，请编辑后再发送；原文字保留。
-      </p><label class="assistance-consent"><input
+      </p><label v-if="generationAvailable" class="assistance-consent"><input
         v-model="acknowledged"
         type="checkbox"
         :disabled="Boolean(receipt) || Boolean(pending) || busy"
-      >本次上下文涉及的练习将按辅助学习记录，包括相关场景中尚未作答的题组。</label><small>每轮最多一次发送、总90秒；仍受课程累计预算限制，不自动重试。</small><div class="action-row">
+      >本次上下文涉及的练习将按辅助学习记录，包括相关场景中尚未作答的题组。</label><small v-if="generationAvailable">每轮最多一次发送、总90秒；仍受课程累计预算限制，不自动重试。</small><div class="action-row">
         <button
+          v-if="generationAvailable"
           class="primary"
           type="submit"
           :disabled="!canSend"
         >
           发送本次提问
         </button><button
-          v-if="pending"
+          v-if="generationAvailable && pending"
           class="secondary"
           type="button"
           :disabled="busy || mode!=='dynamic' || !active"
@@ -128,7 +131,7 @@ onMounted(initialize);onBeforeUnmount(()=>{alive=false;epoch+=1;controller?.abor
         >
           停止本次提问
         </button><button
-          v-else-if="receipt"
+          v-else-if="generationAvailable && receipt"
           class="secondary"
           type="button"
           :disabled="busy || unresolved"

@@ -14,6 +14,7 @@ HISTORICAL_GENERATION_TESTS = {
     "test_free_course_api.py",
     "test_free_course_profile_create.py",
     "test_free_course_tutor_api.py",
+    "test_free_course_records_api.py",
     "test_head_course_empty.py",
     "test_head_course_fixed.py",
     "test_head_course_goal.py",

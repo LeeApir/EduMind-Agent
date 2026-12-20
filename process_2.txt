@@ -608,3 +608,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-20T22:44:10] [PHASE-2-T065–T066 恢复] VERIFIED | executor=Codex | branch=codex/lean-delivery-rules
 改动摘要：用户明确授权淘汰自研旧生成链，恢复 T065/T066，前置拆分 T111–T114，T097 改依赖 T066 独立评审；保留旧数据、权限、历史阅读与独立未知结果隔离 | 验证结果：python3 scripts/check_catalog_workflow.py 和 git diff --check 通过，原延期证据可从历史提交 2ba8e0ec 追溯 | 遗留问题：实施和独立评审待执行，真实 Provider 0 | 下一步：领取 T111。
+
+[2026-12-20T22:44:50] [PHASE-2-T111] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：封闭旧导师生成剩余入口 | 验证结果：T056/T096 已完成，原计划恢复提交 b14d9df | 遗留问题：dynamic 可排队旧导师任务 | 下一步：保留历史问答和停止，拒绝新写入。
+
+[2026-12-20T22:46:03] [PHASE-2-T111] VERIFIED | executor=Codex
+改动摘要：旧导师 POST 统一退役，正式 Vue 导师保留原记录、停止与本地问题草稿 | 验证结果：隔离 PG 13 passed、Vitest 15 passed、Ruff 通过，真实 Provider 0 | 遗留问题：测试专用旧处理器、导师排队终态和共享调度依赖留后续清除 | 下一步：T112 历史任务解耦。

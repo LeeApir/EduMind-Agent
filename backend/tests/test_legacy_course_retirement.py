@@ -21,6 +21,7 @@ from app.services.durable_job_dispatch import TASK_NAME
 from app.services.free_course_recovery import Recovery
 from app.services.free_course_revision import Revisions
 from app.services.free_course_scheduler import Scheduler
+from app.services.free_course_tutor import TutorTurns
 from app.workers.animation_consumer import build_consumer
 
 
@@ -74,6 +75,7 @@ def test_legacy_writes_and_background_processing_are_inactive(monkeypatch, mode,
                     (f"{course}/operations", {"kind": kind}, "FREE_COURSE_DISABLED")
                     for kind in ("resume", "clarify", "revise_scene", "adjust_outline")
                 ],
+                (f"{course}/tutor-turns", {"message": "为什么？"}, "FREE_COURSE_DISABLED"),
                 ("/api/learning-sessions", {"goal": "学习数组"}, "FEATURE_UNAVAILABLE"),
                 (
                     f"/api/learning-units/{uuid4()}/classroom/scenes/intro/reexplanations",
@@ -88,6 +90,7 @@ def test_legacy_writes_and_background_processing_are_inactive(monkeypatch, mode,
                         (Scheduler, "enqueue"),
                         (Recovery, "start"),
                         (Revisions, "start"),
+                        (TutorTurns, "enqueue"),
                     ]
                 ]
                 for path, body, catalog_code in routes:

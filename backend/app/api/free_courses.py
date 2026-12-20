@@ -508,7 +508,11 @@ async def events(
     )
 
 
-@router.post("/{course_id}/tutor-turns", status_code=202)
+@router.post(
+    "/{course_id}/tutor-turns",
+    status_code=202,
+    dependencies=[Depends(require_legacy_course_generation)],
+)
 async def tutor_create(
     course_id: UUID, body: dict[str, Any], current: Owner, sessions: Sessions, idempotency_key: Key
 ) -> JSONResponse:
