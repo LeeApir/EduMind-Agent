@@ -2,7 +2,6 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import TeachingNodeSummary from "../src/components/TeachingNodeSummary.vue";
 import App from "../src/App.vue";
-import { startLearningSession } from "../src/api/learningSessions";
 import type { TeachingContext } from "../src/api/teachingContext";
 
 const context: TeachingContext = { version: "teaching-node-binding-v1", teaching_mode: "recommended",
@@ -15,15 +14,6 @@ const stubs = { ProfileCard: true, LearningPathPanel: true, KnowledgeExplorer: t
 beforeEach(() => sessionStorage.clear());
 afterEach(() => { sessionStorage.clear(); vi.unstubAllGlobals(); });
 
-it("posts explicit modes and receives selection before content", async () => {
-  for (const teachingMode of ["target", "recommended"] as const) {
-    const fetchImpl = vi.fn().mockResolvedValue(new Response('event: teaching_selected\ndata: {"binding_status":"bound"}\n\n'));
-    const onEvent = vi.fn();
-    await startLearningSession({ goal: "学习头插法", teachingMode, csrfToken: "test", onEvent, fetchImpl });
-    expect(JSON.parse(fetchImpl.mock.calls[0][1].body).teaching_mode).toBe(teachingMode);
-    expect(onEvent).toHaveBeenCalledWith({ type: "teaching_selected", data: { binding_status: "bound" } });
-  }
-});
 it("distinguishes original target, advice and prerequisite without claiming completion", () => {
   const wrapper = mount(TeachingNodeSummary, { props: { context, bindingStatus: "bound" } });
   expect(wrapper.get('[data-testid="target-node"]').text()).toBe("链表插入");

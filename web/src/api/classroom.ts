@@ -167,18 +167,6 @@ export interface ControlClassroomOptions {
   fetchImpl?: FetchLike;
 }
 
-export interface StreamReexplanationOptions {
-  unitId: string;
-  sceneKey: string;
-  baseSceneVersion: number;
-  action: "simpler" | "deeper" | "another_example";
-  revision: number;
-  csrfToken: string;
-  idempotencyKey: string;
-  onEvent: (event: ClassroomSpeechEvent) => void;
-  fetchImpl?: FetchLike;
-}
-
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 interface ApiErrorPayload {
@@ -343,57 +331,6 @@ export async function controlClassroom({
     },
   );
   return readJson<ClassroomSnapshot>(response);
-}
-
-/** Stream temporary explanation text; only scene_ready identifies a published version. */
-export async function streamReexplanation({
-  unitId, sceneKey, baseSceneVersion, action, revision, csrfToken,
-  idempotencyKey, onEvent, fetchImpl = fetch,
-}: StreamReexplanationOptions): Promise<void> {
-  let response: Response;
-  try {
-    response = await fetchImpl(
-      `/api/learning-units/${encodeURIComponent(unitId)}/classroom/scenes/${encodeURIComponent(sceneKey)}/reexplanations`,
-      {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          Accept: "text/event-stream",
-          "Content-Type": "application/json",
-          "X-CSRF-Token": csrfToken,
-          "Idempotency-Key": idempotencyKey,
-          "If-Match-Classroom-Revision": String(revision),
-        },
-        body: JSON.stringify({ action, base_scene_version: baseSceneVersion }),
-      },
-    );
-  } catch {
-    throw new ClassroomSpeechError({
-      message: "重解释连接失败，请检查网络后恢复原请求。",
-      code: "CONNECTION_FAILED", retryable: true,
-    });
-  }
-  if (!response.ok) throw await classroomErrorFromResponse(response);
-  if (!response.body) throw new ClassroomSpeechError({
-    message: "重解释未返回流式内容。", code: "EMPTY_STREAM", retryable: true,
-  });
-  let operationId: string | undefined;
-  try {
-    for await (const raw of parseSseStream(response.body)) {
-      const event = raw as unknown as ClassroomSpeechEvent;
-      if (event.type === "agent_start" && typeof event.data.operation_id === "string") {
-        operationId = event.data.operation_id;
-      }
-      onEvent(event);
-      if (event.type === "error") throw speechErrorFromPayload(event.data, operationId);
-    }
-  } catch (error) {
-    if (error instanceof ClassroomSpeechError) throw error;
-    throw new ClassroomSpeechError({
-      message: "重解释连接中断，请先恢复原操作状态。",
-      code: "CONNECTION_INTERRUPTED", retryable: true, operationId,
-    });
-  }
 }
 
 /** Start the fixed P0 debate; provisional candidate text is never exposed. */

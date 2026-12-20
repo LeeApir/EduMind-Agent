@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import subprocess
 import sys
 from contextlib import ExitStack
 from types import SimpleNamespace
@@ -10,6 +11,10 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from legacy_generation.free_course_recovery import Recovery
+from legacy_generation.free_course_revision import Revisions
+from legacy_generation.free_course_scheduler import Scheduler
+from legacy_generation.free_course_tutor import TutorTurns
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -18,10 +23,6 @@ from app.core.database import create_database_engine
 from app.main import app
 from app.models.auth import User
 from app.services.durable_job_dispatch import TASK_NAME
-from legacy_generation.free_course_recovery import Recovery
-from legacy_generation.free_course_revision import Revisions
-from legacy_generation.free_course_scheduler import Scheduler
-from legacy_generation.free_course_tutor import TutorTurns
 from app.workers.animation_consumer import build_consumer
 
 
@@ -165,3 +166,24 @@ def test_background_consumer_only_registers_animation(monkeypatch):
         assert set(consumer.tasks) == {TASK_NAME}
     finally:
         consumer.close()
+
+
+def test_application_does_not_load_retired_generation_modules():
+    command = """
+import importlib.util
+import sys
+from app.main import app
+for module in (
+    'app.services.free_course_scheduler', 'app.services.free_course_recovery',
+    'app.services.free_course_tutor_scheduler', 'app.api.hybrid_learning',
+    'app.api.hybrid_reexplanation',
+):
+    assert importlib.util.find_spec(module) is None, module
+for module in (
+    'app.agents.free_course_planning', 'app.agents.free_scene_generation',
+    'app.services.free_course_planning', 'app.services.free_scene_generation',
+):
+    assert module not in sys.modules, module
+assert not any(module.startswith('legacy_generation') for module in sys.modules)
+"""
+    subprocess.run([sys.executable, "-c", command], check=True)

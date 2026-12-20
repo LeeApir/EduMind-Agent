@@ -28,7 +28,7 @@ def catalog_servers(root, env):
     settings = {**env, "EDUMIND_PRODUCT_MODE": "catalog_only",
                 "EDUMIND_API_PROXY_TARGET": "http://127.0.0.1:8297"}
     commands = [
-        ([sys.executable, "-c", "from scripts.head_course_goal import serve; serve(8297, live_reuse=True)"], root),
+        ([sys.executable, "-c", "from scripts.live_demo_courses import serve_saved_courses; serve_saved_courses(8297)"], root),
         ([str(root / "web/node_modules/.bin/vite"), "--host", "127.0.0.1", "--port", "5297", "--strictPort"], root / "web"),
     ]
     with ExitStack() as stack:

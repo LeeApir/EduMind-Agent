@@ -1,13 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.vue";
-import { startLearningSession } from "../src/api/learningSessions";
-
-vi.mock("../src/api/learningSessions", async (importOriginal) => ({
-  ...await importOriginal<typeof import("../src/api/learningSessions")>(),
-  startLearningSession: vi.fn(),
-}));
-const start = vi.mocked(startLearningSession);
 const stubs = {
   NButton: { props: ["disabled"], emits: ["click"], template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>' },
   NInput: { props: ["value"], emits: ["update:value"], template: '<textarea @input="$emit(\'update:value\', $event.target.value)" />' },
@@ -24,7 +17,7 @@ describe("learning request identity recovery", () => {
   let unavailable: number;
   let fetchMock: ReturnType<typeof vi.fn>;
   beforeEach(() => {
-    sessionStorage.clear(); start.mockReset(); state = "published"; reads = 0; unavailable = 0;
+    sessionStorage.clear(); state = "published"; reads = 0; unavailable = 0;
     fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url === "/api/auth/session") return Response.json({ csrf_token: "csrf" });
@@ -47,15 +40,15 @@ describe("learning request identity recovery", () => {
     unavailable=2;const wrapper=await begin();
     await wrapper.get(".error-state button").trigger("click");await flushPromises();
     await wrapper.get(".error-state button").trigger("click");await flushPromises();
-    expect(reads).toBe(3);expect(start).not.toHaveBeenCalled();expect(wrapper.text()).toContain("已审核正式资源");
+    expect(reads).toBe(3);expect(fetchMock.mock.calls.every(([url])=>String(url)!=="/api/learning-sessions")).toBe(true);expect(wrapper.text()).toContain("已审核正式资源");
     expect(sessionStorage.getItem("edumind:last-learning-unit")).toBe("unit-original");wrapper.unmount();
   });
   it("reads a running operation again without generating",async()=>{
     state="reviewing";const wrapper=await begin();await wrapper.get(".error-state button").trigger("click");await flushPromises();
-    expect(reads).toBe(2);expect(wrapper.text()).toContain("原请求尚未发布");expect(start).not.toHaveBeenCalled();wrapper.unmount();
+    expect(reads).toBe(2);expect(wrapper.text()).toContain("原请求尚未发布");expect(fetchMock.mock.calls.every(([url])=>String(url)!=="/api/learning-sessions")).toBe(true);wrapper.unmount();
   });
   it("shows the original failed operation without creating a replacement",async()=>{
     state="failed";const wrapper=await begin();expect(wrapper.text()).toContain("原请求已失败或取消");
-    await wrapper.get(".error-state button").trigger("click");await flushPromises();expect(reads).toBe(2);expect(start).not.toHaveBeenCalled();expect(wrapper.find('[data-testid="regenerate-learning"]').exists()).toBe(false);wrapper.unmount();
+    await wrapper.get(".error-state button").trigger("click");await flushPromises();expect(reads).toBe(2);expect(fetchMock.mock.calls.every(([url])=>String(url)!=="/api/learning-sessions")).toBe(true);expect(wrapper.find('[data-testid="regenerate-learning"]').exists()).toBe(false);wrapper.unmount();
   });
 });

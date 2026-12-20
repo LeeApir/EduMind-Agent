@@ -49,7 +49,7 @@ uv run python -m scripts.import_om_classroom --owner-id "$student_id" --course-i
 
 每门课默认最多 25 次请求、800 KiB 提示词和 900 秒。可通过 `EDUMIND_OM_MAX_MODEL_CALLS` 和 `EDUMIND_OM_MAX_PROMPT_BYTES` 下调本机进程的单课额度。每次出站前先持久化额度占用，每次最多 4,096 输出 token，关闭自动重试。对未返回用量的调用，进度只记录已占用额度，模型用量统计另带已报告次数。
 
-真实验收按当批授权的课程目标、额度和停止条件执行。T063、T069 的真实试验失败及原额度见根账本 `retired_tasks`，后续完整课程验证见 T084–T086。当前开发范围及独立评审安排见 T097–T110。
+真实验收按当批授权的课程目标、额度和停止条件执行。T063、T069 的真实试验失败及原额度见根账本 `retired_tasks`，后续完整课程验证见 T084–T086。旧生成链退役由 T111–T114、T065 完成交付并交 T066 独立复验，后续规划见 T097–T110。
 
 受控回归通过测试替身替换服务端 Gateway 的 Provider 适配器，模型响应驱动实际 Node 子进程。本地运行这些测试前，在 `backend/om-engine` 执行 `npm ci --omit=dev --ignore-scripts`。
 
@@ -64,4 +64,4 @@ PYTHONPATH=backend:. backend/.venv/bin/python -m scripts.om_test_courses \
   --review teaching_failed /path/to/saved-course.json
 ```
 
-登记命令复用课件准入，只保存课件与验收标签到本机 `data/test-courses/`。重新打开目录即可按原课程 ID 播放。此功能由 `scripts/run_head_course_goal_dev.py --profile live-reuse` 启用。
+登记命令复用课件准入，只保存课件与验收标签到本机 `data/test-courses/`。重新打开目录即可按原课程 ID 播放。历史课程的本地只读验收入口为 `scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom catalog-only`。旧生成开发 profiles 已退役。旧课的读取、停止、练习、反馈、历史证据校验，以及数据库模型和迁移继续兼容。旧调度器与模拟生成处理器只用于 `backend/tests/legacy_generation` 中的隔离测试构造，测试目录不进入后端镜像；历史请求摘要重建仍使用对应版本的原提示词。

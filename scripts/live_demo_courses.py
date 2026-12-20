@@ -1,6 +1,8 @@
 """Shared ready courses mounted only by the loopback live-reuse launcher."""
 
+import ipaddress
 import json
+import sys
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
@@ -8,8 +10,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
-from sqlalchemy.orm import aliased
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import aliased
 
 from app.core.database import database_session_factory
 from app.models.free_course import FreeCourse, FreeCourseVersion
@@ -120,9 +122,7 @@ async def read_course_version(
         if not availability["all_scenes_ready"]:
             return None
         scenes = []
-        plan = await SnapshotRepository(db, course.user_id).get_plan(
-            course.id, version.plan_id
-        )
+        plan = await SnapshotRepository(db, course.user_id).get_plan(course.id, version.plan_id)
         titles = {item["scene_id"]: item["title"] for item in plan["scenes"]}
         for binding in availability["scenes"]:
             value = await read_ready_scene(
@@ -159,9 +159,7 @@ async def read_course_version(
     }
 
 
-async def ready_courses(
-    db: AsyncSession, aliases: dict[UUID, str], cid: UUID | None = None
-):
+async def ready_courses(db: AsyncSession, aliases: dict[UUID, str], cid: UUID | None = None):
     head = aliased(FreeCourseVersion)
     query = (
         select(FreeCourse, FreeCourseVersion)
@@ -191,10 +189,7 @@ async def ready_courses(
 
 def router() -> APIRouter:
     # The historical aliases preserve the URLs and bookmarks of the initial four examples.
-    aliases = {
-        UUID(binding["course_id"]): binding["topic"]
-        for binding in saved_course_bindings()
-    }
+    aliases = {UUID(binding["course_id"]): binding["topic"] for binding in saved_course_bindings()}
     course_ids = {topic: cid for cid, topic in aliases.items()}
     demos = APIRouter(prefix="/api/demo-courses", include_in_schema=False)
     sessions_dependency = Depends(database_session_factory)
@@ -207,7 +202,9 @@ def router() -> APIRouter:
             items = [view["item"] async for view in ready_courses(db, aliases)]
         om = list(list_shared_om())
         om_ids = {item["course_id"] for item in om}
-        return response({"items": [*om, *(item for item in items if item["course_id"] not in om_ids)]})
+        return response(
+            {"items": [*om, *(item for item in items if item["course_id"] not in om_ids)]}
+        )
 
     @demos.get("/{topic}")
     async def demo_course(
@@ -219,9 +216,7 @@ def router() -> APIRouter:
             try:
                 cid = UUID(topic)
             except ValueError:
-                raise HTTPException(
-                    status_code=404, detail="Course unavailable."
-                ) from None
+                raise HTTPException(status_code=404, detail="Course unavailable.") from None
         if shared_om := read_shared_om(cid):
             return response(shared_om)
         async with sessions() as db:
@@ -230,3 +225,36 @@ def router() -> APIRouter:
         raise HTTPException(status_code=404, detail="Course unavailable.")
 
     return demos
+
+
+def loopback_audit(event, args):
+    if event in {"socket.connect", "socket.getaddrinfo"}:
+        host = (
+            args[1][0]
+            if event == "socket.connect" and isinstance(args[1], tuple)
+            else args[0]
+            if event == "socket.getaddrinfo"
+            else None
+        )
+        if host is not None and host != "localhost" and not ipaddress.ip_address(host).is_loopback:
+            raise RuntimeError("Shared course reader requires loopback network")
+
+
+def serve_saved_courses(port=8197):
+    import uvicorn
+
+    from app.core import provider_factory
+    from app.main import app
+    from app.services.course_trial_publication import LIVE_REUSE, require_database
+
+    require_database(profile=LIVE_REUSE["head"])
+
+    def forbidden(*args, **kwargs):
+        raise RuntimeError("Saved course workspace cannot construct a Provider")
+
+    provider_factory.build_default_provider_gateway = forbidden
+    provider_factory.build_server_provider_gateway = forbidden
+    app.state.test_course_catalog = True
+    app.include_router(router())
+    sys.addaudithook(loopback_audit)
+    uvicorn.run(app, host="127.0.0.1", port=port, access_log=False, proxy_headers=False)

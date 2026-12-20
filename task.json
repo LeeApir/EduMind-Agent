@@ -3266,7 +3266,7 @@
       "id": "PHASE-2-T065",
       "phase": "Phase 2",
       "title": "淘汰自研旧课程生成链：清理脚本与集成回归",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T114"
@@ -3284,7 +3284,33 @@
         "逐项核对剩余引用，运行针对历史功能和新 OM 的测试及构建，浏览器核对旧课与新课入口；记录真实模型调用为零。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T065",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-20T23:27:22",
+      "completed_at": "2026-12-20T23:48:01",
+      "verification_results": [
+        {
+          "command": "专用 PG edumind_catalog_p15_t020_t065；pytest -q tests/test_legacy_course_retirement.py tests/test_free_course_api.py tests/test_free_course_tutor_api.py tests/test_free_course_records_api.py tests/test_om_classrooms.py tests/test_om_course_jobs.py tests/test_catalog_mode.py",
+          "result": "73 passed；两个模式旧写入口退役、停止/重排/幂等/SSE/未知在途隔离、历史记录、新 OM 生成和续做、正式进程无旧生成模块加载。"
+        },
+        {
+          "command": "pnpm --dir web exec vitest run；pnpm --dir web build；node --test backend/om-engine/engine.test.mjs",
+          "result": "47 suites、303 passed；前端构建通过、15 Node passed。仅删除退役发送测试，保留共享 SSE 解析、历史读取和权限回归。"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/om_course_checkpoint.py --source <仓库绝对路径>/tmp/om-offline-verification/source --output /tmp/edumind-t065-om-checkpoint-absolute --api-port 8405 --web-port 5305",
+          "result": "真实 Chromium 中原课程 ID、前三幕精确相等；六个固定回调完成第 4–6 幕并验证互动/C/测验/首页重开；1、4 幕经过同一入口。真实 Provider 0。",
+          "evidence": "/tmp/edumind-t065-om-checkpoint-absolute/；/tmp/edumind-t065-om.log"
+        },
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom catalog-only",
+          "result": "临时真实 Vue 验证 11 门课程目录、头插/栈/二分、学习版本/原句恢复/练习/反馈/权限与浏览器重开。独立实际本地库查询旧操作 10 succeeded/3 cancelled，未结算 0，两槽 free；OM 3 succeeded；5217 已切换到新历史目录启动器，11 门可读取。",
+          "evidence": "/tmp/edumind-t065-history.log"
+        },
+        {
+          "command": "PYTHONPATH=仓库:backend:backend/tests pytest --collect-only（backend/tests 与 scripts/tests 分开）；定向 Ruff；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "后端 3650、脚本 3057 项分别收集通过（未全量执行）；定向 Ruff、账本与 diff 检查通过。"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T066",

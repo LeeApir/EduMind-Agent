@@ -18,7 +18,6 @@ from app.services.free_course_snapshots import (
     canonical,
     digest,
 )
-from app.services.free_scene_validation import validate_candidate
 
 RULE_VERSION = "free-scene-actions-v1"
 FALLBACKS = {"MEDIA_UNAVAILABLE", "RENDERER_UNAVAILABLE", "ACTION_UNAVAILABLE"}
@@ -197,6 +196,8 @@ async def prepare_presentation(
     fallback_reason: str | None = None,
 ) -> dict[str, Any]:
     """Persist a source-bound derived snapshot/diagnostic, without publishing it."""
+    from app.services.free_scene_validation import validate_candidate
+
     repo = SnapshotRepository(db, owner_id)
     async with db.begin_nested():
         await repo._owner_lock()

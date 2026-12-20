@@ -13,10 +13,9 @@ import {
   type ClassroomSnapshot,
   type ControlClassroomOptions,
   type LearningControlAction,
-  type StreamReexplanationOptions,
 } from "../api/classroom";
 
-type ReexplanationAction = StreamReexplanationOptions["action"];
+type ReexplanationAction = "simpler" | "deeper" | "another_example";
 interface SceneItem { id: string; sceneKey: string; version: number; isCurrent: boolean; }
 interface PendingControl {
   action: LearningControlAction;

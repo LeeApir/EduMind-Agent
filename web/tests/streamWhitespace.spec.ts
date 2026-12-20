@@ -3,7 +3,7 @@ import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import LearningProgressPanel from "../src/components/LearningProgressPanel.vue";
-import { startLearningSession } from "../src/api/learningSessions";
+import { parseSseStream } from "../src/api/learningSessions";
 
 // Offline actual backend token frames, never a replay of T035's missing raw stream.
 const fixture = JSON.parse(readFileSync("tests/fixtures/offline-sse.json", "utf8")) as {
@@ -30,11 +30,9 @@ afterEach(() => { vi.unstubAllGlobals(); sessionStorage.clear(); });
 describe("lossless streamed body", () => {
   it.each([1, 7, 65536])("decodes actual backend SSE with %i-byte transport chunks", async (size) => {
     const deltas: string[] = [];
-    await startLearningSession({
-      goal: "公开测试", csrfToken: "mock", idempotencyKey: "mock-key",
-      fetchImpl: vi.fn().mockResolvedValue(response(size)),
-      onEvent: (event) => { if (event.type === "token") deltas.push(event.data.delta as string); },
-    });
+    for await (const event of parseSseStream(response(size).body!)) {
+      if (event.type === "token") deltas.push(event.data.delta as string);
+    }
     expect(deltas.join("")).toBe(fixture.expected);
     expect(deltas).toContain(" ");
     expect(deltas).toContain("\n");
