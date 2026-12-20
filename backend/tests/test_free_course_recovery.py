@@ -27,8 +27,8 @@ from app.models.free_course_recovery import FreeCourseOperationSource
 from app.models.free_course_scheduler import FreeCourseCapacity
 from app.models.free_course_writes import FreeCourseOperation, FreeCourseReceipt
 from app.services import free_scene_availability as visibility
-from app.services.free_course_recovery import Recovery
-from app.services.free_course_scheduler import Reply, Scheduler
+from legacy_generation.free_course_recovery import Recovery
+from legacy_generation.free_course_scheduler import Reply, Scheduler
 from app.services.free_course_snapshots import SnapshotError, SnapshotRepository
 
 ROOT = Path(__file__).resolve().parents[2]

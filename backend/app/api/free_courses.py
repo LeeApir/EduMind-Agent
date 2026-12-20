@@ -5,7 +5,6 @@ import json
 import re
 from collections.abc import AsyncIterator
 from datetime import datetime, timezone
-from os import getenv
 from threading import BoundedSemaphore
 from typing import Annotated, Any
 from uuid import UUID
@@ -82,28 +81,8 @@ async def manifest(db: AsyncSession, owner: UUID, cid: UUID, version: int) -> di
 
 
 @router.post("", status_code=201, dependencies=[Depends(require_legacy_course_generation)])
-async def create(
-    body: dict[str, Any], current: Owner, sessions: Sessions, idempotency_key: Key
-) -> JSONResponse:
-    enabled()
-    validate("CreateCourse", body)
-    code = body.get("code_language", "c")
-    if getenv("EDUMIND_HEAD_GOAL_DEVELOPMENT") == "1":
-        from app.services.head_course_generation import development_enabled, enqueue
-
-        if development_enabled():
-            result = await enqueue(sessions, current.user.id, body, idempotency_key)
-            return reply("CreatedCourse", result, 201)
-    from app.services.free_course_scheduler import Scheduler
-
-    result = await Scheduler(sessions).enqueue(
-        current.user.id,
-        body["goal"],
-        key=idempotency_key,
-        teaching_language=body.get("teaching_language", "zh-CN"),
-        code_language="C" if code == "c" else None,
-    )
-    return reply("CreatedCourse", result, 201)
+async def create() -> None:
+    raise AuthFailure(409, "FREE_COURSE_DISABLED", "Legacy course generation has been retired.")
 
 
 @router.get("")
@@ -280,44 +259,8 @@ async def scene(
     status_code=202,
     dependencies=[Depends(require_legacy_course_generation)],
 )
-async def operation(
-    course_id: UUID, body: dict[str, Any], current: Owner, sessions: Sessions, idempotency_key: Key
-) -> JSONResponse:
-    enabled()
-    kind = body.get("kind")
-    schema = {
-        "clarify": "ClarifyRequest",
-        "resume": "ResumeRequest",
-        "revise_scene": "ReviseRequest",
-        "adjust_outline": "AdjustRequest",
-    }.get(str(kind))
-    if schema is None:
-        raise SnapshotError("INVALID_API_INPUT")
-    validate(schema, body)
-    if kind in ("resume", "clarify"):
-        from app.services.free_course_recovery import Recovery
-
-        result = await Recovery(sessions).start(
-            current.user.id,
-            course_id,
-            kind=kind,
-            source_operation_id=UUID(body["source_operation_id"]),
-            expected_head=body["expected_head_version"],
-            supplement=body.get("supplement"),
-            key=idempotency_key,
-        )
-    else:
-        result = await Revisions(sessions).start(
-            current.user.id,
-            course_id,
-            kind=str(kind),
-            base=body["expected_head_version"],
-            scene_id=UUID(body["scene_id"]) if kind == "revise_scene" else None,
-            instruction=body["instruction"],
-            impact_digest=body["impact_digest"],
-            key=idempotency_key,
-        )
-    return reply("AcceptedOperation", result, 202)
+async def operation() -> None:
+    raise AuthFailure(409, "FREE_COURSE_DISABLED", "Legacy course generation has been retired.")
 
 
 @router.get("/{course_id}/operations/{operation_id}")
@@ -506,15 +449,8 @@ async def events(
     status_code=202,
     dependencies=[Depends(require_legacy_course_generation)],
 )
-async def tutor_create(
-    course_id: UUID, body: dict[str, Any], current: Owner, sessions: Sessions, idempotency_key: Key
-) -> JSONResponse:
-    enabled()
-    return reply(
-        "TutorReceipt",
-        await TutorTurns(sessions).enqueue(current.user.id, course_id, body, key=idempotency_key),
-        202,
-    )
+async def tutor_create() -> None:
+    raise AuthFailure(409, "FREE_COURSE_DISABLED", "Legacy course generation has been retired.")
 
 
 @router.get("/{course_id}/tutor-turns/{turn_id}")

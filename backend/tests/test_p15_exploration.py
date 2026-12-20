@@ -23,7 +23,7 @@ from isolated_diagnostics import p15_split_provider as p
 
 from app.core.provider_target import ApprovedTarget
 from app.models.free_course_scheduler import FreeCourseAttempt, FreeCourseSettlement
-from app.services.free_course_scheduler import Scheduler
+from legacy_generation.free_course_scheduler import Scheduler
 from app.services.free_course_snapshots import SnapshotError
 
 

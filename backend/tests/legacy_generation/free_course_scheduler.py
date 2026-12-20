@@ -398,7 +398,7 @@ class Scheduler(OperationLedger):
                 elif op.deadline_at <= now:
                     await self._terminal(db, lease, op, "timed_out", "DEADLINE_EXCEEDED")
                 elif expired:
-                    from app.services.free_course_revision import context, plan_binding
+                    from legacy_generation.free_course_revision import context, plan_binding
 
                     revision = await context(db, op.id)
                     if revision is not None and await plan_binding(db, op.id) is not None:
@@ -426,7 +426,7 @@ class Scheduler(OperationLedger):
             return plan
         if plan and plan.state == "failed":
             return None
-        from app.services import free_course_revision as revisions
+        from legacy_generation import free_course_revision as revisions
 
         if await revisions.context(db, lease.fence.operation_id) is not None:
             return await revisions.next_step(db, lease.owner, lease.course, lease.fence)
@@ -460,7 +460,7 @@ class Scheduler(OperationLedger):
             raise SnapshotError("EXECUTION_NOT_AUTHORIZED")
         async with self.sessions() as db, db.begin():
             repo, course, op = await self._locked(db, lease)
-            from app.services import free_course_revision as revisions
+            from legacy_generation import free_course_revision as revisions
 
             revision = await revisions.context(db, op.id)
             if revision is not None:
@@ -918,7 +918,7 @@ class Scheduler(OperationLedger):
                 else:
                     # Completed planning step is separate from learnable scene readiness.
                     step.state = "ready"
-                    from app.services import free_course_revision as revisions
+                    from legacy_generation import free_course_revision as revisions
 
                     if await revisions.context(db, op.id) is not None:
                         await revisions.bind_plan(
@@ -956,7 +956,7 @@ class Scheduler(OperationLedger):
                 admitted = await validate_candidate(
                     db, lease.owner, lease.course, lease.fence, result_id=UUID(saved["result_id"])
                 )
-                from app.services import free_course_revision as revisions
+                from legacy_generation import free_course_revision as revisions
 
                 if await revisions.context(db, op.id) is not None:
                     await revisions.stage_validation(
@@ -983,7 +983,7 @@ class Scheduler(OperationLedger):
         step: FreeCourseStep,
         reason: str,
     ) -> None:
-        from app.services.free_course_revision import context
+        from legacy_generation.free_course_revision import context
 
         if step.scene_id is None or await context(db, op.id) is not None:
             await self._terminal(db, lease, op, "failed", reason)

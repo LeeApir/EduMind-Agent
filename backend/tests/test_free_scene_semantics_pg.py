@@ -17,6 +17,7 @@ from test_free_scene_generation import Gateway, authorize, prepare, response
 from test_p15_split_provider import only_pg_network as only_pg_network
 
 from app.agents import free_scene_generation as agent
+from legacy_generation.free_scene_generation_sender import generate_once
 from app.models.auth import User
 from app.models.free_course import FreeCourseSceneVersion
 from app.models.free_scene_generation import FreeSceneGenerationResult
@@ -91,7 +92,7 @@ def test_v4_semantic_request_keeps_actual_v3_facts_immutable(tmp_path, monkeypat
                 old_digest = old_row.response_digest
                 old_identity = old_row.request_digest
             new_gateway = Gateway(closed_candidate())
-            new_outcome = await agent.generate_once(new_gateway, data, authorize_send=authorize)
+            new_outcome = await generate_once(new_gateway, data, authorize_send=authorize)
             payload = json.loads(new_gateway.requests[0].prompt.messages[-1].content)
             assert payload["prompt_version"] == "free-scene-generation-v5"
             assert (

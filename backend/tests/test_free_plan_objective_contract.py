@@ -12,6 +12,7 @@ from jsonschema import Draft202012Validator
 from test_free_course_planning import Gateway, authorize, inputs
 
 from app.agents import free_course_planning as agent
+from legacy_generation.free_course_planning_sender import plan_once
 from app.services.free_course_snapshots import SnapshotError
 
 FIXTURE = Path(__file__).parent / "fixtures/free_plan_d02_d02.json"
@@ -96,7 +97,7 @@ def test_meaningful_coverage_and_provenance_cannot_be_weakened(fault):
 def test_bad_response_retained_and_single_attempt_has_no_reference_repair():
     d = original()
     g = Gateway(d["raw"])
-    outcome = asyncio.run(agent.plan_once(g, d["inputs"], authorize_send=authorize))
+    outcome = asyncio.run(plan_once(g, d["inputs"], authorize_send=authorize))
     assert outcome.state == "failed" and outcome.reason_code == "SCHEMA_INVALID"
     assert outcome.response == d["raw"] and len(g.requests) == 1
     assert any(o["id"] == "obj_two_scenes" for o in outcome.response["plan"]["objectives"])

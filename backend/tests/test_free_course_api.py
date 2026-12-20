@@ -10,6 +10,8 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from legacy_generation.free_course_recovery import Recovery
+from legacy_generation.free_course_scheduler import Reply, Scheduler
 from sqlalchemy import func, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -28,8 +30,6 @@ from app.models.free_course_scheduler import (
 from app.models.free_course_writes import FreeCourseOperation
 from app.services.free_course_contract import CONTRACT, validate
 from app.services.free_course_quality import Maintenance, local_authority
-from app.services.free_course_recovery import Recovery
-from app.services.free_course_scheduler import Reply, Scheduler
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -559,11 +559,25 @@ def test_pagination_openapi_contract_and_disabled_surface(api):
         assert path in spec["paths"]
         assert set(spec["paths"][path]) == set(methods)
         for method, value in methods.items():
-            assert spec["paths"][path][method]["responses"] == json.loads(
+            actual = spec["paths"][path][method]
+            expected = json.loads(
                 json.dumps(value["responses"]).replace(
                     "#/components/schemas/", "#/components/schemas/FreeCourse"
                 )
             )
+            if method == "post" and path in {
+                "/api/free-courses",
+                "/api/free-courses/{course_id}/operations",
+                "/api/free-courses/{course_id}/tutor-turns",
+            }:
+                assert actual["deprecated"] is True
+                assert "409" in actual["responses"]
+                expected = {
+                    code: response
+                    for code, response in expected.items()
+                    if not code.startswith("2")
+                }
+            assert actual["responses"] == expected
     assert "/api/free-courses/{course_id}/tutor-turns" in spec["paths"]
     assert "/api/free-courses/{course_id}/tutor-turns/{turn_id}" in spec["paths"]
     assert client.post(f"{url}/attestations", json={}, headers=headers).status_code == 404

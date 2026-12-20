@@ -12,11 +12,11 @@ from app.agents.tutor_agent import TutorAgent
 from app.models.free_course_progress import FreeCourseStep
 from app.models.free_course_scheduler import FreeCourseAttempt, FreeCourseSettlement
 from app.models.free_course_tutor import FreeCourseTutorTurn
-from app.services.free_course_recovery import Recovery
-from app.services.free_course_scheduler import Adapter, Lease, Scheduler, request_json
 from app.services.free_course_snapshots import SnapshotError, canonical, digest
-from app.services.free_course_tutor import POLICY, check_sources, identity, store_reply
 from app.services.free_scene_availability import _live
+from legacy_generation.free_course_recovery import Recovery
+from legacy_generation.free_course_scheduler import Adapter, Lease, Scheduler, request_json
+from legacy_generation.free_course_tutor import POLICY, check_sources, identity, store_reply
 
 
 class TutorScheduler(Scheduler):

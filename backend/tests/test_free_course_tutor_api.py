@@ -13,7 +13,7 @@ from test_free_course_tutor_scheduler import FakeTutor
 
 from app.models.free_course_tutor import FreeCourseTutorTurn
 from app.services.free_course_quality import Maintenance, local_authority
-from app.services.free_course_tutor_scheduler import TutorScheduler
+from legacy_generation.free_course_tutor_scheduler import TutorScheduler
 
 # Reuse the real isolated HTTP fixture without changing its auth/session semantics.
 api = _api

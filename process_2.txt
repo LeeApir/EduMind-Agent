@@ -620,3 +620,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-20T22:49:15] [PHASE-2-T112] VERIFIED | executor=Codex
 改动摘要：抽出 OperationLedger/HistoricalOperations，正式 GET、SSE、停止和维护事件脱离 Scheduler，空闲旧导师直接收尾；保留原收据、围栏、预算及未知请求隔离 | 验证结果：实际隔离 PG 25+29 passed、Ruff 通过，真实 Provider 0 | 遗留问题：旧生成执行体仍用于历史测试，待 T113 清理 | 下一步：T113 退出产品生成链。
+
+[2026-12-20T22:53:14] [PHASE-2-T113] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：删除产品运行中的退役生成处理器与执行器 | 验证结果：T112 完成提交 d82f43f | 遗留问题：历史判题、反馈和证据回归仍需构造旧数据，历史证据校验依赖冻结请求摘要 | 下一步：将必要的旧数据构造限于隔离测试，保留证据校验，正式入口仅拒绝写入。
+
+[2026-12-20T23:07:03] [PHASE-2-T113] VERIFIED | executor=Codex
+改动摘要：正式旧写路由仅保留鉴权后拒绝，调度器、续做及旧导师生成移出应用包，保留隔离历史测试构造器且 Docker 排除测试；同步公开 OpenAPI 退役状态。保留需要重建历史摘要的原提示词/校验及读取。 | 验证结果：隔离 PG 72+11 passed，带正确 PYTHONPATH 的全后端收集 3650 项无误，定向 Ruff 通过。修正 OM 并发测试在预算预约后比较列表视图的时序。真实 Provider 0。 | 遗留问题：历史试验脚本的归档和前端生成分支待清理；未执行全量后端测试。 | 下一步：T114。

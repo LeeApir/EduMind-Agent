@@ -42,9 +42,9 @@ from app.services.free_course_quality import (
     local_authority,
     validate_schema,
 )
-from app.services.free_course_recovery import Recovery
-from app.services.free_course_revision import Revisions
-from app.services.free_course_scheduler import Reply, Scheduler
+from legacy_generation.free_course_recovery import Recovery
+from legacy_generation.free_course_revision import Revisions
+from legacy_generation.free_course_scheduler import Reply, Scheduler
 from app.services.free_course_snapshots import SnapshotError, SnapshotRepository
 from app.services.mastery_updates import apply_mastery_evidence
 

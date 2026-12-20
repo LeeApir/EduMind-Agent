@@ -13,7 +13,7 @@ from app.models.free_course import FreeCourseRequest
 from app.models.free_course_writes import FreeCourseOperation
 from app.models.learning import StudentProfile
 from app.services.free_course_planning import load_inputs
-from app.services.free_course_scheduler import Scheduler
+from legacy_generation.free_course_scheduler import Scheduler
 
 api = _api
 

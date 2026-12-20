@@ -4,3 +4,5 @@
 __pycache__
 *.pyc
 om-engine/node_modules
+
+tests

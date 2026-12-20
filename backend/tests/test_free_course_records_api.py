@@ -16,8 +16,8 @@ from app.main import app
 from app.models.free_course_quality import FreeCourseFeedback
 from app.services.free_course_contract import validate
 from app.services.free_course_records import MODELS
-from app.services.free_course_scheduler import Reply, Scheduler
-from app.services.free_course_tutor_scheduler import TutorScheduler
+from legacy_generation.free_course_scheduler import Reply, Scheduler
+from legacy_generation.free_course_tutor_scheduler import TutorScheduler
 
 api = _api
 

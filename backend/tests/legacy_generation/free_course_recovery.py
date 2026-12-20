@@ -103,7 +103,7 @@ class Recovery(HistoricalOperations):
                 raise SnapshotError("STALE_SOURCE_OPERATION")
             if kind == "clarify" and source.state != "awaiting_clarification":
                 raise SnapshotError("CLARIFICATION_NOT_REQUIRED")
-            from app.services.free_course_revision import context as revision_context
+            from legacy_generation.free_course_revision import context as revision_context
 
             source_revision = await revision_context(db, source.id) if kind == "clarify" else None
             request = await db.get(FreeCourseRequest, source.request_id)

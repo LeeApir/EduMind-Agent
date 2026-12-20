@@ -16,7 +16,7 @@ from acceptance_support.p15_candidate_compatibility import evidence, parse, reda
 from acceptance_support.p15_diagnostic_ledger import Ledger, Refused, digest
 from app.core.config import ProviderSettings
 from app.services.deepseek_responses import DeepSeekResponsesAdapter
-from app.services.free_course_scheduler import Reply, SendPolicy
+from legacy_generation.free_course_scheduler import Reply, SendPolicy
 from app.services.provider_gateway import ProviderError
 from isolated_diagnostics import p15_split_provider as prior
 from isolated_diagnostics.p15_experimental_slot import run_slot

@@ -1,10 +1,7 @@
 """Load production router/model registrations for isolated per-file test runs."""
 
-from unittest.mock import patch
-
 import pytest
 
-from app.core.product_mode import require_legacy_course_generation
 from app.main import app
 
 # These historical tests still exercise the retired write handlers using isolated data.
@@ -34,5 +31,7 @@ def historical_generation_handlers(request):
     if request.node.path.name not in HISTORICAL_GENERATION_TESTS:
         yield
         return
-    with patch.dict(app.dependency_overrides, {require_legacy_course_generation: lambda: None}):
+    from legacy_generation.http_fixtures import historical_routes
+
+    with historical_routes(app):
         yield

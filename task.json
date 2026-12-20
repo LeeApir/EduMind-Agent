@@ -3195,7 +3195,7 @@
       "id": "PHASE-2-T113",
       "phase": "Phase 2",
       "title": "清除旧生成服务与提示词的产品依赖",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T112"
@@ -3212,7 +3212,19 @@
         "检查运行入口、模块引用及历史校验，执行相应离线测试。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T113",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-20T22:53:14",
+      "completed_at": "2026-12-20T23:07:03",
+      "verification_results": [
+        {
+          "command": "专用 PG t020_t113：pytest -q tests/test_legacy_course_retirement.py tests/test_free_course_api.py tests/test_free_course_tutor_api.py tests/test_free_course_records_api.py tests/test_om_classrooms.py tests/test_om_course_jobs.py tests/test_catalog_mode.py",
+          "result": "72 passed；包含固定响应整课、同 ID 续做、历史取消、鉴权与 OpenAPI。OM 并发测试等待实际预算预约后再比较投影。"
+        },
+        {
+          "command": "专用 PG t017_t113：pytest -q tests/test_free_course_feedback.py；PYTHONPATH=仓库:backend:backend/tests pytest --collect-only -q backend/tests；定向 Ruff",
+          "result": "11 passed；3650 tests collected（收集，不代表全量执行）；定向 Ruff 通过。"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T114",

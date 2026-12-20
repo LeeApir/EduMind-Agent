@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from test_free_course_planning import candidate
 from test_free_scene_generation import Gateway, authorize, response
 
-from app.agents.free_scene_generation import generate_once
+from legacy_generation.free_scene_generation_sender import generate_once
 from app.core.database import create_database_engine
 from app.models.auth import User
 from app.models.free_course import FreeCourseSceneVersion

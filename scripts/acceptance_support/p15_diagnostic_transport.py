@@ -14,7 +14,7 @@ import httpx
 from acceptance_support.p15_diagnostic_ledger import Refused, digest
 
 from app.services.deepseek_responses import DeepSeekResponsesAdapter
-from app.services.free_course_scheduler import Reply, SendPolicy
+from legacy_generation.free_course_scheduler import Reply, SendPolicy
 from app.services.provider_gateway import ProviderError
 
 MAX_BYTES = 2 * 1024 * 1024

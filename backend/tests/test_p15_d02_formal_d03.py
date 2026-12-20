@@ -26,7 +26,7 @@ from isolated_diagnostics.p15_d02_review_d02 import verify_consistency
 
 from app.core.provider_target import ApprovedTarget
 from app.models.free_course_scheduler import FreeCourseAttempt, FreeCourseSettlement
-from app.services.free_course_scheduler import Scheduler
+from legacy_generation.free_course_scheduler import Scheduler
 from app.services.free_course_snapshots import SnapshotError
 
 

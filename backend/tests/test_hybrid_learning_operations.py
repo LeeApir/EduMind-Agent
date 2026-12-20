@@ -160,7 +160,7 @@ def test_catalog_mode_blocks_new_protocol_before_gateway(configured, monkeypatch
 def test_sse_disconnect_cancels_durably_without_restarting(configured):
     from test_hybrid_learning_publication import fresh_operation
 
-    from app.api.hybrid_learning import hybrid_events
+    from legacy_generation.hybrid_learning import hybrid_events
     from app.models.learning import LearningOperation
 
     async def exercise():

@@ -26,7 +26,7 @@ from acceptance_support.p15_diagnostic_ledger import Ledger, Limits, Refused, di
 from app.core.config import ProviderSettings
 from app.core.provider_target import ApprovedTarget
 from app.services.deepseek_responses import DeepSeekResponsesAdapter
-from app.services.free_course_scheduler import Reply, SendPolicy
+from legacy_generation.free_course_scheduler import Reply, SendPolicy
 from app.services.provider_gateway import (
     ChatMessage,
     ProviderError,

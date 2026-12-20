@@ -22,9 +22,9 @@ from app.models.free_course_answers import FreeCourseAssessmentExposure
 from app.models.free_course_tutor import FreeCourseTutorReply, FreeCourseTutorTurn
 from app.models.free_course_writes import FreeCourseOperation
 from app.services.free_course_quality import Maintenance, local_authority
-from app.services.free_course_scheduler import Scheduler
+from legacy_generation.free_course_scheduler import Scheduler
 from app.services.free_course_snapshots import SnapshotError, SnapshotRepository, canonical
-from app.services.free_course_tutor import TutorTurns, store_reply
+from legacy_generation.free_course_tutor import TutorTurns, store_reply
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -233,7 +233,7 @@ def test_unapproved_anchor_and_stale_version_do_not_publish_or_create_new_head()
 def test_ready_history_survives_ordinary_revision_but_late_output_cannot_change_head():
     from test_free_course_revision import start
 
-    from app.services.free_course_revision import Revisions
+    from legacy_generation.free_course_revision import Revisions
 
     async def action(s, t, sessions, owner, other):
         cid, manifest, adapter = await setup(s, sessions, owner, n=4)

@@ -222,7 +222,10 @@ def test_concurrent_submission_and_atomic_private_publication(setup, monkeypatch
         course_id = first.json()["course_id"]
         assert first.headers["Location"] == second.headers["Location"] == f"{URL}/{course_id}"
         path = first.headers["Location"]
-        running = wait_for(client, path, lambda job: job["stage"] == "scene-content")
+        running = wait_for(
+            client, path, lambda job: job["stage"] == "scene-content"
+            and job["progress"]["calls_used"] == 2
+        )
         listing = client.get(URL)
         assert listing.status_code == 200 and listing.headers["Cache-Control"] == "no-store"
         assert listing.json() == [running]

@@ -28,7 +28,7 @@ from app.models.free_course_scheduler import (
     FreeCourseSettlement,
 )
 from app.models.free_course_writes import FreeCourseOperation, FreeCourseReceipt
-from app.services.free_course_scheduler import POLICY, Lease, Reply, Scheduler, SendPolicy
+from legacy_generation.free_course_scheduler import POLICY, Lease, Reply, Scheduler, SendPolicy
 from app.services.free_course_snapshots import SnapshotError, SnapshotRepository, WriteFence, digest
 from app.services.free_scene_availability import read_availability
 

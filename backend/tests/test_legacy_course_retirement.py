@@ -18,10 +18,10 @@ from app.core.database import create_database_engine
 from app.main import app
 from app.models.auth import User
 from app.services.durable_job_dispatch import TASK_NAME
-from app.services.free_course_recovery import Recovery
-from app.services.free_course_revision import Revisions
-from app.services.free_course_scheduler import Scheduler
-from app.services.free_course_tutor import TutorTurns
+from legacy_generation.free_course_recovery import Recovery
+from legacy_generation.free_course_revision import Revisions
+from legacy_generation.free_course_scheduler import Scheduler
+from legacy_generation.free_course_tutor import TutorTurns
 from app.workers.animation_consumer import build_consumer
 
 

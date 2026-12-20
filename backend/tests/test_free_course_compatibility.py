@@ -33,7 +33,7 @@ from app.models.learning import GeneratedResource, LearningOperation, LearningSc
 from app.services.catalog_package import validate_package
 from app.services.catalog_publication import publish_catalog, revoke_catalog
 from app.services.free_course_quality import Maintenance, local_authority
-from app.services.free_course_scheduler import Scheduler
+from legacy_generation.free_course_scheduler import Scheduler
 from app.services.hybrid_learning_publication import publish_approved_case, withdraw_publication
 from app.services.learning_contract import LearningContractError
 from app.services.planned_learning_flow import run_planned_operation
