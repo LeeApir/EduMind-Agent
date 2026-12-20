@@ -3160,7 +3160,7 @@
       "id": "PHASE-2-T112",
       "phase": "Phase 2",
       "title": "历史旧任务管理与生成调度解耦",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T111"
@@ -3177,7 +3177,19 @@
         "隔离 PostgreSQL 经正式 API 复验旧操作停止、SSE、读取与权限。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T112",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-20T22:47:33",
+      "completed_at": "2026-12-20T22:49:15",
+      "verification_results": [
+        {
+          "command": "scripts.run_catalog_db_tests.test_environment(edumind_catalog_p15_t020_t112)；pytest -q tests/test_legacy_course_retirement.py tests/test_free_course_api.py tests/test_free_course_tutor_api.py tests/test_free_course_records_api.py",
+          "result": "25 passed；首次及重排、旧收据、重复停止、SSE、未知请求隔离、历史导师直接终态均通过。"
+        },
+        {
+          "command": "scripts.run_catalog_db_tests.test_environment(edumind_catalog_p15_t015_t112)；pytest -q tests/test_free_course_recovery.py；定向 ruff check",
+          "result": "29 passed；历史写入事务和回滚、围栏、取消与恢复用例通过；Ruff 通过。"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T113",

@@ -22,14 +22,12 @@ from app.models.auth import GuestSessionRecord
 from app.models.free_course import FreeCourse, FreeCourseVersion
 from app.services.free_course_answers import Answers, public_exercise
 from app.services.free_course_contract import SCHEMAS, validate
+from app.services.free_course_operations import HistoricalOperations
 from app.services.free_course_quality import Feedback, visibility_state
 from app.services.free_course_records import RecordKind, read_records
-from app.services.free_course_recovery import Recovery
 from app.services.free_course_revision import Revisions
-from app.services.free_course_scheduler import Scheduler
 from app.services.free_course_snapshots import SnapshotError, SnapshotRepository
 from app.services.free_course_tutor import TutorTurns
-from app.services.free_course_tutor_scheduler import TutorRecovery
 from app.services.free_scene_availability import read_events, read_ready_scene
 
 router = APIRouter(prefix="/api/free-courses", tags=["Free Courses"])
@@ -96,6 +94,8 @@ async def create(
         if development_enabled():
             result = await enqueue(sessions, current.user.id, body, idempotency_key)
             return reply("CreatedCourse", result, 201)
+    from app.services.free_course_scheduler import Scheduler
+
     result = await Scheduler(sessions).enqueue(
         current.user.id,
         body["goal"],
@@ -295,6 +295,8 @@ async def operation(
         raise SnapshotError("INVALID_API_INPUT")
     validate(schema, body)
     if kind in ("resume", "clarify"):
+        from app.services.free_course_recovery import Recovery
+
         result = await Recovery(sessions).start(
             current.user.id,
             course_id,
@@ -318,20 +320,11 @@ async def operation(
     return reply("AcceptedOperation", result, 202)
 
 
-async def operation_recovery(
-    sessions: async_sessionmaker[AsyncSession], owner: UUID, cid: UUID, oid: UUID
-) -> Recovery:
-    async with sessions() as db:
-        op = await SnapshotRepository(db, owner)._operation(cid, oid)
-        tutor = op.kind == "tutor_turn"
-    return TutorRecovery(sessions) if tutor else Recovery(sessions)
-
-
 @router.get("/{course_id}/operations/{operation_id}")
 async def operation_read(
     course_id: UUID, operation_id: UUID, current: Owner, sessions: Sessions
 ) -> JSONResponse:
-    service = await operation_recovery(sessions, current.user.id, course_id, operation_id)
+    service = HistoricalOperations(sessions)
     view = await service.read_operation(current.user.id, course_id, operation_id)
     return reply("TutorOperation" if view["kind"] == "tutor_turn" else "Operation", view)
 
@@ -346,13 +339,13 @@ async def cancel(
     idempotency_key: Key,
 ) -> JSONResponse:
     validate("CancelRequest", body)
-    service = await operation_recovery(sessions, current.user.id, course_id, operation_id)
+    service = HistoricalOperations(sessions)
     view = await service.cancel(
         current.user.id,
         course_id,
         operation_id,
         key=idempotency_key,
-        finish_if_idle=not service.tutor_allowed,
+        finish_if_idle=True,
     )
     return reply("TutorOperation" if view["kind"] == "tutor_turn" else "Operation", view)
 
@@ -438,7 +431,7 @@ async def raw_event_frames(
                 events = await read_events(db, owner, cid, oid, after=after)
             except SnapshotError:
                 return
-        service = await operation_recovery(sessions, owner, cid, oid)
+        service = HistoricalOperations(sessions)
         view = await service.read_operation(owner, cid, oid)
         for event in events:
             validate("TutorEvent" if view["kind"] == "tutor_turn" else "Event", event)
@@ -487,7 +480,7 @@ async def events(
     cursor = last if last is not None else after or 0
     async with sessions() as db:
         await read_events(db, current.user.id, course_id, operation_id, after=cursor)
-    service = await operation_recovery(sessions, current.user.id, course_id, operation_id)
+    service = HistoricalOperations(sessions)
     view = await service.read_operation(current.user.id, course_id, operation_id)
     if view["state"] in TERMINAL and cursor == view["last_event_id"]:
         return Response(status_code=204, headers={"Cache-Control": "no-store"})

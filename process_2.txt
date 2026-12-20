@@ -614,3 +614,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-20T22:46:03] [PHASE-2-T111] VERIFIED | executor=Codex
 改动摘要：旧导师 POST 统一退役，正式 Vue 导师保留原记录、停止与本地问题草稿 | 验证结果：隔离 PG 13 passed、Vitest 15 passed、Ruff 通过，真实 Provider 0 | 遗留问题：测试专用旧处理器、导师排队终态和共享调度依赖留后续清除 | 下一步：T112 历史任务解耦。
+
+[2026-12-20T22:47:33] [PHASE-2-T112] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：拆出历史任务管理 | 验证结果：T111 完成提交 f97f477 | 遗留问题：旧任务读取和安全停止依赖 Scheduler，导师终态需要消费者 | 下一步：抽取事件、预算和取消收尾，保留 T056 约束。
+
+[2026-12-20T22:49:15] [PHASE-2-T112] VERIFIED | executor=Codex
+改动摘要：抽出 OperationLedger/HistoricalOperations，正式 GET、SSE、停止和维护事件脱离 Scheduler，空闲旧导师直接收尾；保留原收据、围栏、预算及未知请求隔离 | 验证结果：实际隔离 PG 25+29 passed、Ruff 通过，真实 Provider 0 | 遗留问题：旧生成执行体仍用于历史测试，待 T113 清理 | 下一步：T113 退出产品生成链。

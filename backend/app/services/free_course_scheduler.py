@@ -1,15 +1,12 @@
 """PG polling queue and bounded outbound attempts. No production Provider is registered here."""
 
 import asyncio
-import json
 from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 from datetime import timedelta
-from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID, uuid4
 
-from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -17,7 +14,7 @@ from app.agents import free_course_planning as planner
 from app.agents import free_scene_generation as generator
 from app.models.auth import User
 from app.models.free_course import FreeCourse, FreeCourseRequest
-from app.models.free_course_progress import FreeCourseEvent, FreeCourseStep
+from app.models.free_course_progress import FreeCourseStep
 from app.models.free_course_scheduler import (
     FreeCourseAttempt,
     FreeCourseCapacity,
@@ -29,6 +26,10 @@ from app.models.learning import StudentProfile
 from app.services import free_course_planning as plans
 from app.services import free_scene_availability as visibility
 from app.services import free_scene_generation as scenes
+from app.services.free_course_operations import ACTIVE as ACTIVE
+from app.services.free_course_operations import POLICY as POLICY
+from app.services.free_course_operations import Lease as Lease
+from app.services.free_course_operations import OperationLedger
 from app.services.free_course_snapshots import (
     SnapshotError,
     SnapshotRepository,
@@ -38,16 +39,6 @@ from app.services.free_course_snapshots import (
 )
 from app.services.free_scene_validation import check_scene, validate_candidate
 from app.services.provider_gateway import ChatMessage, StructuredRequest, TaskProfile, TextRequest
-
-POLICY = json.loads(Path(__file__).with_suffix(".policy.json").read_text())
-ACTIVE = ("queued", "running", "cancel_requested")
-
-
-@dataclass(frozen=True)
-class Lease:
-    owner: UUID
-    course: UUID
-    fence: WriteFence
 
 
 @dataclass(frozen=True)
@@ -120,7 +111,7 @@ def from_json(value: dict[str, Any]) -> StructuredRequest:
     )
 
 
-class Scheduler:
+class Scheduler(OperationLedger):
     """Every public mutation commits its own short transaction; network stays outside it."""
 
     operation_policy = POLICY
@@ -150,48 +141,6 @@ class Scheduler:
             else repo._operation(lease.course, lease.fence.operation_id)
         )
         return repo, course, op
-
-    async def _event(
-        self, db: AsyncSession, lease: Lease, kind: str, payload: dict[str, Any]
-    ) -> None:
-        repo = SnapshotRepository(db, lease.owner)
-        course = await repo.get_course(lease.course)
-        version = (
-            await repo.get_version(lease.course, course["head_version"])
-            if course["head_version"]
-            else None
-        )
-        seq = (
-            await db.scalar(
-                select(func.max(FreeCourseEvent.seq)).where(
-                    FreeCourseEvent.operation_id == lease.fence.operation_id
-                )
-            )
-            or 0
-        ) + 1
-        event = dict(
-            schema_version="free-course-events-v1",
-            operation_id=str(lease.fence.operation_id),
-            seq=seq,
-            type=kind,
-            course_version=version["version"] if version else None,
-            payload=payload,
-        )
-        Draft202012Validator(visibility.EVENT_SCHEMA).validate(event)
-        if seq > 256 or len(canonical(event)) > 4096:
-            raise SnapshotError("EVENT_LIMIT_EXCEEDED")
-        db.add(
-            FreeCourseEvent(
-                user_id=lease.owner,
-                course_id=lease.course,
-                operation_id=lease.fence.operation_id,
-                seq=seq,
-                event_type=kind,
-                course_version_id=UUID(version["id"]) if version else None,
-                payload=payload,
-            )
-        )
-        await db.flush()
 
     async def enqueue(
         self,
@@ -348,12 +297,6 @@ class Scheduler:
             raise SnapshotError("OPERATION_FENCED")
         return slot
 
-    @staticmethod
-    def _free(slot: FreeCourseCapacity) -> None:
-        slot.state = "free"
-        slot.user_id = slot.course_id = slot.operation_id = slot.pending_attempt_id = None
-        slot.epoch = slot.expires_at = None
-
     async def _terminal(
         self,
         db: AsyncSession,
@@ -397,36 +340,6 @@ class Scheduler:
         if reason:
             await self._event(db, lease, "error", {"reason_code": reason})
         await self._event(db, lease, "done", {"state": state})
-
-    async def _finish_cancel(
-        self, db: AsyncSession, lease: Lease, op: FreeCourseOperation, *, only_if_idle: bool = False
-    ) -> None:
-        steps = await visibility._steps(db, lease.owner, lease.course, op.id)
-        slot = await db.scalar(
-            select(FreeCourseCapacity)
-            .where(FreeCourseCapacity.operation_id == op.id)
-            .with_for_update()
-        )
-        pending = await db.scalar(
-            select(FreeCourseAttempt.id)
-            .outerjoin(
-                FreeCourseSettlement, FreeCourseSettlement.attempt_id == FreeCourseAttempt.id
-            )
-            .where(FreeCourseAttempt.operation_id == op.id, FreeCourseSettlement.id.is_(None))
-        )
-        if only_if_idle and (slot is not None or pending is not None):
-            return
-        for step in steps:
-            if step.state in ("pending", "running"):
-                step.state, step.reason_code = "cancelled", "CANCELLED"
-        if slot:
-            if pending:
-                slot.state, slot.pending_attempt_id = "quarantined", pending
-            else:
-                self._free(slot)
-        op.state, op.reason_code = "cancelled", "CANCELLED"
-        op.lease_token = op.lease_expires_at = None
-        await self._event(db, lease, "done", {"state": "cancelled"})
 
     async def reconcile(self) -> int:
         """Restart scan. Local timeout never proves that a remote execution has stopped."""
@@ -503,48 +416,6 @@ class Scheduler:
                         op.lease_token = op.lease_expires_at = None
                 count += 1
         return count
-
-    async def budget(self, db: AsyncSession, cid: UUID, oid: UUID) -> dict[str, int]:
-        rows = (
-            await db.execute(
-                select(FreeCourseAttempt, FreeCourseSettlement)
-                .outerjoin(
-                    FreeCourseSettlement, FreeCourseSettlement.attempt_id == FreeCourseAttempt.id
-                )
-                .where(FreeCourseAttempt.course_id == cid)
-            )
-        ).all()
-        result = dict(
-            course_attempts=0,
-            operation_attempts=0,
-            course_input=0,
-            course_output=0,
-            operation_input=0,
-            operation_output=0,
-            transport_retry=0,
-            format_repair=0,
-        )
-        for attempt, settled in rows:
-            result["course_attempts"] += 1
-            inp = (
-                settled.input_tokens
-                if settled and settled.input_tokens is not None
-                else attempt.input_tokens
-            )
-            out = (
-                settled.output_tokens
-                if settled and settled.output_tokens is not None
-                else attempt.output_tokens
-            )
-            result["course_input"] += inp
-            result["course_output"] += out
-            if attempt.operation_id == oid:
-                result["operation_attempts"] += 1
-                result["operation_input"] += inp
-                result["operation_output"] += out
-                if attempt.purpose in ("transport_retry", "format_repair"):
-                    result[attempt.purpose] += 1
-        return result
 
     async def _work(self, db: AsyncSession, lease: Lease) -> FreeCourseStep | None:
         repo = SnapshotRepository(db, lease.owner)

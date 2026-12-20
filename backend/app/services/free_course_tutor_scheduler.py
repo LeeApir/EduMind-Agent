@@ -1,19 +1,17 @@
 """Single-send tutor specialization of the existing durable PG budget/dispatch scheduler."""
 
 from dataclasses import asdict, replace
-from typing import Any
 from uuid import UUID
 
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.classroom_context import ClassroomTurnContext
 from app.agents.classroom_turn_schema import TurnSchemaError, validate_classroom_turn
 from app.agents.tutor_agent import TutorAgent
-from app.models.free_course_progress import FreeCourseEvent, FreeCourseStep
+from app.models.free_course_progress import FreeCourseStep
 from app.models.free_course_scheduler import FreeCourseAttempt, FreeCourseSettlement
 from app.models.free_course_tutor import FreeCourseTutorTurn
-from app.services.free_course_contract import validate
 from app.services.free_course_recovery import Recovery
 from app.services.free_course_scheduler import Adapter, Lease, Scheduler, request_json
 from app.services.free_course_snapshots import SnapshotError, canonical, digest
@@ -24,50 +22,6 @@ from app.services.free_scene_availability import _live
 class TutorScheduler(Scheduler):
     operation_policy = POLICY
     operation_kinds = ("tutor_turn",)
-
-    async def _event(
-        self, db: AsyncSession, lease: Lease, kind: str, payload: dict[str, Any]
-    ) -> None:
-        turn = await db.scalar(
-            select(FreeCourseTutorTurn).where(
-                FreeCourseTutorTurn.user_id == lease.owner,
-                FreeCourseTutorTurn.course_id == lease.course,
-                FreeCourseTutorTurn.operation_id == lease.fence.operation_id,
-            )
-        )
-        if turn is None:
-            raise SnapshotError("NOT_FOUND")
-        seq = (
-            await db.scalar(
-                select(func.max(FreeCourseEvent.seq)).where(
-                    FreeCourseEvent.operation_id == lease.fence.operation_id
-                )
-            )
-            or 0
-        ) + 1
-        event = dict(
-            schema_version="free-course-events-v1",
-            operation_id=str(lease.fence.operation_id),
-            seq=seq,
-            type=kind,
-            course_version=turn.binding_json["course_version"],
-            payload=payload,
-        )
-        validate("TutorEvent", event)
-        if seq > 256 or len(canonical(event)) > 4096:
-            raise SnapshotError("EVENT_LIMIT_EXCEEDED")
-        db.add(
-            FreeCourseEvent(
-                user_id=lease.owner,
-                course_id=lease.course,
-                operation_id=lease.fence.operation_id,
-                seq=seq,
-                event_type=kind,
-                course_version_id=turn.course_version_id,
-                payload=payload,
-            )
-        )
-        await db.flush()
 
     async def prepare(self, lease: Lease, adapter: Adapter) -> UUID | None:
         policy = adapter.policy
@@ -271,7 +225,3 @@ class TutorScheduler(Scheduler):
 
 class TutorRecovery(Recovery):
     tutor_allowed = True
-
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]):
-        super().__init__(sessions)
-        self.scheduler = TutorScheduler(sessions)

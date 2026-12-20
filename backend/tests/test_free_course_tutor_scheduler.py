@@ -230,7 +230,7 @@ def test_two_global_slots_are_shared_with_generation_and_queued_deadline():
             )
         recovery = TutorRecovery(sessions)
         await recovery.cancel(owner, cid, UUID(receipt["operation_id"]), key="cancel")
-        await recovery.scheduler.reconcile()
+        await TutorScheduler(sessions).reconcile()
 
     exercise(action)
 

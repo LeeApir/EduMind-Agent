@@ -16,6 +16,7 @@ from app.models.free_course_writes import FreeCourseOperation
 from app.models.learning_state import LearningEvidence
 from app.services.free_course_answers import ensure_exercise, public_exercise, record_exposure
 from app.services.free_course_evidence import active_attestations, effective_evidence
+from app.services.free_course_operations import TUTOR_POLICY as POLICY
 from app.services.free_course_quality import validate_schema, visibility_state
 from app.services.free_course_snapshots import (
     SnapshotError,
@@ -28,20 +29,6 @@ from app.services.free_scene_availability import _live, read_ready_scene
 from app.services.free_scene_validation import clean_markdown
 from app.services.mastery_rules import MasteryFact, reduce_mastery
 from app.services.owned_learning import latest_profile
-
-POLICY = dict(
-    kind="tutor_turn",
-    version="free-course-tutor-v1",
-    attempts=1,
-    seconds=90,
-    input_tokens=16000,
-    output_tokens=2000,
-    automatic_retries=0,
-    format_repairs=0,
-    shared_course_attempts=40,
-    shared_course_input_tokens=600000,
-    shared_course_output_tokens=144000,
-)
 
 
 def identity(row: FreeCourseTutorTurn) -> str:

@@ -84,10 +84,6 @@ def test_all_record_kinds_are_only_refs_and_readable_in_catalog_mode(api, monkey
         client.post(root + f"/operations/{oid}/cancel", json={}, headers=headers).status_code == 200
     )
 
-    async def reconcile(sessions):
-        await TutorScheduler(sessions).reconcile()
-
-    dbwork(reconcile)
     monkeypatch.setenv("EDUMIND_PRODUCT_MODE", "catalog_only")
     expected = {"attempt": aid, "feedback": fid, "tutor": tid, "operation": oid}
     for kind, identity in expected.items():
