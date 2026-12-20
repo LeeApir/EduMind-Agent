@@ -56,24 +56,3 @@ it("refresh recovers exact publication and frozen context through GET only", asy
   expect(fetchImpl.mock.calls.every((c) => !String(c[0]).includes("learning-sessions"))).toBe(true);
   wrapper.unmount();
 });
-it("retry preserves submitted mode and key even if the next-request selector changes", async () => {
-  const posts: RequestInit[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    if (String(input) === "/api/auth/session") return Response.json({ csrf_token: "csrf" });
-    if (String(input) === "/api/learning-sessions") {
-      posts.push(init!);
-      return new Response('event: error\ndata: {"code":"TEMPORARILY_UNAVAILABLE","message":"稍后重试","retryable":false}\n\n');
-    }
-    throw new Error(`Unexpected ${input}`);
-  }));
-  const wrapper = mount(App, { global: { stubs } });
-  await wrapper.get("textarea").setValue("学习头插法");
-  await wrapper.get("#teaching-mode").setValue("recommended");
-  await wrapper.get("form").trigger("submit"); await flushPromises();
-  await wrapper.get("#teaching-mode").setValue("target");
-  await wrapper.get(".error-state button").trigger("click"); await flushPromises();
-  expect(posts).toHaveLength(2);
-  expect(posts.map((p) => JSON.parse(String(p.body)).teaching_mode)).toEqual(["recommended", "recommended"]);
-  expect(posts[1].headers).toEqual(posts[0].headers);
-  wrapper.unmount();
-});

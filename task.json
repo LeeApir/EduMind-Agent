@@ -3230,7 +3230,7 @@
       "id": "PHASE-2-T114",
       "phase": "Phase 2",
       "title": "清理旧生成前端分支",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T113"
@@ -3247,7 +3247,20 @@
         "前端相关测试、构建及浏览器实际入口回归。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T114",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-20T23:08:17",
+      "completed_at": "2026-12-20T23:26:40",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web exec vitest run；pnpm --dir web build；定向 ESLint；pnpm --dir web exec vue-tsc -b",
+          "result": "47 suites / 307 passed；构建、类型检查、ESLint 无错误。保留历史读取、取消和反馈，移除只面向旧生成的断言；目标保存失败显示真实结果。"
+        },
+        {
+          "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom catalog-only",
+          "result": "临时 5297 真实 Vue/Chromium：栈、二分、头插、四题、反馈、浏览器重开、目录 11 门、桌面及窄屏通过；旧课堂读/播放零 API 写，真实 Provider 0。",
+          "evidence": "/tmp/edumind-t114-browser.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T065",

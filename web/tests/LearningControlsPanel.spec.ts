@@ -5,7 +5,6 @@ import LearningControlsPanel from "../src/components/LearningControlsPanel.vue";
 import type {
   ClassroomSnapshot,
   ControlClassroomOptions,
-  StreamReexplanationOptions,
 } from "../src/api/classroom";
 
 const snapshot: ClassroomSnapshot = {
@@ -32,7 +31,6 @@ function makeProps(overrides: Partial<Record<string, unknown>> = {}) {
     create: vi.fn().mockResolvedValue(snapshot),
     control: vi.fn().mockResolvedValue({ ...snapshot, revision: 2, paused: true }),
     loadOperation: vi.fn(),
-    stream: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }
@@ -44,7 +42,7 @@ function mountPanel(props = makeProps()) {
 describe("LearningControlsPanel", () => {
   beforeEach(() => sessionStorage.clear());
 
-  it("shows versions and disables reexplanation while viewing history", async () => {
+  it("shows versions without offering retired reexplanation", async () => {
     const wrapper = mountPanel(makeProps({ selectedSceneId: "scene-old" }));
     await flushPromises();
     const versionButtons = wrapper.findAll('[aria-label="场景版本"] button');
@@ -53,7 +51,7 @@ describe("LearningControlsPanel", () => {
     ]);
     await versionButtons[0].trigger("click");
     expect(wrapper.emitted("select-scene")?.[0]).toEqual(["scene-new"]);
-    expect(wrapper.findAll('[aria-label="重解释当前场景"] button').every((button) => button.attributes("disabled") !== undefined)).toBe(true);
+    expect(wrapper.find('[aria-label="重解释当前场景"]').exists()).toBe(false);
   });
 
   it("persists a pause request and reuses its key after an uncertain response", async () => {
@@ -87,40 +85,10 @@ describe("LearningControlsPanel", () => {
     expect(wrapper.text()).toContain("已跳过当前场景");
   });
 
-  it("shows temporary explanation only until the reviewed scene is published", async () => {
-    const stream = vi.fn(async (options: StreamReexplanationOptions) => {
-      options.onEvent({ type: "agent_start", data: { operation_id: "op-1" } });
-      options.onEvent({ type: "token", data: { temporary: true, delta: "<script>alert(1)</script>" } });
-      options.onEvent({ type: "scene_ready", data: { scene_key: "intro", scene_version: 2 } });
-    });
-    const wrapper = mountPanel(makeProps({
-      stream, loadSnapshot: vi.fn().mockResolvedValueOnce(snapshot)
-        .mockResolvedValueOnce(snapshot).mockResolvedValue({ ...snapshot, revision: 2, scene_version: 2 }),
-    }));
-    await flushPromises();
-    await wrapper.findAll('[aria-label="重解释当前场景"] button')[0].trigger("click");
-    await flushPromises();
-    expect(stream).toHaveBeenCalledWith(expect.objectContaining({
-      action: "simpler", baseSceneVersion: 1, revision: 1,
-    }));
-    expect(wrapper.find("script").exists()).toBe(false);
-    expect(wrapper.find('[aria-label="临时讲解"]').exists()).toBe(false);
-    expect(wrapper.emitted("scene-changed")?.[0]).toEqual(["scene-new", "intro", 2]);
-  });
-
-  it("retracts rejected temporary output and keeps the current version available", async () => {
-    const stream = vi.fn(async (options: StreamReexplanationOptions) => {
-      options.onEvent({ type: "token", data: { temporary: true, delta: "未审核候选" } });
-      options.onEvent({ type: "content_retracted", data: { code: "REVIEW_REJECTED" } });
-      options.onEvent({ type: "error", data: { code: "REVIEW_REJECTED" } });
-    });
-    const wrapper = mountPanel(makeProps({ stream }));
-    await flushPromises();
-    await wrapper.findAll('[aria-label="重解释当前场景"] button')[1].trigger("click");
-    await flushPromises();
-    expect(wrapper.find('[aria-label="临时讲解"]').exists()).toBe(false);
-    expect(wrapper.emitted("scene-changed")).toBeUndefined();
-    expect(wrapper.text()).toContain("版本 1 · 当前");
-    expect(wrapper.text()).toContain("请求状态尚未确认");
+  it("recovers a known old reexplanation by reading the operation only", async () => {
+    sessionStorage.setItem("edumind:reexplanation:unit-1:pending",JSON.stringify({key:'old',action:'simpler',sceneKey:'intro',baseVersion:1,revision:1,startedSelectionId:'scene-new',operationId:'op-1'}));
+    const loadOperation = vi.fn().mockResolvedValue({id:'op-1',status:'published'});
+    const wrapper=mountPanel(makeProps({loadOperation}));await flushPromises();
+    expect(loadOperation).toHaveBeenCalledWith('op-1');expect(wrapper.text()).toContain('已恢复审核通过的正式新版本');expect(wrapper.find('[aria-label="重解释当前场景"]').exists()).toBe(false);
   });
 });

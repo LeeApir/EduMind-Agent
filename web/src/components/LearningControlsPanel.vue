@@ -9,7 +9,6 @@ import {
   createClassroom,
   loadClassroom,
   loadClassroomOperation,
-  streamReexplanation,
   type ClassroomOperation,
   type ClassroomSnapshot,
   type ControlClassroomOptions,
@@ -40,19 +39,15 @@ const props = withDefaults(defineProps<{
   csrfToken: string;
   scenes: SceneItem[];
   selectedSceneId: string;
-  generationAvailable?: boolean;
   loadSnapshot?: (unitId: string) => Promise<ClassroomSnapshot>;
   create?: (unitId: string, csrf: string, key: string) => Promise<ClassroomSnapshot>;
   control?: (options: ControlClassroomOptions) => Promise<ClassroomSnapshot>;
   loadOperation?: (id: string) => Promise<ClassroomOperation>;
-  stream?: (options: StreamReexplanationOptions) => Promise<void>;
 }>(), {
-  generationAvailable: true,
   loadSnapshot: (unitId: string) => loadClassroom(unitId),
   create: (unitId: string, csrf: string, key: string) => createClassroom(unitId, csrf, key),
   control: (options: ControlClassroomOptions) => controlClassroom(options),
   loadOperation: (id: string) => loadClassroomOperation(id),
-  stream: (options: StreamReexplanationOptions) => streamReexplanation(options),
 });
 const emit = defineEmits<{
   "select-scene": [sceneId: string];
@@ -65,8 +60,6 @@ const loading = ref(true);
 const busy = ref(false);
 const error = ref("");
 const notice = ref("");
-const temporary = ref("");
-const generationStage = ref<"idle" | "generating" | "reviewing" | "failed" | "awaiting_human">("idle");
 const pendingControl = ref<PendingControl | null>(null);
 const pendingReexplanation = ref<PendingReexplanation | null>(null);
 let generation = 0;
@@ -147,9 +140,7 @@ watch(() => props.unitId, () => {
   snapshot.value = null;
   pendingControl.value = null;
   pendingReexplanation.value = null;
-  temporary.value = "";
   notice.value = "";
-  generationStage.value = "idle";
   if (props.unitId) void ensureSnapshot(token);
 }, { immediate: true });
 onBeforeUnmount(() => { generation += 1; stopReviewWatch?.(); });
@@ -221,10 +212,7 @@ async function recoverReexplanation(token = generation): Promise<void> {
       emitSceneChanged(pending.startedSelectionId, snapshot.value.scene_key, snapshot.value.scene_version, snapshot.value.publication_version);
       emit("classroom-changed");
       notice.value = "已恢复审核通过的正式新版本。";
-      temporary.value = "";
     } else if (operation.status === "awaiting_human") {
-      generationStage.value = "awaiting_human";
-      temporary.value = "";
       notice.value = "内容待人工复核，暂不可作为正式课程使用。原正式版本仍可学习，处理时间尚未确定。";
       stopReviewWatch?.();
       if (operation.learning_operation_id) stopReviewWatch = watchHybridOperation({
@@ -242,8 +230,6 @@ async function recoverReexplanation(token = generation): Promise<void> {
       notice.value = "原请求仍在处理；不会重复生成。";
       return;
     } else {
-      generationStage.value = "failed";
-      temporary.value = "";
       error.value = "上次重解释未发布，原正式版本仍可学习。";
     }
     if (terminal(operation.status)) {
@@ -255,101 +241,15 @@ async function recoverReexplanation(token = generation): Promise<void> {
   }
 }
 
-async function runReexplanation(action: ReexplanationAction, retry = false): Promise<void> {
-  if (!props.generationAvailable || busy.value || !snapshot.value || (!retry && !canActOnScene.value) || !selectedScene.value) return;
-  if (!retry && hasPending.value) {
-    error.value = "请先恢复上次未确认的操作。";
-    return;
-  }
-  const token = generation;
-  const selected = selectedScene.value;
-  busy.value = true;
-  error.value = "";
-  notice.value = "";
-  temporary.value = "";
-  generationStage.value = "generating";
-  let readyVersion: number | null = null;
-  let readyPublication: number | undefined;
-  let pending = retry ? pendingReexplanation.value : null;
-  if (!pending || pending.action !== action || (!retry && pending.sceneKey !== selected.sceneKey)) {
-    try {
-      const latest = await props.loadSnapshot(props.unitId);
-      if (token !== generation) return;
-      snapshot.value = latest;
-      if (latest.scene_key !== selected.sceneKey || latest.scene_version !== selected.version) {
-        throw new Error("当前场景已变化，请读取新版本后重试。");
-      }
-      pending = {
-        key: crypto.randomUUID(), action, sceneKey: selected.sceneKey,
-        baseVersion: selected.version, revision: latest.revision,
-        startedSelectionId: props.selectedSceneId, operationId: "",
-      };
-      pendingReexplanation.value = pending;
-      saveStored(pendingStorageKey(), pending);
-    } catch (failure) {
-      if (token === generation) {
-        error.value = message(failure);
-        busy.value = false;
-        generationStage.value = "failed";
-      }
-      return;
-    }
-  }
-  try {
-    await props.stream({
-      unitId: props.unitId, sceneKey: pending.sceneKey,
-      baseSceneVersion: pending.baseVersion, action: pending.action,
-      revision: pending.revision, csrfToken: props.csrfToken,
-      idempotencyKey: pending.key,
-      onEvent: (event) => {
-        if (token !== generation) return;
-        if (event.type === "agent_start" && typeof event.data.operation_id === "string") {
-          pending.operationId = event.data.operation_id;
-          saveStored(pendingStorageKey(), pending);
-        } else if (event.type === "token" && event.data.temporary === true) {
-          temporary.value += typeof event.data.delta === "string" ? event.data.delta : "";
-          generationStage.value = "reviewing";
-        } else if (event.type === "content_retracted") {
-          temporary.value = "";
-          generationStage.value = "failed";
-        } else if (event.type === "scene_ready" && typeof event.data.scene_version === "number") {
-          readyVersion = event.data.scene_version;
-          readyPublication = typeof event.data.publication_version === "number" ? event.data.publication_version : undefined;
-        }
-      },
-    });
-    if (token !== generation) return;
-    if (readyVersion !== null) {
-      await refreshSnapshot();
-      if (token !== generation) return;
-      emitSceneChanged(pending.startedSelectionId, pending.sceneKey === "intro" && readyPublication ? "explanation" : pending.sceneKey, readyVersion, readyPublication);
-      emit("classroom-changed");
-      notice.value = "新版本已通过审核并发布。";
-      generationStage.value = "idle";
-      temporary.value = "";
-      pendingReexplanation.value = null;
-      saveStored(pendingStorageKey(), null);
-    } else if (pending.operationId) {
-      await recoverReexplanation(token);
-    } else {
-      notice.value = "请求状态尚未确认，可恢复原请求。";
-    }
-  } catch (failure) {
-    if (token !== generation) return;
-    temporary.value = "";
-    generationStage.value = "failed";
-    error.value = message(failure);
-    if (pending.operationId) await recoverReexplanation(token);
-  } finally {
-    if (token === generation) busy.value = false;
-  }
-}
-
 async function retryPending(): Promise<void> {
   const pending = pendingReexplanation.value;
   if (!pending) return;
   if (pending.operationId) await recoverReexplanation();
-  else await runReexplanation(pending.action, true);
+  else {
+    pendingReexplanation.value = null;
+    saveStored(pendingStorageKey(), null);
+    notice.value = "旧重解释请求没有已确认的操作记录。";
+  }
 }
 </script>
 
@@ -406,12 +306,6 @@ async function retryPending(): Promise<void> {
           {{ scene.sceneKey }} · 版本 {{ scene.version }}{{ scene.isCurrent ? ' · 当前' : ' · 旧版只读' }}
         </NButton>
       </nav>
-      <p
-        v-if="generationAvailable && !canActOnScene"
-        class="history-note"
-      >
-        当前查看的是历史或其他场景；切回课堂当前版本后可重新解释。
-      </p>
       <div class="control-actions">
         <NButton
           size="small"
@@ -428,52 +322,6 @@ async function retryPending(): Promise<void> {
           跳过当前场景
         </NButton>
       </div>
-      <div
-        v-if="generationAvailable"
-        class="reexplanation-actions"
-        aria-label="重解释当前场景"
-      >
-        <NButton
-          size="small"
-          :disabled="busy || hasPending || !canActOnScene"
-          @click="runReexplanation('simpler')"
-        >
-          更简单
-        </NButton>
-        <NButton
-          size="small"
-          :disabled="busy || hasPending || !canActOnScene"
-          @click="runReexplanation('deeper')"
-        >
-          更深入
-        </NButton>
-        <NButton
-          size="small"
-          :disabled="busy || hasPending || !canActOnScene"
-          @click="runReexplanation('another_example')"
-        >
-          换个例子
-        </NButton>
-      </div>
-      <p
-        v-if="generationStage === 'generating'"
-        role="status"
-      >
-        正在生成当前场景的新讲解…
-      </p>
-      <p
-        v-else-if="generationStage === 'reviewing'"
-        role="status"
-      >
-        新讲解正在审核；下方内容尚未发布。
-      </p>
-      <p
-        v-if="temporary"
-        class="temporary-text"
-        aria-label="临时讲解"
-      >
-        {{ temporary }}
-      </p>
       <p
         v-if="notice"
         role="status"
@@ -487,7 +335,7 @@ async function retryPending(): Promise<void> {
         {{ error }}
       </p>
       <NButton
-        v-if="pendingReexplanation && !busy && (generationAvailable || pendingReexplanation.operationId)"
+        v-if="pendingReexplanation && !busy"
         size="small"
         @click="retryPending"
       >

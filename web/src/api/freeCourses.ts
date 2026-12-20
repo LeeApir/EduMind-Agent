@@ -87,8 +87,6 @@ export type OmClassroom = {
 } & ({ scene: OmSlide; outlines?: never; scenes?: never } |
   { outlines: OmPlannedScene[]; scenes: OmScene[]; scene?: never });
 export interface Course { course_id: string; original_goal: string; teaching_language: 'zh-CN'; code_language: 'c' | null; course_kind: 'ai_draft'; endorsement: 'unendorsed'; head: Manifest | null; om_classroom?: OmClassroom }
-export interface CreatedCourse { course_id: string; operation_id: string }
-export interface CreateCourse { goal: string; teaching_language: 'zh-CN'; code_language: 'c' | null }
 export class FreeCourseError extends Error {
   constructor(readonly status: number, readonly code: string) {
     super(status === 401 || status === 403 || status === 404 ? '无法访问此内容，请重新读取。' : code === 'FREE_COURSE_DISABLED' ? '当前只开放签核课程，目标已保留。' : status === 409 ? '课程状态已变化，请重新读取后确认。' : '请求未能确认，请保留输入并重试同一请求。');
@@ -112,11 +110,6 @@ export async function listCourses(cursor = '', signal?: AbortSignal): Promise<{ 
   const data = await courseRequest<{ items: CourseSummary[]; next_cursor: string | null }>(`?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { signal });
   if (!data || !Array.isArray(data.items) || !data.items.every(c => typeof c.course_id === 'string' && typeof c.original_goal === 'string' && c.course_kind === 'ai_draft' && c.endorsement === 'unendorsed' && (c.head_version === null || Number.isInteger(c.head_version) && c.head_version > 0)) || !(data.next_cursor === null || typeof data.next_cursor === 'string')) throw new FreeCourseError(502, 'INVALID_RESPONSE');
   return data;
-}
-export async function createCourse(body: CreateCourse, csrf: string, key: string): Promise<CreatedCourse> {
-  const result = await courseRequest<CreatedCourse>('', command(csrf, key, body));
-  if (!result || typeof result.course_id !== 'string' || typeof result.operation_id !== 'string') throw new FreeCourseError(502, 'INVALID_RESPONSE');
-  return result;
 }
 export function validOmClassroom(om: OmClassroom, id: string): boolean {
   if (!om || typeof om.title !== 'string' || typeof om.language_directive !== 'string') return false;
@@ -146,27 +139,15 @@ export async function readCourse(id: string, signal?: AbortSignal): Promise<Cour
   return value;
 }
 export function readStored<T>(key: string): T | null { try { const value = sessionStorage.getItem(key); return value ? JSON.parse(value) as T : null; } catch { return null; } }
-export function writeStored(key: string, value: unknown): void { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* Reading remains available without browser storage. */ } }
+export function writeStored(key: string, value: unknown): boolean { try { sessionStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } }
 export interface OperationStep { step_key: string; scene_id: string | null; state: 'pending' | 'blocked_dependency' | 'running' | 'ready' | 'failed' | 'invalidated' | 'cancelled'; reason_code: string | null }
 export interface Operation { course_id: string; operation_id: string; kind: string; state: string; base_head_version: number | null; head_version: number | null; last_event_id: number; deadline_at: string; reason_code: string | null; clarification_questions: string[]; steps: OperationStep[]; budget: { max_attempts: number; max_seconds: number; [key: string]: unknown } | null; execution_mode?:"finite_head_foreground"|"finite_stack_foreground"|"finite_queue_foreground"|"finite_binary_search_foreground"; request_id: string }
-export interface Impact { course_id: string; base_head_version: number | null; kind: 'adjust_outline' | 'revise_scene'; affected_scene_ids: string[]; requires_outline_adjustment: boolean; max_attempts: number; max_seconds: number; impact_digest: string }
-export type OperationRequest = { kind: 'resume'; expected_head_version: number | null; source_operation_id: string } | { kind: 'clarify'; expected_head_version: number | null; source_operation_id: string; supplement: string } | { kind: 'adjust_outline'; expected_head_version: number | null; instruction: string; impact_digest: string } | { kind:'revise_scene';expected_head_version:number;scene_id:string;instruction:string;impact_digest:string };
 export function coursePath(id: string): string { return `/${encodeURIComponent(id)}`; }
 export const terminalOperation = (state: string): boolean => ['succeeded','partially_succeeded','awaiting_clarification','failed','cancelled','timed_out'].includes(state);
 export async function readOperation(course: string, id: string, signal?: AbortSignal): Promise<Operation> {
   const value = await courseRequest<Operation>(`${coursePath(course)}/operations/${encodeURIComponent(id)}`, { signal });
   if (!value || value.course_id !== course || value.operation_id !== id || !['queued','running','cancel_requested','succeeded','partially_succeeded','awaiting_clarification','failed','cancelled','timed_out'].includes(value.state) || !Number.isInteger(value.last_event_id) || value.last_event_id < 0 || !Array.isArray(value.steps) || !value.steps.every(s => typeof s.step_key === 'string' && ['pending','blocked_dependency','running','ready','failed','invalidated','cancelled'].includes(s.state)) || !Array.isArray(value.clarification_questions) || !value.clarification_questions.every(q => typeof q === 'string')) throw new FreeCourseError(502,'INVALID_RESPONSE');
   return value;
-}
-export async function readImpact(course: string, version: number | null, signal?: AbortSignal): Promise<Impact> {
-  const value = await courseRequest<Impact>(`${coursePath(course)}/impact?kind=adjust_outline${version === null ? '' : `&base_version=${version}`}`, { signal });
-  if (!value || value.course_id !== course || value.base_head_version !== version || value.kind !== 'adjust_outline' || !Array.isArray(value.affected_scene_ids) || typeof value.impact_digest !== 'string') throw new FreeCourseError(502,'INVALID_RESPONSE');
-  return value;
-}
-export async function submitOperation(course: string, body: OperationRequest, csrf: string, key: string): Promise<CreatedCourse> {
-  const result = await courseRequest<CreatedCourse>(`${coursePath(course)}/operations`, command(csrf,key,body));
-  if (!result || result.course_id !== course || typeof result.operation_id !== 'string') throw new FreeCourseError(502,'INVALID_RESPONSE');
-  return result;
 }
 export async function cancelOperation(course: string, id: string, csrf: string, key: string): Promise<Operation> {
   return courseRequest<Operation>(`${coursePath(course)}/operations/${encodeURIComponent(id)}/cancel`, command(csrf,key,{}));

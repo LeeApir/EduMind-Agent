@@ -1,20 +1,20 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ensureCatalogSession } from '../api/catalog';
-import { createCourse, listCourses, readCourse, readScene, FreeCourseError, readStored, writeStored, type CourseSummary, type CreatedCourse, type CreateCourse } from '../api/freeCourses';
+import { listCourses, readCourse, readScene, FreeCourseError, readStored, writeStored, type CourseSummary } from '../api/freeCourses';
 import { listUnfinishedOmJobs, submitOmCourseJob, type OmCourseJob } from '../api/omCourseJobs';
 import { bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
 import { bindClassroom, planFor } from '../lessons/registry';
 import { illustrationFor, illustrationOrder, normalizeCourseSearch } from '../lessons/courseCards';
 import CourseCardIllustration from './CourseCardIllustration.vue';
 import WorkspaceState from './WorkspaceState.vue';
-const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string; generationAvailable?:boolean; omGenerationAvailable?: boolean; testCourseCatalog?: boolean }>(), {active:true,suggestedGoal:'',generationAvailable:true,omGenerationAvailable:false});
+const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string; omGenerationAvailable?: boolean; testCourseCatalog?: boolean }>(), {active:true,suggestedGoal:'',omGenerationAvailable:false});
 const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [course: string, operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: []; history: []; clearSuggestion:[]; omJob: [courseId: string] }>();
-const goal = ref(''); const language = ref<'c' | ''>('c'); const owner = ref('');
+const goal = ref(''); const owner = ref('');
 const loading = ref(true); const busy = ref(false); const error = ref(''); const listError = ref('');
 const courses = ref<CourseSummary[]>([]); const cursor = ref<string | null>(null);
 const omEnabled = computed(() => props.mode === 'dynamic' && props.omGenerationAvailable);
-const canGenerate = computed(() => props.mode === 'dynamic' && (omEnabled.value || props.generationAvailable));
+const canGenerate = omEnabled;
 const unfinished = ref<OmCourseJob[]>([]);
 const jobsError = ref(false);
 const jobLabels = { queued: '排队中', running: '生成中', failed: '生成失败', succeeded: '已完成' };
@@ -63,13 +63,12 @@ function resumeRecent() {
   else emit('classroom', entry.course, op, true);
 }
 let epoch = 0; const controller = new AbortController();
-type Pending = { signature: string; key: string; body: CreateCourse; receipt?: CreatedCourse };
-watch([goal, language], () => { if (owner.value) writeStored(`edumind:free:goal:${owner.value}`, { goal: goal.value, language: language.value }); });
+watch(goal, () => { if (owner.value) writeStored(`edumind:free:goal:${owner.value}`, { goal: goal.value }); });
 async function initialize(): Promise<void> {
   const token = ++epoch; loading.value = true; listError.value = ''; jobsError.value = false; recent.value = undefined; recentError.value = '';
   try {
     const session = await ensureCatalogSession(); if (token !== epoch) return;
-    if (owner.value !== session.owner) { unfinished.value = []; courses.value = []; cursor.value = null; goal.value = ''; owner.value = session.owner; const saved = readStored<{goal: string; language: string}>(`edumind:free:goal:${owner.value}`); if (saved && typeof saved.goal === 'string') { goal.value = saved.goal; language.value = saved.language === '' ? '' : 'c'; } }
+    if (owner.value !== session.owner) { unfinished.value = []; courses.value = []; cursor.value = null; goal.value = ''; owner.value = session.owner; const saved = readStored<{goal: string; language: string}>(`edumind:free:goal:${owner.value}`); if (saved && typeof saved.goal === 'string') { goal.value = saved.goal; } }
     const [drafts, , jobs] = await Promise.allSettled([
       listCourses('', controller.signal),
       loadRecent(token),
@@ -96,46 +95,29 @@ async function more(): Promise<void> {
 async function start(): Promise<void> {
   const target = goal.value.trim();
   if (busy.value || !target || target.length > 4000) return;
-  if (!props.generationAvailable && !omEnabled.value) {
-    writeStored(`edumind:free:goal:${owner.value}`, { goal: goal.value, language: language.value });
-    error.value = '目标已保存在此标签页。';
+  if (!omEnabled.value) {
+    const saved = writeStored(`edumind:free:goal:${owner.value}`, { goal: goal.value });
+    error.value = saved ? '目标已保存在此标签页。' : '未能保存，刷新前请复制目标。';
     return;
   }
-  if (props.mode !== 'dynamic') { error.value = '当前只开放签核课程，目标已保留。'; return; }
   busy.value = true; error.value = ''; const token = epoch;
   try {
     const session = await ensureCatalogSession(); if (token !== epoch) return;
     if (session.owner !== owner.value) { error.value = '学习身份已变化，请重新读取后提交。'; courses.value = []; return; }
-    if (omEnabled.value) {
-      const slot = `edumind:om:submit:${session.owner}:${target}`;
-      const saved = pendingOm.get(slot) ?? readStored<string>(slot);
-      const requestKey = typeof saved === 'string' && saved ? saved : crypto.randomUUID();
-      pendingOm.set(slot, requestKey);
-      writeStored(slot, requestKey);
-      const job = await submitOmCourseJob(target, session.csrf, requestKey);
-      pendingOm.delete(slot);
-      try { sessionStorage.removeItem(slot); } catch { /* The acknowledged request is already durable. */ }
-      if (token === epoch && props.active) emit('omJob', job.course_id);
-      return;
-    }
-    const body: CreateCourse = { goal: goal.value.trim(), teaching_language: 'zh-CN', code_language: language.value === 'c' ? 'c' : null };
-    const signature = JSON.stringify(body); const key = `edumind:free:create:${owner.value}`;
-    let pending = readStored<Pending>(key);
-    if (!pending || pending.signature !== signature || typeof pending.key !== 'string') pending = { signature, body, key: crypto.randomUUID() };
-    writeStored(key, pending);
-    const receipt = pending.receipt ?? await createCourse(pending.body, session.csrf, pending.key);
-    if (token !== epoch) return;
-    pending.receipt = receipt; writeStored(key, pending); writeStored(`edumind:free:operation:${owner.value}:${receipt.course_id}`, receipt.operation_id);
-    emit('open', receipt.course_id, receipt.operation_id);
+    const slot = `edumind:om:submit:${session.owner}:${target}`;
+    const saved = pendingOm.get(slot) ?? readStored<string>(slot);
+    const requestKey = typeof saved === 'string' && saved ? saved : crypto.randomUUID();
+    pendingOm.set(slot, requestKey);
+    writeStored(slot, requestKey);
+    const job = await submitOmCourseJob(target, session.csrf, requestKey);
+    pendingOm.delete(slot);
+    try { sessionStorage.removeItem(slot); } catch { /* The acknowledged request is already durable. */ }
+    if (token === epoch && props.active) emit('omJob', job.course_id);
   } catch (failure) {
     if (token === epoch) {
-      if (omEnabled.value) {
-        error.value = failure instanceof FreeCourseError && failure.code === 'OM_GENERATION_DISABLED'
-          ? '当前未开放课程生成，目标已保留。'
-          : '暂时无法确认提交。可以保留目标，重试同一请求。';
-      } else {
-        error.value = failure instanceof Error ? failure.message : '请求未能确认，输入已保留。';
-      }
+      error.value = failure instanceof FreeCourseError && failure.code === 'OM_GENERATION_DISABLED'
+        ? '当前未开放课程生成，目标已保留。'
+        : '暂时无法确认提交。可以保留目标，重试同一请求。';
     }
   }
   finally { if (token === epoch) busy.value = false; }
@@ -217,43 +199,24 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
           placeholder="例如：我懂 C 的基础语法，想看明白链表头插法的指针变化"
         />
         <div class="goal-footer">
-          <details
-            v-if="!omEnabled"
-            class="goal-preferences"
-          >
-            <summary>学习偏好（可选）</summary>
-            <label for="code-language">代码语言</label>
-            <select
-              id="code-language"
-              v-model="language"
-              :disabled="busy"
-            >
-              <option value="c">
-                C 语言
-              </option>
-              <option value="">
-                不指定代码语言
-              </option>
-            </select>
-          </details>
           <button
             class="primary"
             type="submit"
             :disabled="busy || loading || !goal.trim()"
           >
-            {{ busy ? '正在确认请求…' : omEnabled ? '生成我的课程' : canGenerate ? '组织我的课程' : '保存学习目标' }}
+            {{ busy ? '正在确认请求…' : omEnabled ? '生成我的课程' : '保存学习目标' }}
           </button>
         </div>
         <p
           v-if="!canGenerate"
           class="goal-mode"
         >
-          {{ generationAvailable ? '当前仅开放签核课程，目标仍可保留。' : '课程生成暂停，可继续学习已有课程。' }}
+          课程生成暂停，可继续学习已有课程。
         </p>
         <p
           v-if="error"
           class="home-error"
-          :role="omEnabled || generationAvailable ? 'alert' : 'status'"
+          :role="omEnabled ? 'alert' : 'status'"
         >
           {{ error }}
         </p>

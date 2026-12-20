@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import { flushPromises, mount } from "@vue/test-utils";
+import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import App from "../src/App.vue";
+import LearningProgressPanel from "../src/components/LearningProgressPanel.vue";
 import { startLearningSession } from "../src/api/learningSessions";
 
 // Offline actual backend token frames, never a replay of T035's missing raw stream.
@@ -42,24 +42,12 @@ describe("lossless streamed body", () => {
     expect(deltas.join("")).not.toContain("heartbeat");
   });
 
-  it("keeps exact body in App and escaped DOM, with whitespace-preserving presentation", async () => {
-    sessionStorage.clear();
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input) === "/api/auth/session") return Response.json({ csrf_token: "mock" });
-      if (String(input) === "/api/learning-sessions") return response(1);
-      throw new Error("unexpected mock request");
-    }));
-    const wrapper = mount(App, { global: { stubs } });
-    await flushPromises();
-    await wrapper.get("textarea").setValue("学习链表");
-    await wrapper.get("form").trigger("submit");
-    await flushPromises();
+  it("keeps exact body escaped and whitespace-preserving in the retained progress view", () => {
+    const wrapper = mount(LearningProgressPanel, { props: {temporaryText:fixture.expected,reviewState:'reviewing',publishedResources:[]}, global:{stubs} });
     const body = wrapper.get(".temporary-body");
-    // wrapper.text() trims whitespace, so inspect the real text node instead.
     expect(body.element.textContent).toBe(fixture.expected);
     expect(body.find("script").exists()).toBe(false);
-    const component = readFileSync("src/components/LearningProgressPanel.vue", "utf8");
-    expect(component).toContain("white-space: pre-wrap;");
+    expect(readFileSync("src/components/LearningProgressPanel.vue", "utf8")).toContain("white-space: pre-wrap;");
     wrapper.unmount();
   });
 });

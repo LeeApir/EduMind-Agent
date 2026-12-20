@@ -13,32 +13,29 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 describe('goal-driven home', () => {
-  it('shows truthful empty state, optional language, never generates on load', async () => {
+  it('shows the empty state and saves a goal without starting the retired chain', async () => {
+    for (const mode of ['dynamic', 'catalog_only'] as const) {
+      const w = mount(Home, { props: { mode } }); await flushPromises();
+      expect(w.find('.course-card').exists()).toBe(false);
+      expect(w.text()).toContain('还没有自由课程'); expect(w.text()).not.toContain('已学 1 / 6');
+      await w.get('textarea').setValue('保留目标'); await w.get('form').trigger('submit');
+      expect(w.get('[role=status]').text()).toContain('目标已保存在此标签页');
+      expect(state.posts).toHaveLength(0); w.unmount();
+    }
+  });
+  it('keeps input and reports failed storage accurately', async () => {
     const w = mount(Home, { props: { mode: 'dynamic' } }); await flushPromises();
-    expect(w.find('.course-card').exists()).toBe(false);
-    expect(w.text()).toContain('还没有自由课程'); expect(w.text()).not.toContain('已学 1 / 6'); expect(state.posts).toHaveLength(0);
-    await w.get('textarea').setValue('解释任意目标'); await w.get('form').trigger('submit'); await flushPromises();
-    expect(w.emitted('open')?.[0]).toEqual(['c1', 'op1']);
-    expect(JSON.parse(String(state.posts[0]!.body))).toEqual({ goal: '解释任意目标', teaching_language: 'zh-CN', code_language: 'c' });
-  });
-  it('preserves goal when unavailable and does not POST', async () => {
-    const w = mount(Home, { props: { mode: 'catalog_only' } }); await flushPromises(); await w.get('textarea').setValue('保留目标');
-    await w.get('form').trigger('submit'); expect(w.get('[role=alert]').text()).toContain('当前只开放'); expect(state.posts).toHaveLength(0);
-    expect((w.get('textarea').element as HTMLTextAreaElement).value).toBe('保留目标');
-  });
-  it('reuses one exact key after uncertain failure, refresh and repeated click', async () => {
-    state.failed = true; let w = mount(Home, { props: { mode: 'dynamic' } }); await flushPromises(); await w.get('textarea').setValue('同一个目标');
-    await w.get('form').trigger('submit'); await w.get('form').trigger('submit'); await flushPromises();
-    expect(state.posts).toHaveLength(1); const key = (state.posts[0]!.headers as Record<string,string>)['Idempotency-Key'];
-    w.unmount(); w = mount(Home, { props: { mode: 'dynamic' } }); await flushPromises();
-    expect((w.get('textarea').element as HTMLTextAreaElement).value).toBe('同一个目标'); state.failed = false;
-    await w.get('form').trigger('submit'); await flushPromises();
-    expect((state.posts[1]!.headers as Record<string,string>)['Idempotency-Key']).toBe(key);
-    await w.get('form').trigger('submit'); await flushPromises(); expect(state.posts).toHaveLength(2);
-    await w.get('textarea').setValue('新的目标'); await w.get('form').trigger('submit'); await flushPromises(); expect((state.posts[2]!.headers as Record<string,string>)['Idempotency-Key']).not.toBe(key);
+    const originalStorage = sessionStorage;
+    vi.stubGlobal('sessionStorage', { getItem: originalStorage.getItem.bind(originalStorage), setItem: () => { throw new Error('quota'); } });
+    try {
+      await w.get('textarea').setValue('保留目标'); await w.get('form').trigger('submit');
+      expect(w.get('[role=status]').text()).toContain('未能保存，刷新前请复制目标');
+      expect((w.get('textarea').element as HTMLTextAreaElement).value).toBe('保留目标');
+      expect(state.posts).toHaveLength(0);
+    } finally { vi.stubGlobal('sessionStorage', originalStorage); w.unmount(); }
   });
   it('blocks a changed identity and retains the current goal', async () => {
-    const w = mount(Home, { props: { mode: 'dynamic' } }); await flushPromises(); await w.get('textarea').setValue('我的目标'); state.owner = 'other';
+    const w = mount(Home, { props: { mode: 'dynamic', omGenerationAvailable: true } }); await flushPromises(); await w.get('textarea').setValue('我的目标'); state.owner = 'other';
     await w.get('form').trigger('submit'); await flushPromises(); expect(state.posts).toHaveLength(0); expect(w.text()).toContain('身份已变化');
   });
   it('renders server records as private drafts with unknown learning progress', async () => {
@@ -150,7 +147,7 @@ it('keeps the OM request key after an unconfirmed submit and reload', async () =
     }
     return Response.json({ items: [], next_cursor: null });
   });
-  const props = { mode: 'dynamic' as const, generationAvailable: false, omGenerationAvailable: true };
+  const props = { mode: 'dynamic' as const, omGenerationAvailable: true };
   let home = mount(Home, { props });
   await flushPromises();
   await home.get('textarea').setValue('学习头插法');
