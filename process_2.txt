@@ -405,6 +405,12 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 [2026-12-02T17:09:41] [PHASE-2-T062] VERIFIED | executor=Codex
 改动摘要：首页依据服务端能力提交，按课程 ID 进入大纲并轮询同一任务，成功后可播放并从首页重开 | 验证结果：真实 Vue 在隔离 5217/5297 的回执恢复、刷新、失败显示、播放与重开、目录零生成及访客访问拒绝通过；九门共享课、前端 320 项、PG 25 项通过，真实 Provider 0 | 遗留问题：原开发私有库未迁移 0051，旧私有回归脚本无法执行，原库未改；新私有路径已在隔离库验证 | 下一步：T063 等待针对实际模型、预算和调用范围的授权。
 
+[2026-12-02T17:27:29] [PHASE-2-T063] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：从隔离的 5217 实例提交一次指定头插法目标，使用已确认的 DeepSeek Flash 和冻结提示词 | 验证结果：T062 完成提交 533acf6，服务端已读到所需配置 | 遗留问题：待检验真实用量、产物准入、课堂内容与重开 | 下一步：按最多三次请求、单次输出上限 4096 token 执行，失败即停。
+
+[2026-12-02T17:29:11] [PHASE-2-T063] BLOCKED | executor=Codex
+改动摘要：隔离 5217 从首页提交目标，任务 756afb8c-ba7b-49e5-858f-787473809f14 及课程 f2938243-bf8e-49bd-bdee-e4664f63094e 持久保存，字幕播放和从首页重开通过 | 验证结果：真实 DeepSeek Flash 三次 HTTP 200，输入／输出 16499／2944 token，任务 15.72 秒，页面 16.54 秒，原件与截图见 /tmp/edumind-t063-live/ | 遗留问题：课堂只生成导入页，未完成示例与教学一致性验收 | 下一步：确认单幕覆盖原始目标的方案，经授权后再做真实复验。
+
 [2026-12-02T18:35:00] [PHASE-2-T067] START | executor=Codex | branch=codex/lean-delivery-rules
 改动摘要：集中常驻 5217 的测试课入口 | 验证结果：已有共享示范读取路径及 T063 课件已定位 | 遗留问题：待验证无身份重开、现有演示及普通目录 | 下一步：实现可登记的只读 OM 试听和测试目录。
 
@@ -416,6 +422,12 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-02T19:10:04] [PHASE-2-T068] VERIFIED | executor=Codex
 改动摘要：按 OM 大纲原序逐幕生成并持久化，整份齐全才开放完整播放 | 验证结果：固定 1/2/4 幕调用 3/5/9 次，Node 9、后端 32、前端 320 及浏览器三幕重开、失败位置、常驻 5217 十门旧课均通过，真实 Provider 0 | 遗留问题：互动和项目式场景按原类型停在该幕，真实教学质量待验 | 下一步：T069 已冻结两次目标、3+9 次调用与额度，待本批真实授权。
+
+[2026-12-02T19:19:41] [PHASE-2-T069] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：按用户给出的原句执行一门头插法整课 | 验证结果：T068 完成提交 d33b14e，服务端 DeepSeek 配置通过字段存在检查 | 遗留问题：待核验实际大纲、用量、同版代码与指针图 | 下一步：按 9 次请求、256 KiB 输入及单次 4096 输出 token 执行一次，失败即停。
+
+[2026-12-02T19:23:30] [PHASE-2-T069] BLOCKED | executor=Codex
+改动摘要：使用用户原句真实提交一次，任务 1676e2d5-92b2-41fe-b1c5-04f457f73d1d，课程 daa3283b-34fd-48b2-b623-73dcea199f9e | 验证结果：7 次 HTTP 200，输入／输出 41119／7122 token，任务 33.62 秒。6 幕大纲保存，前三幕已持久化，失败位置刷新可复核 | 遗留问题：第 4 幕 interactive 暂不支持，完整 C 示例及测验未生成 | 下一步：保留本批原件和准确状态，后续处理取决于场景支持方案与新的真实调用授权。
 
 [2026-12-03T09:11:54] [PHASE-2-T070] START | executor=Codex | branch=codex/lean-delivery-rules
 改动摘要：盘点固定 OM 与 EduMind 端到端能力并登记候选任务 | 验证结果：已定位 T068 与 T069 证据以及固定上游 | 遗留问题：需核对互动、原生元素、动作和可选功能缺口 | 下一步：提交兼容表供独立复验，其余阶段待用户确认。
@@ -590,3 +602,6 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-20T20:16:26] [PHASE-2-T097–T110] VERIFIED | executor=Codex | branch=codex/lean-delivery-rules
 改动摘要：用户确认本批规划，根账本登记 10 项开发、4 项独立评审，AGENTS.md 与 PRD §9.1 同步分工及验收范围 | 验证结果：python3 scripts/check_catalog_workflow.py、git diff --check 及依赖顺序模拟通过；T098、T103、T105、T110 各自到达时本批无可领取的后续开发项 | 遗留问题：本条仅验证规划，14 项均为 todo，真实模型调用 0 | 下一步：获执行授权后由开发对话领取 T097，完成后交独立评审对话复验 T098。
+
+[2026-12-20T20:48:21] [PHASE-2 历史任务收尾] VERIFIED | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：按用户确认将 T063、T064、T065、T066、T069 连同原状态、范围、依赖及证据移入根账本 retired_tasks，补录 T063/T069 原未提交日志；T065/T066 延期，自研旧生成链保留。恢复历史供应商故障记录及验收报告标题；73 份相同的本地 OM 参考文件与差异日志一并移入 tmp/historical-task-closeout/openmaic-head-insertion-20261019，仓库内规范归档目录为 docs/reference/head-insertion-tests-20261019/openmaic。 | 验证结果：python3 scripts/check_catalog_workflow.py、91 项完成提交、105 项活动记录与 HEAD 对照、T097–T110 依赖顺序模拟和 git diff --check 通过；活动 91 done／14 todo，历史 2 blocked／3 todo。T069 三份保留原件摘要及任务和课程 ID 一致。已归档阶段和业务代码无改动，真实 Provider 0。 | 遗留问题：T063/T069 的原 /tmp 目录未找到，旧证据路径按原记录保存；T056 的 P3 目录模式目标保存失败误报仍见 LearningHome.vue 和 freeCourses.ts，未重新浏览器执行。 | 下一步：按另行授权领取 T097，完成后由指定独立评审对话复验 T098；旧生成链如需清理另行决定。

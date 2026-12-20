@@ -49,7 +49,7 @@ uv run python -m scripts.import_om_classroom --owner-id "$student_id" --course-i
 
 每门课默认最多 25 次请求、800 KiB 提示词和 900 秒。可通过 `EDUMIND_OM_MAX_MODEL_CALLS` 和 `EDUMIND_OM_MAX_PROMPT_BYTES` 下调本机进程的单课额度。每次出站前先持久化额度占用，每次最多 4,096 输出 token，关闭自动重试。对未返回用量的调用，进度只记录已占用额度，模型用量统计另带已报告次数。
 
-真实验收分为一幕基线与四幕混合课，总请求上限 12。具体目标、额度、停止条件和验收项目见活动账本 T069，取得本次授权后执行。
+真实验收按当批授权的课程目标、额度和停止条件执行。T063、T069 的真实试验失败及原额度见根账本 `retired_tasks`，后续完整课程验证见 T084–T086。当前开发范围及独立评审安排见 T097–T110。
 
 受控回归通过测试替身替换服务端 Gateway 的 Provider 适配器，模型响应驱动实际 Node 子进程。本地运行这些测试前，在 `backend/om-engine` 执行 `npm ci --omit=dev --ignore-scripts`。
 

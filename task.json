@@ -10,14 +10,15 @@
     "phase_gate": "T097–T110 已确认规划。开发对话按授权范围依次完成 T097、T099–T102、T104、T106–T109 四批，分别停在 T098、T103、T105、T110。仅用户指定的独立评审对话可领取并放行这些评审任务。见 AGENTS.md 独立评审与交接。"
   },
   "archive_policy": {
-    "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
+    "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
     "completed_phases": {
       "MVP 0.1": "docs/tasks/mvp-0.1.json",
       "MVP 0.2": "docs/tasks/mvp-0.2.json",
       "MVP 0.3": "docs/tasks/mvp-0.3.json",
       "Phase 1": "docs/tasks/phase-1.json",
       "Phase 1.5": "docs/tasks/phase-1.5.json"
-    }
+    },
+    "retired_tasks": "原任务状态、范围、验收、验证证据及依赖均保留。历史失败、被替代的评审与延期事项不参与领取和完成统计。恢复延期任务须取得用户授权并核对现行依赖。阶段退出时随根账本一起归档。"
   },
   "stage_scope": {
     "product_mode": "catalog_only",
@@ -2172,98 +2173,6 @@
       ]
     },
     {
-      "id": "PHASE-2-T063",
-      "phase": "Phase 2",
-      "title": "真实生成并核验一门新的头插法私有课",
-      "status": "todo",
-      "priority": "P0",
-      "depends_on": [
-        "PHASE-2-T062"
-      ],
-      "scope": [
-        "从 5217 提交“空表依次插入 4 和 7，解释两次指针赋值顺序”，经内置引擎生成新课。"
-      ],
-      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
-      "acceptance_criteria": [
-        "可追踪学生输入、真实调用、任务和新 courseId；记录生成耗时及实际用量。",
-        "在页面核对最终 7 → 4 → NULL、赋值顺序、同版代码与讲稿和指针表示是否一致；核验结果与模型成功回执分别记录。",
-        "通过既有私有课程准入后可播放并从首页重开；保留失败或未通过审核的实际结果。"
-      ],
-      "verification": [
-        "按批准的模型和预算执行一次端到端验证；检查调用记录、课程内容和浏览器行为。"
-      ],
-      "commit_lookup": "Task-Completed: PHASE-2-T063",
-      "execution_gate": "执行前取得此次真实 Provider 的模型、预算和调用范围授权。"
-    },
-    {
-      "id": "PHASE-2-T064",
-      "phase": "Phase 2",
-      "title": "阶段三审查：真实新课交付",
-      "status": "todo",
-      "priority": "P0",
-      "depends_on": [
-        "PHASE-2-T063"
-      ],
-      "scope": [
-        "评估 T060–T063 的学生路径、引擎来源和头插教学正确性。"
-      ],
-      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
-      "acceptance_criteria": [
-        "本次对话的审查助手核对阶段提交、实际产物和验收证据，给用户提供审查意见；实现者自测作为审查输入。",
-        "按严重程度列出问题、影响、证据位置与修复建议，说明已验证和未验证项。通过时简记依据；阻断项修复并复验后才完成本审查。"
-      ],
-      "verification": [
-        "核对新目标、新 ID 与真实调用的关联；手推指针状态，对照代码、讲解和播放，再核对刷新、重开与访问隔离。",
-        "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
-      ],
-      "commit_lookup": "Task-Completed: PHASE-2-T064"
-    },
-    {
-      "id": "PHASE-2-T065",
-      "phase": "Phase 2",
-      "title": "清理退役生成链的专用代码",
-      "status": "todo",
-      "priority": "P0",
-      "depends_on": [
-        "PHASE-2-T064"
-      ],
-      "scope": [
-        "按 T055 清单和当前调用关系清理旧生成专用提示词、执行分支及脚本，核实动态注册、运维和历史回放依赖。"
-      ],
-      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
-      "acceptance_criteria": [
-        "删除范围限已确认无消费者的旧实现；有依赖的项列明保留原因。",
-        "旧课程读取、版本、判题、权限、封存证据及新生成所需 Gateway 均可用。"
-      ],
-      "verification": [
-        "逐项核对引用、加载入口及历史证据引用，运行受影响回归；同一构建中打开旧课和 T063 新课，并用固定响应重跑新链。"
-      ],
-      "commit_lookup": "Task-Completed: PHASE-2-T065"
-    },
-    {
-      "id": "PHASE-2-T066",
-      "phase": "Phase 2",
-      "title": "阶段四审查：清理后的新旧课回归",
-      "status": "todo",
-      "priority": "P0",
-      "depends_on": [
-        "PHASE-2-T065"
-      ],
-      "scope": [
-        "检查 T065 删除清单及保留项，判定本批是否收尾。"
-      ],
-      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
-      "acceptance_criteria": [
-        "本次对话的审查助手核对阶段提交、实际产物和验收证据，给用户提供审查意见；实现者自测作为审查输入。",
-        "按严重程度列出问题、影响、证据位置与修复建议，说明已验证和未验证项。通过时简记依据；阻断项修复并复验后才完成本审查。"
-      ],
-      "verification": [
-        "审查删除 diff、历史证据与共享能力依赖，抽查旧课学习及新课重开；核对离线生成回归。",
-        "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
-      ],
-      "commit_lookup": "Task-Completed: PHASE-2-T066"
-    },
-    {
       "id": "PHASE-2-T067",
       "phase": "Phase 2",
       "title": "将本地共享测试课程统一放入测试课程目录",
@@ -2336,33 +2245,6 @@
           "evidence": "/tmp/edumind-t068-e2e/complete-outline.png；/tmp/edumind-t068-e2e/quiz.png；/tmp/edumind-t068-e2e/UNSUPPORTED_SCENE_TYPE.png；/tmp/edumind-t068-e2e/MODEL_BUDGET_EXHAUSTED.png"
         }
       ]
-    },
-    {
-      "id": "PHASE-2-T069",
-      "phase": "Phase 2",
-      "title": "用真实模型验收不同长度的 OM 整课",
-      "status": "todo",
-      "priority": "P0",
-      "depends_on": [
-        "PHASE-2-T068"
-      ],
-      "scope": [
-        "用 deepseek-flash 的 Responses API（reasoning effort none）按冻结的原版提示词走真实应用路径。",
-        "基线目标「用一幕幻灯片解释空链表为什么令 head = NULL，用中文和 C 语言。」限 3 次请求和 96 KiB 提示词。",
-        "混合课目标「用四幕讲 C 语言单链表头插：空表、插入 4、插入 7、测验。前三幕用幻灯片，最后一幕用测验。写出 node->next = head 和 head = node 的顺序，并画出 7 → 4 → NULL。」限 9 次请求和 256 KiB 提示词。",
-        "两门课各提交一次，总计最多 12 次请求、每次最多 4096 输出 token。无探测、自动重试或切换模型。基线失败时停止本批。"
-      ],
-      "prd_source": "PRD §9.1 内置 OM 整课生成",
-      "acceptance_criteria": [
-        "分别记录浏览器任务和课程 ID、大纲、实际 HTTP 请求数、用量、耗时及失败位置，原始结果按实际状态保留。",
-        "逐幕核对大纲与课件的 ID、类型、顺序，浏览器重开后完整播放。分别记录技术结果及空表、两次赋值、最终链表与测验的教学核验。",
-        "可播放的测试产物登记到本机 5217 的测试课程目录，明确教学验收状态。"
-      ],
-      "verification": [
-        "按已批准的模型、精确输入和预算，在正式应用入口提交以上两门课。"
-      ],
-      "commit_lookup": "Task-Completed: PHASE-2-T069",
-      "execution_gate": "取得本批明确授权后才使用真实 Provider。按峰值非缓存费率估算约 US$0.17，以实际用量结算。"
     },
     {
       "id": "PHASE-2-T070",
@@ -3578,6 +3460,200 @@
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T110",
       "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。"
+    }
+  ],
+  "retired_tasks": [
+    {
+      "id": "PHASE-2-T063",
+      "phase": "Phase 2",
+      "title": "真实生成并核验一门新的头插法私有课",
+      "status": "blocked",
+      "started_at": "2026-12-02T17:27:29",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T062"
+      ],
+      "scope": [
+        "从 5217 提交“空表依次插入 4 和 7，解释两次指针赋值顺序”，经内置引擎生成新课。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "可追踪学生输入、真实调用、任务和新 courseId；记录生成耗时及实际用量。",
+        "在页面核对最终 7 → 4 → NULL、赋值顺序、同版代码与讲稿和指针表示是否一致；核验结果与模型成功回执分别记录。",
+        "通过既有私有课程准入后可播放并从首页重开；保留失败或未通过审核的实际结果。"
+      ],
+      "verification": [
+        "按批准的模型和预算执行一次端到端验证；检查调用记录、课程内容和浏览器行为。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T063",
+      "execution_gate": "执行前取得此次真实 Provider 的模型、预算和调用范围授权。",
+      "blocked_reason": "真实课堂仅生成大纲第一张导入页，缺少 4、7 两次头插的赋值步骤、最终链表与同版 C 代码。已用完本次单课三次请求额度。",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/edumind-t063-live/run.py；在隔离 IPv6 5217 使用真实 Vue、FastAPI、PostgreSQL 和内置 Node 引擎，执行一次已授权生成。",
+          "result": "目标「空表依次插入 4 和 7，解释两次指针赋值顺序」；job 756afb8c-ba7b-49e5-858f-787473809f14；courseId f2938243-bf8e-49bd-bdee-e4664f63094e。大纲刷新保留同一任务，私有课件落库，可播放字幕并从首页重开。DeepSeek Flash 三次 HTTP 200，大纲、画面、动作的输入／输出分别为 4527／902、9000／1511、2972／531 token，合计 16499／2944。任务耗时 15.72 秒，页面从提交到观察到终态 16.54 秒。教学验收未通过。唯一播放页为「从空表到链表：基本概念」，只讲节点结构、head = None 和一般性顺序提醒。大纲另有两次插入，课堂缺少实际两次指针赋值、最终 7 → 4 → NULL 和同版 C 代码及指针图。",
+          "evidence": "/tmp/edumind-t063-live/receipt.json；/tmp/edumind-t063-live/terminal.json；/tmp/edumind-t063-live/provider.jsonl；/tmp/edumind-t063-live/private-course.json；/tmp/edumind-t063-live/playback.png；/tmp/edumind-t063-live/reopened.png"
+        }
+      ],
+      "closeout": {
+        "decided_at": "2026-12-20T20:38:30",
+        "disposition": "historical_failure",
+        "reason": "2026-12-02 单幕试验完成真实请求与技术播放，但教学验收失败，原额度用完。同一学习目标已在后续完整课程路线继续验收。",
+        "related_tasks": [
+          "PHASE-2-T068",
+          "PHASE-2-T084",
+          "PHASE-2-T085",
+          "PHASE-2-T086"
+        ],
+        "evidence_note": "原 /tmp/edumind-t063-live 目录本次未找到。保留已登记的任务、课程 ID、用量、失败原因和当时的证据路径。后续样例不改变本次失败结论。"
+      }
+    },
+    {
+      "id": "PHASE-2-T064",
+      "phase": "Phase 2",
+      "title": "阶段三审查：真实新课交付",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T063"
+      ],
+      "scope": [
+        "评估 T060–T063 的学生路径、引擎来源和头插教学正确性。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "本次对话的审查助手核对阶段提交、实际产物和验收证据，给用户提供审查意见；实现者自测作为审查输入。",
+        "按严重程度列出问题、影响、证据位置与修复建议，说明已验证和未验证项。通过时简记依据；阻断项修复并复验后才完成本审查。"
+      ],
+      "verification": [
+        "核对新目标、新 ID 与真实调用的关联；手推指针状态，对照代码、讲解和播放，再核对刷新、重开与访问隔离。",
+        "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T064",
+      "closeout": {
+        "decided_at": "2026-12-20T20:38:30",
+        "disposition": "superseded_review",
+        "reason": "原阶段三依赖失败的 T063，未实际执行。整课生成的后续独立复验由 T083、T085 承接。",
+        "related_tasks": [
+          "PHASE-2-T063",
+          "PHASE-2-T083",
+          "PHASE-2-T085",
+          "PHASE-2-T086"
+        ]
+      }
+    },
+    {
+      "id": "PHASE-2-T065",
+      "phase": "Phase 2",
+      "title": "清理退役生成链的专用代码",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T064"
+      ],
+      "scope": [
+        "按 T055 清单和当前调用关系清理旧生成专用提示词、执行分支及脚本，核实动态注册、运维和历史回放依赖。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "删除范围限已确认无消费者的旧实现；有依赖的项列明保留原因。",
+        "旧课程读取、版本、判题、权限、封存证据及新生成所需 Gateway 均可用。"
+      ],
+      "verification": [
+        "逐项核对引用、加载入口及历史证据引用，运行受影响回归；同一构建中打开旧课和 T063 新课，并用固定响应重跑新链。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T065",
+      "closeout": {
+        "decided_at": "2026-12-20T20:38:30",
+        "disposition": "deferred",
+        "reason": "2026-12-20 用户确认暂不淘汰自研旧课程生成链。本任务退出当前执行队列，保留原范围；以后是否及何时清理由用户另行决定。",
+        "related_tasks": [
+          "PHASE-2-T055",
+          "PHASE-2-T056",
+          "PHASE-2-T064",
+          "PHASE-2-T066"
+        ]
+      }
+    },
+    {
+      "id": "PHASE-2-T066",
+      "phase": "Phase 2",
+      "title": "阶段四审查：清理后的新旧课回归",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T065"
+      ],
+      "scope": [
+        "检查 T065 删除清单及保留项，判定本批是否收尾。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "本次对话的审查助手核对阶段提交、实际产物和验收证据，给用户提供审查意见；实现者自测作为审查输入。",
+        "按严重程度列出问题、影响、证据位置与修复建议，说明已验证和未验证项。通过时简记依据；阻断项修复并复验后才完成本审查。"
+      ],
+      "verification": [
+        "审查删除 diff、历史证据与共享能力依赖，抽查旧课学习及新课重开；核对离线生成回归。",
+        "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T066",
+      "closeout": {
+        "decided_at": "2026-12-20T20:38:30",
+        "disposition": "deferred",
+        "reason": "本项是 T065 清理后的独立审查，清理推迟，审查随之延期。原审查尚未执行。",
+        "related_tasks": [
+          "PHASE-2-T065"
+        ]
+      }
+    },
+    {
+      "id": "PHASE-2-T069",
+      "phase": "Phase 2",
+      "title": "用用户指定目标真实验收一门 OM 头插法整课",
+      "status": "blocked",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T068"
+      ],
+      "scope": [
+        "从实际 Vue 与内置 OM 链路生成一次用户指定目标，沿用 deepseek-flash Responses API，reasoning effort none 和原版提示词。",
+        "用中文和 C 语言教初学者单链表头插法。从 `head = NULL` 开始，依次插入 4 和 7，用代码和指针图解释为什么要先执行 `node->next = head`，再执行 `head = node`。最后展示完整 C 示例和 `7 → 4 → NULL`。请使用幻灯片，可按教学需要加入测验。",
+        "本次仅提交一门课、最多 9 次模型请求、256 KiB 提示词和单次最多 4096 输出 token。失败即停，无探测、自动重试或模型切换。"
+      ],
+      "prd_source": "PRD §9.1 内置 OM 整课生成",
+      "acceptance_criteria": [
+        "记录任务 ID、课程 ID、大纲、实际 HTTP 请求数、用量、耗时和停止位置。",
+        "逐幕核对大纲的原 ID、类型和顺序，可重开并从头播至最后一幕。核对中文 C 语言、从空表插入 4 和 7、赋值顺序、完整示例及指针图 7 → 4 → NULL。",
+        "把可播放的结果登记到本机 5217 的测试课程目录，明确教学验收状态。"
+      ],
+      "verification": [
+        "按本次授权的模型、原句与整课额度在实际应用入口提交一次，并核对产物、用量及浏览器行为。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T069",
+      "execution_gate": "2026-12-02 用户给出精确目标并明确要求执行一次真实生成。按上一轮混合课额度执行，另一个基线不在本批范围。",
+      "started_at": "2026-12-02T19:19:41",
+      "blocked_reason": "模型大纲第 4 幕为 interactive，当前播放器不支持。前三幕已持久化。完整 C 示例和测验尚未生成，已执行本批唯一授权的整课任务。",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/edumind-t069-live/run.py",
+          "result": "隔离 IPv6 5217 的实际 Vue 提交一次，任务 1676e2d5-92b2-41fe-b1c5-04f457f73d1d，课程 daa3283b-34fd-48b2-b623-73dcea199f9e。DeepSeek Flash 实际发出 7 次请求，全为 HTTP 200；输入 41119、输出 7122 token，任务 33.62 秒。大纲 6 幕，前三幕按同一课程 ID 持久保存。第 2 幕讲解先改 next、再改 head，第 3 幕含两次插入及最终 7 → 4 → NULL 的指针图和代码片段。第 4 幕交互模拟在发送该幕内容请求前停止；第 5 幕完整 C 示例和第 6 幕测验未生成。大纲页面显示失败和准确幕次，刷新保留相同状态。整课接口 404。",
+          "evidence": "/tmp/edumind-t069-live/receipt.json；/tmp/edumind-t069-live/provider.jsonl；/tmp/edumind-t069-live/terminal.json；/tmp/edumind-t069-live/checkpoints.json；/tmp/edumind-t069-live/failure.png"
+        }
+      ],
+      "closeout": {
+        "decided_at": "2026-12-20T20:38:30",
+        "disposition": "historical_failure",
+        "reason": "2026-12-02 实际六幕课程在第四幕生成前因互动类型缺口停止。本批原授权已用完；T082–T085 用保留的前三幕及原始大纲离线复验，T085–T086 记录另一门同目标真实七幕课程及续做。",
+        "related_tasks": [
+          "PHASE-2-T070",
+          "PHASE-2-T082",
+          "PHASE-2-T083",
+          "PHASE-2-T084",
+          "PHASE-2-T085",
+          "PHASE-2-T086"
+        ],
+        "evidence_note": "原 /tmp/edumind-t069-live 目录本次未找到；原始大纲、检查点和回执的保留副本在 tmp/om-offline-verification/source，回执中的任务和课程 ID 与旧记录一致。真实七幕证据在 tmp/om-live-20261203 与 tmp/om-live-20261203-resumed。"
+      }
     }
   ]
 }
