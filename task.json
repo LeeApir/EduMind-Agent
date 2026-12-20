@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T097–T110 已确认规划。开发对话按授权范围依次完成 T097、T099–T102、T104、T106–T109 四批，分别停在 T098、T103、T105、T110。仅用户指定的独立评审对话可领取并放行这些评审任务。见 AGENTS.md 独立评审与交接。"
+    "phase_gate": "用户已授权恢复 T065/T066，先依次实施 T111–T114、T065，停在独立评审 T066。T097–T110 依照既定规划在 T066 放行后推进；只有用户指定的独立评审对话可领取 T066/T098/T103/T105/T110。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -3121,13 +3121,155 @@
       ]
     },
     {
+      "id": "PHASE-2-T111",
+      "phase": "Phase 2",
+      "title": "封闭旧课程生成的剩余写入口",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T056",
+        "PHASE-2-T096"
+      ],
+      "scope": [
+        "关闭旧导师生成入口和对应客户端发送；历史导师问答仍可读取及停止。"
+      ],
+      "prd_source": "PRD §9.1 旧生成链淘汰",
+      "acceptance_criteria": [
+        "两种模式均拒绝新的旧导师任务，鉴权与 CSRF 保持。",
+        "历史问答仍可读取及停止，新 OM 入口保持。"
+      ],
+      "verification": [
+        "正式 API 退役回归、导师读取和前端相关检查。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T111",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T112",
+      "phase": "Phase 2",
+      "title": "历史旧任务管理与生成调度解耦",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T111"
+      ],
+      "scope": [
+        "独立保留旧任务读取、预算、事件、取消收尾及未知结果隔离；旧导师历史也走此路径。"
+      ],
+      "prd_source": "PRD §9.1 旧生成链淘汰",
+      "acceptance_criteria": [
+        "首次排队、重排、重复停止及终态事件正确。",
+        "有未知在途请求的记录仍隔离，历史任务管理不需要生成调度器。"
+      ],
+      "verification": [
+        "隔离 PostgreSQL 经正式 API 复验旧操作停止、SSE、读取与权限。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T112",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T113",
+      "phase": "Phase 2",
+      "title": "清除旧生成服务与提示词的产品依赖",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T112"
+      ],
+      "scope": [
+        "移除旧写接口执行体、生成调度循环及专项生成实现；保留历史数据读取、证据和维护所需验证器。"
+      ],
+      "prd_source": "PRD §9.1 旧生成链淘汰",
+      "acceptance_criteria": [
+        "正常服务无旧生成消费者或模型执行入口。",
+        "旧课堂、练习、反馈、导师历史、签核数据与新 OM 的共享依赖可用。"
+      ],
+      "verification": [
+        "检查运行入口、模块引用及历史校验，执行相应离线测试。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T113",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T114",
+      "phase": "Phase 2",
+      "title": "清理旧生成前端分支",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T113"
+      ],
+      "scope": [
+        "去除旧新建、续做、澄清、场景修订、导师生成操作；已有记录、读取及停止沿用原入口。"
+      ],
+      "prd_source": "PRD §9.1 旧生成链淘汰",
+      "acceptance_criteria": [
+        "首页只提交当前 OM 生成，已有课程与学习记录可访问。",
+        "旧课堂的可学习内容、版本读取、作答反馈、停止仍可用。"
+      ],
+      "verification": [
+        "前端相关测试、构建及浏览器实际入口回归。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T114",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T065",
+      "phase": "Phase 2",
+      "title": "淘汰自研旧课程生成链：清理脚本与集成回归",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T114"
+      ],
+      "scope": [
+        "清理过期执行脚本和仅针对退役生成的测试；保留历史证据读取和仍使用的脚本。核对新旧课程的同一构建集成行为。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "旧生成专用入口、调度与提示词退出产品运行链，历史校验和证据可追溯。",
+        "旧课程读取、版本、判题、反馈、权限、历史问答和停止可用。",
+        "新 OM 固定响应可生成完整课程，按原课程 ID 保存、重开，并支持断点续做。"
+      ],
+      "verification": [
+        "逐项核对剩余引用，运行针对历史功能和新 OM 的测试及构建，浏览器核对旧课与新课入口；记录真实模型调用为零。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T065",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T066",
+      "phase": "Phase 2",
+      "title": "独立评审：淘汰旧生成链后的新旧课回归",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T065"
+      ],
+      "scope": [
+        "独立审查 T111–T114 和 T065 提交、依赖清单、保留项和实际验收证据。"
+      ],
+      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
+      "acceptance_criteria": [
+        "旧生成入口、调度与提示词已经退出产品运行链，无旧写入或派发遗漏。",
+        "独立复验历史课程、任务停止、问答和练习记录，以及新 OM 生成、续做和刷新重开。",
+        "按严重程度记录问题、影响、证据和放行结论。P0/P1 修复并复验通过后方可放行。"
+      ],
+      "verification": [
+        "审查删除 diff、历史证据与共享能力依赖，抽查旧课学习及新课重开；核对离线生成回归。",
+        "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T066",
+      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接。"
+    },
+    {
       "id": "PHASE-2-T097",
       "phase": "Phase 2",
       "title": "生成引擎与课堂自研模块改用业务命名",
       "status": "todo",
       "priority": "P0",
       "depends_on": [
-        "PHASE-2-T096"
+        "PHASE-2-T066"
       ],
       "scope": [
         "统一生成引擎目录、服务、任务、播放器和控件的业务名称，同步引用、构建和测试。"
@@ -3539,70 +3681,6 @@
           "PHASE-2-T083",
           "PHASE-2-T085",
           "PHASE-2-T086"
-        ]
-      }
-    },
-    {
-      "id": "PHASE-2-T065",
-      "phase": "Phase 2",
-      "title": "清理退役生成链的专用代码",
-      "status": "todo",
-      "priority": "P0",
-      "depends_on": [
-        "PHASE-2-T064"
-      ],
-      "scope": [
-        "按 T055 清单和当前调用关系清理旧生成专用提示词、执行分支及脚本，核实动态注册、运维和历史回放依赖。"
-      ],
-      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
-      "acceptance_criteria": [
-        "删除范围限已确认无消费者的旧实现；有依赖的项列明保留原因。",
-        "旧课程读取、版本、判题、权限、封存证据及新生成所需 Gateway 均可用。"
-      ],
-      "verification": [
-        "逐项核对引用、加载入口及历史证据引用，运行受影响回归；同一构建中打开旧课和 T063 新课，并用固定响应重跑新链。"
-      ],
-      "commit_lookup": "Task-Completed: PHASE-2-T065",
-      "closeout": {
-        "decided_at": "2026-12-20T20:38:30",
-        "disposition": "deferred",
-        "reason": "2026-12-20 用户确认暂不淘汰自研旧课程生成链。本任务退出当前执行队列，保留原范围；以后是否及何时清理由用户另行决定。",
-        "related_tasks": [
-          "PHASE-2-T055",
-          "PHASE-2-T056",
-          "PHASE-2-T064",
-          "PHASE-2-T066"
-        ]
-      }
-    },
-    {
-      "id": "PHASE-2-T066",
-      "phase": "Phase 2",
-      "title": "阶段四审查：清理后的新旧课回归",
-      "status": "todo",
-      "priority": "P0",
-      "depends_on": [
-        "PHASE-2-T065"
-      ],
-      "scope": [
-        "检查 T065 删除清单及保留项，判定本批是否收尾。"
-      ],
-      "prd_source": "PRD §9.1（2026-12-01 内置 OM 生成基础版规划）；ADR0066",
-      "acceptance_criteria": [
-        "本次对话的审查助手核对阶段提交、实际产物和验收证据，给用户提供审查意见；实现者自测作为审查输入。",
-        "按严重程度列出问题、影响、证据位置与修复建议，说明已验证和未验证项。通过时简记依据；阻断项修复并复验后才完成本审查。"
-      ],
-      "verification": [
-        "审查删除 diff、历史证据与共享能力依赖，抽查旧课学习及新课重开；核对离线生成回归。",
-        "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
-      ],
-      "commit_lookup": "Task-Completed: PHASE-2-T066",
-      "closeout": {
-        "decided_at": "2026-12-20T20:38:30",
-        "disposition": "deferred",
-        "reason": "本项是 T065 清理后的独立审查，清理推迟，审查随之延期。原审查尚未执行。",
-        "related_tasks": [
-          "PHASE-2-T065"
         ]
       }
     },

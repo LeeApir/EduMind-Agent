@@ -605,3 +605,6 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-20T20:48:21] [PHASE-2 历史任务收尾] VERIFIED | executor=Codex | branch=codex/lean-delivery-rules
 改动摘要：按用户确认将 T063、T064、T065、T066、T069 连同原状态、范围、依赖及证据移入根账本 retired_tasks，补录 T063/T069 原未提交日志；T065/T066 延期，自研旧生成链保留。恢复历史供应商故障记录及验收报告标题；73 份相同的本地 OM 参考文件与差异日志一并移入 tmp/historical-task-closeout/openmaic-head-insertion-20261019，仓库内规范归档目录为 docs/reference/head-insertion-tests-20261019/openmaic。 | 验证结果：python3 scripts/check_catalog_workflow.py、91 项完成提交、105 项活动记录与 HEAD 对照、T097–T110 依赖顺序模拟和 git diff --check 通过；活动 91 done／14 todo，历史 2 blocked／3 todo。T069 三份保留原件摘要及任务和课程 ID 一致。已归档阶段和业务代码无改动，真实 Provider 0。 | 遗留问题：T063/T069 的原 /tmp 目录未找到，旧证据路径按原记录保存；T056 的 P3 目录模式目标保存失败误报仍见 LearningHome.vue 和 freeCourses.ts，未重新浏览器执行。 | 下一步：按另行授权领取 T097，完成后由指定独立评审对话复验 T098；旧生成链如需清理另行决定。
+
+[2026-12-20T22:44:10] [PHASE-2-T065–T066 恢复] VERIFIED | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：用户明确授权淘汰自研旧生成链，恢复 T065/T066，前置拆分 T111–T114，T097 改依赖 T066 独立评审；保留旧数据、权限、历史阅读与独立未知结果隔离 | 验证结果：python3 scripts/check_catalog_workflow.py 和 git diff --check 通过，原延期证据可从历史提交 2ba8e0ec 追溯 | 遗留问题：实施和独立评审待执行，真实 Provider 0 | 下一步：领取 T111。
