@@ -587,3 +587,6 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-09T19:01:49] [PHASE-2-T096] VERIFIED | executor=Codex
 改动摘要：隔离舞台特效与场景目录的层级 | 验证结果：13 项前端测试和构建通过。1440×940 桌面原课修复前复现遮挡。修复后桌面、390px 窄屏均确认目录位于聚光灯上方，可点选场景并点画面关闭目录。 | 遗留问题：无 | 下一步：从任意场景打开目录切换。
+
+[2026-12-20T20:16:26] [PHASE-2-T097–T110] VERIFIED | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：用户确认本批规划，根账本登记 10 项开发、4 项独立评审，AGENTS.md 与 PRD §9.1 同步分工及验收范围 | 验证结果：python3 scripts/check_catalog_workflow.py、git diff --check 及依赖顺序模拟通过；T098、T103、T105、T110 各自到达时本批无可领取的后续开发项 | 遗留问题：本条仅验证规划，14 项均为 todo，真实模型调用 0 | 下一步：获执行授权后由开发对话领取 T097，完成后交独立评审对话复验 T098。

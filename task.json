@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T033–T054 已完成课堂迁移、本地共享课程、头插 OM 预览及工作区 Vue 正式路由，后续任务待授权。 T055–T066 为内置 OM 基础版计划；四阶段分别以 T056、T059、T064、T066 的审查意见收尾。"
+    "phase_gate": "T097–T110 已确认规划。开发对话按授权范围依次完成 T097、T099–T102、T104、T106–T109 四批，分别停在 T098、T103、T105、T110。仅用户指定的独立评审对话可领取并放行这些评审任务。见 AGENTS.md 独立评审与交接。"
   },
   "archive_policy": {
     "active_source": "根task.json是唯一活动任务状态来源；docs/tasks均只读历史。",
@@ -3237,6 +3237,347 @@
           "evidence": "tmp/local-dev/om-scene-directory-before-1440.png；tmp/local-dev/om-scene-directory-after-1440.png；tmp/local-dev/om-scene-directory-after-390.png"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T097",
+      "phase": "Phase 2",
+      "title": "生成引擎与课堂自研模块改用业务命名",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T096"
+      ],
+      "scope": [
+        "统一生成引擎目录、服务、任务、播放器和控件的业务名称，同步引用、构建和测试。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "自研模块按职责命名，第三方包名、源码归属、许可与原版模板可追溯。",
+        "已有数据库、API、课程 ID 和历史课堂继续兼容。"
+      ],
+      "verification": [
+        "核对重命名清单与依赖，运行引擎、后端及前端相关测试和构建，从原 URL 打开历史课件。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T097",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T098",
+      "phase": "Phase 2",
+      "title": "独立评审：命名调整与历史兼容性",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T097"
+      ],
+      "scope": [
+        "审查 T097 变更范围和旧课兼容性。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "核对依赖、原版模板、许可及运行入口，确认业务命名调整无遗漏。",
+        "独立复验历史课件、接口读取与构建，记录问题及放行结论。"
+      ],
+      "verification": [
+        "检查 T097 提交差异，在真实 Vue 中按原 ID 重开头插法与进程仿真，核对互动可用。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T098",
+      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。"
+    },
+    {
+      "id": "PHASE-2-T099",
+      "phase": "Phase 2",
+      "title": "逐幕保存、读取与生成状态同步",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T098"
+      ],
+      "scope": [
+        "复用已有生成检查点，让课程所有者按大纲顺序读取已校验的场景和生成进度。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "每幕课件、讲稿与动作校验通过并持久化后可读，计划全部完成才标记整课就绪。",
+        "刷新、重连和重复通知时顺序与内容一致，其他身份无法读取。",
+        "同步接口、持久化及访问控制的相关契约。"
+      ],
+      "verification": [
+        "使用可暂停的多幕固定响应，逐幕核对保存和读取，验证越权、重连、重复通知及最终整课一致性。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T099",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T100",
+      "phase": "Phase 2",
+      "title": "提交学习目标后直接进入课堂播放器",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T099"
+      ],
+      "scope": [
+        "生成中和完成后共用课堂 URL 与播放器，接通首页和旧大纲入口。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "提交后即显示播放器和准备状态，大纲返回后可折叠目录显示全部场景。",
+        "区分等待生成、生成中、已就绪、正在学习和失败，选中未就绪幕显示标题与状态。",
+        "首幕就绪即可播放，目录选页、播放和点击外部的行为符合已有课堂交互。"
+      ],
+      "verification": [
+        "在真实 Vue 首页提交固定响应课程，分别停在大纲前、首幕前和首幕就绪后，检查 URL、目录、舞台与播放。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T100",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T101",
+      "phase": "Phase 2",
+      "title": "播放器动态追加场景与连续播放",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T100"
+      ],
+      "scope": [
+        "将后台新增的场景按大纲顺序加入当前播放器。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "新幕到达时保留当前画面、讲稿位置、播放或暂停状态以及正在操作的互动。",
+        "学到已就绪内容末尾时显示下一幕准备状态，就绪后可接续，重复事件不会重复插幕。",
+        "可以从首幕连续学到末幕，整课完成时无跳回首幕。"
+      ],
+      "verification": [
+        "浏览器中分别在播放、暂停和操作仿真时延迟送达新幕，核对讲稿、交互状态、幕次及末幕。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T101",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T102",
+      "phase": "Phase 2",
+      "title": "生成中断、刷新恢复与同课续做",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T101"
+      ],
+      "scope": [
+        "接通生成中及失败后的课堂访问、学习位置恢复与继续生成入口。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "失败时显示幕次和原因，先前就绪场景仍可学习。",
+        "刷新、离开再从首页进入能恢复该身份的生成进度和学习位置。",
+        "续做沿原课程 ID 从失败幕开始，保留已完成内容，重复操作不会重复生成。"
+      ],
+      "verification": [
+        "模拟中间幕失败、重启和续做，核对原 ID、已完成幕摘要、模型请求计数与重开位置。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T102",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T103",
+      "phase": "Phase 2",
+      "title": "独立评审：渐进式课堂",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T099",
+        "PHASE-2-T100",
+        "PHASE-2-T101",
+        "PHASE-2-T102"
+      ],
+      "scope": [
+        "审查 T099–T102 的接口、播放器和中断恢复。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "独立观察整课完成前首幕可学，后续追加时播放、暂停和互动连续。",
+        "复验中间幕失败、同课续做、重开和身份隔离，核对历史整课可读。",
+        "记录证据类型、问题与复验结论，确认满足渐进式课堂要求。"
+      ],
+      "verification": [
+        "用可控延迟和失败的多幕响应从真实 Vue 首页提交，验证首幕、后续幕、末幕和刷新，并检查相关提交与持久化记录。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T103",
+      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。"
+    },
+    {
+      "id": "PHASE-2-T104",
+      "phase": "Phase 2",
+      "title": "通用讲义提示词与生成流程设计",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T103"
+      ],
+      "scope": [
+        "设计面向讲义生成模型的独立版本化提示词、输入输出和场景关联规则。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "学习目标和大纲足以启动一次讲义请求，核心知识先读，后续案例按对应场景绑定。",
+        "规定三章目录、3.1 小结、3.2 一道开放思考题及提示与参考分析，拓展阅读使用可核对材料。",
+        "明确并行状态、预算、重试、内容复用和缺失材料处理，避免预写尚未生成的代码、数值和来源。"
+      ],
+      "verification": [
+        "用头插法和进程与线程两套大纲、已保存场景走查同一模板，展示讲义先完成和课堂先完成两种组合结果。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T104",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T105",
+      "phase": "Phase 2",
+      "title": "独立评审：讲义生成方案",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T104"
+      ],
+      "scope": [
+        "在实现前审查 T104 的模型提示词、样例、数据来源和生成时序。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "两类课程共用同一提示词和结构，读者可独立理解正文，思考题符合迁移要求。",
+        "逐项核对案例来源、场景关联、正常新增一次请求、独立失败恢复与调用边界。",
+        "记录方案问题和放行结论，后续实现依据通过评审的设计。"
+      ],
+      "verification": [
+        "对照原课件检查两份样例，推演案例迟到、缺少可靠参考资料及讲义单独失败时的处理。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T105",
+      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。"
+    },
+    {
+      "id": "PHASE-2-T106",
+      "phase": "Phase 2",
+      "title": "讲义与课堂并行生成及独立保存",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T105"
+      ],
+      "scope": [
+        "在大纲就绪后启动同课讲义任务，接入模型网关和持久化。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "课堂与讲义并行推进，正常每课新增一次讲义请求，核心知识就绪即可读取。",
+        "两者各自保存状态、各自恢复与重试，一方失败时另一方可继续。",
+        "重复事件、续做及刷新复用已有结果，按身份与课程隔离并记录用量。"
+      ],
+      "verification": [
+        "用固定响应验证两种完成顺序、单侧失败、并发重复触发和重开，核对数据库状态、调用次数和访问权限。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T106",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T107",
+      "phase": "Phase 2",
+      "title": "专业讲义页面与章节目录",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T106"
+      ],
+      "scope": [
+        "将生成讲义接入同课讲解页，使用通用阅读版式和大标题导航。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "核心知识为主体，目录依次为一、核心知识，二、详细案例，三、小结与思考，文末按材料提供拓展阅读。",
+        "3.1 本节小结与 3.2 思考题分节，含一道开放题，提示和参考分析可分别展开。",
+        "正文可独立阅读，案例准备期间可先读已就绪内容，讲义失败可单独重试。"
+      ],
+      "verification": [
+        "在两门课的讲解页核对目录定位、部分就绪、完成与失败状态，验证安全渲染和可选内容折叠。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T107",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T108",
+      "phase": "Phase 2",
+      "title": "按实际课堂场景补全详细案例",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T107"
+      ],
+      "scope": [
+        "提取已保存的课堂材料，按场景关联组装案例和可选演示入口。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "代码、步骤、示例数值、单位、假设及结论与实际场景一致，正文讲清问题、过程和结论。",
+        "课堂与讲义任一方先完成均能正确组装，迟到或重复事件不串课、不重复插入。",
+        "案例补全复用已有材料，无需额外整篇重写。"
+      ],
+      "verification": [
+        "对照头插法原代码、指针变化和进程与线程仿真示意数据，验证两种到达顺序、缺失材料和重开结果。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T108",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T109",
+      "phase": "Phase 2",
+      "title": "课堂与讲义双向定位和学习位置恢复",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T108"
+      ],
+      "scope": [
+        "按课程、场景和知识点关联课堂讲稿、讲义与演示。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "从课堂进入讲义定位到关联知识点，从讲义可查看对应代码或进入本课演示。",
+        "查阅其他案例后返回课堂可恢复原讲解位置，刷新或重新进入可续学。",
+        "不同课程与身份的阅读和播放位置互相隔离。"
+      ],
+      "verification": [
+        "在两门课往返课堂与讲义，切换其他案例、刷新和关闭后重开，核对讲稿位置、代码与仿真目标。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T109",
+      "execution_gate": "由开发对话按授权批次和依赖领取。"
+    },
+    {
+      "id": "PHASE-2-T110",
+      "phase": "Phase 2",
+      "title": "独立评审：多课程复用及最终验收",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T105",
+        "PHASE-2-T106",
+        "PHASE-2-T107",
+        "PHASE-2-T108",
+        "PHASE-2-T109"
+      ],
+      "scope": [
+        "对照 PRD 与 T105 评审结论，复验 T106–T109 并回归完整学习流程。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "头插法与进程与线程走通同一生成、渐进播放、讲义、案例和续学流程，核查实现中有无按课程名称或 ID 定制的分支。",
+        "实查代码与指针顺序、仿真条件与结果、思考题和拓展来源，核对课堂与讲义一致性。",
+        "分别记录实际模型、固定响应及历史回放的覆盖范围和未验项，复验 P0/P1 修复后给出最终结论。"
+      ],
+      "verification": [
+        "从真实 Vue 首页逐课走到末幕，验证并行讲义、故障续做、双向跳转与刷新，核对提交、请求记录和浏览器证据。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T110",
+      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。"
     }
   ]
 }
