@@ -99,3 +99,9 @@ baseline=$(mktemp)
 ```
 
 固定时间和随机序列仅预加载到回放子进程。头插法覆盖大纲、幻灯片、测验、代码及其动作。进程与线程覆盖大纲、图示、仿真及互动动作。两边复用课程任务的文本请求构造、默认 Responses 适配器和固定模型配置。MockTransport 捕获序列化后的完整 HTTP 正文，按调用顺序比较原始字节。课堂走 generate_text，无额外结构化 schema。测试不连接真实服务，不覆盖可选传输或故障重试。
+
+### 重装与镜像复验
+
+从仓库根运行 `bash backend/course-engine/check-install.sh`。需要可用的 backend/.venv、Node、npm、Docker 和构建期依赖下载。脚本导出 HEAD 的 backend 到临时目录，使用工作区 Dockerfile 和 prompt-check.mjs。测试前先提交待验证的引擎文件。
+
+在同一副本先验证原版，再加入临时标记并重新执行 npm ci，比较两次安装的 generation 包。两轮分别执行 docker build --no-cache，构建时自检目录，随后以 --network none --read-only 运行镜像，无宿主卷。原版通过标准输入接收 T115 请求基线，标记版检查两门课的 HTTP 正文。构建日志中的 edumind-prompt-check-<pid>-marked 仅用于测试，不用于部署。脚本保留临时副本、同名前缀的 .baseline 和 .package、两份本地镜像供复核。

@@ -3618,7 +3618,7 @@
       "id": "PHASE-2-T118",
       "phase": "Phase 2",
       "title": "验证依赖重装和 Docker 构建后自管提示词生效",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T117"
@@ -3636,7 +3636,16 @@
         "记录 npm ci、Docker 无缓存构建和禁网容器回放命令，分别核对带标记与原版请求，检查 Git 差异。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T118",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-21T12:05:36",
+      "completed_at": "2026-12-21T12:12:33",
+      "verification_results": [
+        {
+          "command": "bash backend/course-engine/check-install.sh（npm ci、docker build --no-cache、docker run --network none --read-only）；backend/.venv/bin/python -m pytest -q tests/test_deepseek_responses.py（backend 内）",
+          "result": "修正隔离导出及内联标记入口后完整复跑通过。重装与无挂载镜像各 12 请求原版字节一致、标记版模板与公共片段生效。安装包一致，镜像 edumind-prompt-check-50065-clean/marked 仅供复核。Responses 55 passed。",
+          "evidence": "/tmp/em115/install.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T119",

@@ -704,3 +704,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-21T12:05:29] [PHASE-2-T117] VERIFIED | executor=Codex
 改动摘要：离线验证迁移前后最终模型请求完全一致 | 对照 32c65cdd，默认 Responses MockTransport 两课 12 次完整 HTTP 请求正文逐字节相同，单字符检出第 1 次并恢复一致，9 模板检查及 15 回归通过。 | 真实 Provider 0 | T118 重装与镜像
+
+[2026-12-21T12:05:36] [PHASE-2-T118] START | executor=Codex | branch=codex/phase-2-t115-t118
+改动摘要：验证依赖重装和 Docker 构建后自管提示词生效 | 前置已完成 | 待验证 | 同步镜像打包和引擎说明，复用请求对照入口验证本地和容器。
+
+[2026-12-21T12:12:33] [PHASE-2-T118] VERIFIED | executor=Codex
+改动摘要：验证依赖重装和 Docker 构建后自管提示词生效 | 修正隔离导出及内联标记入口后完整复跑通过。重装与无挂载镜像各 12 请求原版字节一致、标记版模板与公共片段生效。安装包一致，镜像 edumind-prompt-check-50065-clean/marked 仅供复核。Responses 55 passed。 | 真实 Provider 0 | 交回 T119 独立评审，T100 未领取

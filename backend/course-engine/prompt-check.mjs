@@ -79,7 +79,7 @@ export function sandbox() {
   return directory;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dir = sandbox();
   try {
     const check = () => JSON.parse(execFileSync(process.execPath, [join(dir, 'engine.mjs'), 'check'],
