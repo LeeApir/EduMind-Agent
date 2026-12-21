@@ -93,7 +93,6 @@ const resources = computed<Resource[]>(() => publicationVersion.value
 const emit = defineEmits<{ courseActive: [active: boolean] }>();
 watch(() => resources.value.length > 0, active => emit('courseActive', active));
 const animationSceneVersion = computed(() => selectedScene.value?.version ?? 0);
-const classroomSceneVersion = computed(() => scenes.value.find((scene) => scene.isCurrent && ["intro", "explanation"].includes(scene.sceneKey))?.version ?? animationSceneVersion.value);
 const publishedResources = computed<PublishedResource[]>(() =>
   resources.value.map(({ id, type, version }) => ({ id, type, version })),
 );
@@ -442,7 +441,6 @@ function stringValue(value: unknown): string {
         v-if="resources.length && learningUnitId && csrfToken"
         :unit-id="learningUnitId"
         :csrf-token="csrfToken"
-        :scene-version="classroomSceneVersion"
         :refresh-token="classroomRefreshToken"
       />
     </div>

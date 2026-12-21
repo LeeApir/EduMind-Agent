@@ -79,6 +79,11 @@ def test_legacy_writes_and_background_processing_are_inactive(monkeypatch, mode,
                 (f"{course}/tutor-turns", {"message": "为什么？"}, "FREE_COURSE_DISABLED"),
                 ("/api/learning-sessions", {"goal": "学习数组"}, "FEATURE_UNAVAILABLE"),
                 (
+                    f"/api/learning-units/{uuid4()}/classroom/messages",
+                    {"text": "继续讲解", "scene_version": 1},
+                    "FEATURE_UNAVAILABLE",
+                ),
+                (
                     f"/api/learning-units/{uuid4()}/classroom/scenes/intro/reexplanations",
                     {"action": "simpler", "base_scene_version": 1},
                     "FEATURE_UNAVAILABLE",

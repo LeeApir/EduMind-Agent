@@ -142,17 +142,6 @@ export interface SetClassroomModeOptions {
   idempotencyKey: string;
 }
 
-export interface StreamClassroomSpeechOptions {
-  unitId: string;
-  text: string;
-  sceneVersion: number;
-  csrfToken: string;
-  idempotencyKey: string;
-  revision: number;
-  onEvent: (event: ClassroomSpeechEvent) => void;
-  fetchImpl?: FetchLike;
-}
-
 export type LearningControlAction = "pause" | "resume" | "skip" | "prerequisite" | "select_resource";
 export type LearningResourceType = "explanation" | "code" | "exercise" | "animation";
 
@@ -445,99 +434,6 @@ export async function loadClassroomOperation(
     { credentials: "same-origin", headers: { Accept: "application/json" } },
   );
   return readJson<ClassroomOperation>(response);
-}
-
-/** Stream a reviewed classroom turn; only durable message_ready events point at committed messages. */
-export async function streamClassroomSpeech({
-  unitId,
-  text,
-  sceneVersion,
-  csrfToken,
-  idempotencyKey,
-  revision,
-  onEvent,
-  fetchImpl = fetch,
-}: StreamClassroomSpeechOptions): Promise<void> {
-  const stream = await requestSpeechStream({
-    unitId, text, sceneVersion, csrfToken, idempotencyKey, revision, fetchImpl,
-  });
-  let operationId: string | undefined;
-  try {
-    for await (const raw of parseSseStream(stream)) {
-      const event = raw as unknown as ClassroomSpeechEvent;
-      if (event.type === "agent_start" && typeof event.data.operation_id === "string") {
-        operationId = event.data.operation_id;
-      }
-      onEvent(event);
-      if (event.type === "error") {
-        throw speechErrorFromPayload(event.data, operationId);
-      }
-    }
-  } catch (error: unknown) {
-    if (error instanceof ClassroomSpeechError) {
-      throw error;
-    }
-    throw new ClassroomSpeechError({
-      message: "课堂发言连接中断，请重试。",
-      code: "CONNECTION_INTERRUPTED",
-      retryable: true,
-      operationId,
-    });
-  }
-}
-
-async function requestSpeechStream({
-  unitId,
-  text,
-  sceneVersion,
-  csrfToken,
-  idempotencyKey,
-  revision,
-  fetchImpl,
-}: {
-  unitId: string;
-  text: string;
-  sceneVersion: number;
-  csrfToken: string;
-  idempotencyKey: string;
-  revision: number;
-  fetchImpl: FetchLike;
-}): Promise<ReadableStream<Uint8Array>> {
-  let response: Response;
-  try {
-    response = await fetchImpl(
-      `/api/learning-units/${encodeURIComponent(unitId)}/classroom/messages`,
-      {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          Accept: "text/event-stream",
-          "Content-Type": "application/json",
-          "X-CSRF-Token": csrfToken,
-          "Idempotency-Key": idempotencyKey,
-          "If-Match-Classroom-Revision": String(revision),
-        },
-        body: JSON.stringify({ text, scene_version: sceneVersion }),
-      },
-    );
-  } catch {
-    throw new ClassroomSpeechError({
-      message: "课堂发言连接失败，请检查网络后重试。",
-      code: "CONNECTION_FAILED",
-      retryable: true,
-    });
-  }
-  if (!response.ok) {
-    throw await classroomErrorFromResponse(response);
-  }
-  if (!response.body) {
-    throw new ClassroomSpeechError({
-      message: "课堂服务未返回流式内容，请重试。",
-      code: "EMPTY_STREAM",
-      retryable: true,
-    });
-  }
-  return response.body;
 }
 
 function speechErrorFromPayload(

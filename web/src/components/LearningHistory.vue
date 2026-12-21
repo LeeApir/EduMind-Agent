@@ -37,7 +37,7 @@ onMounted(()=>initialize());onBeforeUnmount(()=>{alive=false;listEpoch+=1;course
     <p class="page-eyebrow">
       回到上次理解的地方
     </p><h1>学习记录</h1><p class="page-lead">
-      课程、原始作答和内容更新各自保留版本。这里读取已有记录，不自动继续生成。
+      课程、原始作答和内容更新各自保留版本，可在此查看已有记录。
     </p><div class="action-row">
       <button
         class="secondary"
@@ -139,9 +139,9 @@ onMounted(()=>initialize());onBeforeUnmount(()=>{alive=false;listEpoch+=1;course
               type="button"
               @click="emit('manage',courseId,operation.operation_id)"
             >
-              查看生成进度与继续选项
+              查看历史生成记录
             </button>
-          </div><p>继续生成需在大纲页另行确认新操作与预算；进入此处不发起生成。</p>
+          </div><p>旧课程生成已停止提供，可查看已有内容与操作记录。</p>
           <h3>课程版本</h3><p
             v-if="versionListError"
             role="alert"

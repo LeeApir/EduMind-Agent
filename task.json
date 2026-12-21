@@ -3153,6 +3153,11 @@
         {
           "command": "pnpm exec vitest run tests/course-tutor.spec.ts tests/course-workspace.spec.ts；ruff check app/api/free_courses.py tests/conftest.py tests/test_legacy_course_retirement.py",
           "result": "15 passed；前端旧问答禁发且可读、可停止；Ruff 通过。"
+        },
+        {
+          "command": "T066 定向修复：EDUMIND_CATALOG_TEST_PG_CONTAINER=edumind-phase1-t037-pg；scripts.run_catalog_db_tests.test_environment(edumind_catalog_p15_t020_t066_fixes)；dynamic 与 PYTHONPATH=仓库:backend:backend/tests 下 pytest -q -ra --tb=short tests/test_{classroom_speech_api,legacy_course_retirement,catalog_mode,debate_api,scene_reexplanation_api,mvp03_openapi_contract,free_course_tutor_api,free_course_records_api,om_classrooms,om_course_jobs}.py；定向 Ruff",
+          "result": "88 passed，Ruff 通过。正式 /classroom/messages POST 在两模式均拒绝新/重复请求，含已发布与待确认的历史幂等键；鉴权、CSRF、历史 GET/CAS、其他课堂与 OM 测试通过。旧操作、消息、游标不变，旧导师 Provider 派发 0。catalog_only 继续沿用历史学习单元访问门禁。原调用处理器及客户端发送已移除，历史数据构造用于测试。",
+          "evidence": "/tmp/edumind-t066-fixes-pg.log；/tmp/edumind-t066-fixes-browser.log"
         }
       ]
     },
@@ -3259,6 +3264,11 @@
           "command": "backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom catalog-only",
           "result": "临时 5297 真实 Vue/Chromium：栈、二分、头插、四题、反馈、浏览器重开、目录 11 门、桌面及窄屏通过；旧课堂读/播放零 API 写，真实 Provider 0。",
           "evidence": "/tmp/edumind-t114-browser.log"
+        },
+        {
+          "command": "T066 定向修复：pnpm --dir web exec vitest run；pnpm --dir web build；定向 ESLint；backend/.venv/bin/python /tmp/edumind-t066-fixes-browser.py",
+          "result": "47 suites / 300 passed，类型检查、构建、ESLint 通过。临时 5310 真实 Vue、FastAPI、隔离 PG：历史生成记录文案准确且原任务停止后刷新显示已停止；/legacy 历史导师回复刷新重开、手动读取及网络重连仍可读，无发送/重试控件、浏览器发言 POST 0；直接重试 409，消息及操作无新增，固定适配器无派发。本轮真实 Provider 0；交 T066 独立复验。",
+          "evidence": "/tmp/edumind-t066-fixes-vitest.log；/tmp/edumind-t066-fixes-build.log；/tmp/edumind-t066-fixes-browser.log；/tmp/edumind-t066-fixes-legacy.png；/tmp/edumind-t066-fixes-stop.png"
         }
       ]
     },
