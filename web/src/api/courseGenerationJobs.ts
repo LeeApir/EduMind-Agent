@@ -106,6 +106,13 @@ export async function readClassroomProgress(courseId: string, signal?: AbortSign
   const job = parseJob(value?.job);
   const classroom: GeneratedClassroom | null = value.classroom;
   const progress = job.progress;
+  // Older published jobs predate persisted plans. Their artifact remains the
+  // source of truth and is played through the complete-course entry.
+  if (job.course_id === courseId && job.status === 'succeeded'
+    && classroom && validGeneratedClassroom(classroom, courseId)
+    && (!progress?.scenes.length || classroom.scene)) {
+    return { job, classroom };
+  }
   if (job.course_id !== courseId
     || (classroom === null ? Boolean(progress?.scenes.length) || job.status === 'succeeded'
       : !classroom || !validGeneratedClassroom(classroom, courseId, job.status !== 'succeeded')

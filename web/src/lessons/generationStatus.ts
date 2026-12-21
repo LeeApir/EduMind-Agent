@@ -6,8 +6,8 @@ export const generationPhases = {
 };
 export const generationLabels = { queued: '排队中', running: '生成中', succeeded: '课堂已就绪', failed: '生成失败' };
 export const generationFailureMessages: Record<string, string> = {
-  INTERRUPTED: '生成过程中断，请返回首页重新提交目标。',
-  GENERATION_TIMEOUT: '生成超时，请返回首页重试。',
+  INTERRUPTED: '生成过程中断，已就绪场景仍可学习。',
+  GENERATION_TIMEOUT: '生成超时，已就绪场景仍可学习。',
   PROVIDER_RATE_LIMITED: '模型服务请求过多，请稍后重试。',
   PROVIDER_TIMEOUT: '模型服务响应超时，请稍后重试。',
   PROVIDER_TEMPORARILY_UNAVAILABLE: '模型服务暂时不可用，请稍后重试。',

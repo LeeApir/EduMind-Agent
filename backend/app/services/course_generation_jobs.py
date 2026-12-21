@@ -179,15 +179,20 @@ def can_resume(job: CourseGenerationJob) -> bool:
     progress = job.progress
     plan = progress.get("plan", {})
     remaining = len(plan.get("outlines", [])) - len(progress.get("scenes", []))
+    known_interruption = (
+        job.failure_code == "INTERRUPTED" and progress.get("request_pending") is False
+    )
     if (
         job.state != "failed"
-        or job.failure_code not in RESUMABLE_FAILURES
+        or (job.failure_code not in RESUMABLE_FAILURES and not known_interruption)
         or not plan.get("generation_outlines")
         or (plan.get("issues") and progress.get("preflight_revision") == PREFLIGHT_REVISION)
-        or remaining <= 0
+        or remaining < 0
         or len(progress.get("resume_keys", [])) >= MAX_RESUME_KEYS
     ):
         return False
+    if remaining == 0:
+        return known_interruption
     call_limit, byte_limit = _effective_limits(progress)
     return (
         progress.get("calls_used", 0) + 2 * remaining <= call_limit
@@ -208,7 +213,7 @@ def _checkpoint(progress: dict[str, Any], course_id: UUID) -> dict[str, Any]:
     ordered_fields = ("id", "order", "type", "title")
     if (
         len(outlines) != len(original)
-        or not len(scenes) < len(outlines)
+        or len(scenes) > len(outlines)
         or progress.get("scenes_completed", 0) != len(scenes)
         or any(
             outline["order"] != order
@@ -268,11 +273,12 @@ async def resume_job(
     job.progress = {
         **job.progress,
         "resume_keys": [*keys, key],
-        "scene_order": order,
+        "scene_order": order if order <= len(checkpoint["outlines"]) else None,
         "repair_code": repair_code,
+        "request_pending": False,
     }
     job.state = "queued"
-    job.stage = "scene-content"
+    job.stage = "scene-content" if job.progress["scene_order"] is not None else "assembly"
     job.failure_code = None
     return job, True
 
@@ -306,12 +312,13 @@ async def _claim(db: AsyncSession) -> CourseGenerationJob | None:
     return job
 
 
-async def _running(db: AsyncSession, job_id: UUID) -> CourseGenerationJob:
+async def _running(db: AsyncSession, claim: CourseGenerationJob) -> CourseGenerationJob:
     job = await db.scalar(
         select(CourseGenerationJob)
         .where(
-            CourseGenerationJob.id == job_id,
+            CourseGenerationJob.id == claim.id,
             CourseGenerationJob.state == "running",
+            CourseGenerationJob.deadline_at == claim.deadline_at,
             CourseGenerationJob.deadline_at > func.now(),
         )
         .with_for_update()
@@ -323,7 +330,7 @@ async def _running(db: AsyncSession, job_id: UUID) -> CourseGenerationJob:
 
 async def _fail(
     sessions: async_sessionmaker[AsyncSession],
-    job_id: UUID,
+    claim: CourseGenerationJob,
     code: str,
     stage: str | None = None,
 ) -> None:
@@ -333,7 +340,11 @@ async def _fail(
     async with sessions.begin() as db:
         await db.execute(
             update(CourseGenerationJob)
-            .where(CourseGenerationJob.id == job_id, CourseGenerationJob.state == "running")
+            .where(
+                CourseGenerationJob.id == claim.id,
+                CourseGenerationJob.state == "running",
+                CourseGenerationJob.deadline_at == claim.deadline_at,
+            )
             .values(**values)
         )
 
@@ -346,20 +357,31 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
             else None
         )
         repair_code = job.progress.get("repair_code") if checkpoint else None
-        gateway = provider_factory.build_default_provider_gateway()
+        publish_only = checkpoint and checkpoint["startOrder"] > len(checkpoint["outlines"])
+        gateway = None if publish_only else provider_factory.build_default_provider_gateway()
 
-        async def record_usage(usage: TokenUsage | None) -> None:
-            if usage is None or usage.input_tokens is None or usage.output_tokens is None:
+        async def record_usage(usage: TokenUsage | None, *, settled: bool = False) -> None:
+            reported = (
+                usage is not None and usage.input_tokens is not None
+                and usage.output_tokens is not None
+            )
+            if not settled and not reported:
                 return
             async with sessions.begin() as db:
-                current = await _running(db, job.id)
-                progress = current.progress
-                current.progress = {
-                    **progress,
-                    "input_tokens": progress.get("input_tokens", 0) + usage.input_tokens,
-                    "output_tokens": progress.get("output_tokens", 0) + usage.output_tokens,
-                    "usage_reported_calls": progress.get("usage_reported_calls", 0) + 1,
-                }
+                current = await _running(db, job)
+                progress = dict(current.progress)
+                if settled:
+                    progress["request_pending"] = False
+                if (
+                    usage is not None and usage.input_tokens is not None
+                    and usage.output_tokens is not None
+                ):
+                    progress.update(
+                        input_tokens=progress.get("input_tokens", 0) + usage.input_tokens,
+                        output_tokens=progress.get("output_tokens", 0) + usage.output_tokens,
+                        usage_reported_calls=progress.get("usage_reported_calls", 0) + 1,
+                    )
+                current.progress = progress
 
         async def ask(stage: str, order: int | None, system: str, user: str) -> str:
             if (checkpoint and order == checkpoint["startOrder"]
@@ -371,7 +393,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                     "Return the complete replacement HTML for this scene only."
                 )
             async with sessions.begin() as db:
-                current = await _running(db, job.id)
+                current = await _running(db, job)
                 current.stage = stage
                 progress = current.progress
                 if progress.get("scene_order") != order:
@@ -386,12 +408,16 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 call_allowed = calls < call_limit
                 input_allowed = size <= byte_limit
                 if call_allowed and input_allowed:
-                    current.progress = {**progress, "calls_used": calls + 1, "prompt_bytes": size}
+                    current.progress = {
+                        **progress, "calls_used": calls + 1, "prompt_bytes": size,
+                        "request_pending": True,
+                    }
             if not call_allowed:
                 raise CourseEngineError("MODEL_BUDGET_EXHAUSTED", stage)
             if not input_allowed:
                 raise CourseEngineError("MODEL_INPUT_BUDGET_EXHAUSTED", stage)
             try:
+                assert gateway is not None
                 answer = await gateway.generate_text(
                     course_text_request(system, user),
                     retry_safe=False,
@@ -404,12 +430,12 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 ):
                     raise CourseEngineError("SIMULATION_OUTPUT_TRUNCATED", stage) from None
                 raise
-            await record_usage(answer.usage)
+            await record_usage(answer.usage, settled=True)
             return answer.text
 
         async def record_plan(plan: dict[str, Any]) -> None:
             async with sessions.begin() as db:
-                current = await _running(db, job.id)
+                current = await _running(db, job)
                 prior = current.progress.get("plan")
                 if prior is not None and (
                     checkpoint is None
@@ -431,7 +457,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
         async def record_scene(raw: dict[str, Any]) -> None:
             scene = admit_generated_scene(job.course_id, raw)
             async with sessions.begin() as db:
-                current = await _running(db, job.id)
+                current = await _running(db, job)
                 progress = current.progress
                 outlines = progress["plan"]["outlines"]
                 saved = progress.get("scenes", [])
@@ -453,11 +479,12 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 }
 
         async with asyncio.timeout(RUN_SECONDS):
-            await run_engine(
-                job.goal, job.course_id, ask, record_plan, record_scene, checkpoint=checkpoint
-            )
+            if not publish_only:
+                await run_engine(
+                    job.goal, job.course_id, ask, record_plan, record_scene, checkpoint=checkpoint
+                )
             async with sessions.begin() as db:
-                current = await _running(db, job.id)
+                current = await _running(db, job)
                 plan = current.progress["plan"]
                 result = {
                     "type": "result",
@@ -476,23 +503,23 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 current.deadline_at = None
     except asyncio.CancelledError:
         try:
-            await _fail(sessions, job.id, "INTERRUPTED")
+            await _fail(sessions, job, "INTERRUPTED")
         except SQLAlchemyError as error:
             logger.warning(
                 "Course generation interruption could not be stored (%s)", type(error).__name__
             )
         raise
     except TimeoutError:
-        await _fail(sessions, job.id, "GENERATION_TIMEOUT")
+        await _fail(sessions, job, "GENERATION_TIMEOUT")
     except ProviderError as error:
-        await _fail(sessions, job.id, f"PROVIDER_{error.code.value}")
+        await _fail(sessions, job, f"PROVIDER_{error.code.value}")
     except CourseEngineError as error:
-        await _fail(sessions, job.id, error.code, error.stage)
+        await _fail(sessions, job, error.code, error.stage)
     except SnapshotError:
-        await _fail(sessions, job.id, "ARTIFACT_REJECTED", "assembly")
+        await _fail(sessions, job, "ARTIFACT_REJECTED", "assembly")
     except Exception as error:
         logger.error("Course generation execution failed (%s)", type(error).__name__)
-        await _fail(sessions, job.id, "GENERATION_FAILED")
+        await _fail(sessions, job, "GENERATION_FAILED")
 
 
 async def course_generation_worker(sessions: async_sessionmaker[AsyncSession]) -> None:

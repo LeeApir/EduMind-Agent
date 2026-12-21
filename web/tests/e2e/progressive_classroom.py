@@ -156,6 +156,76 @@ def run(args):
             assert len(adapter.calls) == 11
             expect(page).to_have_url(classroom_url)
             print("PASS playing and paused append, original widget state, automatic frontier wait, last scene with no reset.", flush=True)
+
+            # Induce a genuine rejected scene on a new job, rather than only
+            # seeding an already-failed checkpoint.
+            adapter.calls.clear()
+            adapter.scene_types = ["slide", "slide", "quiz"]
+            adapter.fail_at = 2
+            adapter.failure = "engine"
+            page.get_by_role("button", name="返回我的学习").click()
+            page.get_by_label("这次学习的目标").fill(GOAL + "（失败续做）")
+            with page.expect_response(lambda r: r.url.endswith("/api/om-course-jobs") and r.request.method == "POST") as failed_created:
+                page.get_by_role("button", name="生成我的课程", exact=True).click()
+            failed_id = failed_created.value.json()["course_id"]
+            failed_url = f"{url}/courses/{failed_id}/classroom"
+            expect(page).to_have_url(failed_url)
+            expect(page.get_by_role("alert").filter(has_text="第 2 幕")).to_be_visible()
+            expect(page.get_by_text("已完成 1 / 3 幕", exact=False)).to_be_visible()
+
+            def read_job():
+                return page.evaluate("""async id=>{
+                    const r=await fetch('/api/om-course-jobs/'+id+'/classroom');
+                    if(!r.ok) throw Error('read failed');
+                    return r.json();
+                }""", failed_id)
+
+            failed = read_job()
+            assert failed["job"]["error_code"] == "ENGINE_REJECTED_OUTPUT"
+            assert len(adapter.calls) == failed["job"]["progress"]["calls_used"] == 4
+            expect(frame.get_by_text("7 → 4 → NULL", exact=True)).to_be_visible()
+            page.get_by_role("button", name="下一页", exact=True).click()
+            expect(page.locator(".preparing-scene")).to_contain_text("生成失败")
+            page.reload()
+            expect(page.locator(".preparing-scene")).to_contain_text("第 2 幕")
+            page.get_by_role("button", name="返回我的学习").click()
+            page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
+            expect(page).to_have_url(failed_url)
+            expect(page.locator(".preparing-scene")).to_contain_text("第 2 幕")
+            page.screenshot(path=args.output / "failed-reopened.png")
+
+            adapter.failure = ""
+            adapter.call_offset = -1
+            with page.expect_response(lambda r: r.url.endswith("/"+failed_id+"/resume")) as continued:
+                page.get_by_role("button", name="继续生成", exact=True).click()
+            assert continued.value.status == 202
+            headers = continued.value.request.headers
+            # Replay the exact resume receipt; a repeated request must not enqueue
+            # another execution, even if the worker has finished in the meantime.
+            replay = page.evaluate("""async ({id, key, csrf})=>{
+                const r=await fetch('/api/om-course-jobs/'+id+'/resume', {
+                    method:'POST',headers:{'Idempotency-Key':key,'X-CSRF-Token':csrf}
+                });
+                return r.status;
+            }""", {"id": failed_id, "key": headers["idempotency-key"], "csrf": headers["x-csrf-token"]})
+            assert replay == 200
+            expect(page.locator(".progressive-header")).to_contain_text("课堂已就绪")
+            result = read_job()
+            assert result["job"]["job_id"] == failed["job"]["job_id"]
+            assert result["classroom"]["scenes"][:1] == failed["classroom"]["scenes"]
+            assert result["job"]["progress"]["calls_used"] == len(adapter.calls) == 8
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 2 幕")
+            page.reload()
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 2 幕")
+            other = browser.new_page()
+            try:
+                other.goto(url)
+                other.wait_for_load_state("networkidle")
+                other.goto(failed_url)
+                expect(other.get_by_role("alert")).to_contain_text("无权访问")
+            finally:
+                other.close()
+            print("PASS actual middle-scene failure, same-ID resume and repeated receipt, position restore, owner isolation.", flush=True)
     finally:
         for gate in adapter.gates:
             gate.set()

@@ -47,3 +47,21 @@ export function bookmarkIndex(saved: Bookmark | null, course: string): number {
       saved.scene !== plan.scene || saved.sceneVersion !== plan.sceneVersion || saved.edition !== plan.edition) return -1;
   return plan.cues.findIndex(cue => cue.id === saved.cue && plan.rounds[cue.round]!.id === saved.round);
 }
+
+function generatedKey(owner: string, course: string) {
+  return `edumind:classroom:position:${owner}:${course}`;
+}
+
+export function readGeneratedPosition(owner: string, course: string, job: string): string | undefined {
+  try {
+    const stored = JSON.parse(localStorage.getItem(generatedKey(owner, course)) ?? 'null');
+    if (stored?.job === job && typeof stored.scene === 'string') return stored.scene;
+  } catch { /* Optional browser storage. */ }
+}
+
+export function saveGeneratedPosition(owner: string, course: string, job: string, scene: string) {
+  if (!owner) return;
+  try {
+    localStorage.setItem(generatedKey(owner, course), JSON.stringify({ job, scene }));
+  } catch { /* Optional browser storage. */ }
+}

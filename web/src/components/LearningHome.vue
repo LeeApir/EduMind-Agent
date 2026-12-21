@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ensureCatalogSession } from '../api/catalog';
 import { listCourses, readCourse, readScene, FreeCourseError, readStored, writeStored, type CourseSummary } from '../api/freeCourses';
-import { listUnfinishedGenerationJobs, submitCourseGenerationJob, type CourseGenerationJob } from '../api/courseGenerationJobs';
+import { listUnfinishedGenerationJobs, readCourseGenerationJob, submitCourseGenerationJob, type CourseGenerationJob } from '../api/courseGenerationJobs';
 import { bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
 import { bindClassroom, planFor } from '../lessons/registry';
 import { illustrationFor, illustrationOrder, normalizeCourseSearch } from '../lessons/courseCards';
@@ -51,7 +51,16 @@ async function loadRecent(token:number) {
     if (token !== epoch) return;
     if (accessibleName && failure instanceof FreeCourseError && [404,409].includes(failure.status)) {
       recent.value = {course:saved.course,name:accessibleName,cue:-1,canOpenLesson:false};
-    } else if (failure instanceof FreeCourseError && [401,403,404].includes(failure.status)) saveBookmark(id,null);
+    } else if (failure instanceof FreeCourseError && failure.status === 404) {
+      try {
+        const job = await readCourseGenerationJob(saved.course, controller.signal);
+        if (token === epoch) recent.value = { course: saved.course, name: job.goal, cue: -1, canOpenLesson: false };
+      } catch (error) {
+        if (token !== epoch) return;
+        if (error instanceof FreeCourseError && [401, 403, 404].includes(error.status)) saveBookmark(id, null);
+        else recentError.value = '上次学习的位置暂时无法读取，请重新读取。';
+      }
+    } else if (failure instanceof FreeCourseError && [401,403].includes(failure.status)) saveBookmark(id,null);
     else recentError.value = '上次学习的位置暂时无法读取，请重新读取。';
   }
 }
@@ -310,7 +319,7 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
             type="button"
             @click="emit('generationJob', job.course_id)"
           >
-            查看进度
+            进入课堂
           </button>
         </li>
       </ul>

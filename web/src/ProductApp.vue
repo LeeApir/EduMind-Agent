@@ -141,7 +141,7 @@ watch([courseId, mode, retry, outlinePage], async ([id, runtime, , outline], [ol
       throw error;
     });
     if (signal.aborted) return;
-    if (progress) {
+    if (progress && !(progress.job.status === 'succeeded' && (!progress.job.progress?.scenes.length || progress.classroom?.scene))) {
       if (page.value !== 'course' || lessonView.value !== 'classroom') {
         await router.replace(courseLocation(id, 'classroom'));
         if (signal.aborted) return;

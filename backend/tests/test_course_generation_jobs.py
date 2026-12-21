@@ -699,3 +699,103 @@ def test_persisted_classroom_prefix_is_readable_before_publication(setup):
         published = client.get(f"/api/free-courses/{course_id}").json()["om_classroom"]
         assert complete["classroom"] == published
         assert len(adapter.calls) == 7
+
+
+@pytest.mark.parametrize("scene_count", [1, 3])
+def test_restart_after_committed_scene_resumes_without_unknown_dispatch(
+    setup, monkeypatch, scene_count
+):
+    adapter, builds = setup
+    adapter.scene_types = ["slide"] * scene_count
+    real_engine = course_generation_jobs.run_engine
+
+    async def pause_after_first(goal, course_id, ask, record_plan, record_scene, **kwargs):
+        async def commit_and_pause(raw):
+            await record_scene(raw)
+            if raw["order"] == 1:
+                await asyncio.Event().wait()
+
+        await real_engine(goal, course_id, ask, record_plan, commit_and_pause, **kwargs)
+
+    monkeypatch.setattr(course_generation_jobs, "run_engine", pause_after_first)
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        course_id = submit(client, headers).json()["course_id"]
+        path = f"{URL}/{course_id}"
+        wait_for(client, path, lambda job: job["progress"] and job["progress"]["completed"] == 1)
+        original = client.get(path + "/classroom").json()["classroom"]
+        cookies = dict(client.cookies)
+        assert len(adapter.calls) == 3
+
+    monkeypatch.setattr(course_generation_jobs, "run_engine", real_engine)
+    with TestClient(app, base_url="https://testserver", cookies=cookies) as reopened:
+        failed = reopened.get(path).json()
+        assert failed["error_code"] == "INTERRUPTED" and failed["resume_available"]
+        assert reopened.get(path + "/classroom").json()["classroom"] == original
+        resume_headers = {**headers, "Idempotency-Key": "after-restart"}
+        response = reopened.post(path + "/resume", headers=resume_headers)
+        assert response.status_code == 202
+        assert reopened.post(path + "/resume", headers=resume_headers).status_code == 200
+        done = wait_for(reopened, path, lambda job: job["status"] == "succeeded")
+        assert done["course_id"] == course_id and done["job_id"] == failed["job_id"]
+        assert done["progress"]["calls_used"] == 1 + 2 * scene_count
+        artifact = reopened.get(path + "/classroom").json()["classroom"]
+        assert artifact["scenes"][:1] == original["scenes"]
+        assert len(artifact["scenes"]) == scene_count
+        assert len(adapter.calls) == 1 + 2 * scene_count
+        assert len(builds) == (1 if scene_count == 1 else 2)
+
+
+def test_restart_during_unknown_model_request_preserves_readable_prefix(setup):
+    adapter, _ = setup
+    adapter.scene_types = ["slide", "slide"]
+    adapter.pause = "scene-content"
+    adapter.pause_order = 2
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        course_id = submit(client, headers).json()["course_id"]
+        path = f"{URL}/{course_id}"
+        wait_for(client, path, lambda job: job["progress"] and job["progress"]["calls_used"] == 4)
+        original = client.get(path + "/classroom").json()["classroom"]
+        cookies = dict(client.cookies)
+    with TestClient(app, base_url="https://testserver", cookies=cookies) as reopened:
+        failed = reopened.get(path).json()
+        assert failed["error_code"] == "INTERRUPTED" and not failed["resume_available"]
+        assert reopened.get(path + "/classroom").json()["classroom"] == original
+        assert reopened.post(path + "/resume", headers=headers).status_code == 409
+        assert reopened.get(path).json()["progress"]["calls_used"] == 4
+
+
+def test_retired_claim_cannot_modify_resumed_job(setup):
+    client = TestClient(app, base_url="https://testserver")
+    try:
+        headers = guest(client)
+        created = submit(client, headers).json()
+        job_id = UUID(created["job_id"])
+
+        async def exercise(sessions):
+            async with sessions.begin() as db:
+                claim = await db.get(CourseGenerationJob, job_id)
+                claim.state = "running"
+                claim.deadline_at = await db.scalar(
+                    select(func.now() - text("interval '1 minute'"))
+                )
+            async with sessions.begin() as db:
+                latest = await db.get(CourseGenerationJob, job_id)
+                latest.deadline_at = await db.scalar(
+                    select(func.now() + text("interval '1 minute'"))
+                )
+            async with sessions.begin() as db:
+                with pytest.raises(course_generation_jobs.CourseEngineError, match="INTERRUPTED"):
+                    await course_generation_jobs._running(db, claim)
+            await course_generation_jobs._fail(sessions, claim, "ENGINE_REJECTED_OUTPUT")
+            async with sessions.begin() as db:
+                latest = await db.get(CourseGenerationJob, job_id)
+                assert latest.state == "running"
+                assert latest.failure_code is None
+                assert latest.deadline_at != claim.deadline_at
+                await db.delete(latest)
+
+        dbwork(exercise)
+    finally:
+        client.close()

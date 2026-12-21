@@ -194,7 +194,7 @@ it('finds an unfinished course on returning home and reopens its progress', asyn
   const record = w.get('[aria-labelledby="generation-records-title"]');
   expect(record.text()).toContain(job.goal);
   expect(record.text()).toContain('生成失败');
-  await record.findAll('button').find(button => button.text() === '查看进度')!.trigger('click');
+  await record.findAll('button').find(button => button.text() === '进入课堂')!.trigger('click');
   expect(w.emitted('generationJob')).toEqual([[course]]);
   unfinished = false;
   await record.findAll('button').find(button => button.text() === '刷新生成记录')!.trigger('click');

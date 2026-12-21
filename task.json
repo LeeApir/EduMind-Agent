@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098 已放行，T099 已完成。先按授权串行推进 T115–T118，停在 T119 独立评审。放行后再按授权继续 T100–T110。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
+    "phase_gate": "T066、T098、T119 已放行；T099–T102 已完成开发自测，交 T103 独立复验。T104 及后续依照评审依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -3769,7 +3769,7 @@
       "id": "PHASE-2-T102",
       "phase": "Phase 2",
       "title": "生成中断、刷新恢复与同课续做",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T101"
@@ -3787,7 +3787,31 @@
         "模拟中间幕失败、重启和续做，核对原 ID、已完成幕摘要、模型请求计数与重开位置。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T102",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-21T13:23:31",
+      "completed_at": "2026-12-21T14:18:18",
+      "verification_results": [
+        {
+          "command": "专用 PG edumind_catalog_p15_t020_t102_final3，dynamic，alembic upgrade head；pytest -q -ra --tb=short tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；定向 Ruff",
+          "result": "64 passed；完成场景后停机重新启动，原 ID 从检查点续做；全幕已保存时零模型派发完成发布；在途结果未知的中断拒绝续做仍可读前缀；旧租约不能写新执行。重复键、安全边界和历史 API 回归通过。真实 Provider 0。",
+          "evidence": "/tmp/edumind-t102-pg.log"
+        },
+        {
+          "command": "pnpm --dir web exec vitest run；pnpm --dir web build；定向 ESLint；git diff --check",
+          "result": "48 suites / 303 passed；类型检查与构建通过，定向 ESLint 无错误。历史无大纲单幕产物、逐幕前缀准入和本机位置身份及任务绑定回归通过。",
+          "evidence": "/tmp/edumind-t102-web.log；/tmp/edumind-t102-build.log；/tmp/edumind-t102-eslint.log"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/edumind-t102-progressive --api-port 8433 --web-port 5333",
+          "result": "真实 Vue/FastAPI/隔离 PG/固定响应：首幕前目录、首幕就绪、五幕播放/暂停/仿真追加，追上生成进度等待并接续；实际新提交第二幕拒绝，保留首幕，刷新和首页重开恢复第2幕，同 ID 续做及重复键，累计8次固定请求、原前缀一致，他人访问拒绝。",
+          "evidence": "/tmp/edumind-t102-progressive.log；/tmp/edumind-t102-progressive/"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/om_course_checkpoint.py --source \"$PWD/tmp/om-offline-verification/source\" --output /tmp/edumind-t102-checkpoint --api-port 8432 --web-port 5332；backend/.venv/bin/python /tmp/edumind-t102-history.py",
+          "result": "原六幕旧大纲地址重定向课堂，前三幕可读、保留位置，六次固定响应续做补齐第4–6幕，ID和前三幕一致、交互、完整C、测验及首页与刷新重开通过；其他1/4幕通过。隔离库原头插课、结构化及原生进程线程仿真课件与已完成任务快照读值一致，原ID互动、末幕、刷新通过，历史播放API写0。真实 Provider 0。",
+          "evidence": "/tmp/edumind-t102-checkpoint.log；/tmp/edumind-t102-checkpoint/；/tmp/edumind-t102-history.log；/tmp/edumind-t102-history/"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T103",

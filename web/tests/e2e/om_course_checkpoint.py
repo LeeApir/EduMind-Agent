@@ -310,7 +310,7 @@ def browser_native_simulation(page, base, read, args):
         page.get_by_role("button", name="生成我的课程", exact=True).click()
     assert submitted.value.status == 202
     course_id = submitted.value.json()["course_id"]
-    expect(page.get_by_text("已完成 1 / 1 幕")).to_be_visible()
+    expect(page.get_by_text("已完成 1 / 1 幕", exact=False)).to_be_visible()
     assert read(f"{JOBS}/{course_id}")[1]["progress"]["calls_used"] == 3
     status, saved = read(f"/api/free-courses/{course_id}")
     assert status == 200
@@ -319,7 +319,6 @@ def browser_native_simulation(page, base, read, args):
     assert data["html"].encode() == args.simulation_html.read_bytes()
 
     classroom = f"{base}/courses/{course_id}/classroom"
-    page.get_by_role("button", name="进入课堂").click()
     expect(page).to_have_url(classroom)
     frame = page.frame_locator("iframe.course-classroom-player")
     assert frame.owner.get_attribute("sandbox") == "allow-scripts"
@@ -429,18 +428,32 @@ def browser(args, database_url):
             )
 
         page.goto(outline)
-        expect(page.get_by_text("已完成 3 / 6 幕")).to_be_visible()
+        expect(page).to_have_url(classroom)
+        expect(page.get_by_text("已完成 3 / 6 幕", exact=False)).to_be_visible()
         expect(page.get_by_role("alert")).to_contain_text("第 4 幕")
         page.screenshot(path=args.output / "before-resume.png")
         assert read(f"/api/free-courses/{cid}")[0] == 404
+        prefix = read(f"{JOBS}/{cid}/classroom")[1]["classroom"]
+        assert blob(prefix["scenes"]) == blob(initial["scenes"])
+        frame = page.frame_locator("iframe.course-classroom-player")
+        next_page = page.locator(".progressive-navigation").get_by_role("button", name="下一页")
+        expect(frame.get_by_test_id("scene-title")).to_have_text(initial["scenes"][0]["title"])
+        next_page.click()
+        expect(frame.get_by_test_id("scene-title")).to_have_text(initial["scenes"][1]["title"])
+        page.reload()
+        expect(frame.get_by_test_id("scene-title")).to_have_text(initial["scenes"][1]["title"])
+        page.get_by_role("button", name="返回我的学习").click()
+        page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
+        expect(page).to_have_url(classroom)
+        expect(frame.get_by_test_id("scene-title")).to_have_text(initial["scenes"][1]["title"])
         with page.expect_response(lambda r: r.url.endswith(f"{JOBS}/{cid}/resume")) as resumed:
             page.get_by_role("button", name="继续生成", exact=True).click()
         assert resumed.value.status == 202
         queued = resumed.value.json()
         assert queued["course_id"] == cid and queued["job_id"] == receipt["job_id"]
         assert queued["progress"]["completed"] == 3 and queued["progress"]["calls_used"] == 7
-        expect(page.get_by_role("heading", name="课堂已就绪")).to_be_visible()
-        expect(page.get_by_text("已完成 6 / 6 幕")).to_be_visible()
+        expect(page.locator(".progressive-header")).to_contain_text("课堂已就绪")
+        expect(page.get_by_text("已完成 6 / 6 幕", exact=False)).to_be_visible()
         state = read(f"{JOBS}/{cid}")[1]
         assert (
             state["progress"]["calls_used"] == 13 and state["progress"]["usage_reported_calls"] == 7
@@ -460,15 +473,8 @@ def browser(args, database_url):
         ]
         (args.output / "course.json").write_bytes(blob(artifact))
         (args.output / "status.json").write_bytes(blob(state))
-        page.get_by_role("button", name="进入课堂").click()
         expect(page).to_have_url(classroom)
-        frame = page.frame_locator("iframe.course-classroom-player")
-        expect(
-            frame.get_by_test_id("scene").get_by_text("课程导入：什么是头插法", exact=True)
-        ).to_be_visible()
-        frame.get_by_test_id("start-playback").click()
-        next_page = frame.get_by_role("button", name="下一页", exact=True)
-        next_page.click()
+        expect(frame.get_by_test_id("scene-title")).to_have_text(initial["scenes"][1]["title"])
         expect(
             frame.get_by_test_id("scene").get_by_text("关键步骤：先改 next，再改 head", exact=True)
         ).to_be_visible()
@@ -477,6 +483,7 @@ def browser(args, database_url):
             frame.get_by_test_id("scene").get_by_text("代码演示：插入 4 和 7", exact=True)
         ).to_be_visible()
         next_page.click()
+        frame.get_by_test_id("start-playback").click()
         widget = frame.frame_locator("iframe")
         expect(widget.locator("#chain")).to_have_text("head → NULL")
         set_next = widget.get_by_role("button", name="node->next = head", exact=True)
@@ -511,6 +518,7 @@ def browser(args, database_url):
         expect(visible_code).to_be_in_viewport()
         page.screenshot(path=args.output / "complete-c.png")
         next_page.click()
+        frame.get_by_test_id("start-playback").click()
         expect(frame.get_by_test_id("quiz-question")).to_have_count(3)
         frame.get_by_text("node->next = head", exact=True).click()
         frame.get_by_text("7 → 4 → NULL", exact=True).click()
@@ -523,13 +531,9 @@ def browser(args, database_url):
         page.get_by_role("button", name="返回我的学习").click()
         page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
         expect(page).to_have_url(classroom)
-        expect(
-            frame.get_by_test_id("scene").get_by_text("课程导入：什么是头插法", exact=True)
-        ).to_be_visible()
+        expect(frame.get_by_test_id("scene-title")).to_have_text(artifact["scenes"][-1]["title"])
         page.reload()
-        expect(
-            frame.get_by_test_id("scene").get_by_text("课程导入：什么是头插法", exact=True)
-        ).to_be_visible()
+        expect(frame.get_by_test_id("scene-title")).to_have_text(artifact["scenes"][-1]["title"])
         page.screenshot(path=args.output / "reopened.png")
         print(
             "PASS six scenes, original course ID and first three scene objects, six suffix calls, "
@@ -548,13 +552,11 @@ def browser(args, database_url):
             response = pending.value
             assert response.status == 202
             generated = response.json()["course_id"]
-            expect(page.get_by_text(f"已完成 {length} / {length} 幕")).to_be_visible()
+            expect(page.get_by_text(f"已完成 {length} / {length} 幕", exact=False)).to_be_visible()
             status = read(f"{JOBS}/{generated}")[1]
             assert status["progress"]["calls_used"] == 1 + 2 * length
-            page.get_by_role("button", name="进入课堂").click()
             expect(page).to_have_url(f"{base}/courses/{generated}/classroom")
             expect(frame.get_by_text("7 → 4 → NULL", exact=True)).to_be_visible()
-            frame.get_by_test_id("start-playback").click()
             for _ in range(length - 1):
                 next_page.click()
             if length > 1:
