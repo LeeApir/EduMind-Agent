@@ -4070,7 +4070,7 @@
       "id": "PHASE-2-T109",
       "phase": "Phase 2",
       "title": "课堂与讲义双向定位和学习位置恢复",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T108"
@@ -4088,7 +4088,16 @@
         "在两门课往返课堂与讲义，切换其他案例、刷新和关闭后重开，核对讲稿位置、代码与仿真目标。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T109",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-21T17:01:20",
+      "completed_at": "2026-12-21T17:08:52",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web build、exec vitest run、定向 ESLint；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/em106/live --api-port 8566 --web-port 5466；with_server.py + /tmp/em106/ui.py",
+          "result": "Chromium 隔离 PG 固定响应从第 4 幕打开讲义、预览第 1 幕、刷新回原句暂停，失败续做及全屏通过。历史两课固定接口第 3 幕知识点、预览第 6 幕、章节与句内偏移恢复通过。49 套 309 项通过。位置保存在本机，不同步设备。",
+          "evidence": "/tmp/em106/live.log、browser.log、test109、b109"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T110",

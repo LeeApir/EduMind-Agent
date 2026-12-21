@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, nextTick, watch, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { requestHandout, type Handout } from '../api/courseGenerationJobs';
 import { ensureCatalogSession } from '../api/catalog';
+import CourseClassroomPlayer from './CourseClassroomPlayer.vue';
+import type { coursePositions } from '../lessons/bookmark';
 import { caseFor } from '../lessons/handoutCases';
 import { readStored, writeStored, type GeneratedClassroom } from '../api/freeCourses';
 
-const props = defineProps<{ course: string; owner: string; title: string; artifact?: GeneratedClassroom | null; status?: string }>();
+const props = defineProps<{ course: string; owner: string; title: string; artifact?: GeneratedClassroom | null; status?: string; linked?: string; positions?: ReturnType<typeof coursePositions> }>();
 const response = shallowRef<Handout>();
 const draft = computed(() => response.value?.draft);
 const examples = computed(() => draft.value?.cases.map(item => ({
@@ -21,6 +23,31 @@ const chapters = computed(() => ['一、核心知识', '二、详细案例', '�
   ...(draft.value?.reading.length ? ['拓展阅读'] : [])]);
 const active = ref(0);
 const paper = ref<HTMLElement>();
+const preview = shallowRef<GeneratedClassroom>();
+const dialog = ref<HTMLDialogElement>();
+async function demonstrate(order: number) {
+  const artifact = props.artifact;
+  const scene = artifact?.scenes?.[order - 1];
+  const outline = artifact?.outlines?.[order - 1];
+  if (!artifact || !scene || !outline || scene.stageId !== props.course) return;
+  preview.value = { title: artifact.title, language_directive: artifact.language_directive, outlines: [outline], scenes: [scene] };
+  await nextTick();
+  dialog.value?.showModal();
+}
+watch(draft, async value => {
+  if (!value) return;
+  await nextTick();
+  const el = paper.value;
+  if (!el) return;
+  const index = value.core.findIndex(section => props.linked && section.outlineIds.includes(props.linked));
+  const saved = props.positions?.reading();
+  const anchor = index >= 0 ? 'topic-' + index : saved?.anchor;
+  const target = [...el.querySelectorAll<HTMLElement>('[data-anchor]')].find(node => node.dataset.anchor === anchor);
+  if (target) {
+    el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top
+      + (index >= 0 ? -24 : saved?.offset ?? 0);
+  }
+});
 function jump(index: number) {
   const heading = paper.value?.querySelectorAll('h2')[index];
   heading?.focus({ preventScroll: true });
@@ -32,6 +59,9 @@ function track() {
   const el = paper.value;
   if (!el) return;
   const top = el.getBoundingClientRect().top;
+  const anchor = [...el.querySelectorAll<HTMLElement>('[data-anchor]')].reverse()
+    .find(node => node.getBoundingClientRect().top <= top + 48);
+  if (anchor) props.positions?.saveReading(anchor.dataset.anchor!, top - anchor.getBoundingClientRect().top);
   el.querySelectorAll('h2').forEach((h, i) => {
     if (h.getBoundingClientRect().top <= top + 65) active.value = i;
   });
@@ -93,13 +123,19 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
     >
       <div class="measure">
         <small>课程讲义 · AI 草稿</small>
-        <h1>{{ title }}</h1>
-        <h2 tabindex="-1">
+        <h1 data-anchor="title">
+          {{ title }}
+        </h1>
+        <h2
+          data-anchor="core"
+          tabindex="-1"
+        >
           {{ chapters[0] }}
         </h2>
         <section
           v-for="(item, i) in draft.core"
           :key="i"
+          :data-anchor="'topic-' + i"
         >
           <h3><span>1.{{ i + 1 }}</span> {{ item.title }}</h3>
           <p
@@ -109,7 +145,10 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
             {{ paragraph }}
           </p>
         </section>
-        <h2 tabindex="-1">
+        <h2
+          data-anchor="cases"
+          tabindex="-1"
+        >
           {{ chapters[1] }}
         </h2>
         <p v-if="!draft.cases.length">
@@ -118,10 +157,17 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
         <section
           v-for="(item, i) in examples"
           :key="item.outlineId"
+          :data-anchor="'case-' + item.outlineId"
         >
           <h3><span>2.{{ i + 1 }}</span> {{ item.question }}</h3>
           <template v-if="item.evidence">
-            <small>第 {{ item.evidence.order }} 幕 · {{ item.evidence.title }}</small>
+            <button
+              type="button"
+              class="secondary"
+              @click="demonstrate(item.evidence.order)"
+            >
+              查看第 {{ item.evidence.order }} 幕 · {{ item.evidence.title }} ↗
+            </button>
             <p v-if="!item.evidence.blocks.length">
               本幕缺少可核对的材料。
             </p>
@@ -151,7 +197,10 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
             正在准备课堂材料，可先阅读其他章节。
           </p>
         </section>
-        <h2 tabindex="-1">
+        <h2
+          data-anchor="summary"
+          tabindex="-1"
+        >
           {{ chapters[2] }}
         </h2>
         <h3><span>3.1</span> 本节小结</h3>
@@ -167,7 +216,10 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
           <p>{{ draft.reflection.analysis }}</p>
         </details>
         <template v-if="draft.reading.length">
-          <h2 tabindex="-1">
+          <h2
+            data-anchor="reading"
+            tabindex="-1"
+          >
             拓展阅读
           </h2>
           <section
@@ -181,6 +233,24 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
         </template>
       </div>
     </article>
+    <dialog
+      ref="dialog"
+      aria-label="课堂案例"
+      @close="preview = undefined"
+    >
+      <button
+        type="button"
+        class="secondary"
+        autofocus
+        @click="dialog?.close()"
+      >
+        返回讲义
+      </button>
+      <CourseClassroomPlayer
+        v-if="preview"
+        :artifact="preview"
+      />
+    </dialog>
   </section>
   <section
     v-else
@@ -219,6 +289,9 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
 
 <style scoped>
 .handout { display: grid; grid-template-columns: 215px minmax(0,1fr); flex: 1; min-height: 0; background: white; border-top: 1px solid var(--line); color: #203149; }
+dialog { width: min(94vw,1100px); border: 0; border-radius: 12px; padding: 12px; }
+dialog::backdrop { background: #14223abd; }
+dialog :deep(iframe) { width: 100%; height: 72dvh; margin-top: 8px; }
 .pending { margin: auto; padding: 32px; display: grid; gap: 16px; justify-items: center; }
 nav { padding: 32px 14px; background: #f6f8fc; border-right: 1px solid var(--line); overflow: auto; }
 nav strong { display: block; margin: 0 14px 18px; color: #576882; font-size: 13px; }

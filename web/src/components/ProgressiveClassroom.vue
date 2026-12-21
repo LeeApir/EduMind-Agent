@@ -7,12 +7,14 @@ import CourseClassroomPlayer from './CourseClassroomPlayer.vue';
 import CourseHandout from './CourseHandout.vue';
 import WorkspaceState from './WorkspaceState.vue';
 import { ensureCatalogSession } from '../api/catalog';
-import { readGeneratedPosition, saveGeneratedPosition, saveBookmark } from '../lessons/bookmark';
+import { coursePositions, readGeneratedPosition, saveGeneratedPosition, saveBookmark } from '../lessons/bookmark';
 
 const props = defineProps<{ reading?: boolean; initial: ClassroomProgress; owner: string }>();
 const emit = defineEmits<{ home: []; view: [view: 'classroom' | 'reading'] }>();
 const current = shallowRef(props.initial);
 const initialJob = props.initial.job;
+const positions = coursePositions(props.owner, initialJob.course_id, initialJob.job_id);
+const linked = ref<string>();
 const remembered = readGeneratedPosition(props.owner, initialJob.course_id, initialJob.job_id);
 const index = ref(Math.max(0, initialJob.progress?.scenes.findIndex(scene => scene.id === remembered) ?? 0));
 const directory = ref(false);
@@ -77,18 +79,24 @@ function selectScene(next: number, play = false) {
   autoPlay.value = play;
   index.value = next;
 }
+function openView() {
+  if (!props.reading) linked.value = selected.value?.id;
+  emit('view', props.reading ? 'classroom' : 'reading');
+}
 function sceneFinished() {
+  if (selected.value) positions.saveSpeech(selected.value.id, null);
   if (props.reading) return;
   if (ready.value[index.value]?.type === 'slide') selectScene(index.value + 1, true);
 }
 function updatePlayback(state: NonNullable<typeof playback.value>) {
   playback.value = state;
   captions.value = state.captions;
+  if (props.reading && state.mode === 'playing') player.value?.command('edumind:pause');
 }
 watch(() => props.reading, reading => {
+  if (!reading) linked.value = undefined;
   if (reading) {
     directory.value = false;
-    autoPlay.value = false;
     player.value?.command('edumind:pause');
   }
 });
@@ -236,7 +244,7 @@ onBeforeUnmount(() => {
         <button
           class="secondary"
           type="button"
-          @click="emit('view', reading ? 'classroom' : 'reading')"
+          @click="openView"
         >
           {{ reading ? '返回课堂' : '课程讲义' }}
         </button>
@@ -248,6 +256,8 @@ onBeforeUnmount(() => {
         :title="title"
         :artifact="artifact"
         :status="job.status"
+        :positions="positions"
+        :linked="linked"
       />
       <div
         v-if="!reading && job.status === 'failed'"
@@ -318,8 +328,10 @@ onBeforeUnmount(() => {
             :key="displayed.scenes?.[0]?.id"
             :artifact="displayed"
             single-scene
-            :auto-play="autoPlay"
+            :auto-play="autoPlay && !reading"
+            :resume="selected && !autoPlay ? positions.speech(selected.id) : undefined"
             :captions="captions"
+            @speech="position => selected && positions.saveSpeech(selected.id, position)"
             @finished="sceneFinished"
             @interact="directory = false"
             @navigate="navigateScene"

@@ -54,6 +54,8 @@ def run(args):
             self.gates = [threading.Event() for _ in range(11)]
 
         async def generate_text(self, request):
+            if "edumind.course-handout.v1" in request.messages[0].content:
+                return await super().generate_text(request)
             gate = self.gates[len(self.calls)]
             while not gate.is_set():
                 await asyncio.sleep(0.02)
@@ -231,6 +233,30 @@ def run(args):
             assert len(adapter.calls) == 11
             expect(page).to_have_url(classroom_url)
             print("PASS single toolbar, continuous fullscreen across auto transitions and pending scenes, playback/captions, append, native range keyboard, directory, manual simulation/quiz navigation and fullscreen exit.", flush=True)
+
+            previous_page.click()
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 4 幕")
+            play.click()
+            caption = frame.get_by_test_id("caption")
+            expect(caption).to_be_visible()
+            sentence = caption.inner_text()
+            page.get_by_role("button", name="课程讲义").click()
+            expect(play).to_have_attribute("data-mode", "paused")
+            page.get_by_role("button", name="二、详细案例").click()
+            page.get_by_role("button", name="查看第 1 幕", exact=False).click()
+            preview = page.get_by_role("dialog").frame_locator("iframe")
+            expect(preview.get_by_test_id("scene-title")).to_contain_text("先接旧链")
+            page.get_by_role("button", name="返回讲义").click()
+            page.screenshot(path=args.output / "case.png")
+            page.reload()
+            expect(page.get_by_role("button", name="二、详细案例")).to_have_attribute(
+                "aria-current", "location")
+            page.get_by_role("button", name="返回课堂").click()
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 4 幕")
+            expect(play).to_have_attribute("data-mode", "paused")
+            expect(caption).to_have_text(sentence)
+            assert len(adapter.handout_calls) == 1 and len(adapter.calls) == 11
+            print("PASS independent preview, reading reload and paused speech restore.", flush=True)
 
             # Induce a genuine rejected scene on a new job, rather than only
             # seeding an already-failed checkpoint.

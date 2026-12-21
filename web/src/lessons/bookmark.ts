@@ -65,3 +65,29 @@ export function saveGeneratedPosition(owner: string, course: string, job: string
     localStorage.setItem(generatedKey(owner, course), JSON.stringify({ job, scene }));
   } catch { /* Optional browser storage. */ }
 }
+
+export interface SpeechPosition { id: string; elapsed: number }
+export function coursePositions(owner: string, course: string, job: string) {
+  const prefix = generatedKey(owner, course) + ':' + job;
+  function read(key: string) {
+    try { return JSON.parse(localStorage.getItem(prefix + key) ?? 'null'); }
+    catch { return null; }
+  }
+  function write(key: string, value: unknown) {
+    if (!owner) return;
+    try { localStorage.setItem(prefix + key, JSON.stringify(value)); }
+    catch { /* Optional storage. */ }
+  }
+  return {
+    speech(scene: string): SpeechPosition | undefined {
+      const item = read(':speech:' + scene);
+      if (typeof item?.id === 'string' && Number.isFinite(item.elapsed) && item.elapsed >= 0) return item;
+    },
+    saveSpeech(scene: string, position: SpeechPosition | null) { write(':speech:' + scene, position); },
+    reading(): { anchor: string; offset: number } | undefined {
+      const item = read(':reading');
+      if (typeof item?.anchor === 'string' && Number.isFinite(item.offset)) return item;
+    },
+    saveReading(anchor: string, offset: number) { write(':reading', { anchor, offset }); },
+  };
+}

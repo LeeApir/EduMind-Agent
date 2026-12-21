@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { plainText, completeCElement } from '../lessons/sceneText';
+import type { SpeechPosition } from '../lessons/bookmark';
+import speechBridge from './classroom-speech-position.js?raw';
 import classroom from '../assets/openmaic/head-insertion.html.txt?raw';
 import type { GeneratedClassroom, ClassroomWidgetData } from '../api/freeCourses';
 import toolbarStyles from './classroom-toolbar.css?inline';
@@ -12,8 +14,9 @@ import simulationTimeline from './classroom-simulation-timeline.js?raw';
 import { simulationDocument } from './classroom-simulation-document';
 import widgetStyle from './classroom-widgets.css?inline';
 
-const props = defineProps<{ artifact?: GeneratedClassroom; singleScene?: boolean; autoPlay?: boolean; captions?: boolean }>();
+const props = defineProps<{ resume?: SpeechPosition; artifact?: GeneratedClassroom; singleScene?: boolean; autoPlay?: boolean; captions?: boolean }>();
 const emit = defineEmits<{
+  speech: [position: SpeechPosition];
   finished: [];
   interact: [];
   navigate: [direction: 'previous' | 'next'];
@@ -22,6 +25,11 @@ const emit = defineEmits<{
 const playbackToken = crypto.randomUUID();
 // The single-scene component is keyed by scene ID. Only use the preference
 // at mount; toggling captions must not rebuild the playback document.
+const initialPlay = props.autoPlay;
+const restored = props.resume;
+const actionIndex = props.artifact?.scenes?.[0]?.actions.findIndex(action =>
+  !!action && typeof action === 'object' && 'type' in action && action.type === 'speech'
+  && 'id' in action && action.id === restored?.id) ?? -1;
 const initialCaptions = props.captions !== false;
 const framePermission = computed(() => props.singleScene ? "fullscreen 'none'" : 'fullscreen');
 const frame = ref<HTMLIFrameElement>();
@@ -185,11 +193,16 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
     const end = 'this.finished=!0,this.update({mode:"idle"});return';
     if (!document.includes(end)) throw new Error('Classroom player completion hook unavailable');
     document = document.replace(end, 'this.finished=!0,this.update({mode:"idle"});edumindNotify("edumind:scene-finished");return');
-    if (props.autoPlay) {
-      const show = 'n.sceneShown(t)},[n,t]';
-      if (!document.includes(show)) throw new Error('Classroom player start hook unavailable');
-      document = document.replace(show, 'n.sceneShown(t);n.play()},[n,t]');
+    const show = 'n.sceneShown(t)},[n,t]';
+    const speech = 'await Ps(rH(r),a)';
+    const play = 'this.sequencer.play(t.actions??[])';
+    if (![show, speech, play].every(marker => document.includes(marker))) {
+      throw new Error('Classroom speech hooks unavailable');
     }
+    document = document
+      .replace(speech, 'await edumindSpeech(t,a,rH(r),Ps)')
+      .replace(play, 'this.sequencer.play(edumindResume ? t.actions.slice(edumindResume.index) : t.actions??[])')
+      .replace(show, () => `n.sceneShown(t);edumindController=n;${initialPlay || actionIndex >= 0 ? 'n.play()' : ''}},[n,t]`);
     const navigation = 'X&&(B.preventDefault(),h(X))';
     const controls = 'let I=t[i],E=a.stage?.name??"";';
     const captions = '[b,L]=(0,Ya.useState)(!0)';
@@ -235,6 +248,9 @@ const playerDocument = computed(() => {
   const scriptTag = nonce ? `<script nonce="${nonce}">` : '<script>';
   const bridge = props.singleScene ? `
     const edumindNotify = (type, data = {}) => parent.postMessage({type, ...data, token: ${JSON.stringify(playbackToken)}}, '*');
+    let edumindController;
+    let edumindResume = ${actionIndex >= 0 && restored ? jsonScript({ id: restored.id, elapsed: restored.elapsed, index: actionIndex }) : 'null'};
+    ${speechBridge}
     function edumindNavigate(event, direction) {
       // Keep scene shortcuts on the start overlay, and let exercise
       // controls keep their keys.
@@ -262,6 +278,10 @@ function closePlayerDirectory(event: MouseEvent) {
 }
 function receivePlayback(event: MessageEvent) {
   if (!props.singleScene || event.source !== frame.value?.contentWindow || event.data?.token !== playbackToken) return;
+  if (event.data.type === 'edumind:speech' && typeof event.data.id === 'string'
+    && Number.isFinite(event.data.elapsed) && event.data.elapsed >= 0) {
+    emit('speech', { id: event.data.id, elapsed: event.data.elapsed });
+  }
   if (event.data.type === 'edumind:scene-finished') emit('finished');
   if (event.data.type === 'edumind:scene-interact') emit('interact');
   if (event.data.type === 'edumind:scene-navigate' && ['previous', 'next'].includes(event.data.direction)) {

@@ -54,3 +54,22 @@ describe('progressive classroom identity and committed scenes', () => {
     expect(readGeneratedPosition('owner', course, 'other-job')).toBeUndefined();
   });
 });
+
+it('separates playback action offsets and handout anchors by identity, course and job', async () => {
+  const { coursePositions } = await import('../src/lessons/bookmark');
+  const saved = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => saved.set(key, value),
+  });
+  const current = coursePositions('u', course, job);
+  current.saveSpeech('a', { id: 'line-2', elapsed: 1250 });
+  current.saveReading('case-b', 72);
+  expect(current.speech('a')).toEqual({ id: 'line-2', elapsed: 1250 });
+  expect(current.reading()).toEqual({ anchor: 'case-b', offset: 72 });
+  for (const other of [coursePositions('v', course, job), coursePositions('u', 'other', job),
+    coursePositions('u', course, 'other')]) {
+    expect(other.speech('a')).toBeUndefined();
+    expect(other.reading()).toBeUndefined();
+  }
+});
