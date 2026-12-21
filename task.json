@@ -4004,7 +4004,7 @@
       "id": "PHASE-2-T107",
       "phase": "Phase 2",
       "title": "专业讲义页面与章节目录",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T106"
@@ -4022,7 +4022,16 @@
         "在两门课的讲解页核对目录定位、部分就绪、完成与失败状态，验证安全渲染和可选内容折叠。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T107",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-21T16:42:04",
+      "completed_at": "2026-12-21T16:47:33",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web build；定向 eslint 和 vitest run course-handout/course-classroom-player/course-generation-progress；with_server.py + backend/.venv/bin/python /tmp/em106/ui.py",
+          "result": "Chromium 固定响应两门历史课件桌面及移动端目录、重试、独立折叠通过。11 测试通过，构建通过有既有大包提示。案例补全待 T108。",
+          "evidence": "/tmp/em106/0.png、1.png、ui.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T108",

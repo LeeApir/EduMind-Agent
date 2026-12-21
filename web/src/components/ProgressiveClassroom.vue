@@ -4,12 +4,13 @@ import { FreeCourseError, readStored, writeStored, type GeneratedClassroom } fro
 import { readClassroomProgress, resumeCourseGenerationJob, type ClassroomProgress } from '../api/courseGenerationJobs';
 import { generationFailureMessages, generationLabels, generationPhases } from '../lessons/generationStatus';
 import CourseClassroomPlayer from './CourseClassroomPlayer.vue';
+import CourseHandout from './CourseHandout.vue';
 import WorkspaceState from './WorkspaceState.vue';
 import { ensureCatalogSession } from '../api/catalog';
 import { readGeneratedPosition, saveGeneratedPosition, saveBookmark } from '../lessons/bookmark';
 
-const props = defineProps<{ initial: ClassroomProgress; owner: string }>();
-const emit = defineEmits<{ home: [] }>();
+const props = defineProps<{ reading?: boolean; initial: ClassroomProgress; owner: string }>();
+const emit = defineEmits<{ home: []; view: [view: 'classroom' | 'reading'] }>();
 const current = shallowRef(props.initial);
 const initialJob = props.initial.job;
 const remembered = readGeneratedPosition(props.owner, initialJob.course_id, initialJob.job_id);
@@ -32,7 +33,7 @@ const resumeSlot = `edumind:classroom:resume:${props.owner}:${initialJob.job_id}
 let resumeKey = readStored<string>(resumeSlot) ?? '';
 const abort = new AbortController();
 let timer: ReturnType<typeof setTimeout> | undefined;
-let reading = false;
+let refreshing = false;
 
 const job = computed(() => current.value.job);
 const artifact = computed(() => current.value.classroom);
@@ -77,17 +78,25 @@ function selectScene(next: number, play = false) {
   index.value = next;
 }
 function sceneFinished() {
+  if (props.reading) return;
   if (ready.value[index.value]?.type === 'slide') selectScene(index.value + 1, true);
 }
 function updatePlayback(state: NonNullable<typeof playback.value>) {
   playback.value = state;
   captions.value = state.captions;
 }
+watch(() => props.reading, reading => {
+  if (reading) {
+    directory.value = false;
+    autoPlay.value = false;
+    player.value?.command('edumind:pause');
+  }
+});
 function navigateScene(direction: 'previous' | 'next') {
   selectScene(index.value + (direction === 'previous' ? -1 : 1));
 }
 function handleKeyboard(event: KeyboardEvent) {
-  if (forbidden.value || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey
+  if (props.reading || forbidden.value || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey
     || (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], video, audio, [role=slider], [role=radio]'))) return;
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault();
@@ -120,9 +129,9 @@ function acceptProgress(latest: ClassroomProgress) {
   current.value = latest;
 }
 async function refresh() {
-  if (reading || resuming.value || abort.signal.aborted) return;
+  if (refreshing || resuming.value || abort.signal.aborted) return;
   clearTimeout(timer);
-  reading = true;
+  refreshing = true;
   readError.value = '';
   try {
     const latest = await readClassroomProgress(job.value.course_id, abort.signal);
@@ -133,12 +142,12 @@ async function refresh() {
     forbidden.value = error instanceof FreeCourseError && [401, 403, 404].includes(error.status);
     readError.value = forbidden.value ? '课程不存在，或当前身份无权访问。' : '暂时无法刷新生成进度。';
   } finally {
-    reading = false;
+    refreshing = false;
     if (!abort.signal.aborted && !resuming.value && active.value && !forbidden.value) timer = setTimeout(refresh, readError.value ? 3000 : 1000);
   }
 }
 async function resume() {
-  if (resuming.value || reading || !job.value.resume_available) return;
+  if (resuming.value || refreshing || !job.value.resume_available) return;
   resuming.value = true;
   resumeError.value = '';
   clearTimeout(timer);
@@ -224,9 +233,22 @@ onBeforeUnmount(() => {
             {{ generationLabels[job.status] }} · 已完成 {{ ready.length }} / {{ outlines.length }} 幕
           </p>
         </div>
+        <button
+          class="secondary"
+          type="button"
+          @click="emit('view', reading ? 'classroom' : 'reading')"
+        >
+          {{ reading ? '返回课堂' : '课程讲义' }}
+        </button>
       </header>
+      <CourseHandout
+        v-if="reading"
+        :course="job.course_id"
+        :owner="owner"
+        :title="title"
+      />
       <div
-        v-if="job.status === 'failed'"
+        v-if="!reading && job.status === 'failed'"
         role="alert"
         class="generation-notice"
       >
@@ -280,7 +302,10 @@ onBeforeUnmount(() => {
       >
         {{ fullscreenError }}
       </p>
-      <section class="progressive-player">
+      <section
+        v-show="!reading"
+        class="progressive-player"
+      >
         <div
           class="progressive-stage"
           @click="directory = false"

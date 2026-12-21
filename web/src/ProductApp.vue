@@ -142,7 +142,7 @@ watch([courseId, mode, retry, outlinePage], async ([id, runtime, , outline], [ol
     });
     if (signal.aborted) return;
     if (progress && !(progress.job.status === 'succeeded' && (!progress.job.progress?.scenes.length || progress.classroom?.scene))) {
-      if (page.value !== 'course' || lessonView.value !== 'classroom') {
+      if (page.value !== 'course' || lessonView.value === 'practice') {
         await router.replace(courseLocation(id, 'classroom'));
         if (signal.aborted) return;
       }
@@ -254,7 +254,9 @@ watch([access, page, lessonView], () => {
           v-else-if="generation && page === 'course'"
           :key="courseId"
           :initial="generation"
+          :reading="lessonView === 'reading'"
           :owner="owner"
+          @view="selectView"
           @home="navigate('learning')"
         />
         <main

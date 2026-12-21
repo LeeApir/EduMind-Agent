@@ -127,3 +127,34 @@ export async function readClassroomProgress(courseId: string, signal?: AbortSign
   }
   return { job, classroom };
 }
+
+export interface HandoutDraft {
+  version: 'edumind.course-handout.v1';
+  core: { title: string; paragraphs: string[]; outlineIds: string[] }[];
+  cases: { outlineId: string; question: string }[];
+  summary: string;
+  reflection: { question: string; hint: string; analysis: string };
+  reading: { title: string; location: string; extension: string }[];
+}
+export interface Handout {
+  course_id: string;
+  status: 'waiting' | 'queued' | 'running' | 'failed' | 'unavailable' | 'ready';
+  retry_available: boolean;
+  error: string | null;
+  draft: HandoutDraft | null;
+}
+
+export async function requestHandout(course: string, signal: AbortSignal, retry?: { csrf: string; key: string }): Promise<Handout> {
+  const path = '/' + encodeURIComponent(course) + '/handout';
+  const result: Handout = await requestJson(path + (retry ? '/retry' : ''), retry ? {
+    signal, method: 'POST', headers: { 'X-CSRF-Token': retry.csrf, 'Idempotency-Key': retry.key },
+  } : { signal });
+  const draft = result?.draft;
+  if (result?.course_id !== course || !['waiting', 'queued', 'running', 'failed', 'unavailable', 'ready'].includes(result.status)
+    || (result.status === 'ready' ? !draft || draft.version !== 'edumind.course-handout.v1'
+      || !Array.isArray(draft.core) || !draft.core.length || !Array.isArray(draft.cases)
+      || !draft.reflection || !Array.isArray(draft.reading) : draft !== null)) {
+    throw new FreeCourseError(502, 'INVALID_RESPONSE');
+  }
+  return result;
+}

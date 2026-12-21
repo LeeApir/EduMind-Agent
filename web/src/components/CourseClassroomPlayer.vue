@@ -236,6 +236,7 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
       },[x,M,b]),(0,Ya.useEffect)(()=>{
         const receive=event=>{
           if(event.source!==parent||event.data?.token!==${JSON.stringify(playbackToken)})return;
+          if(event.data.type==="edumind:pause")v.pause();
           if(event.data.type==="edumind:toggle-playback")v.toggle();
           if(event.data.type==="edumind:toggle-captions")L(value=>!value);
         };
@@ -300,7 +301,7 @@ function receivePlayback(event: MessageEvent) {
     emit('playback', { mode: event.data.mode, label: event.data.label, captions: event.data.captions });
   }
 }
-function command(type: 'edumind:toggle-playback' | 'edumind:toggle-captions') {
+function command(type: 'edumind:pause' | 'edumind:toggle-playback' | 'edumind:toggle-captions') {
   if (props.singleScene) frame.value?.contentWindow?.postMessage({ type, token: playbackToken }, '*');
 }
 defineExpose({ command });
