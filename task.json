@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119、T103、T105、T110 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。 讲义可靠性 T120–T121 后交用户独立评审 T122。"
+    "phase_gate": "T066、T098、T119、T103、T105、T110 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。 讲义可靠性 T122 独立评审阻塞，按 T120/T121 修复及补回归后交回 T122 复验，真实生成另行授权。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -4250,7 +4250,7 @@
       "id": "PHASE-2-T122",
       "phase": "Phase 2",
       "title": "独立评审讲义生成可靠性",
-      "status": "todo",
+      "status": "blocked",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T121"
@@ -4267,7 +4267,36 @@
         "检查提交并独立复跑音乐九幕及双课，确认原课剩余额度。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T122",
-      "execution_gate": "仅由用户独立评审，开发对话在此停止。"
+      "execution_gate": "仅由用户独立评审，开发对话在此停止。",
+      "started_at": "2026-12-21T23:25:14",
+      "blocked_reason": "P1 T120：修复只比对括号，正文、段落和关联 ID 能被改写后保存为 ready。P2 T120：带说明的第一份文档会被后一个围栏覆盖。T121 补跨课反例并交回 T122，保留原课额度。",
+      "verification_results": [
+        {
+          "command": "git diff --check b560a80f..59634618；git diff b560a80f..59634618；backend/.venv/bin/python /tmp/edumind-t122.9MSP2G/verify.py",
+          "result": "核对 4e37a429、59634618。同源 jsonrepair 3.15.0，仅自研讲义提示词变动，未引入模型端 JSON Schema。只读比对音乐课输入摘要、九幕原大纲及固定响应。历史讲义 INVALID_DRAFT，已用 4 次，原课剩余 2 次，字节充足。原始失败正文未存，无法追溯确切原因，本轮真实调用 0。",
+          "evidence": "/tmp/edumind-t122.9MSP2G/music.log、verify.py"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_handout_json.py tests/test_handout_replay.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；pnpm --dir web build；pnpm --dir web exec vitest run；python3 scripts/check_catalog_workflow.py",
+          "result": "隔离 PG 与固定响应回归 92 项通过，含三课、重复字段、截断、测验归属、诊断与重试。前端构建通过并提示包体积，49 套 317 项通过。账本检查通过。",
+          "evidence": "/tmp/edumind-t122.9MSP2G/pg.log、build.log、web.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/edumind-t122.9MSP2G/two.py --output /tmp/edumind-t122.9MSP2G/two --api-port 8585 --web-port 5485",
+          "result": "真实 Vue、FastAPI、隔离 PG、固定模型。两课首幕即读，包裹说明、弯引号与尾逗号恢复，头插顺序和 C 返回值通过。进程与线程首次错误关联显示中文提示及费用提醒，日志仅有分类及字段位置，手动重试后成功。两课均至末幕，刷新与重开保留 2400 ns。课堂请求各 7，讲义各 1 和 2，未自动重发。",
+          "evidence": "/tmp/edumind-t122.9MSP2G/two.log:70–128、two/before-retry.png、two/case-0.png、two/case-1.png、two/reopened.png"
+        },
+        {
+          "command": "PYTHONPATH=backend:backend/tests backend/.venv/bin/python /tmp/edumind-t122.9MSP2G/probe.py；backend/.venv/bin/python /tmp/edumind-t122.9MSP2G/edge.py --output /tmp/edumind-t122.9MSP2G/edge --api-port 8586 --web-port 5486",
+          "result": "P1 T120。handout_json.py:121–137 仅核对括号序列。固定响应含 JSON 中未转义的 \\d+、printf(\"Hello\")、scene\\_2，修复后分别变成 d+、丢失引号且拆成三段、scene_2。刷新后 GET 返回 ready，Vue 展示错误正文。仅允许能确认不改动正文、字段边界和 ID 的格式修复。无法确定时以 JSON_REPAIR 拒绝并脱敏诊断。T121 补合法转义成功与有损修复拒绝对照，断言持久状态、页面和无自动重试。脚本退出仅表明已复现。",
+          "evidence": "backend/app/services/handout_json.py:121–137、backend/app/services/course_handouts.py:69–109、/tmp/edumind-t122.9MSP2G/probe.log、edge.py:74–81、edge.log:71–73、edge/persisted-0.png"
+        },
+        {
+          "command": "同一 edge.py 的第二个固定响应，前置说明加完整 JSON，再跟不同的围栏 JSON",
+          "result": "P2 T120。handout_json.py:93–111 直接丢弃第一个围栏前内容，只查后缀，导致两份候选时仍取后一份并存为 ready。应检查前后是否有其他文档，歧义时报 JSON_PARSE。T121 覆盖两种顺序，保留单份带普通说明的成功路径。",
+          "evidence": "/tmp/edumind-t122.9MSP2G/edge.log:97–99、edge/persisted-1.png"
+        }
+      ]
     }
   ],
   "retired_tasks": [
