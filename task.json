@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119、T103、T105 已放行。T110 因新生成仿真的讲义条件和续学画面不一致阻塞，开发按 T108/T109 定向修复并交回独立复验。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
+    "phase_gate": "T066、T098、T119、T103、T105、T110 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -4113,7 +4113,7 @@
       "id": "PHASE-2-T110",
       "phase": "Phase 2",
       "title": "独立评审：多课程复用及最终验收",
-      "status": "blocked",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T105",
@@ -4137,7 +4137,6 @@
       "commit_lookup": "Task-Completed: PHASE-2-T110",
       "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。",
       "started_at": "2026-12-21T17:13:13",
-      "blocked_reason": "P1 T108：新生成 simulation_html 案例只列默认值，丢失已保存的老师设定。P1 T109：刷新讲义再返回课堂时恢复了讲稿但跳过先前的仿真状态动作，画面与讲稿矛盾。需在两课固定响应路径补回归并交回独立复验。",
       "verification_results": [
         {
           "command": "git diff d3409388..df9281bd；backend/.venv/bin/python /tmp/edumind-t110.nsbwMB/two.py --output /tmp/edumind-t110.nsbwMB/two --api-port 8573 --web-port 5473",
@@ -4163,8 +4162,24 @@
           "command": "backend/.venv/bin/python /tmp/em106/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；pnpm --dir web build；pnpm --dir web exec vitest run；git diff --check d3409388..df9281bd；python3 scripts/check_catalog_workflow.py",
           "result": "隔离库 edumind_catalog_p15_t020_h9bb4c8 后端 70 项通过，含并行、用量、重试、未知中断与身份隔离。前端构建及 49 套 309 项通过。真实 Provider 0，未验证真实生成质量或有授权来源时的拓展阅读。两项 P1 未解决，T110 不放行。",
           "evidence": "/tmp/edumind-t110.nsbwMB/pg.log、build.log、web.log"
+        },
+        {
+          "command": "git diff 4b99ec2d..564d059d -- web/src web/tests；backend/.venv/bin/python /tmp/edumind-t110-retest.TzkjER/two.py --output /tmp/edumind-t110-retest.TzkjER/two --api-port 8583 --web-port 5483",
+          "result": "独立复验 T108、T109。共用仿真状态逻辑，未见课程名称或 ID 特判。真实 Vue 首页、FastAPI、隔离 PG、内置引擎配固定响应，两门课均可在第 1 幕读讲义，至第 3 幕刷新。头插法核对原 C 和 7 → 4 → NULL。进程课讲义单独重试，初始 4 KB 进程与教师 64 KB 线程分列，动作来源与保存内容相符，无结构化结果时明确提示。讲义刷新返回和首页重开均暂停在原句，实测画面仍为 8 任务、64 KB、线程、2400 ns。两课课堂请求各 7 次，讲义分别 1、2 次。原两项 P1 均解除。",
+          "evidence": "/tmp/edumind-t110-retest.TzkjER/two.py、two.log、two/case-0.png、two/case-1.png、two/before.png、two/after.png、two/reopened.png"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/edumind-t110-retest.TzkjER/live --api-port 8581 --web-port 5481；backend/.venv/bin/python /tmp/edumind-t110-retest.TzkjER/history-run.py",
+          "result": "固定响应五幕课的全屏追加、预览、故障续做、身份隔离通过。两次教师设置分步生效，刷新与重开保留字幕、暂停偏移和计算画面，未提前重置。历史课件配固定接口和手写讲义回放，桌面头插与窄屏进程线程的原代码、旧版仿真初值及两次演示、9600/2400 ns、独立思考提示与分析、阅读及返回位置通过。",
+          "evidence": "/tmp/edumind-t110-retest.TzkjER/live.log、live/native-case.png、live/native-reload.png、live/native-reopen.png、history.log、history.py、case0.png、case1.png"
+        },
+        {
+          "command": "pnpm --dir web build；pnpm --dir web exec vitest run；pnpm --dir web exec eslint src/components/CourseClassroomPlayer.vue src/lessons/handoutCases.ts src/lessons/simulationStates.ts tests/course-handout.spec.ts；git diff --check 4b99ec2d..564d059d；python3 scripts/check_catalog_workflow.py",
+          "result": "前端构建、49 套 310 项、定向 ESLint、差异及账本检查通过。构建有包体积警告。后端无改动，沿用上轮 70 项结果。真实 Provider 0，未评估真实模型教学质量与有授权来源时的拓展阅读。恢复教师演示，不保存学生手动实验。T110 复验放行。",
+          "evidence": "/tmp/edumind-t110-retest.TzkjER/build.log、web.log、lint.log"
         }
-      ]
+      ],
+      "completed_at": "2026-12-21T20:59:42"
     }
   ],
   "retired_tasks": [
