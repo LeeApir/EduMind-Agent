@@ -1,11 +1,11 @@
-import { command, FreeCourseError, type OmPlannedScene } from './freeCourses';
+import { command, FreeCourseError, type PlannedClassroomScene } from './freeCourses';
 
-export const omJobStages = ['outline', 'scene-content', 'scene-actions', 'assembly'] as const;
-type Stage = typeof omJobStages[number];
+export const generationJobStages = ['outline', 'scene-content', 'scene-actions', 'assembly'] as const;
+type Stage = typeof generationJobStages[number];
 const states = ['queued', 'running', 'succeeded', 'failed'] as const;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
-export interface OmCourseJob {
+export interface CourseGenerationJob {
   job_id: string;
   course_id: string;
   goal: string;
@@ -13,11 +13,11 @@ export interface OmCourseJob {
   stage: Stage | null;
   error_code: string | null;
   resume_available?: boolean;
-  progress?: OmJobProgress | null;
+  progress?: CourseGenerationProgress | null;
 }
 
-interface OmJobProgress {
-  scenes: OmPlannedScene[];
+interface CourseGenerationProgress {
+  scenes: PlannedClassroomScene[];
   completed: number;
   scene_order: number | null;
   calls_used: number;
@@ -28,7 +28,7 @@ interface OmJobProgress {
   issues?: { order: number; capability: string }[];
 }
 
-function validProgress(progress: OmJobProgress): boolean {
+function validProgress(progress: CourseGenerationProgress): boolean {
   const count = (value: number) => Number.isInteger(value) && value >= 0;
   return Array.isArray(progress.scenes) && progress.scenes.every((scene, index) =>
     scene && scene.order === index + 1 && typeof scene.id === 'string'
@@ -53,11 +53,11 @@ async function requestJson(path: string, init: RequestInit) {
   return value;
 }
 
-function parseJob(value: OmCourseJob | null): OmCourseJob {
+function parseJob(value: CourseGenerationJob | null): CourseGenerationJob {
   if (!value || typeof value.job_id !== 'string' || !uuid.test(value.job_id)
     || typeof value.course_id !== 'string' || !uuid.test(value.course_id)
     || typeof value.goal !== 'string' || !value.goal.trim() || !states.includes(value.status)
-    || (value.stage !== null && !omJobStages.includes(value.stage))
+    || (value.stage !== null && !generationJobStages.includes(value.stage))
     || (value.error_code !== null && typeof value.error_code !== 'string')
     || (value.resume_available !== undefined && typeof value.resume_available !== 'boolean')
     || (value.progress != null && !validProgress(value.progress))) {
@@ -66,29 +66,29 @@ function parseJob(value: OmCourseJob | null): OmCourseJob {
   return value;
 }
 
-async function request(path: string, init: RequestInit): Promise<OmCourseJob> {
+async function request(path: string, init: RequestInit): Promise<CourseGenerationJob> {
   return parseJob(await requestJson(path, init));
 }
 
-export async function listUnfinishedOmJobs(signal?: AbortSignal): Promise<OmCourseJob[]> {
+export async function listUnfinishedGenerationJobs(signal?: AbortSignal): Promise<CourseGenerationJob[]> {
   const value: unknown = await requestJson('', { signal });
   if (!Array.isArray(value) || value.length > 20) throw new FreeCourseError(502, 'INVALID_RESPONSE');
   return value.map(parseJob);
 }
 
-export async function submitOmCourseJob(goal: string, csrf: string, key: string) {
+export async function submitCourseGenerationJob(goal: string, csrf: string, key: string) {
   const job = await request('', command(csrf, key, { goal }));
   if (job.goal !== goal) throw new FreeCourseError(502, 'INVALID_RESPONSE');
   return job;
 }
 
-export async function readOmCourseJob(courseId: string, signal?: AbortSignal) {
+export async function readCourseGenerationJob(courseId: string, signal?: AbortSignal) {
   const job = await request(`/${encodeURIComponent(courseId)}`, { signal });
   if (job.course_id !== courseId) throw new FreeCourseError(502, 'INVALID_RESPONSE');
   return job;
 }
 
-export async function resumeOmCourseJob(courseId: string, csrf: string, key: string, signal?: AbortSignal) {
+export async function resumeCourseGenerationJob(courseId: string, csrf: string, key: string, signal?: AbortSignal) {
   const job = await request(`/${encodeURIComponent(courseId)}/resume`, {
     method: 'POST', headers: { 'X-CSRF-Token': csrf, 'Idempotency-Key': key }, signal,
   });

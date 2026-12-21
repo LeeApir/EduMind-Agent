@@ -170,7 +170,7 @@
       rail.append(status);
       const panel = append(exercise, 'section', '', 'simulation-comparison');
       const { options } = config.variables.find(variable => variable.name === comparison.choice);
-      timeline = globalThis.createOmSimulationTimeline(panel, toggle, options, comparison);
+      timeline = globalThis.createSimulationTimeline(panel, toggle, options, comparison);
       const details = append(panel, 'details', '');
       append(details, 'summary', '计算假设');
       append(details, 'p', `示意结果 = ${comparisonInput.label} × 各选项的示意系数。`);

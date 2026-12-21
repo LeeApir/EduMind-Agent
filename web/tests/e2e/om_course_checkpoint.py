@@ -196,14 +196,14 @@ def model_response(number, system, user, plan, previous):
 async def seed(owner, source, database_url):
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-    from app.models.om_course_job import OmCourseJob
+    from app.models.course_generation_job import CourseGenerationJob
 
     receipt, progress = originals(source)
     engine = create_async_engine(database_url)
     try:
         async with async_sessionmaker(engine).begin() as db:
             db.add(
-                OmCourseJob(
+                CourseGenerationJob(
                     id=UUID(receipt["job_id"]),
                     user_id=UUID(owner),
                     course_id=UUID(receipt["course_id"]),
@@ -231,7 +231,7 @@ def serve(args):
     transcript = args.output / "callbacks.jsonl"
     transcript.write_text("")
     sys.path.insert(0, str(ROOT / "backend/tests"))
-    from test_om_course_jobs import ReplayAdapter
+    from test_course_generation_jobs import ReplayAdapter
 
     def native_simulation(system, user):
         if system.startswith("# Scene Outline Generator"):
@@ -321,7 +321,7 @@ def browser_native_simulation(page, base, read, args):
     classroom = f"{base}/courses/{course_id}/classroom"
     page.get_by_role("button", name="进入课堂").click()
     expect(page).to_have_url(classroom)
-    frame = page.frame_locator("iframe.om-classroom")
+    frame = page.frame_locator("iframe.course-classroom-player")
     assert frame.owner.get_attribute("sandbox") == "allow-scripts"
     expect(frame.get_by_test_id("scene-title")).to_have_text(SIMULATION_TITLE)
     frame.get_by_test_id("start-playback").click()
@@ -462,7 +462,7 @@ def browser(args, database_url):
         (args.output / "status.json").write_bytes(blob(state))
         page.get_by_role("button", name="进入课堂").click()
         expect(page).to_have_url(classroom)
-        frame = page.frame_locator("iframe.om-classroom")
+        frame = page.frame_locator("iframe.course-classroom-player")
         expect(
             frame.get_by_test_id("scene").get_by_text("课程导入：什么是头插法", exact=True)
         ).to_be_visible()

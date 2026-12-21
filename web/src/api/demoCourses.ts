@@ -1,4 +1,4 @@
-import { FreeCourseError, readCourse, validOmClassroom, type OmClassroom, type SceneProjection } from './freeCourses';
+import { FreeCourseError, readCourse, validGeneratedClassroom, type GeneratedClassroom, type SceneProjection } from './freeCourses';
 
 const reviewLabels = {
   pending: '待教学验收',
@@ -29,9 +29,9 @@ export interface DemoLesson {
   scenes: DemoScene[];
 }
 
-export interface DemoOmLesson {
+export interface GeneratedDemoLesson {
   item: DemoCourse;
-  om_classroom: OmClassroom;
+  om_classroom: GeneratedClassroom;
 }
 
 export async function listDemoCourses(signal?: AbortSignal): Promise<DemoCourse[] | null> {
@@ -43,15 +43,15 @@ export async function listDemoCourses(signal?: AbortSignal): Promise<DemoCourse[
   return data.items;
 }
 
-export async function readDemoCourse(topic: string, signal?: AbortSignal): Promise<DemoLesson | DemoOmLesson> {
+export async function readDemoCourse(topic: string, signal?: AbortSignal): Promise<DemoLesson | GeneratedDemoLesson> {
   const response = await fetch('/api/demo-courses/' + encodeURIComponent(topic), { signal, cache: 'no-store' });
   if (!response.ok) throw new FreeCourseError(response.status, 'DEMO_UNAVAILABLE');
-  const data: DemoLesson | DemoOmLesson = await response.json();
+  const data: DemoLesson | GeneratedDemoLesson = await response.json();
   if (!data?.item || (data.item.topic !== topic && data.item.course_id !== topic)) {
     throw new FreeCourseError(502, 'INVALID_RESPONSE');
   }
   if ('om_classroom' in data) {
-    if (!testCourseReview(data.item.review) || !validOmClassroom(data.om_classroom, data.item.course_id)) {
+    if (!testCourseReview(data.item.review) || !validGeneratedClassroom(data.om_classroom, data.item.course_id)) {
       throw new FreeCourseError(502, 'INVALID_RESPONSE');
     }
     return data;
@@ -71,6 +71,6 @@ export async function readAccessibleCourse(id: string, signal?: AbortSignal) {
   } catch (failure) {
     if (!(failure instanceof FreeCourseError) || ![403, 404].includes(failure.status)) throw failure;
     const demo = await readDemoCourse(id, signal);
-    return 'om_classroom' in demo ? { sharedOm: demo } : { demo };
+    return 'om_classroom' in demo ? { sharedClassroom: demo } : { demo };
   }
 }

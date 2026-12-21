@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.database import create_database_engine
 from app.models.auth import User
 from app.models.free_course import FreeCourse
-from app.models.om_course_job import OmCourseJob
+from app.models.course_generation_job import CourseGenerationJob
 from app.services.course_trial_publication import LIVE_REUSE, require_database
 
 OWNER_FILE = Path(__file__).resolve().parents[1] / "tmp/local-dev/local-owner-id"
@@ -34,16 +34,16 @@ async def merge_saved_om_courses(
         raise ValueError("Supply distinct course IDs, including the anchor course.")
     rows = (
         await db.execute(
-            select(OmCourseJob, FreeCourse)
-            .join(FreeCourse, FreeCourse.id == OmCourseJob.course_id)
-            .where(OmCourseJob.course_id.in_(course_ids))
-            .order_by(OmCourseJob.course_id)
-            .with_for_update(of=(OmCourseJob, FreeCourse))
+            select(CourseGenerationJob, FreeCourse)
+            .join(FreeCourse, FreeCourse.id == CourseGenerationJob.course_id)
+            .where(CourseGenerationJob.course_id.in_(course_ids))
+            .order_by(CourseGenerationJob.course_id)
+            .with_for_update(of=(CourseGenerationJob, FreeCourse))
         )
     ).all()
     if len(rows) != len(course_ids) or any(
         job.state != "succeeded" or job.published_course_id != course.id
-        or job.user_id != course.user_id or course.om_classroom is None
+        or job.user_id != course.user_id or course.generated_classroom is None
         or course.head_version_id is not None
         for job, course in rows
     ):

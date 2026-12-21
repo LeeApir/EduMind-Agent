@@ -35,7 +35,7 @@ describe('goal-driven home', () => {
     } finally { vi.stubGlobal('sessionStorage', originalStorage); w.unmount(); }
   });
   it('blocks a changed identity and retains the current goal', async () => {
-    const w = mount(Home, { props: { mode: 'dynamic', omGenerationAvailable: true } }); await flushPromises(); await w.get('textarea').setValue('我的目标'); state.owner = 'other';
+    const w = mount(Home, { props: { mode: 'dynamic', courseGenerationAvailable: true } }); await flushPromises(); await w.get('textarea').setValue('我的目标'); state.owner = 'other';
     await w.get('form').trigger('submit'); await flushPromises(); expect(state.posts).toHaveLength(0); expect(w.text()).toContain('身份已变化');
   });
   it('renders server records as private drafts with unknown learning progress', async () => {
@@ -147,7 +147,7 @@ it('keeps the OM request key after an unconfirmed submit and reload', async () =
     }
     return Response.json({ items: [], next_cursor: null });
   });
-  const props = { mode: 'dynamic' as const, omGenerationAvailable: true };
+  const props = { mode: 'dynamic' as const, courseGenerationAvailable: true };
   let home = mount(Home, { props });
   await flushPromises();
   await home.get('textarea').setValue('学习头插法');
@@ -162,7 +162,7 @@ it('keeps the OM request key after an unconfirmed submit and reload', async () =
   expect(state.posts).toHaveLength(2);
   expect(new Headers(state.posts[1]!.headers).get('Idempotency-Key'))
     .toBe(new Headers(state.posts[0]!.headers).get('Idempotency-Key'));
-  expect(home.emitted('omJob')).toEqual([[course]]);
+  expect(home.emitted('generationJob')).toEqual([[course]]);
   home.unmount();
 });
 
@@ -184,7 +184,7 @@ it('finds an unfinished course on returning home and reopens its progress', asyn
       ? Response.json(unfinished ? [job] : [])
       : Response.json({ items: [], next_cursor: null });
   });
-  const w = mount(Home, { props: { mode: 'dynamic', omGenerationAvailable: true } });
+  const w = mount(Home, { props: { mode: 'dynamic', courseGenerationAvailable: true } });
   await flushPromises();
   expect(w.find('[aria-labelledby="generation-records-title"]').exists()).toBe(false);
   await w.setProps({ active: false });
@@ -195,7 +195,7 @@ it('finds an unfinished course on returning home and reopens its progress', asyn
   expect(record.text()).toContain(job.goal);
   expect(record.text()).toContain('生成失败');
   await record.findAll('button').find(button => button.text() === '查看进度')!.trigger('click');
-  expect(w.emitted('omJob')).toEqual([[course]]);
+  expect(w.emitted('generationJob')).toEqual([[course]]);
   unfinished = false;
   await record.findAll('button').find(button => button.text() === '刷新生成记录')!.trigger('click');
   await flushPromises();

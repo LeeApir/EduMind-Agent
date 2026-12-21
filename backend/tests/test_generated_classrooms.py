@@ -10,10 +10,10 @@ from sqlalchemy.exc import IntegrityError
 from test_free_course_api import dbwork
 
 from app.main import app
+from app.models.course_generation_job import CourseGenerationJob
 from app.models.free_course import FreeCourse
-from app.models.om_course_job import OmCourseJob
 from app.services.free_course_snapshots import SnapshotError
-from app.services.om_classrooms import admit_om_classroom, save_om_classroom
+from app.services.generated_classrooms import admit_generated_classroom, save_generated_classroom
 
 api = test_free_course_api.api
 migrate = test_free_course_api.migrate
@@ -77,12 +77,13 @@ def test_native_code_keeps_source_as_data():
         src="https://example.invalid",
     )
     canvas["elements"].append(code)
-    checked = admit_om_classroom(course_id, result)["scene"]["content"]["canvas"]["elements"][1]
+    admitted = admit_generated_classroom(course_id, result)
+    checked = admitted["scene"]["content"]["canvas"]["elements"][1]
     assert checked["lines"] == lines and checked["fileName"] == "list.c"
     assert "src" not in checked
     lines[1]["id"] = lines[0]["id"]
     with pytest.raises(SnapshotError):
-        admit_om_classroom(course_id, result)
+        admit_generated_classroom(course_id, result)
 
 
 def test_native_table_checks_merges_and_cleans_cell_text():
@@ -101,12 +102,13 @@ def test_native_table_checks_merges_and_cleans_cell_text():
         ],
     )
     elements.append(table)
-    checked = admit_om_classroom(course_id, result)["scene"]["content"]["canvas"]["elements"][1]
+    admitted = admit_generated_classroom(course_id, result)
+    checked = admitted["scene"]["content"]["canvas"]["elements"][1]
     assert checked["data"][0][0]["text"] == "<b>合并标题</b>"
     assert checked["data"][1][0]["rowspan"] == 2
     table["data"][2][0]["colspan"] = 2
     with pytest.raises(SnapshotError):
-        admit_om_classroom(course_id, result)
+        admit_generated_classroom(course_id, result)
 
 
 def test_native_chart_checks_data_dimensions_and_palette():
@@ -124,17 +126,18 @@ def test_native_chart_checks_data_dimensions_and_palette():
         options={"arbitrary": "ignored"},
     )
     elements.append(chart)
-    checked = admit_om_classroom(course_id, result)["scene"]["content"]["canvas"]["elements"][1]
+    admitted = admit_generated_classroom(course_id, result)
+    checked = admitted["scene"]["content"]["canvas"]["elements"][1]
     assert checked["data"] == data and "options" not in checked
     chart["data"]["series"][0].append(9)
     with pytest.raises(SnapshotError):
-        admit_om_classroom(course_id, result)
+        admit_generated_classroom(course_id, result)
 
 
 def save(owner, course_id, goal, result):
     async def work(sessions):
         async with sessions.begin() as db:
-            await save_om_classroom(db, owner, course_id, goal, result)
+            await save_generated_classroom(db, owner, course_id, goal, result)
 
     dbwork(work)
 
@@ -153,7 +156,7 @@ def test_local_workspace_merges_only_explicit_om_courses_and_jobs(api):
             for cid, owner in [
                 (anchor, target_owner), (private, source_owner), (untouched, source_owner),
             ]:
-                db.add(OmCourseJob(
+                db.add(CourseGenerationJob(
                     id=uuid4(), user_id=owner, course_id=cid, published_course_id=cid,
                     state="succeeded", goal="课程", idempotency_key=str(cid),
                     progress={"call_limit": 7, "calls_used": 3},
@@ -286,11 +289,11 @@ def test_interactive_admits_only_bound_data_and_speech(api):
     assert stored["scenes"] == result["scenes"]
     result["scenes"][0]["content"]["html"] = "<script>invalid</script>"
     with pytest.raises(SnapshotError):
-        admit_om_classroom(course_id, result)
+        admit_generated_classroom(course_id, result)
     del result["scenes"][0]["content"]["html"]
     result["outlines"][0]["widget_type"] = "simulation"
     with pytest.raises(SnapshotError):
-        admit_om_classroom(course_id, result)
+        admit_generated_classroom(course_id, result)
 
 
 def test_simulation_checks_range_and_preset_bindings():
@@ -303,10 +306,10 @@ def test_simulation_checks_range_and_preset_bindings():
         "presets": [{"name": "低角度", "variables": {"angle": 30}}],
     }
     result = widget_artifact(course_id, "参数探索", "simulation", data)
-    assert admit_om_classroom(course_id, result)["scenes"][0]["content"]["data"] == data
+    assert admit_generated_classroom(course_id, result)["scenes"][0]["content"]["data"] == data
     data["presets"][0]["variables"]["angle"] = 91
     with pytest.raises(SnapshotError):
-        admit_om_classroom(course_id, result)
+        admit_generated_classroom(course_id, result)
 
 
 def test_native_simulation_preserves_source_and_binds_actions(api):
@@ -331,11 +334,11 @@ def test_native_simulation_preserves_source_and_binds_actions(api):
     assert stored["scenes"][0]["content"]["data"] == data
     focus["target"] = "#from-another-scene"
     with pytest.raises(SnapshotError):
-        admit_om_classroom(course_id, result)
+        admit_generated_classroom(course_id, result)
     focus["target"] = "#start"
     actions.append({"id": "state", "type": "widget_setState", "state": {"undeclared": 1}})
     with pytest.raises(SnapshotError):
-        admit_om_classroom(course_id, result)
+        admit_generated_classroom(course_id, result)
 
 
 def test_diagram_requires_resolved_connected_edges_and_exact_reveal_order():
@@ -350,11 +353,11 @@ def test_diagram_requires_resolved_connected_edges_and_exact_reveal_order():
         "revealOrder": ["first", "second"],
     }
     result = widget_artifact(course_id, "流程图", "diagram", data)
-    assert admit_om_classroom(course_id, result)["scenes"][0]["content"]["data"] == data
+    assert admit_generated_classroom(course_id, result)["scenes"][0]["content"]["data"] == data
     for target in ["missing", "first"]:
         data["edges"][0]["to"] = target
         with pytest.raises(SnapshotError):
-            admit_om_classroom(course_id, result)
+            admit_generated_classroom(course_id, result)
 
 
 def test_widget_actions_only_admit_bound_targets_and_state():
@@ -366,14 +369,14 @@ def test_widget_actions_only_admit_bound_targets_and_state():
         "id": "note", "type": "widget_annotation", "target": "#assign-next", "content": "先连接",
     }
     scene["actions"] += [state, target]
-    assert admit_om_classroom(course_id, result)["scenes"][0]["actions"] == scene["actions"]
+    assert admit_generated_classroom(course_id, result)["scenes"][0]["actions"] == scene["actions"]
     target["target"] = "#unknown"
     with pytest.raises(SnapshotError):
-        admit_om_classroom(course_id, result)
+        admit_generated_classroom(course_id, result)
     target["target"] = "#assign-next"
     state["state"] = {"run": True}
     with pytest.raises(SnapshotError):
-        admit_om_classroom(course_id, result)
+        admit_generated_classroom(course_id, result)
 
 
 @pytest.mark.parametrize(("kind", "shown"), [("pie", 1), ("ring", 1), ("scatter", 2)])
@@ -388,12 +391,12 @@ def test_chart_rejects_series_that_the_bundled_renderer_would_discard(kind, show
     for _ in range(shown):
         data["legends"].append(f"序列{len(data['series']) + 1}")
         data["series"].append([4, 7])
-    canvas = admit_om_classroom(course_id, result)["scene"]["content"]["canvas"]
+    canvas = admit_generated_classroom(course_id, result)["scene"]["content"]["canvas"]
     assert canvas["elements"][1]["data"] == data
     data["legends"].append("额外序列")
     data["series"].append([1, 2])
     with pytest.raises(SnapshotError):
-        admit_om_classroom(course_id, result)
+        admit_generated_classroom(course_id, result)
 
 
 def test_simulation_choice_and_comparison_validate_presets_and_teacher_state():
@@ -421,13 +424,13 @@ def test_simulation_choice_and_comparison_validate_presets_and_teacher_state():
         {"id": "state", "type": "widget_setState", "state": {"mode": "process"}},
         {"id": "focus", "type": "widget_highlight", "target": "#simulation-comparison"},
     ])
-    checked = admit_om_classroom(course_id, result)["scenes"][0]
+    checked = admit_generated_classroom(course_id, result)["scenes"][0]
     assert checked["content"]["data"] == data and checked["actions"] == actions
     for action_value in ["unknown", 1]:
         actions[1]["state"]["mode"] = action_value
         with pytest.raises(SnapshotError):
-            admit_om_classroom(course_id, result)
+            admit_generated_classroom(course_id, result)
     actions[1]["state"]["mode"] = "process"
     data["comparison"]["input"] = "mode"
     with pytest.raises(SnapshotError):
-        admit_om_classroom(course_id, result)
+        admit_generated_classroom(course_id, result)

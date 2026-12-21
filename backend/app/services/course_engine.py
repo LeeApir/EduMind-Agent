@@ -11,10 +11,10 @@ from uuid import UUID
 
 from app.services.free_course_contract import validate
 from app.services.free_course_snapshots import SnapshotError
-from app.services.om_classrooms import MAX_RESULT_BYTES
+from app.services.generated_classrooms import MAX_RESULT_BYTES
 
 MAX_WIRE_LINE = 2 * MAX_RESULT_BYTES
-ENGINE_DIR = Path(__file__).resolve().parents[2] / "om-engine"
+ENGINE_DIR = Path(__file__).resolve().parents[2] / "course-engine"
 SIMULATION_REPAIR_GUIDANCE = {
     "SIMULATION_HTML_INVALID": (
         "The old validator did not record an exact cause. Return a complete, self-contained "
@@ -60,7 +60,7 @@ ModelCallback = Callable[[str, int | None, str, str], Awaitable[str]]
 Record = Callable[[dict[str, Any]], Awaitable[None]]
 
 
-class OmEngineError(RuntimeError):
+class CourseEngineError(RuntimeError):
     """A content-free error from the engine boundary."""
 
     def __init__(self, code: str, stage: str | None = None) -> None:
@@ -80,7 +80,7 @@ async def run_engine(
 ) -> None:
     node = which("node")
     if not node:
-        raise OmEngineError("ENGINE_UNAVAILABLE")
+        raise CourseEngineError("ENGINE_UNAVAILABLE")
     try:
         process = await asyncio.create_subprocess_exec(
             node,
@@ -95,7 +95,7 @@ async def run_engine(
             limit=MAX_WIRE_LINE,
         )
     except OSError:
-        raise OmEngineError("ENGINE_UNAVAILABLE") from None
+        raise CourseEngineError("ENGINE_UNAVAILABLE") from None
 
     stdin, stdout = process.stdin, process.stdout
     assert stdin is not None and stdout is not None
@@ -109,11 +109,11 @@ async def run_engine(
             line = await stdout.readline()
             message = json.loads(line) if line else None
         except ValueError:
-            raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage) from None
+            raise CourseEngineError("ENGINE_PROTOCOL_ERROR", stage) from None
         if not line:
-            raise OmEngineError("ENGINE_EXITED", stage)
+            raise CourseEngineError("ENGINE_EXITED", stage)
         if not isinstance(message, dict):
-            raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage)
+            raise CourseEngineError("ENGINE_PROTOCOL_ERROR", stage)
         if message.get("type") == "error":
             failure_stage = message.get("stage")
             previous_stage = {"scene-actions": "scene-content", "assembly": "scene-actions"}.get(
@@ -124,16 +124,16 @@ async def run_engine(
                 or failure_stage is None
                 or message.get("sceneOrder") != order
             ):
-                raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage)
+                raise CourseEngineError("ENGINE_PROTOCOL_ERROR", stage)
             if failure_stage == "scene-content" and message.get("code") == "unsupported_scene_type":
-                raise OmEngineError("UNSUPPORTED_SCENE_TYPE", failure_stage)
+                raise CourseEngineError("UNSUPPORTED_SCENE_TYPE", failure_stage)
             code = message.get("code")
             if failure_stage == "scene-content" and isinstance(code, str):
                 if code in SIMULATION_OUTPUT_ERRORS:
-                    raise OmEngineError(code, failure_stage)
-            raise OmEngineError("ENGINE_REJECTED_OUTPUT", failure_stage)
+                    raise CourseEngineError(code, failure_stage)
+            raise CourseEngineError("ENGINE_REJECTED_OUTPUT", failure_stage)
         if message.get("type") != kind:
-            raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage)
+            raise CourseEngineError("ENGINE_PROTOCOL_ERROR", stage)
         return message
 
     async def exchange(stage: str, order: int | None) -> None:
@@ -147,10 +147,10 @@ async def run_engine(
             or not system.strip()
             or not user.strip()
         ):
-            raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage)
+            raise CourseEngineError("ENGINE_PROTOCOL_ERROR", stage)
         text = await ask(stage, order, system, user)
         if not text.strip() or len(text.encode()) > MAX_RESULT_BYTES:
-            raise OmEngineError("ENGINE_REJECTED_OUTPUT", stage)
+            raise CourseEngineError("ENGINE_REJECTED_OUTPUT", stage)
         await send({"type": "model_response", "stage": stage, "sceneOrder": order, "text": text})
 
     try:
@@ -170,22 +170,22 @@ async def run_engine(
         try:
             validate("OmCoursePlan", plan)
         except SnapshotError:
-            raise OmEngineError("ENGINE_REJECTED_OUTPUT", "outline") from None
+            raise CourseEngineError("ENGINE_REJECTED_OUTPUT", "outline") from None
         outlines = plan["outlines"]
         if len({out["id"] for out in outlines}) != len(outlines) or any(
             out["order"] != order for order, out in enumerate(outlines, 1)
         ):
-            raise OmEngineError("ENGINE_PROTOCOL_ERROR", "outline")
+            raise CourseEngineError("ENGINE_PROTOCOL_ERROR", "outline")
         await record_plan(plan)
         if plan["issues"]:
-            raise OmEngineError("UNSUPPORTED_SCENE_TYPE", "outline")
+            raise CourseEngineError("UNSUPPORTED_SCENE_TYPE", "outline")
         start_order = checkpoint["startOrder"] if checkpoint else 1
         for order in range(start_order, len(outlines) + 1):
             await exchange("scene-content", order)
             await exchange("scene-actions", order)
             scene = (await receive("scene", "assembly", order)).get("scene")
             if not isinstance(scene, dict):
-                raise OmEngineError("ENGINE_PROTOCOL_ERROR", "assembly")
+                raise CourseEngineError("ENGINE_PROTOCOL_ERROR", "assembly")
             await record_scene(scene)
         complete = await receive("result", "assembly", len(outlines))
         stdin.close()
@@ -194,9 +194,9 @@ async def run_engine(
             or await stdout.read(1)
             or await process.wait() != 0
         ):
-            raise OmEngineError("ENGINE_PROTOCOL_ERROR", "assembly")
+            raise CourseEngineError("ENGINE_PROTOCOL_ERROR", "assembly")
     except (BrokenPipeError, ConnectionResetError):
-        raise OmEngineError("ENGINE_PROTOCOL_ERROR") from None
+        raise CourseEngineError("ENGINE_PROTOCOL_ERROR") from None
     finally:
         stdin.close()
         if process.returncode is None:

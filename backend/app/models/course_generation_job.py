@@ -1,4 +1,4 @@
-"""Persistent jobs for private, embedded OpenMAIC generation."""
+"""Persistent jobs for private course generation."""
 
 from datetime import datetime
 from typing import Any
@@ -23,7 +23,8 @@ from app.models.auth import Base
 from app.models.free_course import Identity
 
 
-class OmCourseJob(Identity, Base):
+class CourseGenerationJob(Identity, Base):
+    # Retain the established database table and constraint names.
     __tablename__ = "om_course_jobs"
     __table_args__ = (
         UniqueConstraint("user_id", "idempotency_key", name="uq_om_course_job_request"),

@@ -1,4 +1,4 @@
-"""Owner-only commands and progress reads for private OM classrooms."""
+"""Owner-only commands and progress reads for private course generation."""
 
 from datetime import datetime, timezone
 from typing import Annotated, Literal
@@ -10,9 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticated_session
 from app.core.database import database_session_factory
-from app.core.product_mode import om_generation_enabled
-from app.models.om_course_job import OmCourseJob
-from app.services.om_course_jobs import (
+from app.core.product_mode import course_generation_enabled
+from app.models.course_generation_job import CourseGenerationJob
+from app.services.course_generation_jobs import (
     can_resume,
     list_unfinished_jobs,
     read_job,
@@ -28,6 +28,7 @@ Key = Annotated[
 ]
 
 
+# Keep existing OpenAPI component names for the public job interface.
 class OmCourseRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
@@ -72,7 +73,7 @@ class OmJobStatus(BaseModel):
     updated_at: datetime
 
 
-def _status(job: OmCourseJob, now: datetime) -> OmJobStatus:
+def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
     expired = job.deadline_at is not None and job.deadline_at <= now
     progress = job.progress
     return OmJobStatus.model_validate(
@@ -83,7 +84,7 @@ def _status(job: OmCourseJob, now: datetime) -> OmJobStatus:
             "status": "failed" if expired else job.state,
             "stage": job.stage,
             "error_code": "INTERRUPTED" if expired else job.failure_code,
-            "resume_available": not expired and om_generation_enabled() and can_resume(job),
+            "resume_available": not expired and course_generation_enabled() and can_resume(job),
             "progress": {
                 "scenes": progress.get("plan", {}).get("outlines", []),
                 "completed": progress.get("scenes_completed", 0),
@@ -111,7 +112,7 @@ async def create(
     sessions: Sessions,
     key: Key,
 ) -> OmJobStatus:
-    if not om_generation_enabled():
+    if not course_generation_enabled():
         raise AuthFailure(
             409, "OM_GENERATION_DISABLED", "Private classroom generation is unavailable."
         )
@@ -151,7 +152,7 @@ async def read(
 async def resume(
     course_id: UUID, response: Response, current: Owner, sessions: Sessions, key: Key
 ) -> OmJobStatus:
-    if not om_generation_enabled():
+    if not course_generation_enabled():
         raise AuthFailure(
             409, "OM_GENERATION_DISABLED", "Private classroom generation is unavailable."
         )

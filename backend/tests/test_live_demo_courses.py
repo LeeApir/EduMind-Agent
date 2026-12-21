@@ -5,10 +5,10 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
-from test_om_classrooms import artifact
+from test_generated_classrooms import artifact
 
+from scripts import generated_course_catalog
 from scripts import live_demo_courses as demos
-from scripts import om_test_courses
 
 
 def test_complete_shared_version_keeps_every_scene_and_only_question_text(monkeypatch):
@@ -87,12 +87,12 @@ def test_explicitly_failed_reviews_are_excluded():
 
 
 def test_registered_om_preview_exposes_only_admitted_artifact(monkeypatch, tmp_path):
-    monkeypatch.setattr(om_test_courses, "DIRECTORY", tmp_path)
+    monkeypatch.setattr(generated_course_catalog, "DIRECTORY", tmp_path)
     course_id = uuid4()
     result = artifact(course_id, "测试课")
     element = result["scene"]["content"]["canvas"]["elements"][0]
     element["content"] = "<p>测试课</p><script>drop-me</script>"
-    om_test_courses.register(
+    generated_course_catalog.register(
         course_id,
         {
             "title": result["courseTitle"],
@@ -102,22 +102,22 @@ def test_registered_om_preview_exposes_only_admitted_artifact(monkeypatch, tmp_p
         },
         "teaching_failed",
     )
-    view = om_test_courses.read_shared_om(course_id)
+    view = generated_course_catalog.read_shared_classroom(course_id)
     assert view["item"]["review"] == "teaching_failed"
     assert set(view["om_classroom"]) == {"title", "language_directive", "scene"}
     assert (
         view["om_classroom"]["scene"]["content"]["canvas"]["elements"][0]["content"]
         == "<p>测试课</p>"
     )
-    assert om_test_courses.read_shared_om(uuid4()) is None
+    assert generated_course_catalog.read_shared_classroom(uuid4()) is None
     invalid_id = uuid4()
     (tmp_path / f"{invalid_id}.json").write_text((tmp_path / f"{course_id}.json").read_text())
-    assert om_test_courses.read_shared_om(invalid_id) is None
-    assert list(om_test_courses.list_shared_om()) == [view["item"]]
+    assert generated_course_catalog.read_shared_classroom(invalid_id) is None
+    assert list(generated_course_catalog.list_shared_classrooms()) == [view["item"]]
 
 
 def test_registered_complete_test_course_keeps_scene_order(monkeypatch, tmp_path):
-    monkeypatch.setattr(om_test_courses, "DIRECTORY", tmp_path)
+    monkeypatch.setattr(generated_course_catalog, "DIRECTORY", tmp_path)
     course_id = uuid4()
     scenes = [artifact(course_id, title)["scene"] for title in ("开始", "最后一幕")]
     for order, scene in enumerate(scenes, 1):
@@ -131,11 +131,11 @@ def test_registered_complete_test_course_keeps_scene_order(monkeypatch, tmp_path
         }
         for scene in scenes
     ]
-    om_test_courses.register(
+    generated_course_catalog.register(
         course_id,
         {"title": "整课", "language_directive": "中文", "outlines": outlines, "scenes": scenes},
         "pending",
     )
-    view = om_test_courses.read_shared_om(course_id)
+    view = generated_course_catalog.read_shared_classroom(course_id)
     assert view["om_classroom"]["outlines"] == outlines
     assert [scene["title"] for scene in view["om_classroom"]["scenes"]] == ["开始", "最后一幕"]

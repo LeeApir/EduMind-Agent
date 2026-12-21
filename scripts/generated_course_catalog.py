@@ -7,7 +7,7 @@ from tempfile import NamedTemporaryFile
 from uuid import UUID
 
 from app.services.free_course_snapshots import SnapshotError
-from app.services.om_classrooms import MAX_COURSE_BYTES, admit_om_classroom
+from app.services.generated_classrooms import MAX_COURSE_BYTES, admit_generated_classroom
 
 DIRECTORY = Path(__file__).resolve().parents[1] / "data" / "test-courses"
 REVIEWS = ("pending", "passed", "teaching_failed")
@@ -27,7 +27,7 @@ def read_json(path: Path) -> dict:
 def shared_view(course_id: UUID, artifact: dict, review: str) -> dict:
     if review not in REVIEWS:
         raise ValueError("Unknown teaching review status")
-    admitted = admit_om_classroom(
+    admitted = admit_generated_classroom(
         course_id,
         {
             "type": "result",
@@ -52,7 +52,7 @@ def shared_view(course_id: UUID, artifact: dict, review: str) -> dict:
     }
 
 
-def read_shared_om(course_id: UUID) -> dict | None:
+def read_shared_classroom(course_id: UUID) -> dict | None:
     path = DIRECTORY / f"{course_id}.json"
     if path.is_symlink():
         return None
@@ -63,13 +63,13 @@ def read_shared_om(course_id: UUID) -> dict | None:
         return None
 
 
-def list_shared_om():
+def list_shared_classrooms():
     for path in sorted(DIRECTORY.glob("*.json")):
         try:
             course_id = UUID(path.stem)
         except ValueError:
             continue
-        if path.stem == str(course_id) and (view := read_shared_om(course_id)):
+        if path.stem == str(course_id) and (view := read_shared_classroom(course_id)):
             yield view["item"]
 
 

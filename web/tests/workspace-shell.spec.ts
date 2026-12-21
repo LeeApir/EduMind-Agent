@@ -6,7 +6,7 @@ import State from '../src/components/WorkspaceState.vue';
 import Product from '../src/ProductApp.vue';
 vi.mock('../src/api/catalog', async importOriginal => ({
   ...await importOriginal<typeof import('../src/api/catalog')>(),
-  loadRuntimeScope: vi.fn(async () => ({ mode: 'catalog_only', omGenerationAvailable: false })),
+  loadRuntimeScope: vi.fn(async () => ({ mode: 'catalog_only', courseGenerationAvailable: false })),
   ensureCatalogSession: vi.fn(async () => ({ owner: 'owner', csrf: 'csrf' })),
 }));
 describe('workspace shell', () => {

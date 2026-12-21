@@ -1,12 +1,28 @@
-# 内置 OpenMAIC 生成引擎
+# 课程生成引擎
 
 后端镜像内置 Node 22.22.0 和 OpenMAIC 官方发布包 `@openmaic/generation@0.3.28`。`package-lock.json` 锁定发布包的 SHA-512 完整性摘要和全部传递依赖。发布包的 `templates`、`snippets`、`prompts-pbl` 和 MIT `LICENSE` 共 41 个文件，已与上游提交 `959909c5e20f22c85b759312b29d53135a0c59c6` 逐字节核对。[上游模板和许可](https://github.com/THU-MAIC/OpenMAIC/tree/959909c5e20f22c85b759312b29d53135a0c59c6/packages/@openmaic/generation) · [官方发布包](https://www.npmjs.com/package/@openmaic/generation/v/0.3.28)
+
+## 自研模块命名
+
+EduMind 在 T097 统一了课程生成与课堂播放的内部命名。
+
+| 职责 | 当前代码入口 |
+| --- | --- |
+| 场景生成子进程 | `backend/course-engine/engine.mjs`（本地私有包 `edumind-course-engine`） |
+| 子进程通信 | `backend/app/services/course_engine.py` |
+| 课程生成任务 | `backend/app/api/course_generation_jobs.py`、`backend/app/services/course_generation_jobs.py`、`backend/app/models/course_generation_job.py` |
+| 场景准入与课堂保存 | `backend/app/services/generated_classrooms.py` |
+| 任务前端与课堂播放 | `web/src/api/courseGenerationJobs.ts`、`web/src/components/CourseGenerationOutline.vue`、`web/src/components/CourseClassroomPlayer.vue` |
+| 播放器控件与页面辅助 | `web/src/components/classroom-*` |
+| 测试课程目录 | `scripts/generated_course_catalog.py` |
+
+兼容标识沿用现行契约，包括 `/api/om-course-jobs`、`om_classroom`、`om_classroom_title`、`om_generation_available`、既有 `EDUMIND_OM_*` 配置及数据库表列、迁移、错误码和 OpenAPI schema 名称。历史课程、进度、课件格式及课程 URL 共用同一读取与播放链路。OpenMAIC 原版资产、依赖包、模板、图元和动作协议、许可证及导入工具的来源标识继续可追溯。
 
 从 EduMind 仓库根目录构建并执行原版模板加载检查。
 
 ```sh
-docker build --tag edumind-backend-om ./backend
-docker run --rm --network none --read-only --entrypoint node edumind-backend-om om-engine/engine.mjs check
+docker build --tag edumind-backend-course ./backend
+docker run --rm --network none --read-only --entrypoint node edumind-backend-course course-engine/engine.mjs check
 ```
 
 检查通过时输出 Node 版本、生成包版本、模板来源提交和成功加载的模板 ID。容器直接从安装目录读取模板、片段和依赖。
@@ -15,7 +31,7 @@ docker run --rm --network none --read-only --entrypoint node edumind-backend-om 
 
 固定提交 [OpenMAIC 959909c5](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/lib/server/generation/run/engine.ts) 的课堂入口由生成任务先出大纲，再按大纲项生成内容和动作，组装场景并保存。生成动作时把全课标题、幕次和上一幕讲稿传给原版模板。内置引擎沿用这条主链路，在当前幕失败时停止并保留已准入的前序场景。
 
-`node om-engine/engine.mjs generate` 使用 UTF-8 JSON Lines。
+`node course-engine/engine.mjs generate` 使用 UTF-8 JSON Lines。
 
 - 发送 `{"type":"generate","goal":"学习目标","stageId":"课程标识"}`。大纲模型回调成功后输出 `plan`，包含课名、授课语言和按原顺序排列的场景摘要。
 - 按序处理 `model_request` 的 `system`、`user`，回复 `{"type":"model_response","stage":"对应阶段","sceneOrder":1,"text":"模型文本"}`。大纲回调的 `sceneOrder` 为 `null`。每幕有 `scene-content` 和 `scene-actions` 两次回调。
@@ -25,7 +41,7 @@ docker run --rm --network none --read-only --entrypoint node edumind-backend-om 
 固定回放覆盖 1、2、4 幕，分别实际执行 3、5、9 次回调。脚本从原版动作提示词提取运行时元素 ID，以验证高亮绑定和下一幕的讲稿上下文。
 
 ```sh
-docker run --rm --network none --read-only --entrypoint node edumind-backend-om --test om-engine/engine.test.mjs
+docker run --rm --network none --read-only --entrypoint node edumind-backend-course --test course-engine/engine.test.mjs
 ```
 
 ## 导入并打开私有课堂
@@ -51,7 +67,7 @@ uv run python -m scripts.import_om_classroom --owner-id "$student_id" --course-i
 
 真实验收按当批授权的课程目标、额度和停止条件执行。T063、T069 的真实试验失败及原额度见根账本 `retired_tasks`，后续完整课程验证见 T084–T086。旧生成链退役由 T111–T114、T065 完成交付并交 T066 独立复验，后续规划见 T097–T110。
 
-受控回归通过测试替身替换服务端 Gateway 的 Provider 适配器，模型响应驱动实际 Node 子进程。本地运行这些测试前，在 `backend/om-engine` 执行 `npm ci --omit=dev --ignore-scripts`。
+受控回归通过测试替身替换服务端 Gateway 的 Provider 适配器，模型响应驱动实际 Node 子进程。本地运行这些测试前，在 `backend/course-engine` 执行 `npm ci --omit=dev --ignore-scripts`。
 
 开发入口从「学习首页」输入目标并点击「生成我的课程」。大纲地址为 `/courses/:courseId/outline`，刷新会重新读取该课程的任务状态。成功后点击「进入课堂」，回到首页可用「再次打开」或个人课程卡继续。目录模式提供「保存学习目标」。
 
@@ -60,7 +76,7 @@ uv run python -m scripts.import_om_classroom --owner-id "$student_id" --course-i
 常驻 5217 的 `/catalog` 展示已有共享示范课和显式登记的 OM 课件。用已保存的私有课程 JSON 注册测试预览。命令从仓库根目录运行，教学验收状态可选 `pending`、`passed` 或 `teaching_failed`。
 
 ```sh
-PYTHONPATH=backend:. backend/.venv/bin/python -m scripts.om_test_courses \
+PYTHONPATH=backend:. backend/.venv/bin/python -m scripts.generated_course_catalog \
   --review teaching_failed /path/to/saved-course.json
 ```
 

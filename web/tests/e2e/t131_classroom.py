@@ -386,7 +386,7 @@ def verify_public_demos(p, entry):
                     expect(card).to_contain_text("教学验收未通过")
                 card.get_by_role("button", name="进入课堂").click()
                 expect(page).to_have_url(f'{entry}courses/{item["course_id"]}/classroom')
-                frame = page.frame_locator("iframe.om-classroom")
+                frame = page.frame_locator("iframe.course-classroom-player")
                 frame.get_by_test_id("start-playback").click()
                 expect(frame.get_by_test_id("caption")).to_be_visible()
                 page.reload()

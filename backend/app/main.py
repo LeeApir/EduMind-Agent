@@ -17,6 +17,7 @@ from app.api.animation_media import router as animation_media_router
 from app.api.auth import router as auth_router
 from app.api.catalog import router as catalog_router
 from app.api.classroom import router as classroom_router
+from app.api.course_generation_jobs import router as course_generation_jobs_router
 from app.api.debate import router as debate_router
 from app.api.free_courses import router as free_courses_router
 from app.api.knowledge_graph import router as knowledge_graph_router
@@ -25,7 +26,6 @@ from app.api.learning_reads import router as learning_reads_router
 from app.api.learning_sessions import router as learning_sessions_router
 from app.api.markdown_notes import router as markdown_notes_router
 from app.api.model_preferences import router as model_preferences_router
-from app.api.om_course_jobs import router as om_course_jobs_router
 from app.api.paths import router as paths_router
 from app.api.profile import router as profile_router
 from app.api.provider_connections import router as provider_connections_router
@@ -34,19 +34,19 @@ from app.api.provider_probe import router as provider_probe_router
 from app.api.quiz import router as quiz_router
 from app.core.auth import AuthFailure
 from app.core.database import DatabaseRuntime, database_lifespan
-from app.core.product_mode import catalog_only, om_generation_enabled, require_dynamic_mode
+from app.core.product_mode import catalog_only, course_generation_enabled, require_dynamic_mode
+from app.services.course_generation_jobs import course_generation_worker
 from app.services.free_course_contract import public_openapi
 from app.services.free_course_snapshots import SnapshotError
 from app.services.knowledge_graph import KnowledgeGraphValidationError
-from app.services.om_course_jobs import om_job_worker
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, DatabaseRuntime]]:
     async with database_lifespan(app) as state:
         worker = (
-            asyncio.create_task(om_job_worker(state["database_runtime"].session_factory()))
-            if om_generation_enabled()
+            asyncio.create_task(course_generation_worker(state["database_runtime"].session_factory()))
+            if course_generation_enabled()
             else None
         )
         try:
@@ -73,7 +73,7 @@ app.include_router(learning_events_router)
 app.include_router(learning_sessions_router, dependencies=[Depends(require_dynamic_mode)])
 app.include_router(markdown_notes_router)
 app.include_router(model_preferences_router)
-app.include_router(om_course_jobs_router)
+app.include_router(course_generation_jobs_router)
 app.include_router(profile_router)
 app.include_router(provider_connections_router)
 app.include_router(provider_model_catalog_router)
@@ -134,7 +134,7 @@ async def health_check() -> dict[str, str]:
 @app.get("/api/runtime", tags=["system"])
 async def runtime_scope(request: Request) -> dict[str, str | bool]:
     scope: dict[str, str | bool] = {"mode": "catalog_only" if catalog_only() else "dynamic"}
-    if om_generation_enabled():
+    if course_generation_enabled():
         scope["om_generation_available"] = True
     if getattr(request.app.state, "test_course_catalog", False):
         scope["test_course_catalog"] = True

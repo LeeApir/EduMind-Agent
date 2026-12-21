@@ -4,14 +4,14 @@ import { ensureCatalogSession, loadRuntimeScope } from "./api/catalog";
 import WorkspaceShell from "./components/WorkspaceShell.vue";
 import WorkspaceState from "./components/WorkspaceState.vue";
 import { FreeCourseError, readStored, writeStored, type Course } from "./api/freeCourses";
-import { readAccessibleCourse, testCourseReview, type DemoLesson, type DemoOmLesson } from "./api/demoCourses";
-import { readOmCourseJob, type OmCourseJob } from './api/omCourseJobs';
+import { readAccessibleCourse, testCourseReview, type DemoLesson, type GeneratedDemoLesson } from "./api/demoCourses";
+import { readCourseGenerationJob, type CourseGenerationJob } from './api/courseGenerationJobs';
 import { useRoute, useRouter } from 'vue-router';
 import { courseLocation } from './router';
 import type { LessonView } from './components/LessonTabs.vue';
 import { saveBookmark } from './lessons/bookmark';
 import CourseOutline from "./components/CourseOutline.vue";
-import OmCourseJobOutline from './components/OmCourseJobOutline.vue';
+import CourseGenerationOutline from './components/CourseGenerationOutline.vue';
 import DemoCourse from "./components/DemoCourse.vue";
 import CourseWorkspace from "./components/CourseWorkspace.vue";
 import LearningHome from "./components/LearningHome.vue";
@@ -23,7 +23,7 @@ import CatalogPage from "./components/CatalogPage.vue";
 import TestCourseCatalog from './components/TestCourseCatalog.vue';
 
 const DynamicApp = defineAsyncComponent(() => import("./App.vue"));
-const OmClassroomPlayer = defineAsyncComponent(() => import('./components/OmClassroomPlayer.vue'));
+const CourseClassroomPlayer = defineAsyncComponent(() => import('./components/CourseClassroomPlayer.vue'));
 const route = useRoute();
 const router = useRouter();
 const page = computed(() => String(route.name ?? 'learning'));
@@ -35,7 +35,7 @@ watch(page, value => opened.value.add(value), { immediate: true });
 
 const owner = ref('');
 const mode = ref<'' | 'catalog_only' | 'dynamic'>('');
-const omGenerationAvailable = ref(false);
+const courseGenerationAvailable = ref(false);
 const testCourseCatalog = ref(false);
 const error = ref('');
 const goalSuggestion = ref('');
@@ -62,7 +62,7 @@ async function load() {
       && !['connections', 'preferences', 'not-found'].includes(String(router.resolve(returnPath).name))) {
       settingsReturn.value = returnPath;
     }
-    omGenerationAvailable.value = runtime.omGenerationAvailable;
+    courseGenerationAvailable.value = runtime.courseGenerationAvailable;
     testCourseCatalog.value = runtime.testCourseCatalog;
     mode.value = runtime.mode;
   } catch { error.value = '无法读取课程入口，请重试。'; }
@@ -78,12 +78,12 @@ const selectedVersion = ref(1);
 const resumeCue = ref(false);
 const autoEnter = ref(false);
 const selection = ref<Selection>();
-const access = ref<{ course: Course } | { demo: DemoLesson } | { sharedOm: DemoOmLesson } | { job: OmCourseJob }>();
+const access = ref<{ course: Course } | { demo: DemoLesson } | { sharedClassroom: GeneratedDemoLesson } | { job: CourseGenerationJob }>();
 const owned = computed(() => access.value && 'course' in access.value ? access.value.course : undefined);
-const sharedOm = computed(() => access.value && 'sharedOm' in access.value ? access.value.sharedOm : undefined);
-const omClassroom = computed(() => owned.value?.om_classroom ?? sharedOm.value?.om_classroom);
+const sharedClassroom = computed(() => access.value && 'sharedClassroom' in access.value ? access.value.sharedClassroom : undefined);
+const generatedClassroom = computed(() => owned.value?.om_classroom ?? sharedClassroom.value?.om_classroom);
 const shared = computed(() => access.value && 'demo' in access.value ? access.value.demo : undefined);
-const omJob = computed(() => access.value && 'job' in access.value ? access.value.job : undefined);
+const generationJob = computed(() => access.value && 'job' in access.value ? access.value.job : undefined);
 const failure = ref<'error' | 'forbidden' | ''>('');
 const retry = ref(0);
 
@@ -137,7 +137,7 @@ watch([courseId, mode, retry, outlinePage], async ([id, runtime, , outline], [ol
   }
   try {
     if (outline) {
-      const job = await readOmCourseJob(id, signal).catch(error => {
+      const job = await readCourseGenerationJob(id, signal).catch(error => {
         if (error instanceof FreeCourseError && [404, 422].includes(error.status)) return undefined;
         throw error;
       });
@@ -164,9 +164,9 @@ watch([courseId, mode, retry, outlinePage], async ([id, runtime, , outline], [ol
     } else if (result.demo) {
       position(result.demo.item.version);
       access.value = { demo: result.demo };
-    } else if (result.sharedOm) {
-      position(result.sharedOm.item.version);
-      access.value = { sharedOm: result.sharedOm };
+    } else if (result.sharedClassroom) {
+      position(result.sharedClassroom.item.version);
+      access.value = { sharedClassroom: result.sharedClassroom };
     }
   } catch (cause) {
     if (!signal.aborted) failure.value = cause instanceof FreeCourseError && [401,403,404,422].includes(cause.status) ? 'forbidden' : 'error';
@@ -174,8 +174,8 @@ watch([courseId, mode, retry, outlinePage], async ([id, runtime, , outline], [ol
 }, { immediate: true });
 
 watch([access, page, lessonView], () => {
-  if (!access.value || !courseId.value || omJob.value) return;
-  if (omClassroom.value) {
+  if (!access.value || !courseId.value || generationJob.value) return;
+  if (generatedClassroom.value) {
     if (page.value === 'course' && lessonView.value === 'classroom') {
       if (owned.value) saveBookmark(owner.value, { course: courseId.value });
     } else {
@@ -189,11 +189,11 @@ watch([access, page, lessonView], () => {
 
 <template>
   <WorkspaceShell
-    :page="courseId ? (shared || sharedOm ? 'catalog' : 'learning') : page"
+    :page="courseId ? (shared || sharedClassroom ? 'catalog' : 'learning') : page"
     :focus-key="courseId ? courseId + (page === 'outline' ? ':outline' : '') : page"
     :dynamic="mode === 'dynamic'"
     :test-course-catalog="testCourseCatalog"
-    :compact-lesson="page === 'course' && (Boolean(omClassroom) || ['stack', 'head'].includes(shared?.item.topic ?? ''))"
+    :compact-lesson="page === 'course' && (Boolean(generatedClassroom) || ['stack', 'head'].includes(shared?.item.topic ?? ''))"
     :course-active="Boolean(courseId)
       || (page === 'catalog' && catalogCourseActive)
       || (page === 'legacy' && legacyCourseActive)"
@@ -223,7 +223,7 @@ watch([access, page, lessonView], () => {
         <LearningHome
           :active="page === 'learning'"
           :mode="mode"
-          :om-generation-available="omGenerationAvailable"
+          :course-generation-available="courseGenerationAvailable"
           :test-course-catalog="testCourseCatalog"
           :suggested-goal="goalSuggestion"
           @clear-suggestion="goalSuggestion = ''"
@@ -232,7 +232,7 @@ watch([access, page, lessonView], () => {
           @manage="manageCourse"
           @catalog="navigate('catalog')"
           @history="navigate('history')"
-          @om-job="id => enter(id, 'outline')"
+          @generation-job="id => enter(id, 'outline')"
         />
       </section>
       <template v-if="courseId">
@@ -248,36 +248,36 @@ watch([access, page, lessonView], () => {
           kind="loading"
           detail="正在读取课程。"
         />
-        <OmCourseJobOutline
-          v-else-if="outlinePage && omJob"
-          :key="omJob.job_id"
-          :initial-job="omJob"
+        <CourseGenerationOutline
+          v-else-if="outlinePage && generationJob"
+          :key="generationJob.job_id"
+          :initial-job="generationJob"
           @home="navigate('learning')"
           @play="selectView('classroom')"
         />
         <main
-          v-else-if="omClassroom && page === 'course' && lessonView === 'classroom'"
+          v-else-if="generatedClassroom && page === 'course' && lessonView === 'classroom'"
           :key="courseId"
-          class="om-course"
+          class="generated-course"
         >
-          <header class="om-course-header">
+          <header class="generated-course-header">
             <button
               class="secondary"
               type="button"
-              :aria-label="sharedOm ? '返回测试课程目录' : '返回我的学习'"
-              @click="navigate(sharedOm ? 'catalog' : 'learning')"
+              :aria-label="sharedClassroom ? '返回测试课程目录' : '返回我的学习'"
+              @click="navigate(sharedClassroom ? 'catalog' : 'learning')"
             >
               ←
             </button>
-            <h1>{{ omClassroom.title }}</h1>
-            <p v-if="sharedOm">
-              {{ testCourseReview(sharedOm.item.review) }}
+            <h1>{{ generatedClassroom.title }}</h1>
+            <p v-if="sharedClassroom">
+              {{ testCourseReview(sharedClassroom.item.review) }}
             </p>
           </header>
-          <OmClassroomPlayer :artifact="omClassroom" />
+          <CourseClassroomPlayer :artifact="generatedClassroom" />
         </main>
         <CourseOutline
-          v-else-if="page === 'outline' && owned && !omClassroom"
+          v-else-if="page === 'outline' && owned && !generatedClassroom"
           :key="courseId"
           :course-id="courseId"
           :operation-id="selectedOperation"
@@ -367,7 +367,7 @@ watch([access, page, lessonView], () => {
 </template>
 
 <style scoped>
-.om-course-header {
+.generated-course-header {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -375,7 +375,7 @@ watch([access, page, lessonView], () => {
   padding: 0 12px;
 }
 
-.om-course-header h1 {
+.generated-course-header h1 {
   margin: 0;
   font-size: 1.125rem;
   overflow-wrap: anywhere;

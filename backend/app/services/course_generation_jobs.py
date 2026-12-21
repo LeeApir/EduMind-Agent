@@ -13,16 +13,20 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import provider_factory
-from app.core.product_mode import om_generation_enabled
-from app.models.om_course_job import OmCourseJob
-from app.services.free_course_contract import validate
-from app.services.free_course_snapshots import SnapshotError
-from app.services.om_classrooms import admit_om_scene, bind_om_scene, save_om_classroom
-from app.services.om_engine import (
+from app.core.product_mode import course_generation_enabled
+from app.models.course_generation_job import CourseGenerationJob
+from app.services.course_engine import (
     SIMULATION_OUTPUT_ERRORS,
     SIMULATION_REPAIR_GUIDANCE,
-    OmEngineError,
+    CourseEngineError,
     run_engine,
+)
+from app.services.free_course_contract import validate
+from app.services.free_course_snapshots import SnapshotError
+from app.services.generated_classrooms import (
+    admit_generated_scene,
+    bind_generated_scene,
+    save_generated_classroom,
 )
 from app.services.provider_gateway import (
     P0_DEFAULT_MAX_OUTPUT_TOKENS,
@@ -71,18 +75,20 @@ async def reserve_job(
     owner_id: UUID,
     key: str,
     goal: str,
-) -> tuple[OmCourseJob, bool]:
+) -> tuple[CourseGenerationJob, bool]:
     created = await db.scalar(
-        insert(OmCourseJob)
+        insert(CourseGenerationJob)
         .values(id=uuid4(), user_id=owner_id, course_id=uuid4(), idempotency_key=key, goal=goal)
-        .on_conflict_do_nothing(index_elements=[OmCourseJob.user_id, OmCourseJob.idempotency_key])
-        .returning(OmCourseJob)
+        .on_conflict_do_nothing(
+            index_elements=[CourseGenerationJob.user_id, CourseGenerationJob.idempotency_key]
+        )
+        .returning(CourseGenerationJob)
     )
     if created is not None:
         return created, True
     existing = await db.scalar(
-        select(OmCourseJob).where(
-            OmCourseJob.user_id == owner_id, OmCourseJob.idempotency_key == key
+        select(CourseGenerationJob).where(
+            CourseGenerationJob.user_id == owner_id, CourseGenerationJob.idempotency_key == key
         )
     )
     if existing is None or existing.goal != goal:
@@ -94,12 +100,12 @@ async def read_job(
     db: AsyncSession,
     owner_id: UUID,
     course_id: UUID,
-) -> tuple[OmCourseJob, datetime]:
+) -> tuple[CourseGenerationJob, datetime]:
     row = (
         await db.execute(
-            select(OmCourseJob, func.now()).where(
-                OmCourseJob.course_id == course_id,
-                OmCourseJob.user_id == owner_id,
+            select(CourseGenerationJob, func.now()).where(
+                CourseGenerationJob.course_id == course_id,
+                CourseGenerationJob.user_id == owner_id,
             )
         )
     ).one_or_none()
@@ -110,11 +116,14 @@ async def read_job(
 
 async def list_unfinished_jobs(
     db: AsyncSession, owner_id: UUID
-) -> list[tuple[OmCourseJob, datetime]]:
+) -> list[tuple[CourseGenerationJob, datetime]]:
     rows = await db.execute(
-        select(OmCourseJob, func.now())
-        .where(OmCourseJob.user_id == owner_id, OmCourseJob.published_course_id.is_(None))
-        .order_by(OmCourseJob.updated_at.desc(), OmCourseJob.id.desc())
+        select(CourseGenerationJob, func.now())
+        .where(
+            CourseGenerationJob.user_id == owner_id,
+            CourseGenerationJob.published_course_id.is_(None),
+        )
+        .order_by(CourseGenerationJob.updated_at.desc(), CourseGenerationJob.id.desc())
         .limit(20)
     )
     return [(job, now) for job, now in rows]
@@ -130,7 +139,7 @@ def _effective_limits(progress: dict[str, Any]) -> tuple[int, int]:
     )
 
 
-def can_resume(job: OmCourseJob) -> bool:
+def can_resume(job: CourseGenerationJob) -> bool:
     progress = job.progress
     plan = progress.get("plan", {})
     remaining = len(plan.get("outlines", [])) - len(progress.get("scenes", []))
@@ -176,8 +185,8 @@ def _checkpoint(progress: dict[str, Any], course_id: UUID) -> dict[str, Any]:
         raise SnapshotError("OM_CHECKPOINT_INVALID")
     scene_ids = set()
     for outline, scene in zip(outlines, scenes, strict=False):
-        admitted = admit_om_scene(course_id, scene)
-        bind_om_scene(outline, admitted)
+        admitted = admit_generated_scene(course_id, scene)
+        bind_generated_scene(outline, admitted)
         if admitted["id"] in scene_ids:
             raise SnapshotError("OM_CHECKPOINT_INVALID")
         scene_ids.add(admitted["id"])
@@ -194,10 +203,10 @@ def _checkpoint(progress: dict[str, Any], course_id: UUID) -> dict[str, Any]:
 
 async def resume_job(
     db: AsyncSession, owner_id: UUID, course_id: UUID, key: str
-) -> tuple[OmCourseJob, bool]:
+) -> tuple[CourseGenerationJob, bool]:
     job = await db.scalar(
-        select(OmCourseJob)
-        .where(OmCourseJob.course_id == course_id, OmCourseJob.user_id == owner_id)
+        select(CourseGenerationJob)
+        .where(CourseGenerationJob.course_id == course_id, CourseGenerationJob.user_id == owner_id)
         .with_for_update()
     )
     if job is None:
@@ -232,16 +241,18 @@ async def resume_job(
     return job, True
 
 
-async def _claim(db: AsyncSession) -> OmCourseJob | None:
+async def _claim(db: AsyncSession) -> CourseGenerationJob | None:
     await db.execute(
-        update(OmCourseJob)
-        .where(OmCourseJob.state == "running", OmCourseJob.deadline_at <= func.now())
+        update(CourseGenerationJob)
+        .where(
+            CourseGenerationJob.state == "running", CourseGenerationJob.deadline_at <= func.now()
+        )
         .values(state="failed", deadline_at=None, failure_code="INTERRUPTED")
     )
     job = await db.scalar(
-        select(OmCourseJob)
-        .where(OmCourseJob.state == "queued")
-        .order_by(OmCourseJob.created_at, OmCourseJob.id)
+        select(CourseGenerationJob)
+        .where(CourseGenerationJob.state == "queued")
+        .order_by(CourseGenerationJob.created_at, CourseGenerationJob.id)
         .limit(1)
         .with_for_update(skip_locked=True)
     )
@@ -259,18 +270,18 @@ async def _claim(db: AsyncSession) -> OmCourseJob | None:
     return job
 
 
-async def _running(db: AsyncSession, job_id: UUID) -> OmCourseJob:
+async def _running(db: AsyncSession, job_id: UUID) -> CourseGenerationJob:
     job = await db.scalar(
-        select(OmCourseJob)
+        select(CourseGenerationJob)
         .where(
-            OmCourseJob.id == job_id,
-            OmCourseJob.state == "running",
-            OmCourseJob.deadline_at > func.now(),
+            CourseGenerationJob.id == job_id,
+            CourseGenerationJob.state == "running",
+            CourseGenerationJob.deadline_at > func.now(),
         )
         .with_for_update()
     )
     if job is None:
-        raise OmEngineError("INTERRUPTED")
+        raise CourseEngineError("INTERRUPTED")
     return job
 
 
@@ -285,13 +296,13 @@ async def _fail(
         values["stage"] = stage
     async with sessions.begin() as db:
         await db.execute(
-            update(OmCourseJob)
-            .where(OmCourseJob.id == job_id, OmCourseJob.state == "running")
+            update(CourseGenerationJob)
+            .where(CourseGenerationJob.id == job_id, CourseGenerationJob.state == "running")
             .values(**values)
         )
 
 
-async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob) -> None:
+async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenerationJob) -> None:
     try:
         checkpoint = (
             _checkpoint(job.progress, job.course_id)
@@ -328,7 +339,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob)
                 current.stage = stage
                 progress = current.progress
                 if progress.get("scene_order") != order:
-                    raise OmEngineError("ENGINE_PROTOCOL_ERROR", stage)
+                    raise CourseEngineError("ENGINE_PROTOCOL_ERROR", stage)
                 simulation_content = (
                     stage == "scene-content" and order is not None
                     and progress["plan"]["outlines"][order - 1].get("widget_type") == "simulation"
@@ -341,9 +352,9 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob)
                 if call_allowed and input_allowed:
                     current.progress = {**progress, "calls_used": calls + 1, "prompt_bytes": size}
             if not call_allowed:
-                raise OmEngineError("MODEL_BUDGET_EXHAUSTED", stage)
+                raise CourseEngineError("MODEL_BUDGET_EXHAUSTED", stage)
             if not input_allowed:
-                raise OmEngineError("MODEL_INPUT_BUDGET_EXHAUSTED", stage)
+                raise CourseEngineError("MODEL_INPUT_BUDGET_EXHAUSTED", stage)
             try:
                 answer = await gateway.generate_text(
                     TextRequest(
@@ -358,7 +369,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob)
                     simulation_content
                     and error.output_failure_reason is OutputFailureReason.OUTPUT_TOKEN_LIMIT
                 ):
-                    raise OmEngineError("SIMULATION_OUTPUT_TRUNCATED", stage) from None
+                    raise CourseEngineError("SIMULATION_OUTPUT_TRUNCATED", stage) from None
                 raise
             await record_usage(answer.usage)
             return answer.text
@@ -373,7 +384,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob)
                         value != prior.get(key) for key, value in plan.items() if key != "issues"
                     )
                 ):
-                    raise OmEngineError("ENGINE_PROTOCOL_ERROR", "outline")
+                    raise CourseEngineError("ENGINE_PROTOCOL_ERROR", "outline")
                 blocked = bool(plan["issues"])
                 current.stage = "outline" if blocked else "scene-content"
                 start_order = checkpoint["startOrder"] if checkpoint else 1
@@ -385,7 +396,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob)
                 }
 
         async def record_scene(raw: dict[str, Any]) -> None:
-            scene = admit_om_scene(job.course_id, raw)
+            scene = admit_generated_scene(job.course_id, raw)
             async with sessions.begin() as db:
                 current = await _running(db, job.id)
                 progress = current.progress
@@ -393,8 +404,8 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob)
                 saved = progress.get("scenes", [])
                 order = len(saved) + 1
                 if progress.get("scene_order") != order or order > len(outlines):
-                    raise OmEngineError("ENGINE_PROTOCOL_ERROR", "assembly")
-                bind_om_scene(outlines[order - 1], scene)
+                    raise CourseEngineError("ENGINE_PROTOCOL_ERROR", "assembly")
+                bind_generated_scene(outlines[order - 1], scene)
                 if any(item["id"] == scene["id"] for item in saved):
                     raise SnapshotError("INVALID_OM_CLASSROOM")
                 next_order = order + 1 if order < len(outlines) else None
@@ -420,7 +431,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob)
                     "outlines": plan["outlines"],
                     "scenes": current.progress["scenes"],
                 }
-                await save_om_classroom(db, job.user_id, job.course_id, job.goal, result)
+                await save_generated_classroom(db, job.user_id, job.course_id, job.goal, result)
                 current.progress = {
                     key: value for key, value in current.progress.items() if key != "scenes"
                 }
@@ -432,24 +443,26 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: OmCourseJob)
         try:
             await _fail(sessions, job.id, "INTERRUPTED")
         except SQLAlchemyError as error:
-            logger.warning("OM job interruption could not be stored (%s)", type(error).__name__)
+            logger.warning(
+                "Course generation interruption could not be stored (%s)", type(error).__name__
+            )
         raise
     except TimeoutError:
         await _fail(sessions, job.id, "GENERATION_TIMEOUT")
     except ProviderError as error:
         await _fail(sessions, job.id, f"PROVIDER_{error.code.value}")
-    except OmEngineError as error:
+    except CourseEngineError as error:
         await _fail(sessions, job.id, error.code, error.stage)
     except SnapshotError:
         await _fail(sessions, job.id, "ARTIFACT_REJECTED", "assembly")
     except Exception as error:
-        logger.error("OM job execution failed (%s)", type(error).__name__)
+        logger.error("Course generation execution failed (%s)", type(error).__name__)
         await _fail(sessions, job.id, "GENERATION_FAILED")
 
 
-async def om_job_worker(sessions: async_sessionmaker[AsyncSession]) -> None:
+async def course_generation_worker(sessions: async_sessionmaker[AsyncSession]) -> None:
     while True:
-        if om_generation_enabled():
+        if course_generation_enabled():
             try:
                 async with sessions.begin() as db:
                     job = await _claim(db)
@@ -457,5 +470,5 @@ async def om_job_worker(sessions: async_sessionmaker[AsyncSession]) -> None:
                     await _execute(sessions, job)
                     continue
             except SQLAlchemyError as error:
-                logger.warning("OM job queue unavailable (%s)", type(error).__name__)
+                logger.warning("Course generation queue unavailable (%s)", type(error).__name__)
         await asyncio.sleep(POLL_SECONDS)

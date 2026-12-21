@@ -1,9 +1,9 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
-import type { OmClassroom } from '../src/api/freeCourses';
-import OmClassroomPlayer from '../src/components/OmClassroomPlayer.vue';
-import { simulationDocument } from '../src/components/om-simulation-document';
-import { expandedSlideBounds } from '../src/components/om-slide-bounds';
+import type { GeneratedClassroom } from '../src/api/freeCourses';
+import CourseClassroomPlayer from '../src/components/CourseClassroomPlayer.vue';
+import { simulationDocument } from '../src/components/classroom-simulation-document';
+import { expandedSlideBounds } from '../src/components/classroom-slide-bounds';
 
 describe('slide playback bounds', () => {
   it('expands for rotated foreground and negative origins while keeping the authored canvas', () => {
@@ -50,7 +50,7 @@ describe('OpenMAIC classroom documents', () => {
   });
 
   it('embeds only the requested manifest with a nonce for the bundled scripts', () => {
-    const artifact: OmClassroom = {
+    const artifact: GeneratedClassroom = {
       title: '私有课堂 </script> 文字',
       language_directive: '中文',
       scene: {
@@ -63,7 +63,7 @@ describe('OpenMAIC classroom documents', () => {
         actions: [{ type: 'speech', text: '独立讲稿' }],
       },
     };
-    const wrapper = mount(OmClassroomPlayer, { props: { artifact } });
+    const wrapper = mount(CourseClassroomPlayer, { props: { artifact } });
     try {
       const frame = wrapper.get('iframe');
       const document = new DOMParser().parseFromString(frame.attributes('srcdoc'), 'text/html');
@@ -91,7 +91,7 @@ describe('OpenMAIC classroom documents', () => {
 
   it('keeps authored positions and adds playback bounds for an overflowing text box', () => {
     const element = { type: 'text', id: 'practice', left: 60, top: 586, width: 880, height: 49 };
-    const artifact: OmClassroom = {
+    const artifact: GeneratedClassroom = {
       title: '课程', language_directive: '中文',
       scene: {
         id: 'slide', stageId: 'course', title: '总结', order: 1, type: 'slide',
@@ -99,7 +99,7 @@ describe('OpenMAIC classroom documents', () => {
         actions: [{ type: 'spotlight', elementId: 'practice' }],
       },
     };
-    const wrapper = mount(OmClassroomPlayer, { props: { artifact } });
+    const wrapper = mount(CourseClassroomPlayer, { props: { artifact } });
     try {
       const document = new DOMParser().parseFromString(wrapper.get('iframe').attributes('srcdoc'), 'text/html');
       const [scene] = JSON.parse(document.getElementById('openmaic-classroom')!.textContent!).scenes;
@@ -126,7 +126,7 @@ describe('OpenMAIC classroom documents', () => {
       ],
       presets: [],
     };
-    const artifact: OmClassroom = {
+    const artifact: GeneratedClassroom = {
       title: '进程与线程',
       language_directive: '中文',
       outlines: ['comparison', 'sliders'].map((id, index) => ({
@@ -144,20 +144,20 @@ describe('OpenMAIC classroom documents', () => {
         },
       })),
     };
-    const wrapper = mount(OmClassroomPlayer, { props: { artifact } });
+    const wrapper = mount(CourseClassroomPlayer, { props: { artifact } });
     try {
       const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
       const document = parse(wrapper.get('iframe').attributes('srcdoc'));
       const nonce = document.querySelector('script[nonce]')!.getAttribute('nonce');
       const manifest = JSON.parse(document.getElementById('openmaic-classroom')!.textContent!);
       const [comparison, sliders] = manifest.scenes.map((scene: { content: { html: string } }) => parse(scene.content.html));
-      expect(comparison.documentElement.dataset.omSimulation).toBe('comparison');
-      expect(sliders.documentElement.dataset.omSimulation).toBeUndefined();
+      expect(comparison.documentElement.dataset.classroomSimulation).toBe('comparison');
+      expect(sliders.documentElement.dataset.classroomSimulation).toBeUndefined();
       const code = comparison.querySelectorAll('script:not([type])');
       expect(code).toHaveLength(1);
       expect(code[0]!.getAttribute('nonce')).toBe(nonce);
-      expect(code[0]!.textContent).toContain('createOmSimulationTimeline =');
-      expect(sliders.querySelector('script:not([type])')!.textContent).not.toContain('createOmSimulationTimeline =');
+      expect(code[0]!.textContent).toContain('createSimulationTimeline =');
+      expect(sliders.querySelector('script:not([type])')!.textContent).not.toContain('createSimulationTimeline =');
       expect(JSON.parse(comparison.getElementById('widget-data')!.textContent!).data.description).toBe(description);
       expect(comparison.querySelector('b')).toBeNull();
     } finally {

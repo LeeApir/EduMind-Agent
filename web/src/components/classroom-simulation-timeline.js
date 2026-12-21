@@ -1,5 +1,5 @@
 /* Trusted comparison animation for the isolated OpenMAIC widget document. */
-globalThis.createOmSimulationTimeline = function (panel, toggle, options, comparison) {
+globalThis.createSimulationTimeline = function (panel, toggle, options, comparison) {
   const add = (parent, tag, className, text = '') => {
     const element = document.createElement(tag);
     element.className = className;

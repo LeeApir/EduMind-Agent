@@ -100,7 +100,7 @@ async def courses(
                 FreeCourse.course_kind,
                 FreeCourse.endorsement,
                 FreeCourse.created_at,
-                FreeCourse.om_classroom["title"].astext.label("om_classroom_title"),
+                FreeCourse.generated_classroom["title"].astext.label("om_classroom_title"),
                 FreeCourseVersion.version.label("head_version"),
             )
             .outerjoin(

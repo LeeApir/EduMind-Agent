@@ -413,7 +413,7 @@ def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
         raise SnapshotError("INVALID_OM_CLASSROOM")
 
 
-def admit_om_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
+def admit_generated_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
     _check_size(raw, MAX_RESULT_BYTES)
     validate("OmGeneratedScene", raw)
     scene = deepcopy(raw)
@@ -442,7 +442,7 @@ def admit_om_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
     return scene
 
 
-def bind_om_scene(outline: dict[str, Any], scene: dict[str, Any]) -> None:
+def bind_generated_scene(outline: dict[str, Any], scene: dict[str, Any]) -> None:
     if scene["outlineId"] != outline["id"] or any(
         scene[field] != outline[field] for field in ("order", "type", "title")
     ):
@@ -454,7 +454,7 @@ def bind_om_scene(outline: dict[str, Any], scene: dict[str, Any]) -> None:
         raise SnapshotError("INVALID_OM_CLASSROOM")
 
 
-def admit_om_classroom(course_id: UUID, result: dict[str, Any]) -> dict[str, Any]:
+def admit_generated_classroom(course_id: UUID, result: dict[str, Any]) -> dict[str, Any]:
     whole = "scenes" in result or "outlines" in result
     _check_size(result, MAX_COURSE_BYTES if whole else MAX_RESULT_BYTES)
     if result.get("type") != "result" or (whole and "scene" in result):
@@ -470,7 +470,7 @@ def admit_om_classroom(course_id: UUID, result: dict[str, Any]) -> dict[str, Any
     }
     validate("OmClassroom", artifact)
     if not whole:
-        artifact["scene"] = admit_om_scene(course_id, artifact["scene"])
+        artifact["scene"] = admit_generated_scene(course_id, artifact["scene"])
         return artifact
     outlines, scenes = artifact["outlines"], artifact["scenes"]
     if len(outlines) != len(scenes) or len({outline["id"] for outline in outlines}) != len(
@@ -482,12 +482,12 @@ def admit_om_classroom(course_id: UUID, result: dict[str, Any]) -> dict[str, Any
     for order, (outline, scene) in enumerate(zip(outlines, scenes, strict=True), start=1):
         if outline["order"] != order:
             raise SnapshotError("INVALID_OM_CLASSROOM")
-        bind_om_scene(outline, scene)
-    artifact["scenes"] = [admit_om_scene(course_id, scene) for scene in scenes]
+        bind_generated_scene(outline, scene)
+    artifact["scenes"] = [admit_generated_scene(course_id, scene) for scene in scenes]
     return artifact
 
 
-async def save_om_classroom(
+async def save_generated_classroom(
     db: AsyncSession,
     owner_id: UUID,
     course_id: UUID,
@@ -497,12 +497,12 @@ async def save_om_classroom(
     """Insert the completed course atomically and allow an identical import to be replayed."""
     if not goal.strip() or len(goal) > 4000:
         raise SnapshotError("INVALID_OM_CLASSROOM")
-    artifact = admit_om_classroom(course_id, result)
+    artifact = admit_generated_classroom(course_id, result)
     if await db.scalar(select(User.id).where(User.id == owner_id)) is None:
         raise SnapshotError("NOT_FOUND")
     inserted = await db.scalar(
         insert(FreeCourse)
-        .values(id=course_id, user_id=owner_id, original_goal=goal, om_classroom=artifact)
+        .values(id=course_id, user_id=owner_id, original_goal=goal, generated_classroom=artifact)
         .on_conflict_do_nothing(index_elements=[FreeCourse.id])
         .returning(FreeCourse.id)
     )
@@ -513,5 +513,5 @@ async def save_om_classroom(
     )
     if existing is None:
         raise SnapshotError("NOT_FOUND")
-    if existing.original_goal != goal or existing.om_classroom != artifact:
+    if existing.original_goal != goal or existing.generated_classroom != artifact:
         raise SnapshotError("OM_CLASSROOM_ALREADY_EXISTS")

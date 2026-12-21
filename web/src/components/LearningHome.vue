@@ -2,20 +2,20 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ensureCatalogSession } from '../api/catalog';
 import { listCourses, readCourse, readScene, FreeCourseError, readStored, writeStored, type CourseSummary } from '../api/freeCourses';
-import { listUnfinishedOmJobs, submitOmCourseJob, type OmCourseJob } from '../api/omCourseJobs';
+import { listUnfinishedGenerationJobs, submitCourseGenerationJob, type CourseGenerationJob } from '../api/courseGenerationJobs';
 import { bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
 import { bindClassroom, planFor } from '../lessons/registry';
 import { illustrationFor, illustrationOrder, normalizeCourseSearch } from '../lessons/courseCards';
 import CourseCardIllustration from './CourseCardIllustration.vue';
 import WorkspaceState from './WorkspaceState.vue';
-const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string; omGenerationAvailable?: boolean; testCourseCatalog?: boolean }>(), {active:true,suggestedGoal:'',omGenerationAvailable:false});
-const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [course: string, operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: []; history: []; clearSuggestion:[]; omJob: [courseId: string] }>();
+const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string; courseGenerationAvailable?: boolean; testCourseCatalog?: boolean }>(), {active:true,suggestedGoal:'',courseGenerationAvailable:false});
+const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [course: string, operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: []; history: []; clearSuggestion:[]; generationJob: [courseId: string] }>();
 const goal = ref(''); const owner = ref('');
 const loading = ref(true); const busy = ref(false); const error = ref(''); const listError = ref('');
 const courses = ref<CourseSummary[]>([]); const cursor = ref<string | null>(null);
-const omEnabled = computed(() => props.mode === 'dynamic' && props.omGenerationAvailable);
-const canGenerate = omEnabled;
-const unfinished = ref<OmCourseJob[]>([]);
+const generationEnabled = computed(() => props.mode === 'dynamic' && props.courseGenerationAvailable);
+const canGenerate = generationEnabled;
+const unfinished = ref<CourseGenerationJob[]>([]);
 const jobsError = ref(false);
 const jobLabels = { queued: '排队中', running: '生成中', failed: '生成失败', succeeded: '已完成' };
 const pendingOm = new Map<string, string>();
@@ -72,7 +72,7 @@ async function initialize(): Promise<void> {
     const [drafts, , jobs] = await Promise.allSettled([
       listCourses('', controller.signal),
       loadRecent(token),
-      props.omGenerationAvailable || props.testCourseCatalog ? listUnfinishedOmJobs(controller.signal) : [],
+      props.courseGenerationAvailable || props.testCourseCatalog ? listUnfinishedGenerationJobs(controller.signal) : [],
     ]);
     if (token !== epoch) return;
     if (jobs.status === 'fulfilled') unfinished.value = jobs.value;
@@ -95,7 +95,7 @@ async function more(): Promise<void> {
 async function start(): Promise<void> {
   const target = goal.value.trim();
   if (busy.value || !target || target.length > 4000) return;
-  if (!omEnabled.value) {
+  if (!generationEnabled.value) {
     const saved = writeStored(`edumind:free:goal:${owner.value}`, { goal: goal.value });
     error.value = saved ? '目标已保存在此标签页。' : '未能保存，刷新前请复制目标。';
     return;
@@ -109,10 +109,10 @@ async function start(): Promise<void> {
     const requestKey = typeof saved === 'string' && saved ? saved : crypto.randomUUID();
     pendingOm.set(slot, requestKey);
     writeStored(slot, requestKey);
-    const job = await submitOmCourseJob(target, session.csrf, requestKey);
+    const job = await submitCourseGenerationJob(target, session.csrf, requestKey);
     pendingOm.delete(slot);
     try { sessionStorage.removeItem(slot); } catch { /* The acknowledged request is already durable. */ }
-    if (token === epoch && props.active) emit('omJob', job.course_id);
+    if (token === epoch && props.active) emit('generationJob', job.course_id);
   } catch (failure) {
     if (token === epoch) {
       error.value = failure instanceof FreeCourseError && failure.code === 'OM_GENERATION_DISABLED'
@@ -204,7 +204,7 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
             type="submit"
             :disabled="busy || loading || !goal.trim()"
           >
-            {{ busy ? '正在确认请求…' : omEnabled ? '生成我的课程' : '保存学习目标' }}
+            {{ busy ? '正在确认请求…' : generationEnabled ? '生成我的课程' : '保存学习目标' }}
           </button>
         </div>
         <p
@@ -216,7 +216,7 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
         <p
           v-if="error"
           class="home-error"
-          :role="omEnabled ? 'alert' : 'status'"
+          :role="generationEnabled ? 'alert' : 'status'"
         >
           {{ error }}
         </p>
@@ -308,7 +308,7 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
           <button
             class="secondary"
             type="button"
-            @click="emit('omJob', job.course_id)"
+            @click="emit('generationJob', job.course_id)"
           >
             查看进度
           </button>

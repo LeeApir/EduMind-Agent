@@ -739,7 +739,7 @@ class SnapshotRepository:
             "course_kind": course.course_kind,
             "endorsement": course.endorsement,
             "head_version": head.version if head else None,
-            **({"om_classroom": course.om_classroom} if course.om_classroom else {}),
+            **({"om_classroom": course.generated_classroom} if course.generated_classroom else {}),
         }
 
     async def get_version(self, course_id: UUID, version: int) -> dict[str, Any]:

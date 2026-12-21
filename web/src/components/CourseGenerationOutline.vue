@@ -2,10 +2,10 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ensureCatalogSession } from '../api/catalog';
 import { FreeCourseError } from '../api/freeCourses';
-import { omJobStages, readOmCourseJob, resumeOmCourseJob, type OmCourseJob } from '../api/omCourseJobs';
+import { generationJobStages, readCourseGenerationJob, resumeCourseGenerationJob, type CourseGenerationJob } from '../api/courseGenerationJobs';
 import WorkspaceState from './WorkspaceState.vue';
 
-const props = defineProps<{ initialJob: OmCourseJob }>();
+const props = defineProps<{ initialJob: CourseGenerationJob }>();
 const emit = defineEmits<{ home: []; play: [] }>();
 const job = ref(props.initialJob);
 const readError = ref<'error' | 'forbidden' | ''>('');
@@ -56,7 +56,7 @@ const failureMessages: Record<string, string> = {
   GENERATION_FAILED: '课程生成遇到内部错误，请稍后重试。',
 };
 const errorMessage = computed(() => failureMessages[job.value.error_code ?? ''] ?? '暂时无法完成这门课程，请稍后重试。');
-const current = computed(() => job.value.stage ? omJobStages.indexOf(job.value.stage) : -1);
+const current = computed(() => job.value.stage ? generationJobStages.indexOf(job.value.stage) : -1);
 const active = computed(() => job.value.status === 'queued' || job.value.status === 'running');
 const progress = computed(() => job.value.progress);
 const currentScene = computed(() => progress.value?.scenes.find(scene => scene.order === progress.value?.scene_order));
@@ -70,7 +70,7 @@ function schedule() {
 async function refresh() {
   readError.value = '';
   try {
-    const latest = await readOmCourseJob(job.value.course_id, abort.signal);
+    const latest = await readCourseGenerationJob(job.value.course_id, abort.signal);
     if (abort.signal.aborted) return;
     if (latest.job_id !== job.value.job_id) throw new FreeCourseError(502, 'INVALID_RESPONSE');
     job.value = latest;
@@ -88,7 +88,7 @@ async function resume() {
   try {
     const { csrf } = await ensureCatalogSession();
     if (abort.signal.aborted) return;
-    const latest = await resumeOmCourseJob(job.value.course_id, csrf, resumeKey, abort.signal);
+    const latest = await resumeCourseGenerationJob(job.value.course_id, csrf, resumeKey, abort.signal);
     if (abort.signal.aborted) return;
     if (latest.job_id !== job.value.job_id) throw new FreeCourseError(502, 'INVALID_RESPONSE');
     job.value = latest;
@@ -164,7 +164,7 @@ onBeforeUnmount(() => {
           class="job-phases"
         >
           <li
-            v-for="(phase, index) in omJobStages"
+            v-for="(phase, index) in generationJobStages"
             :key="phase"
             :aria-current="active && index === current ? 'step' : undefined"
           >

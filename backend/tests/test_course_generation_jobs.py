@@ -17,8 +17,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from test_free_course_api import dbwork
 
 from app.main import app
-from app.models.om_course_job import OmCourseJob
-from app.services import om_course_jobs
+from app.models.course_generation_job import CourseGenerationJob
+from app.services import course_generation_jobs
 from app.services.provider_gateway import (
     OutputFailureReason,
     ProviderError,
@@ -166,7 +166,7 @@ def setup(monkeypatch) -> Iterator[tuple[ReplayAdapter, list]]:
     monkeypatch.setenv("EDUMIND_DATABASE_URL", test_free_course_api.database_url())
     monkeypatch.setenv("EDUMIND_PRODUCT_MODE", "dynamic")
     monkeypatch.setenv("EDUMIND_OM_GENERATION_DEV", "1")
-    monkeypatch.setattr("app.services.om_course_jobs.POLL_SECONDS", 0.05)
+    monkeypatch.setattr("app.services.course_generation_jobs.POLL_SECONDS", 0.05)
     adapter = ReplayAdapter()
     builds = []
 
@@ -301,7 +301,9 @@ def test_course_plan_and_checkpoints_survive_reload(
     async def checkpoints(sessions):
         async with sessions() as db:
             job = await db.scalar(
-                select(OmCourseJob).where(OmCourseJob.course_id == UUID(course_id))
+                select(CourseGenerationJob).where(
+                    CourseGenerationJob.course_id == UUID(course_id)
+                )
             )
             return job.progress.get("scenes")
 
@@ -403,8 +405,8 @@ def test_expired_claim_is_visible_and_reconciled_without_a_provider_call(setup):
     async def expire(sessions):
         async with sessions.begin() as db:
             await db.execute(
-                update(OmCourseJob)
-                .where(OmCourseJob.id == job_id)
+                update(CourseGenerationJob)
+                .where(CourseGenerationJob.id == job_id)
                 .values(
                     state="running",
                     stage="scene-content",
@@ -417,7 +419,9 @@ def test_expired_claim_is_visible_and_reconciled_without_a_provider_call(setup):
 
     async def state(sessions):
         async with sessions() as db:
-            return await db.scalar(select(OmCourseJob.state).where(OmCourseJob.id == job_id))
+            return await db.scalar(
+                select(CourseGenerationJob.state).where(CourseGenerationJob.id == job_id)
+            )
 
     assert dbwork(state) == "running"
     with TestClient(app, base_url="https://testserver", cookies=dict(client.cookies)):
@@ -476,10 +480,10 @@ def test_shutdown_keeps_its_cancellation_if_the_failure_cannot_be_stored(setup, 
         async def db_unavailable(*args):
             raise SQLAlchemyError("database unavailable")
 
-        monkeypatch.setattr(om_course_jobs, "run_engine", hold)
-        monkeypatch.setattr(om_course_jobs, "_fail", db_unavailable)
-        job = OmCourseJob(id=uuid4(), course_id=uuid4(), goal=GOAL)
-        worker = asyncio.create_task(om_course_jobs._execute(None, job))
+        monkeypatch.setattr(course_generation_jobs, "run_engine", hold)
+        monkeypatch.setattr(course_generation_jobs, "_fail", db_unavailable)
+        job = CourseGenerationJob(id=uuid4(), course_id=uuid4(), goal=GOAL)
+        worker = asyncio.create_task(course_generation_jobs._execute(None, job))
         await asyncio.wait_for(started.wait(), 1)
         worker.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -506,7 +510,9 @@ def test_resume_from_persisted_prefix_and_idempotent_owner_only_command(setup, m
     async def prefix(sessions):
         async with sessions() as db:
             job = await db.scalar(
-                select(OmCourseJob).where(OmCourseJob.course_id == UUID(course_id))
+                select(CourseGenerationJob).where(
+                    CourseGenerationJob.course_id == UUID(course_id)
+                )
             )
             return job.progress["scenes"]
 
@@ -566,7 +572,9 @@ def test_simulation_resume_feeds_back_only_the_failed_scene(setup, monkeypatch, 
         async def prefix(sessions):
             async with sessions() as db:
                 job = await db.scalar(
-                    select(OmCourseJob).where(OmCourseJob.course_id == UUID(course_id))
+                    select(CourseGenerationJob).where(
+                        CourseGenerationJob.course_id == UUID(course_id)
+                    )
                 )
                 return job.progress["scenes"]
 
@@ -629,7 +637,9 @@ def test_old_preflight_issues_are_rechecked_without_model_dispatch(setup, monkey
 
         async def old_revision(sessions):
             async with sessions.begin() as db:
-                job = await db.scalar(select(OmCourseJob).where(OmCourseJob.course_id == UUID(cid)))
+                job = await db.scalar(
+                    select(CourseGenerationJob).where(CourseGenerationJob.course_id == UUID(cid))
+                )
                 job.progress = {**job.progress, "preflight_revision": "old-capabilities"}
 
         dbwork(old_revision)

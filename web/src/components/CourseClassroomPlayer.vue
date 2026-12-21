@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import classroom from '../assets/openmaic/head-insertion.html.txt?raw';
-import type { OmClassroom, OmWidgetData } from '../api/freeCourses';
-import toolbarStyles from './om-classroom-toolbar.css?inline';
-import directoryScript from './om-scene-directory.js?raw';
-import { expandedSlideBounds } from './om-slide-bounds';
-import slideViewScript from './om-slide-view.js?raw';
-import widgetScript from './om-widgets.js?raw';
-import simulationTimeline from './om-simulation-timeline.js?raw';
-import { simulationDocument } from './om-simulation-document';
-import widgetStyle from './om-widgets.css?inline';
+import type { GeneratedClassroom, ClassroomWidgetData } from '../api/freeCourses';
+import toolbarStyles from './classroom-toolbar.css?inline';
+import directoryScript from './classroom-scene-directory.js?raw';
+import { expandedSlideBounds } from './classroom-slide-bounds';
+import slideViewScript from './classroom-slide-view.js?raw';
+import widgetScript from './classroom-widgets.js?raw';
+import simulationTimeline from './classroom-simulation-timeline.js?raw';
+import { simulationDocument } from './classroom-simulation-document';
+import widgetStyle from './classroom-widgets.css?inline';
 
-const props = defineProps<{ artifact?: OmClassroom }>();
+const props = defineProps<{ artifact?: GeneratedClassroom }>();
 const frame = ref<HTMLIFrameElement>();
 const charts = ref('');
 const chartError = ref(false);
@@ -110,7 +110,7 @@ watch(cSamples, async (samples, _previous, onCleanup) => {
   highlightedCode.value = null;
   if (!samples.length) return;
   try {
-    const { highlightC } = await import('./om-code-highlighting');
+    const { highlightC } = await import('./classroom-code-highlighting');
     const prepared = await highlightC(samples);
     if (active) highlightedCode.value = prepared;
   } catch {
@@ -118,9 +118,9 @@ watch(cSamples, async (samples, _previous, onCleanup) => {
   }
 }, { immediate: true });
 
-function widgetDocument(id: string, title: string, data: Exclude<OmWidgetData, { kind: 'simulation_html' }>, nonce: string) {
+function widgetDocument(id: string, title: string, data: Exclude<ClassroomWidgetData, { kind: 'simulation_html' }>, nonce: string) {
   const simulation = data.kind === 'simulation' && Boolean(data.comparison);
-  return `<!doctype html><html lang="zh-CN"${simulation ? ' data-om-simulation="comparison"' : ''}><meta charset="utf-8">
+  return `<!doctype html><html lang="zh-CN"${simulation ? ' data-classroom-simulation="comparison"' : ''}><meta charset="utf-8">
     <style>${widgetStyle}</style><main><h1 id="widget-title"></h1>
     <div id="exercise"></div><p role="status" id="status"></p><p id="teacher-note" aria-live="polite"></p></main>
     <script type="application/json" id="widget-data">${jsonScript({ id, title, data })}<\/script>
@@ -128,7 +128,7 @@ function widgetDocument(id: string, title: string, data: Exclude<OmWidgetData, {
 ${widgetScript}<\/script></html>`;
 }
 
-function privateDocument(artifact: OmClassroom, nonce: string) {
+function privateDocument(artifact: GeneratedClassroom, nonce: string) {
   // Use the bundled player and labels, with a fresh course manifest and no linked resources.
   const eventHashes = new Set<string>();
   const manifest = {
@@ -238,7 +238,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closePlayerDirectory
   <iframe
     v-else-if="playerDocument"
     ref="frame"
-    class="om-classroom"
+    class="course-classroom-player"
     :title="`${artifact?.title ?? '单链表头插法微课'} · OpenMAIC 播放器`"
     sandbox="allow-scripts"
     allow="fullscreen"
@@ -254,7 +254,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closePlayerDirectory
 </template>
 
 <style scoped>
-.om-classroom {
+.course-classroom-player {
   display: block;
   width: 100%;
   height: max(380px, calc(100dvh - 81px));

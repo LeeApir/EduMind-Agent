@@ -3,6 +3,6 @@
 .pytest_cache
 __pycache__
 *.pyc
-om-engine/node_modules
+course-engine/node_modules
 
 tests

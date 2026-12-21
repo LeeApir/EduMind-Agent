@@ -2,43 +2,43 @@ import type { FetchLike } from './catalog';
 export interface CourseSummary { course_id: string; original_goal: string; course_kind: 'ai_draft'; endorsement: 'unendorsed'; head_version: number | null; created_at: string; om_classroom_title?: string }
 export interface SceneBinding { scene_id: string; title: string; scene_version_id: string | null }
 export interface Manifest { course_id: string; version: number; plan_id: string; created_at: string; complete: boolean; scenes: SceneBinding[]; node_links: { scene_id: string | null; node_id: string; graph_version: string; relation: string; source: string }[] }
-interface OmSceneMetadata {
+interface ClassroomSceneMetadata {
   id: string;
   stageId: string;
   title: string;
   order: number;
   actions: unknown[];
 }
-interface OmSlide extends OmSceneMetadata {
+interface ClassroomSlide extends ClassroomSceneMetadata {
   type: 'slide';
   content: { type: 'slide'; canvas: { elements: unknown[] } };
 }
-interface OmQuizQuestion {
+interface ClassroomQuizQuestion {
   question: string;
   analysis?: string;
   options?: { value: string; label: string }[];
 }
-interface OmQuiz extends OmSceneMetadata {
+interface ClassroomQuiz extends ClassroomSceneMetadata {
   type: 'quiz';
-  content: { type: 'quiz'; questions: OmQuizQuestion[] };
+  content: { type: 'quiz'; questions: ClassroomQuizQuestion[] };
 }
-type OmSimulationVariable = {
+type SimulationVariable = {
   name: string; label: string; min: number; max: number; default: number; unit: string;
 } | {
   name: string; label: string; default: string; options: { value: string; label: string }[];
 };
-export type OmSimulationHtml = {
+export type SimulationHtml = {
   kind: 'simulation_html';
   html: string;
   targets: string[];
   eventHashes: string[];
-  variables: OmSimulationVariable[];
+  variables: SimulationVariable[];
 };
-export type OmWidgetData = { kind: 'head_insertion'; values: number[] } | OmSimulationHtml | {
+export type ClassroomWidgetData = { kind: 'head_insertion'; values: number[] } | SimulationHtml | {
   kind: 'simulation';
   concept: string;
   description: string;
-  variables: OmSimulationVariable[];
+  variables: SimulationVariable[];
   presets: { name: string; variables: Record<string, number | string> }[];
   comparison?: { label: string; unit: string; note: string; input: string; choice: string; rates: number[] };
 } | {
@@ -47,11 +47,11 @@ export type OmWidgetData = { kind: 'head_insertion'; values: number[] } | OmSimu
   edges: { from: string; to: string; label: string }[];
   revealOrder: string[];
 };
-interface OmInteractive extends OmSceneMetadata {
+interface ClassroomInteractive extends ClassroomSceneMetadata {
   type: 'interactive';
-  content: { type: 'interactive'; widgetType: 'code' | 'simulation' | 'diagram'; data: OmWidgetData };
+  content: { type: 'interactive'; widgetType: 'code' | 'simulation' | 'diagram'; data: ClassroomWidgetData };
 }
-function validWidget(scene: OmInteractive, planned: OmPlannedScene): boolean {
+function validWidget(scene: ClassroomInteractive, planned: PlannedClassroomScene): boolean {
   const content = scene.content;
   const data = content?.data;
   if (content?.type !== 'interactive' || content.widgetType !== planned.widget_type) return false;
@@ -72,7 +72,7 @@ function validWidget(scene: OmInteractive, planned: OmPlannedScene): boolean {
     && Array.isArray(data.values) && data.values.length >= 1 && data.values.length <= 8
     && data.values.every(value => Number.isInteger(value) && value >= -2147483648 && value <= 2147483647);
 }
-export interface OmPlannedScene {
+export interface PlannedClassroomScene {
   id: string;
   title: string;
   type: string;
@@ -80,13 +80,13 @@ export interface OmPlannedScene {
   widget_type?: string | null;
   widget_language?: string | null;
 }
-type OmScene = (OmSlide | OmQuiz | OmInteractive) & { outlineId: string };
-export type OmClassroom = {
+type ClassroomScene = (ClassroomSlide | ClassroomQuiz | ClassroomInteractive) & { outlineId: string };
+export type GeneratedClassroom = {
   title: string;
   language_directive: string;
-} & ({ scene: OmSlide; outlines?: never; scenes?: never } |
-  { outlines: OmPlannedScene[]; scenes: OmScene[]; scene?: never });
-export interface Course { course_id: string; original_goal: string; teaching_language: 'zh-CN'; code_language: 'c' | null; course_kind: 'ai_draft'; endorsement: 'unendorsed'; head: Manifest | null; om_classroom?: OmClassroom }
+} & ({ scene: ClassroomSlide; outlines?: never; scenes?: never } |
+  { outlines: PlannedClassroomScene[]; scenes: ClassroomScene[]; scene?: never });
+export interface Course { course_id: string; original_goal: string; teaching_language: 'zh-CN'; code_language: 'c' | null; course_kind: 'ai_draft'; endorsement: 'unendorsed'; head: Manifest | null; om_classroom?: GeneratedClassroom }
 export class FreeCourseError extends Error {
   constructor(readonly status: number, readonly code: string) {
     super(status === 401 || status === 403 || status === 404 ? '无法访问此内容，请重新读取。' : code === 'FREE_COURSE_DISABLED' ? '当前只开放签核课程，目标已保留。' : status === 409 ? '课程状态已变化，请重新读取后确认。' : '请求未能确认，请保留输入并重试同一请求。');
@@ -111,16 +111,16 @@ export async function listCourses(cursor = '', signal?: AbortSignal): Promise<{ 
   if (!data || !Array.isArray(data.items) || !data.items.every(c => typeof c.course_id === 'string' && typeof c.original_goal === 'string' && c.course_kind === 'ai_draft' && c.endorsement === 'unendorsed' && (c.head_version === null || Number.isInteger(c.head_version) && c.head_version > 0)) || !(data.next_cursor === null || typeof data.next_cursor === 'string')) throw new FreeCourseError(502, 'INVALID_RESPONSE');
   return data;
 }
-export function validOmClassroom(om: OmClassroom, id: string): boolean {
-  if (!om || typeof om.title !== 'string' || typeof om.language_directive !== 'string') return false;
-  const validSlide = (scene: OmSlide) => scene.type === 'slide' && scene.content?.type === 'slide'
+export function validGeneratedClassroom(artifact: GeneratedClassroom, id: string): boolean {
+  if (!artifact || typeof artifact.title !== 'string' || typeof artifact.language_directive !== 'string') return false;
+  const validSlide = (scene: ClassroomSlide) => scene.type === 'slide' && scene.content?.type === 'slide'
     && Array.isArray(scene.content.canvas?.elements);
-  if (om.scene) return !om.scenes && !om.outlines
-    && om.scene.stageId === id && Array.isArray(om.scene.actions) && validSlide(om.scene);
-  if (!Array.isArray(om.outlines) || !Array.isArray(om.scenes) || !om.scenes.length
-    || om.outlines.length !== om.scenes.length) return false;
-  return om.scenes.every((scene, index) => {
-    const planned = om.outlines[index];
+  if (artifact.scene) return !artifact.scenes && !artifact.outlines
+    && artifact.scene.stageId === id && Array.isArray(artifact.scene.actions) && validSlide(artifact.scene);
+  if (!Array.isArray(artifact.outlines) || !Array.isArray(artifact.scenes) || !artifact.scenes.length
+    || artifact.outlines.length !== artifact.scenes.length) return false;
+  return artifact.scenes.every((scene, index) => {
+    const planned = artifact.outlines[index];
     return scene && planned && planned.order === index + 1 && scene.order === planned.order
       && scene.outlineId === planned.id && scene.stageId === id && scene.type === planned.type
       && scene.title === planned.title && Array.isArray(scene.actions)
@@ -132,8 +132,8 @@ export function validOmClassroom(om: OmClassroom, id: string): boolean {
 export async function readCourse(id: string, signal?: AbortSignal): Promise<Course> {
   const value = await courseRequest<Course>(`/${encodeURIComponent(id)}`, { signal });
   if (!value || value.course_id !== id || typeof value.original_goal !== 'string' || value.course_kind !== 'ai_draft' || value.endorsement !== 'unendorsed' || value.head !== null && (!validManifest(value.head) || value.head.course_id !== id)) throw new FreeCourseError(502, 'INVALID_RESPONSE');
-  const om = value.om_classroom;
-  if (om !== undefined && (value.head !== null || !validOmClassroom(om, id))) {
+  const artifact = value.om_classroom;
+  if (artifact !== undefined && (value.head !== null || !validGeneratedClassroom(artifact, id))) {
     throw new FreeCourseError(502, 'INVALID_RESPONSE');
   }
   return value;

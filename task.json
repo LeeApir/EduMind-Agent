@@ -3390,7 +3390,7 @@
       "id": "PHASE-2-T097",
       "phase": "Phase 2",
       "title": "生成引擎与课堂自研模块改用业务命名",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T066"
@@ -3407,7 +3407,31 @@
         "核对重命名清单与依赖，运行引擎、后端及前端相关测试和构建，从原 URL 打开历史课件。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T097",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-21T10:49:25",
+      "completed_at": "2026-12-21T11:05:06",
+      "verification_results": [
+        {
+          "command": "对照固定基线 4633e070 的 app.openapi() 与 SQLAlchemy PostgreSQL CreateTable；比对 package-lock.json、OpenMAIC 资产及许可；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "生成引擎目录、Python API/ORM/服务、前端任务/播放器和控件、当前目录注册入口改为业务命名；OpenAPI 全量对象和两张表的 DDL 完全一致，依赖锁仅修改私有根包名，原版资产、许可证等字节一致。既有公开 API 路径/字段/错误、EDUMIND_OM_* 配置、物理表列名、迁移、原课件协议及来源标识保持兼容。",
+          "evidence": "backend/course-engine/README.md#自研模块命名；/tmp/edumind-t097-before-contract.json；/tmp/edumind-t097-prompt-digests.json"
+        },
+        {
+          "command": "node backend/course-engine/engine.mjs check；node --test backend/course-engine/engine.test.mjs；docker build --tag edumind-backend-course:t097 ./backend；docker run --rm --network none --read-only --entrypoint node edumind-backend-course:t097 course-engine/engine.mjs check；同镜像 node --test course-engine/engine.test.mjs；比对 edumind-backend-om:latest、新镜像和本机安装目录的 templates/snippets/prompts-pbl/LICENSE SHA256",
+          "result": "本地 Node 15 passed；镜像构建及固定 Node 22.22.0 校验、15 passed；OpenMAIC @openmaic/generation 0.3.28、固定提交 959909c5、41 个提示词/片段/许可文件摘要一致。",
+          "evidence": "/tmp/edumind-t097-node.log；/tmp/edumind-t097-docker.log；/tmp/edumind-t097-docker-node.log；/tmp/edumind-t097-prompt-digests.json"
+        },
+        {
+          "command": "专用 PG edumind_catalog_p15_t020_t097，dynamic，alembic upgrade head；pytest -q -ra --tb=short tests/test_{generated_classrooms,course_generation_jobs,live_demo_courses,legacy_course_retirement,free_course_api,free_course_records_api,catalog_mode}.py；PYTHONPATH=仓库:backend:backend/tests pytest --collect-only -q backend/tests 和 scripts/tests 分开；定向 Ruff；pnpm --dir web exec vitest run；pnpm --dir web build；定向 ESLint",
+          "result": "73 后端通过（0 skip），3647 后端及 3057 脚本分别收集成功（未全量执行），Ruff 通过。47 Vitest 套件 300 项通过，类型检查和构建通过；ESLint 0 error，27 条原 CourseWorkspace 模板格式 warning。首轮前端测试漏同步 dataset 名，修正后全量通过。",
+          "evidence": "/tmp/edumind-t097-pg.log；/tmp/edumind-t097-backend-collect.log；/tmp/edumind-t097-scripts-collect.log；/tmp/edumind-t097-web.log；/tmp/edumind-t097-build.log"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/om_course_checkpoint.py --source \"$PWD/tmp/om-offline-verification/source\" --output /tmp/edumind-t097-checkpoint --api-port 8413 --web-port 5313；backend/.venv/bin/python /tmp/edumind-t097-history.py",
+          "result": "真实 Vue/FastAPI/隔离 PG：固定响应新建 1/4 幕、原六幕同 ID 从第 4 幕续做，前三幕一致、互动、完整 C、测验与首页/刷新重开通过。旧头插课程 a985eda8-74b1-41b6-9150-70df962caeaf、结构化仿真 f1bd12d2-71f7-4c00-8aef-a5cff1654ee4、原生仿真 5704ebed-f0f8-4b57-864b-daefd4f2165b 原保存快照在隔离库按原 ID /courses/:id/classroom 播放，课件 JSON 一致，头插 7→4、选项/滑块/动态仿真及刷新通过，历史播放 API 写 0。历史测试脚本起初导入与会话问题改为正常浏览器 fetch 后通过。未改原始库，真实 Provider 0。",
+          "evidence": "/tmp/edumind-t097-checkpoint.log；/tmp/edumind-t097-checkpoint/；/tmp/edumind-t097-history.log；/tmp/edumind-t097-history/"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T098",

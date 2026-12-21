@@ -22,7 +22,7 @@ button:disabled { opacity: 0.5; }
 [data-teacher-focus] { outline: 3px solid #146689; outline-offset: 4px; }
 #teacher-note:not(:empty) { background: #e2f2fb; border-left: 4px solid #146689; padding: 8px 16px; }
 
-:root[data-om-simulation] {
+:root[data-classroom-simulation] {
   /* Colors from the bundled OpenMAIC head-insertion scene. */
   --lab-ink: #0f172a;
   --lab-muted: #64748b;
@@ -35,11 +35,11 @@ button:disabled { opacity: 0.5; }
   color: var(--lab-ink);
   background: #f1f5f9;
 }
-[data-om-simulation] body { padding: 16px; }
-[data-om-simulation] button,
-[data-om-simulation] select,
-[data-om-simulation] input { font: inherit; }
-[data-om-simulation] :is(button, select, input, summary):focus-visible {
+[data-classroom-simulation] body { padding: 16px; }
+[data-classroom-simulation] button,
+[data-classroom-simulation] select,
+[data-classroom-simulation] input { font: inherit; }
+[data-classroom-simulation] :is(button, select, input, summary):focus-visible {
   outline: 3px solid var(--lab-accent);
   outline-offset: 3px;
 }
@@ -50,7 +50,7 @@ button:disabled { opacity: 0.5; }
   height: calc(100vh - 32px);
 }
 .simulation-controls,
-[data-om-simulation] #simulation-comparison {
+[data-classroom-simulation] #simulation-comparison {
   min-width: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -152,14 +152,14 @@ button:disabled { opacity: 0.5; }
   border-color: #cbd5e1;
 }
 .simulation-buttons button:last-child:hover { background: var(--lab-surface); }
-[data-om-simulation] #status {
+[data-classroom-simulation] #status {
   min-height: 0;
   margin: 7px 0 0;
   font-size: 14px;
 }
-[data-om-simulation] #status:empty { display: none; }
+[data-classroom-simulation] #status:empty { display: none; }
 
-[data-om-simulation] #simulation-comparison {
+[data-classroom-simulation] #simulation-comparison {
   display: flex;
   flex-direction: column;
   padding: 26px 30px;
@@ -238,14 +238,14 @@ button:disabled { opacity: 0.5; }
   color: var(--lab-muted);
   font: 14px/1.4 ui-monospace, monospace;
 }
-[data-om-simulation] #simulation-comparison details {
+[data-classroom-simulation] #simulation-comparison details {
   padding-block: 9px;
   border-top: 1px solid var(--lab-line);
   color: var(--lab-muted);
   font-size: 15px;
 }
-[data-om-simulation] summary { cursor: pointer; }
-[data-om-simulation] details p { margin: 5px 0; }
+[data-classroom-simulation] summary { cursor: pointer; }
+[data-classroom-simulation] details p { margin: 5px 0; }
 .simulation-layout [data-teacher-focus],
 .simulation-variable:has(.simulation-visually-hidden[data-teacher-focus]) select {
   outline: 3px solid #8b5cf6;
@@ -261,9 +261,9 @@ button:disabled { opacity: 0.5; }
 }
 .simulation-layout #teacher-note:empty { display: none; }
 @media (max-width: 680px) {
-  [data-om-simulation] body { padding: 9px; }
+  [data-classroom-simulation] body { padding: 9px; }
   .simulation-layout { height: auto; grid-template-columns: minmax(0, 1fr); gap: 9px; }
-  .simulation-controls, [data-om-simulation] #simulation-comparison { padding: 14px; }
+  .simulation-controls, [data-classroom-simulation] #simulation-comparison { padding: 14px; }
   .simulation-controls h1, .simulation-stage-heading h2 { font-size: 21px; }
   .simulation-track { padding: 10px; }
   .simulation-track-value { font-size: 19px; }

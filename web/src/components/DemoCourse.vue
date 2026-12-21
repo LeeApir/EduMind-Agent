@@ -9,7 +9,7 @@ import CoursePresentation from './CoursePresentation.vue';
 import DemoQuestions from './DemoQuestions.vue';
 import WorkspaceState from './WorkspaceState.vue';
 
-const OmClassroomPlayer = defineAsyncComponent(() => import('./OmClassroomPlayer.vue'));
+const CourseClassroomPlayer = defineAsyncComponent(() => import('./CourseClassroomPlayer.vue'));
 const props = defineProps<{ demo: DemoLesson; owner: string; resume: boolean; view: LessonView | 'outline' }>();
 const emit = defineEmits<{ home: []; learn: []; view: [view: LessonView] }>();
 const lesson = computed(() => props.demo.scenes.length === 1 ? bindClassroom(props.demo.scenes[0]!.scene) : undefined);
@@ -103,7 +103,7 @@ function remember(index: number) {
         v-if="view === 'classroom'"
         aria-label="课堂"
       >
-        <OmClassroomPlayer v-if="head && demo.item.version === 2" />
+        <CourseClassroomPlayer v-if="head && demo.item.version === 2" />
         <template v-else-if="visuals.length">
           <section
             v-for="entry in visuals"
@@ -196,7 +196,7 @@ function remember(index: number) {
 @media (max-width: 850px) {
   .head-topbar { flex-wrap: wrap; gap: 0 10px; padding: 6px 12px 0; }
   .head-course > section { margin: 8px; }
-  .head-course:has(.om-classroom) {
+  .head-course:has(.course-classroom-player) {
     display: flex;
     flex-direction: column;
     height: calc(100dvh - 46px); /* The mobile workspace menu occupies the first row. */
@@ -205,6 +205,6 @@ function remember(index: number) {
   }
   .head-topbar { flex-shrink: 0; }
   .head-course > section[aria-label="课堂"] { flex: 1; min-height: 0; }
-  .head-course :deep(.om-classroom) { height: 100%; }
+  .head-course :deep(.course-classroom-player) { height: 100%; }
 }
 </style>

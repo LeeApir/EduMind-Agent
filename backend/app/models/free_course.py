@@ -96,7 +96,9 @@ class FreeCourse(Identity, Base):
     teaching_language: Mapped[str] = mapped_column(String(16), server_default="zh-CN")
     code_language: Mapped[str | None] = mapped_column(String(16))
     head_version_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
-    om_classroom: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
+    generated_classroom: Mapped[dict[str, object] | None] = mapped_column(
+        "om_classroom", JSONB(none_as_null=True)
+    )
     course_kind: Mapped[str] = mapped_column(String(24), server_default="ai_draft")
     endorsement: Mapped[str] = mapped_column(String(24), server_default="unendorsed")
 

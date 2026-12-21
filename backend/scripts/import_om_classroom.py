@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.database import create_database_engine
 from app.services.free_course_snapshots import SnapshotError
-from app.services.om_classrooms import MAX_RESULT_BYTES, save_om_classroom
+from app.services.generated_classrooms import MAX_RESULT_BYTES, save_generated_classroom
 
 
 async def main() -> None:
@@ -34,7 +34,7 @@ async def main() -> None:
     engine = create_database_engine()
     try:
         async with async_sessionmaker(engine).begin() as db:
-            await save_om_classroom(db, args.owner_id, args.course_id, args.goal, result)
+            await save_generated_classroom(db, args.owner_id, args.course_id, args.goal, result)
     except SnapshotError as error:
         parser.error(error.code)
     finally:
