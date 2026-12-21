@@ -3437,7 +3437,7 @@
       "id": "PHASE-2-T098",
       "phase": "Phase 2",
       "title": "独立评审：命名调整与历史兼容性",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T097"
@@ -3454,7 +3454,31 @@
         "检查 T097 提交差异，在真实 Vue 中按原 ID 重开头插法与进程仿真，核对互动可用。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T098",
-      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。"
+      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。",
+      "started_at": "2026-12-21T11:12:30",
+      "completed_at": "2026-12-21T11:19:02",
+      "verification_results": [
+        {
+          "command": "git diff 4633e070..2df4db5d；git grep 旧模块引用；backend/.venv/bin/python /tmp/edumind-t098-contract.py",
+          "result": "自研课程生成、任务、播放器及控件调用方已切换。独立导出基线与现版比较，完整 OpenAPI（74 路径）、SQLAlchemy 加载的 82 张表及索引 DDL 一致。包及锁仅私有根包名变化，安装目录 41 份上游资产与记录摘要一致。",
+          "evidence": "backend/course-engine/README.md；/tmp/edumind-t098-contract.py"
+        },
+        {
+          "command": "docker build --tag edumind-backend-course:t098 ./backend；docker run --rm --network none --read-only --entrypoint node edumind-backend-course:t098 course-engine/engine.mjs check；镜像及本机 node --test course-engine/engine.test.mjs（backend 目录）",
+          "result": "额外尝试禁网构建时 npm ci 失败。按项目标准构建成功，禁网只读镜像中 Node 22.22.0 引擎加载及 15 项测试通过，本机 15 项通过。挂载只读 data 后导入 app.main 成功。新镜像与本机旧镜像 edumind-backend-om 中 41 份模板、片段和许可摘要一致。",
+          "evidence": "/tmp/edumind-t098-docker-default.log；/tmp/edumind-t098-node.log；/tmp/edumind-t097-prompt-digests.json"
+        },
+        {
+          "command": "隔离 PG edumind_catalog_p15_t020_t098_review，dynamic，alembic upgrade head；python -m pytest -q -ra --tb=short tests/test_{generated_classrooms,course_generation_jobs,live_demo_courses,legacy_course_retirement,free_course_api,free_course_records_api,catalog_mode}.py；pnpm --dir web exec vitest run；pnpm --dir web build",
+          "result": "后端 73 项、前端 47 套 300 项通过，前端构建通过，保留既有大分块提示。未运行全量历史后端测试。",
+          "evidence": "/tmp/edumind-t098-pg.log；/tmp/edumind-t098-web.log；/tmp/edumind-t098-build.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/edumind-t098-history.py；backend/.venv/bin/python web/tests/e2e/om_course_checkpoint.py --source \"$PWD/tmp/om-offline-verification/source\" --output /tmp/edumind-t098-checkpoint --api-port 8429 --web-port 5329",
+          "result": "隔离库按原 om_classroom 列置入历史快照，Chromium 5328 逐一按原 ID 打开 T097 所列三课，头插 7→4→NULL、结构化仿真 12000/3000 ns、原生仿真 5.50/1.20 μs 和滑块、运行、刷新通过。播放前后 API 课件与原件一致，播放 API 写 0。5329 固定响应新建 1/4 幕及同 ID 六幕续做、互动、代码、测验和重开通过。真实 Provider 0，无阻断项。",
+          "evidence": "/tmp/edumind-t098-history.log；/tmp/edumind-t098-history/；/tmp/edumind-t098-checkpoint.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T099",

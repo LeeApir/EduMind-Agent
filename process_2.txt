@@ -668,3 +668,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-21T11:05:06] [PHASE-2-T097] VERIFIED | executor=Codex
 改动摘要：业务命名改为 course-engine、course_generation_jobs、course_engine、generated_classrooms、CourseClassroomPlayer、CourseGenerationOutline、classroom-* 控件、generated_course_catalog；同步构建、测试和当前文档，读写持久化名称及公开 HTTP 契约沿用。命名表见 backend/course-engine/README.md。工作区本机忽略的 tmp/local-dev/start.py、check_records.py、replay_process_simulation.py 已同步导入。 | 验证结果：OpenAPI 与 DDL 精确一致，锁除私有包名外不变，新旧镜像与本机 41 份模板/许可摘要一致；镜像构建及 Node 22.22.0 15 项通过，本机 Node 15，隔离 PG 73，Vitest 300，构建、Ruff 通过，ESLint 无错误、既有 27 警告。3647/3057 后端/脚本收集通过。Chromium 原六幕同 ID 续做、1/4 幕新建；原快照头插及结构化/原生进程线程仿真按原 ID 读取、操作和刷新通过，记录不变。证据见账本；真实 Provider 0。 | 遗留问题：未全量执行后端历史测试，未重启本地常驻服务；T066 已登记的非阻断运行时 OpenAPI 旧发言默认 200 说明仍待后续处置。 | 下一步：交独立评审 T098，T099 依赖其放行。
+
+[2026-12-21T11:12:30] [PHASE-2-T098] START | executor=Codex | branch=codex/phase-2-t098
+改动摘要：独立评审 T097 业务命名和历史兼容性 | 验证结果：核对 4633e070..2df4db5d、PRD §9.1 和 T097 交接 | 遗留问题：待复验 | 下一步：核对上游来源、依赖、启动与接口，原 ID 历史课件交互和刷新。
+
+[2026-12-21T11:19:02] [PHASE-2-T098] VERIFIED | executor=Codex | reviewer=Codex
+改动摘要：独立复验 2df4db5d，自研模块命名和历史兼容性通过，放行 T098 | 验证结果：Chromium 5328 按原 ID 打开头插和两种进程仿真，互动、刷新和课件一致性通过；5329 固定响应整课及续做通过。OpenAPI、82 张表及索引、41 份上游资产一致。标准镜像构建、禁网运行、本机和镜像各 15 项引擎测试、PG 73 项、前端 300 项和构建、账本及 diff 检查通过。命令和证据见 task.json T098 | 遗留问题：额外的完全禁网构建在 npm ci 失败，标准构建正常。未跑全量历史后端测试，真实 Provider 0。无新增阻断项 | 下一步：开发对话按授权从 T099 推进逐幕保存和读取，T102 后交回 T103。
