@@ -680,3 +680,6 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-21T11:32:47] [PHASE-2-T099] VERIFIED | executor=Codex
 改动摘要：新增所有者 GET /api/om-course-jobs/:id/classroom 同步状态与已准入前缀；复用检查点，成功读取已发布产物，阶段中校验顺序、标识和累计大小 | 验证结果：隔离 PG 41 passed，暂停第二幕可读第一幕，重开/重复读一致，越权拒绝，整课发布一致；Ruff/diff通过，真实 Provider 0 | 遗留问题：前端接入待 T100 | 下一步：T100 直入课堂。
+
+[2026-12-21T11:40:20] [PHASE-2-T115] PLAN | executor=Codex | branch=codex/phase-2-t099-t102
+改动摘要：按用户要求在 T099 后插入提示词自主管理 T115–T119，同步 PRD §9.1 和根账本 | 验证结果：JSON、依赖及独立评审限制核对通过，T100–T110 均依赖 T119，已完成任务不变 | 遗留问题：仅规划，迁移、请求比对、重装和镜像实测待执行，真实 Provider 0 | 下一步：按授权从 T115 开始，T118 后交独立评审。
