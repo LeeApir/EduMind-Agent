@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import { restoredSimulation } from '../lessons/simulationStates';
 import { plainText, completeCElement } from '../lessons/sceneText';
 import type { SpeechPosition } from '../lessons/bookmark';
 import speechBridge from './classroom-speech-position.js?raw';
@@ -30,6 +31,7 @@ const restored = props.resume;
 const actionIndex = props.artifact?.scenes?.[0]?.actions.findIndex(action =>
   !!action && typeof action === 'object' && 'type' in action && action.type === 'speech'
   && 'id' in action && action.id === restored?.id) ?? -1;
+const settings = restoredSimulation(props.artifact?.scenes?.[0], actionIndex);
 const initialCaptions = props.captions !== false;
 const framePermission = computed(() => props.singleScene ? "fullscreen 'none'" : 'fullscreen');
 const frame = ref<HTMLIFrameElement>();
@@ -203,6 +205,13 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
       .replace(speech, 'await edumindSpeech(t,a,rH(r),Ps)')
       .replace(play, 'this.sequencer.play(edumindResume ? t.actions.slice(edumindResume.index) : t.actions??[])')
       .replace(show, () => `n.sceneShown(t);edumindController=n;${initialPlay || actionIndex >= 0 ? 'n.play()' : ''}},[n,t]`);
+    if (settings) {
+      // The child frame has its own opaque origin. Wait for OM to confirm the
+      // attached frame loaded, then restore before it drains newer commands.
+      const loaded = 'markLoaded(t){if(t!==this.frame)return;this.loaded=!0;';
+      if (!document.includes(loaded)) throw new Error('Classroom widget load hook unavailable');
+      document = document.replace(loaded, () => loaded + 'if(edumindSettings){this.post(edumindSettings);edumindSettings=null;}');
+    }
     const navigation = 'X&&(B.preventDefault(),h(X))';
     const controls = 'let I=t[i],E=a.stage?.name??"";';
     const captions = '[b,L]=(0,Ya.useState)(!0)';
@@ -249,6 +258,7 @@ const playerDocument = computed(() => {
   const bridge = props.singleScene ? `
     const edumindNotify = (type, data = {}) => parent.postMessage({type, ...data, token: ${JSON.stringify(playbackToken)}}, '*');
     let edumindController;
+    let edumindSettings = ${settings ? jsonScript(settings) : 'null'};
     let edumindResume = ${actionIndex >= 0 && restored ? jsonScript({ id: restored.id, elapsed: restored.elapsed, index: actionIndex }) : 'null'};
     ${speechBridge}
     function edumindNavigate(event, direction) {

@@ -2,10 +2,12 @@
 
 import argparse
 import asyncio
+import json
 import os
 import subprocess
 import sys
 import threading
+from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
 
@@ -40,6 +42,19 @@ def run(args):
     from app.core import provider_factory
     from app.services.provider_gateway import ProviderGateway
 
+    first_line = "初始条件为进程模式。"
+    teacher_line = "现在切换到线程，共享量为 64 KB，八个任务对应的示意总量为 2400 ns。"
+    config_data = {
+        "type": "simulation", "concept": "切换开销",
+        "variables": [
+            {"name": "shared", "label": "共享量", "min": 0, "max": 64,
+             "default": 4, "unit": "KB"},
+            {"name": "mode", "label": "模式", "default": "process", "options": [
+                {"value": "process", "label": "进程"}, {"value": "thread", "label": "线程"},
+            ]},
+        ],
+    }
+
     class GatedAdapter(ReplayAdapter):
         def __init__(self):
             super().__init__()
@@ -47,7 +62,16 @@ def run(args):
             self.simulation_html = (
                 '<!doctype html><html><body><button id="switches">调整切换次数</button>'
                 '<output id="count">0</output><input id="frequency" type="range" min="0" max="10" value="5">'
+                '<script type="application/json" id="widget-config">'
+                + json.dumps(config_data, ensure_ascii=False)
+                + '</script><output id="conditions"></output><output id="total"></output>'
                 '<script>let count=0;'
+                'const values={shared:4, mode:"process"};'
+                'function show(){document.querySelector("#conditions").textContent='
+                'values.shared+" KB "+values.mode;document.querySelector("#total").textContent='
+                '8*(values.mode==="thread"?300:1200)+" ns"}show();'
+                'window.addEventListener("message",e=>{if(e.data.type==="SET_WIDGET_STATE"){'
+                'Object.assign(values,e.data.state);show()}});'
                 'document.getElementById("switches").onclick=()=>'
                 'document.getElementById("count").textContent=++count;</script></body></html>'
             )
@@ -55,11 +79,27 @@ def run(args):
 
         async def generate_text(self, request):
             if "edumind.course-handout.v1" in request.messages[0].content:
-                return await super().generate_text(request)
+                answer = await super().generate_text(request)
+                if "interactive" not in self.scene_types:
+                    return answer
+                draft = json.loads(answer.text)
+                draft["cases"].append({"outlineId": draft["core"][0]["outlineIds"][2],
+                                       "question": "演示用了哪些参数？"})
+                return replace(answer, text=json.dumps(draft))
             gate = self.gates[len(self.calls)]
             while not gate.is_set():
                 await asyncio.sleep(0.02)
-            return await super().generate_text(request)
+            answer = await super().generate_text(request)
+            if request.messages[0].content.startswith("# Interactive Scene Action Generator"):
+                def change(**state):
+                    return {"type": "action", "name": "widget_setState",
+                            "params": {"state": state}}
+                return replace(answer, text=json.dumps([
+                    {"type": "text", "content": first_line}, change(shared=64),
+                    change(mode="thread"), {"type": "text", "content": teacher_line},
+                    change(shared=4, mode="process"), {"type": "text", "content": "演示结束。"},
+                ]))
+            return answer
 
     adapter = GatedAdapter()
     provider_factory.build_default_provider_gateway = lambda: ProviderGateway(adapter)
@@ -257,6 +297,53 @@ def run(args):
             expect(caption).to_have_text(sentence)
             assert len(adapter.handout_calls) == 1 and len(adapter.calls) == 11
             print("PASS independent preview, reading reload and paused speech restore.", flush=True)
+
+            previous_page.click()
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 3 幕")
+            if play.get_attribute("data-mode") != "playing":
+                play.click()
+            expect(caption).to_have_text(teacher_line, timeout=15000)
+            page.wait_for_timeout(650)
+            play.click()
+
+            def check_simulation():
+                expect(play).to_have_attribute("data-mode", "paused")
+                expect(caption).to_have_text(teacher_line)
+                expect(widget.locator("#conditions")).to_have_text("64 KB thread")
+                expect(widget.locator("#total")).to_have_text("2400 ns")
+                return page.evaluate("""() => {
+                    const key = Object.keys(localStorage).find(k => k.endsWith(
+                        ':speech:head-insertion-3'));
+                    return JSON.parse(localStorage.getItem(key));
+                }""")
+
+            bookmark = check_simulation()
+            assert bookmark["elapsed"] >= 500
+            page.get_by_role("button", name="课程讲义").click()
+            page.get_by_role("button", name="二、详细案例").click()
+            example = page.locator('[data-anchor="case-head-insertion-3"]')
+            expect(example).to_contain_text("初始条件：共享量 4 KB，模式 进程")
+            expect(example).to_contain_text("教师演示 1：共享量 64 KB，模式 进程")
+            expect(example).to_contain_text("教师演示 2：共享量 64 KB，模式 线程")
+            expect(example).to_contain_text("没有可核对的结构化计算结果")
+            expect(example).not_to_contain_text("2400 ns")
+            page.screenshot(path=args.output / "native-case.png")
+            page.add_init_script("""window.addEventListener('message', e => {
+                if(e.data?.type==='edumind:speech') (window.lines ??= []).push(e.data.id);
+            })""")
+            page.reload()
+            expect(page.locator(".handout")).to_be_visible()
+            page.get_by_role("button", name="返回课堂").click()
+            for step in ("reload", "reopen"):
+                if step == "reopen":
+                    page.goto(url)
+                    page.goto(classroom_url)
+                assert check_simulation() == bookmark
+                page.wait_for_function("window.lines?.length > 0")
+                assert set(page.evaluate("window.lines")) == {bookmark["id"]}
+                page.screenshot(path=args.output / f"native-{step}.png")
+            assert len(adapter.handout_calls) == 1 and len(adapter.calls) == 11
+            print("PASS native teacher steps, caption, paused offset, parameters and total after reload and reopen.", flush=True)
 
             # Induce a genuine rejected scene on a new job, rather than only
             # seeding an already-failed checkpoint.

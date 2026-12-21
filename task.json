@@ -4101,6 +4101,11 @@
           "command": "pnpm --dir web build、exec vitest run、定向 ESLint；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/em106/live --api-port 8566 --web-port 5466；with_server.py + /tmp/em106/ui.py",
           "result": "Chromium 隔离 PG 固定响应从第 4 幕打开讲义、预览第 1 幕、刷新回原句暂停，失败续做及全屏通过。历史两课固定接口第 3 幕知识点、预览第 6 幕、章节与句内偏移恢复通过。49 套 309 项通过。位置保存在本机，不同步设备。",
           "evidence": "/tmp/em106/live.log、browser.log、test109、b109"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/em110/live --api-port 8577 --web-port 5477；backend/.venv/bin/python /tmp/edumind-t110.nsbwMB/two.py --output /tmp/em110/two --api-port 8573 --web-port 5473；web 下 pnpm build、pnpm exec vitest run、定向 eslint；python3 scripts/check_catalog_workflow.py",
+          "result": "新生成原生仿真刷新、重开均保留讲稿 ID、偏移、暂停和 64 KB 线程 2400 ns，后续重置未提前应用。原两课脚本复核初始 4 KB 进程与教师 64 KB 线程分列，8 任务刷新前后均 2400 ns。构建、定向 ESLint、Vitest 310 和账本通过。",
+          "evidence": "/tmp/em110/live.log、live/native-{case,reload,reopen}.png、two.log、two/{case-1,before,after}.png、vitest.log、build109"
         }
       ]
     },

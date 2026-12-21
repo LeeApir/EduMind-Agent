@@ -1,4 +1,4 @@
-import type { ClassroomWidgetData } from '../api/freeCourses';
+import type { ClassroomScene, ClassroomWidgetData } from '../api/freeCourses';
 
 export type Simulation = Extract<ClassroomWidgetData, { kind: 'simulation' | 'simulation_html' }>;
 type Values = Record<string, number | string>;
@@ -30,4 +30,16 @@ export function simulationStates(data: Simulation, actions: unknown[]): Snapshot
     steps.push({ source: action.id, values, changes });
   }
   return steps;
+}
+
+// Rebuild only teacher-controlled fields. The fresh widget supplies its own
+// initial state. Never replay speech, animations, or actions after the bookmark.
+export function restoredSimulation(scene: ClassroomScene | undefined, index: number) {
+  if (index <= 0 || scene?.type !== 'interactive' || scene.content.widgetType !== 'simulation') return;
+  const data = scene.content.data;
+  if (data.kind !== 'simulation' && data.kind !== 'simulation_html') return;
+  const steps = simulationStates(data, scene.actions.slice(0, index));
+  if (steps.length === 1) return;
+  const state = Object.fromEntries(steps.flatMap(step => Object.entries(step.changes)));
+  return { type: 'SET_WIDGET_STATE', widgetSceneId: scene.id, state };
 }
