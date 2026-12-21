@@ -41,6 +41,10 @@ TERMINAL = {"succeeded", "failed"}
 class ReplayAdapter:
     def __init__(self):
         self.calls = []
+        self.handout_calls = []
+        self.handout_pause = False
+        self.handout_failure = False
+        self.handout_release = threading.Event()
         self.failure = ""
         self.fail_at = 1
         self.pause = ""
@@ -55,6 +59,27 @@ class ReplayAdapter:
         system, user = request.messages
         assert (system.role, user.role) == ("system", "user")
         assert request.max_output_tokens and not request.images
+        if "edumind.course-handout.v1" in system.content:
+            data = json.loads(user.content[user.content.index("{"):])
+            self.handout_calls.append(data)
+            while self.handout_pause and not self.handout_release.is_set():
+                await asyncio.sleep(0.01)
+            ids = [item["id"] for item in data["outlines"]]
+            draft = {
+                "version": "edumind.course-handout.v1",
+                "core": [{"title": SLIDE, "paragraphs": [
+                    "头指针保存第一个节点的地址。新节点先保存这个地址，原链就仍然可达。",
+                    "若先覆盖唯一入口，再指向当前表头，新节点会指回自身。"
+                ], "outlineIds": ids}],
+                "cases": [{"outlineId": ids[0], "question": "怎样检查原链是否保留？"}],
+                "summary": "先接旧链，再更新入口。",
+                "reflection": {"question": "如何保持整批任务的到达顺序？",
+                               "hint": "考虑最后一次插入。",
+                               "analysis": "逆序插入使第一项位于表头。"},
+                "reading": [],
+            }
+            return TextResult("{}" if self.handout_failure else json.dumps(draft),
+                              "fixed-response", TokenUsage(17, 9))
         order = (len(self.calls) + 1 + self.call_offset) // 2
         if system.content.startswith("# Scene Outline Generator"):
             stage = "outline"
@@ -176,7 +201,20 @@ def setup(monkeypatch) -> Iterator[tuple[ReplayAdapter, list]]:
         return ProviderGateway(adapter)
 
     monkeypatch.setattr("app.core.provider_factory.build_default_provider_gateway", gateway)
+    monkeypatch.setattr("app.services.course_handouts.handout_gateway",
+                        lambda: ProviderGateway(adapter))
     yield adapter, builds
+
+    # A TestClient may close after classroom completion but before the parallel
+    # queue polls. Finish this fixture's pending work with its own fake adapter.
+    from app.services.course_handouts import dispatch
+
+    async def drain(sessions):
+        adapter.handout_release.set()
+        while await dispatch(sessions):
+            pass
+
+    dbwork(drain)
 
 
 def guest(client):
@@ -498,12 +536,14 @@ def test_resume_from_persisted_prefix_and_idempotent_owner_only_command(setup, m
     adapter.scene_types = ["slide", "slide", "quiz"]
     adapter.failure = "engine"
     adapter.fail_at = 2
-    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "8")
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "9")
     with TestClient(app, base_url="https://testserver") as client:
         headers = guest(client)
         course_id = submit(client, headers).json()["course_id"]
         path = f"{URL}/{course_id}"
         failed = wait_for(client, path, lambda job: job["status"] == "failed")
+        wait_for(client, path + "/handout", lambda b: b["status"] == "ready")
+        assert len(adapter.handout_calls) == 1
         assert failed["resume_available"] and failed["progress"]["completed"] == 1
         assert len(adapter.calls) == 4
         cookies = dict(client.cookies)
@@ -559,12 +599,14 @@ def test_simulation_resume_feeds_back_only_the_failed_scene(setup, monkeypatch, 
         adapter.failure = "simulation-output-limit"
         adapter.fail_at = 6
     reason = "SIMULATION_OUTPUT_TRUNCATED" if truncated else "SIMULATION_JS_SYNTAX_ERROR"
-    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "20")
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "21")
     with TestClient(app, base_url="https://testserver") as client:
         headers = guest(client)
         course_id = submit(client, headers).json()["course_id"]
         path = f"{URL}/{course_id}"
         failed = wait_for(client, path, lambda job: job["status"] == "failed")
+        wait_for(client, path + "/handout", lambda b: b["status"] == "ready")
+        assert len(adapter.handout_calls) == 1
         assert failed["error_code"] == reason
         assert failed["progress"]["scene_order"] == 6
         assert failed["progress"]["completed"] == 5
@@ -799,3 +841,111 @@ def test_retired_claim_cannot_modify_resumed_job(setup):
         dbwork(exercise)
     finally:
         client.close()
+
+
+def test_handout_first_survives_classroom_failure_and_reopen(setup):
+    adapter, _ = setup
+    adapter.pause = "scene-content"
+    adapter.failure = "engine"
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        job = submit(client, headers).headers["Location"]
+        path = job + "/handout"
+        ready = wait_for(client, path, lambda b: b["status"] == "ready")
+        assert ready["draft"]["core"][0]["title"] == SLIDE
+        assert client.get(job).json()["status"] == "running"
+        assert adapter.handout_calls[0]["goal"] == GOAL
+        adapter.release.set()
+        wait_for(client, job, lambda j: j["status"] == "failed")
+        assert client.get(path).json() == ready
+        with TestClient(app, base_url="https://testserver") as other:
+            assert other.get(path).status_code == 401
+            assert other.post(path + "/retry", headers=guest(other)).status_code == 404
+            assert other.get(path).status_code == 404
+        cookies = dict(client.cookies)
+    with TestClient(app, base_url="https://testserver", cookies=cookies) as client:
+        assert client.get(path).json() == ready
+        adapter.call_offset = -1
+        adapter.failure = ""
+        assert client.post(job + "/resume", headers=headers).status_code == 202
+        wait_for(client, job, lambda j: j["status"] == "succeeded")
+        assert client.get(path).json() == ready
+        assert len(adapter.handout_calls) == 1
+
+
+def test_handout_retry_after_publication_is_single_flight(setup):
+    adapter, _ = setup
+    adapter.handout_pause = adapter.handout_failure = True
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        job = submit(client, headers).headers["Location"]
+        path = job + "/handout"
+        wait_for(client, job, lambda j: j["status"] == "succeeded")
+        wait_for(client, path, lambda h: h["status"] == "running")
+        adapter.handout_release.set()
+        failed = wait_for(client, path, lambda h: h["status"] == "failed")
+        assert failed["error"] == "INVALID_DRAFT"
+        assert client.post(path + "/retry").status_code == 403
+        adapter.handout_failure = False
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            replies = pool.map(lambda _: client.post(path + "/retry", headers=headers), range(2))
+            assert all(r.status_code == 202 for r in replies)
+        ready = wait_for(client, path, lambda h: h["status"] == "ready")
+        assert ready["calls_used"] == len(adapter.handout_calls) == 2
+        assert len(adapter.calls) == 3
+        assert client.post(path + "/retry", headers=headers).json() == ready
+
+    async def usage(sessions):
+        async with sessions() as db:
+            row = await db.scalar(select(CourseGenerationJob).where(
+                CourseGenerationJob.course_id == UUID(ready["course_id"])))
+            return row.progress["handout"]
+
+    record = dbwork(usage)
+    assert (record["input_tokens"], record["output_tokens"]) == (34, 18)
+    assert record["bytes"] > 0 and record["template_digest"] and record["input_digest"]
+
+
+def test_handout_preserves_classroom_budget(setup, monkeypatch):
+    adapter, _ = setup
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "3")
+    with TestClient(app, base_url="https://testserver") as client:
+        path = submit(client, guest(client)).headers["Location"]
+        wait_for(client, path, lambda j: j["status"] == "succeeded")
+        branch = wait_for(client, path + "/handout", lambda b: b["status"] == "failed")
+        assert branch["error"] == "BUDGET"
+        assert not adapter.handout_calls and len(adapter.calls) == 3
+
+
+def test_unknown_handout_is_not_replayed_on_restart(setup):
+    adapter, _ = setup
+    adapter.handout_pause = True
+    with TestClient(app, base_url="https://testserver") as client:
+        path = submit(client, guest(client)).headers["Location"]
+        wait_for(client, path, lambda j: j["status"] == "succeeded")
+        wait_for(client, path + "/handout", lambda h: h["status"] == "running")
+        cookies = dict(client.cookies)
+    with TestClient(app, base_url="https://testserver", cookies=cookies) as client:
+        state = client.get(path + "/handout").json()
+        assert state["error"] == "UNKNOWN_RESULT"
+        assert state["calls_used"] == len(adapter.handout_calls) == 1
+        assert client.get(path).json()["status"] == "succeeded"
+
+
+def test_shared_branch_limits_include_prior_attempt_bytes():
+    progress = {"call_limit": 20, "prompt_byte_limit": 10000,
+                "handout": {"calls": 1, "bytes": 4000}}
+    assert course_generation_jobs._effective_limits(progress) == (19, 6000)
+
+
+def test_bad_handout_references_and_duplicate_keys():
+    from app.services.course_handouts import validate_draft
+
+    with pytest.raises(ValueError, match="Duplicate"):
+        validate_draft('{"summary":"a","summary":"b"}', [])
+    draft = {"version": "edumind.course-handout.v1", "summary": "a",
+             "reflection": {"question": "a", "hint": "b", "analysis": "c"},
+             "core": [{"title": "t", "paragraphs": ["p"], "outlineIds": ["x"]}],
+             "cases": [{"outlineId": "y", "question": "q"}], "reading": []}
+    with pytest.raises(ValueError, match="case mapping"):
+        validate_draft(json.dumps(draft), [{"id": "x", "order": 1, "type": "slide"}])

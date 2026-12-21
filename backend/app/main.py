@@ -36,6 +36,7 @@ from app.core.auth import AuthFailure
 from app.core.database import DatabaseRuntime, database_lifespan
 from app.core.product_mode import catalog_only, course_generation_enabled, require_dynamic_mode
 from app.services.course_generation_jobs import course_generation_worker
+from app.services.course_handouts import worker as handout_worker
 from app.services.free_course_contract import public_openapi
 from app.services.free_course_snapshots import SnapshotError
 from app.services.knowledge_graph import KnowledgeGraphValidationError
@@ -44,16 +45,18 @@ from app.services.knowledge_graph import KnowledgeGraphValidationError
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, DatabaseRuntime]]:
     async with database_lifespan(app) as state:
-        worker = (
-            asyncio.create_task(course_generation_worker(state["database_runtime"].session_factory()))
-            if course_generation_enabled()
-            else None
-        )
+        workers = []
+        if course_generation_enabled():
+            sessions = state["database_runtime"].session_factory()
+            workers = [asyncio.create_task(run(sessions)) for run in (
+                course_generation_worker, handout_worker
+            )]
         try:
             yield state
         finally:
-            if worker is not None:
+            for worker in workers:
                 worker.cancel()
+            for worker in workers:
                 with suppress(asyncio.CancelledError):
                     await worker
 

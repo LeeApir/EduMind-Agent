@@ -166,12 +166,14 @@ async def list_unfinished_jobs(
 
 
 def _effective_limits(progress: dict[str, Any]) -> tuple[int, int]:
+    branch = progress.get("handout", {})
     return (
-        min(progress["call_limit"], _budget_limit("EDUMIND_OM_MAX_MODEL_CALLS", MAX_MODEL_CALLS)),
+        min(progress["call_limit"], _budget_limit("EDUMIND_OM_MAX_MODEL_CALLS", MAX_MODEL_CALLS))
+        - branch.get("calls", 0),
         min(
             progress["prompt_byte_limit"],
             _budget_limit("EDUMIND_OM_MAX_PROMPT_BYTES", MAX_PROMPT_BYTES),
-        ),
+        ) - branch.get("bytes", 0),
     )
 
 
@@ -410,7 +412,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 if call_allowed and input_allowed:
                     current.progress = {
                         **progress, "calls_used": calls + 1, "prompt_bytes": size,
-                        "request_pending": True,
+                        "request_pending": True, "dispatched_stage": stage,
                     }
             if not call_allowed:
                 raise CourseEngineError("MODEL_BUDGET_EXHAUSTED", stage)
@@ -449,8 +451,9 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 start_order = checkpoint["startOrder"] if checkpoint else 1
                 current.progress = {
                     **current.progress,
+                    **({"handout": {"status": "queued"}} if not blocked and prior is None else {}),
                     "plan": plan,
-                    "preflight_revision": PREFLIGHT_REVISION,
+                    "preflight_revision": PREFLIGHT_REVISION, "dispatched_stage": None,
                     "scene_order": None if blocked else start_order,
                 }
 
@@ -473,7 +476,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 current.stage = "scene-content" if next_order else "assembly"
                 current.progress = {
                     **progress,
-                    "scenes": updated_scenes,
+                    "scenes": updated_scenes, "dispatched_stage": None,
                     "scenes_completed": order,
                     "scene_order": next_order,
                 }

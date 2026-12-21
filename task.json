@@ -3971,7 +3971,7 @@
       "id": "PHASE-2-T106",
       "phase": "Phase 2",
       "title": "讲义与课堂并行生成及独立保存",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T105"
@@ -3989,7 +3989,16 @@
         "用固定响应验证两种完成顺序、单侧失败、并发重复触发和重开，核对数据库状态、调用次数和访问权限。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T106",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-21T16:29:05",
+      "completed_at": "2026-12-21T16:41:52",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/em106/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py；定向 Ruff",
+          "result": "隔离 PG h1353df 51 passed。固定响应两种顺序、同键重试、未知中断、共享额度和身份隔离通过。旧续做测试明确加计一次讲义，课堂次数不变。",
+          "evidence": "/tmp/em106/pg.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T107",

@@ -12,6 +12,7 @@ from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticat
 from app.core.database import database_session_factory
 from app.core.product_mode import course_generation_enabled
 from app.models.course_generation_job import CourseGenerationJob
+from app.services import course_handouts
 from app.services.course_generation_jobs import (
     can_resume,
     list_unfinished_jobs,
@@ -190,3 +191,24 @@ async def resume(
     response.headers["Cache-Control"] = "no-store"
     response.headers["Location"] = f"/api/om-course-jobs/{payload.course_id}"
     return payload
+
+
+@router.get("/{course_id}/handout")
+async def handout(
+    course_id: UUID, response: Response, current: Owner, sessions: Sessions
+) -> course_handouts.Handout:
+    response.headers["Cache-Control"] = "no-store"
+    async with sessions() as db:
+        job, now = await read_job(db, current.user.id, course_id)
+        return course_handouts.view(job, now)
+
+
+@router.post("/{course_id}/handout/retry", status_code=202)
+async def retry_handout(
+    course_id: UUID, response: Response, current: Owner, sessions: Sessions, key: Key
+) -> course_handouts.Handout:
+    response.headers["Cache-Control"] = "no-store"
+    if not course_generation_enabled():
+        raise AuthFailure(409, "OM_GENERATION_DISABLED", "Private generation is unavailable.")
+    async with sessions.begin() as db:
+        return await course_handouts.retry(db, current.user.id, course_id, key)
