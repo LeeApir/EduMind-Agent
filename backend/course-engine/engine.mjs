@@ -1,17 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { validateScene } from '@openmaic/dsl';
-import {
+import { loadGeneration } from './prompt-loader.mjs';
+
+import { preflight, summarizeOutline } from './capabilities.mjs';
+import { readSimulationResponse, simulationContract, SimulationOutputError } from './simulation.mjs';
+import { checkWidgetActions, dataOnlyWidget, widgetActionInput, widgetData } from './widgets.mjs';
+
+const {
   buildCompleteScene,
   generateSceneActions,
   generateSceneContent,
   generateSceneOutlinesFromRequirements,
   loadPrompt,
   parseActionsFromStructuredOutput,
-} from '@openmaic/generation';
-import { preflight, summarizeOutline } from './capabilities.mjs';
-import { readSimulationResponse, simulationContract, SimulationOutputError } from './simulation.mjs';
-import { checkWidgetActions, dataOnlyWidget, widgetActionInput, widgetData } from './widgets.mjs';
+} = await loadGeneration();
 
 const templateRevision = '959909c5e20f22c85b759312b29d53135a0c59c6';
 

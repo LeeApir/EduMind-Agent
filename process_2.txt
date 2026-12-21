@@ -692,3 +692,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-21T11:58:35] [PHASE-2-T115] VERIFIED | executor=Codex
 改动摘要：迁入 OM 原版模板、公共片段和许可 | 干净安装后 37 个 Markdown 文件和 MIT 许可逐字节一致。3D 模板保留上游行尾空格，仅该文件设置 whitespace 属性。 | 真实 Provider 0 | T116 加载接入
+
+[2026-12-21T11:58:43] [PHASE-2-T116] START | executor=Codex | branch=codex/phase-2-t115-t118
+改动摘要：接通 EduMind 提示词加载 | 前置已完成 | 待验证 | 让引擎自检和实际生成链共用相对模块定位的 prompts/，保留 OM 生成逻辑。
+
+[2026-12-21T12:03:25] [PHASE-2-T116] VERIFIED | executor=Codex
+改动摘要：接通 EduMind 提示词加载 | 9 个模板的 system/user 和测验片段标记、自研 ID、回退检出和缺失失败通过，原件一致，15 项回归通过。 | 真实 Provider 0 | T117 HTTP 请求比对

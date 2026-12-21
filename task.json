@@ -3549,7 +3549,7 @@
       "id": "PHASE-2-T116",
       "phase": "Phase 2",
       "title": "接通 EduMind 提示词加载",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T115"
@@ -3570,7 +3570,16 @@
         "用隔离副本中的临时自研模板验证独立加载，检查原版模板和片段字节不变。复用标记检查模拟接入失效，确认检查能检出，并记录升级时的复验命令。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T116",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-21T11:58:43",
+      "completed_at": "2026-12-21T12:03:25",
+      "verification_results": [
+        {
+          "command": "从 /tmp 执行 node <engine>/engine.mjs check 和 node <engine>/prompt-check.mjs；node --test engine.test.mjs；diff -r 两组原版资产",
+          "result": "9 个模板的 system/user 和测验片段标记、自研 ID、回退检出和缺失失败通过，原件一致，15 项回归通过。",
+          "evidence": "/tmp/em115/check.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T117",

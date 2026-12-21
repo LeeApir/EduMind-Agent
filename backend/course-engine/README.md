@@ -25,7 +25,11 @@ docker build --tag edumind-backend-course ./backend
 docker run --rm --network none --read-only --entrypoint node edumind-backend-course course-engine/engine.mjs check
 ```
 
-检查通过时输出 Node 版本、生成包版本、模板来源提交和成功加载的模板 ID。容器直接从安装目录读取模板、片段和依赖。
+检查通过时输出 Node 版本、生成包版本、模板来源提交和成功加载的模板 ID。模板和片段从引擎同级的 [prompts](prompts/README.md) 加载。依赖由 npm 安装。
+
+OM 0.3.28 的生成函数通过 dist/prompts/index.js 导入 loader.js，未传递目录。prompt-loader.mjs 先加载上游 loader，再用 Node registerHooks 仅将这个导入指向本地适配模块。动态导入生成包并核对绑定后立即注销钩子。适配模块把固定目录传给原版 buildPrompt 等函数，不改写源码。自研模板可直接导入该模块的 buildPrompt 并传入独立 ID。
+
+升级时在 course-engine 执行 `node engine.mjs check`、`node prompt-check.mjs`、`node --test engine.test.mjs`。第二项在隔离副本验证每个生成环节的 system/user 标记、测验公共片段、独立 ID 和缺文件失败，并用未标记请求模拟回退。若报绑定错误，检查上游模块路径与导出。若报 bypass，按输出的模板 ID 检查对应调用。
 
 ## 按大纲生成整课
 
