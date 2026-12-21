@@ -33,3 +33,53 @@ test('rejects another course draft', async () => {
   expect(wrapper.text()).toContain('无法读取讲义');
   wrapper.unmount();
 });
+
+test('late admitted scene fills one case, without cross-course or unverified HTML evidence', async () => {
+  const value = { course_id: 'a', status: 'ready', draft: {
+    version: 'edumind.course-handout.v1', core: [{ title: '原理', paragraphs: ['正文'], outlineIds: ['s'] }],
+    cases: [{ outlineId: 's', question: '检查顺序' }], reading: [], summary: '小结',
+    reflection: { question: '应用', hint: '提示', analysis: '分析' },
+  } };
+  const fetch = vi.fn().mockResolvedValue(Response.json(value));
+  vi.stubGlobal('fetch', fetch);
+  const wrapper = mount(CourseHandout, { props });
+  await flushPromises();
+  expect(wrapper.text()).toContain('正在准备课堂材料');
+  const scene = { id: 'actual', title: '例', stageId: 'a', type: 'interactive' as const, order: 1, outlineId: 's',
+    actions: [], content: { type: 'interactive' as const, widgetType: 'code' as const,
+      data: { kind: 'head_insertion' as const, values: [3, 5] } } };
+  const artifact = { title: '例', language_directive: '中文',
+    outlines: [{ id: 's', title: '例', order: 1, type: 'interactive', widget_type: 'code' }], scenes: [scene] };
+  await wrapper.setProps({ artifact: { ...artifact, scenes: [{ ...scene, stageId: 'b' }] } });
+  expect(wrapper.text()).not.toContain('5 → 3');
+  await wrapper.setProps({ artifact });
+  await wrapper.setProps({ artifact: { ...artifact } });
+  expect(wrapper.text().match(/5 → 3 → NULL/g)).toHaveLength(1);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  wrapper.unmount();
+});
+
+test('native HTML contributes no script or fabricated comparison', async () => {
+  const { caseFor } = await import('../src/lessons/handoutCases');
+  const example = caseFor('a', { title: '仿真', language_directive: '中文',
+    outlines: [{ id: 'x', title: '例', type: 'interactive', order: 1, widget_type: 'simulation' }],
+    scenes: [{ id: 's', title: '例', stageId: 'a', type: 'interactive', order: 1, outlineId: 'x', actions: [],
+      content: { type: 'interactive', widgetType: 'simulation', data: { kind: 'simulation_html',
+        html: '<script>fakeResult()</script>', targets: [], eventHashes: [], variables: [] } } }],
+  }, 'x');
+  expect(example?.blocks[0]?.text).toContain('没有可核对');
+  expect(JSON.stringify(example)).not.toContain('fakeResult');
+});
+
+test('distinguishes the returned pointer from an earlier data assignment', async () => {
+  const { caseFor } = await import('../src/lessons/handoutCases');
+  const example = caseFor('a', { title: '函数', language_directive: '中文',
+    outlines: [{ id: 'x', title: '例', type: 'slide', order: 1 }],
+    scenes: [{ id: 's', title: '例', stageId: 'a', type: 'slide', order: 1, outlineId: 'x', actions: [],
+      content: { type: 'slide', canvas: { elements: [{ type: 'code', id: 'e', lines: [
+        { content: 'Node* add(Node* root, int val) { n->data = val; n->next = root; // link' },
+        { content: 'return n; }' }, { content: 'root = add(root, 2);' },
+      ] }] } } }],
+  }, 'x');
+  expect(example?.blocks.at(-1)?.text).toContain('调用处用返回值更新 root');
+});

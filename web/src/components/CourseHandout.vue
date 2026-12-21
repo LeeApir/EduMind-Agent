@@ -2,11 +2,15 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { requestHandout, type Handout } from '../api/courseGenerationJobs';
 import { ensureCatalogSession } from '../api/catalog';
-import { readStored, writeStored } from '../api/freeCourses';
+import { caseFor } from '../lessons/handoutCases';
+import { readStored, writeStored, type GeneratedClassroom } from '../api/freeCourses';
 
-const props = defineProps<{ course: string; owner: string; title: string }>();
+const props = defineProps<{ course: string; owner: string; title: string; artifact?: GeneratedClassroom | null; status?: string }>();
 const response = shallowRef<Handout>();
 const draft = computed(() => response.value?.draft);
+const examples = computed(() => draft.value?.cases.map(item => ({
+  ...item, evidence: caseFor(props.course, props.artifact, item.outlineId),
+})));
 const busy = ref(false);
 const problem = ref(false);
 const abort = new AbortController();
@@ -20,7 +24,8 @@ const paper = ref<HTMLElement>();
 function jump(index: number) {
   const heading = paper.value?.querySelectorAll('h2')[index];
   heading?.focus({ preventScroll: true });
-  heading?.scrollIntoView({ block: 'start' });
+  const el = paper.value;
+  if (heading && el) el.scrollTop += heading.getBoundingClientRect().top - el.getBoundingClientRect().top - 24;
   active.value = index;
 }
 function track() {
@@ -111,11 +116,40 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
           本课暂无可核对的独立案例。
         </p>
         <section
-          v-for="(item, i) in draft.cases"
+          v-for="(item, i) in examples"
           :key="item.outlineId"
         >
           <h3><span>2.{{ i + 1 }}</span> {{ item.question }}</h3>
-          <p>正在准备课堂材料，可先阅读其他章节。</p>
+          <template v-if="item.evidence">
+            <small>第 {{ item.evidence.order }} 幕 · {{ item.evidence.title }}</small>
+            <p v-if="!item.evidence.blocks.length">
+              本幕缺少可核对的材料。
+            </p>
+            <template
+              v-for="(block, j) in item.evidence.blocks"
+              :key="j"
+            >
+              <pre
+                v-if="block.code"
+                :data-source="block.source"
+              ><code>{{ block.text }}</code></pre>
+              <p
+                v-else
+                :data-source="block.source"
+              >
+                {{ block.text }}
+              </p>
+            </template>
+          </template>
+          <p v-else-if="status === 'failed'">
+            课堂已中断，续做后再查看本例。
+          </p>
+          <p v-else-if="status === 'succeeded'">
+            本幕缺少可核对的材料。
+          </p>
+          <p v-else>
+            正在准备课堂材料，可先阅读其他章节。
+          </p>
         </section>
         <h2 tabindex="-1">
           {{ chapters[2] }}
@@ -199,6 +233,7 @@ h2 { margin: 42px 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--l
 h3 { font-size: 18px; margin: 26px 0 12px; }
 h3 span { color: var(--accent); font: 600 15px ui-monospace,monospace; margin-right: 6px; }
 p,blockquote { font-size: 16px; line-height: 1.95; margin: 12px 0; white-space: pre-wrap; }
+pre { overflow: auto; background: #14223a; color: #eff6ff; padding: 18px; border-radius: 8px; line-height: 1.65; }
 blockquote { border-left: 3px solid var(--accent); background: #f6f8fc; padding: 16px 20px; }
 details { border-bottom: 1px solid var(--line); padding: 14px 0; }
 summary { cursor: pointer; color: var(--accent-dark); font-weight: 600; }

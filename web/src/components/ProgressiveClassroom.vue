@@ -246,6 +246,8 @@ onBeforeUnmount(() => {
         :course="job.course_id"
         :owner="owner"
         :title="title"
+        :artifact="artifact"
+        :status="job.status"
       />
       <div
         v-if="!reading && job.status === 'failed'"

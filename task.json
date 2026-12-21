@@ -4037,7 +4037,7 @@
       "id": "PHASE-2-T108",
       "phase": "Phase 2",
       "title": "按实际课堂场景补全详细案例",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T107"
@@ -4055,7 +4055,16 @@
         "对照头插法原代码、指针变化和进程与线程仿真示意数据，验证两种到达顺序、缺失材料和重开结果。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T108",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-21T16:47:52",
+      "completed_at": "2026-12-21T16:56:45",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web build；定向 ESLint、vitest run tests/course-handout.spec.ts tests/course-classroom-player.spec.ts；with_server.py + /tmp/em106/ui.py",
+          "result": "11 passed。Chromium 固定底稿与历史课件核对原 C 源码、返回值、4/7 链及 8 任务 64 KB 示意总量 9600/2400 ns；另验迟到、重复、跨课及原生仿真缺数据。仅从已保存场景派生。",
+          "evidence": "/tmp/em106/case0.png、case1.png、unit108"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T109",
