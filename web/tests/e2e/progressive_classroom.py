@@ -43,8 +43,14 @@ def run(args):
     class GatedAdapter(ReplayAdapter):
         def __init__(self):
             super().__init__()
-            self.scene_types = ["slide", "slide", "quiz"]
-            self.gates = [threading.Event() for _ in range(7)]
+            self.scene_types = ["slide", "slide", "interactive", "slide", "quiz"]
+            self.simulation_html = (
+                '<!doctype html><html><body><button id="switches">调整切换次数</button>'
+                '<output id="count">0</output><script>let count=0;'
+                'document.getElementById("switches").onclick=()=>'
+                'document.getElementById("count").textContent=++count;</script></body></html>'
+            )
+            self.gates = [threading.Event() for _ in range(11)]
 
         async def generate_text(self, request):
             gate = self.gates[len(self.calls)]
@@ -83,10 +89,10 @@ def run(args):
             expect(page.get_by_text("正在规划课程大纲", exact=True).first).to_be_visible()
             page.screenshot(path=args.output / "before-outline.png")
             adapter.gates[0].set()
-            expect(page.get_by_text("已完成 0 / 3 幕", exact=False)).to_be_visible()
+            expect(page.get_by_text("已完成 0 / 5 幕", exact=False)).to_be_visible()
             page.get_by_role("button", name="场景", exact=True).click()
             directory = page.get_by_role("navigation", name="场景目录")
-            expect(directory.get_by_role("button")).to_have_count(3)
+            expect(directory.get_by_role("button")).to_have_count(5)
             expect(directory.get_by_role("button").nth(0)).to_contain_text("生成中")
             expect(directory.get_by_role("button").nth(1)).to_contain_text("等待生成")
             directory.get_by_role("button").nth(1).click()
@@ -98,7 +104,7 @@ def run(args):
             page.screenshot(path=args.output / "before-first-scene.png")
             for gate in adapter.gates[1:3]:
                 gate.set()
-            expect(page.get_by_text("已完成 1 / 3 幕", exact=False)).to_be_visible()
+            expect(page.get_by_text("已完成 1 / 5 幕", exact=False)).to_be_visible()
             frame = page.frame_locator("iframe.course-classroom-player")
             expect(frame.get_by_text("7 → 4 → NULL", exact=True)).to_be_visible()
             frame.get_by_test_id("start-playback").click()
@@ -106,10 +112,50 @@ def run(args):
             page.screenshot(path=args.output / "first-scene.png")
             assert len(adapter.calls) == 3
             print("PASS direct classroom, pending outline, all planned scenes, first scene playing before completion.", flush=True)
-            for gate in adapter.gates:
+            # Observe the same document and natural speech while the next scene arrives.
+            frame.locator("body").evaluate("node => node.dataset.instance = 'first'")
+            for gate in adapter.gates[3:5]:
                 gate.set()
-            expect(page.get_by_text("已完成 3 / 3 幕", exact=False)).to_be_visible()
-            print("PASS complete course status; original URL:", classroom_url, flush=True)
+            expect(page.get_by_text("已完成 2 / 5 幕", exact=False)).to_be_visible()
+            expect(frame.locator("body")).to_have_attribute("data-instance", "first")
+            expect(frame.get_by_test_id("play-toggle")).to_have_attribute("data-mode", "playing")
+            frame.get_by_test_id("play-toggle").click()
+            expect(frame.get_by_test_id("play-toggle")).to_have_attribute("data-mode", "paused")
+            for gate in adapter.gates[5:7]:
+                gate.set()
+            expect(page.get_by_text("已完成 3 / 5 幕", exact=False)).to_be_visible()
+            expect(frame.locator("body")).to_have_attribute("data-instance", "first")
+            expect(frame.get_by_test_id("play-toggle")).to_have_attribute("data-mode", "paused")
+            page.screenshot(path=args.output / "paused-append.png")
+            frame.get_by_test_id("play-toggle").click()
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 2 幕", timeout=15000)
+            expect(frame.get_by_test_id("play-toggle")).to_have_attribute("data-mode", "playing")
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 3 幕", timeout=15000)
+            widget = frame.frame_locator("iframe")
+            widget.locator("#switches").click()
+            expect(widget.locator("#count")).to_have_text("1")
+            for gate in adapter.gates[7:9]:
+                gate.set()
+            expect(page.get_by_text("已完成 4 / 5 幕", exact=False)).to_be_visible()
+            expect(widget.locator("#count")).to_have_text("1")
+            widget.locator("#switches").click()
+            expect(widget.locator("#count")).to_have_text("2")
+            page.screenshot(path=args.output / "simulation-append.png")
+            page.get_by_role("button", name="下一页", exact=True).click()
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 4 幕")
+            frame.get_by_test_id("start-playback").click()
+            expect(page.get_by_role("heading", name="第 5 幕", exact=True)).to_be_visible(timeout=15000)
+            expect(page.locator(".preparing-scene")).to_contain_text("生成中")
+            page.screenshot(path=args.output / "waiting-frontier.png")
+            for gate in adapter.gates[9:]:
+                gate.set()
+            expect(page.get_by_text("已完成 5 / 5 幕", exact=False)).to_be_visible()
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 5 幕")
+            expect(frame.get_by_test_id("quiz-question")).to_have_count(1)
+            expect(page.get_by_role("button", name="下一页", exact=True)).to_be_disabled()
+            assert len(adapter.calls) == 11
+            expect(page).to_have_url(classroom_url)
+            print("PASS playing and paused append, original widget state, automatic frontier wait, last scene with no reset.", flush=True)
     finally:
         for gate in adapter.gates:
             gate.set()

@@ -3736,7 +3736,7 @@
       "id": "PHASE-2-T101",
       "phase": "Phase 2",
       "title": "播放器动态追加场景与连续播放",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T100"
@@ -3754,7 +3754,16 @@
         "浏览器中分别在播放、暂停和操作仿真时延迟送达新幕，核对讲稿、交互状态、幕次及末幕。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T101",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-21T13:16:44",
+      "completed_at": "2026-12-21T13:20:45",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web exec vitest run；pnpm --dir web build；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/edumind-t101 --api-port 8431 --web-port 5331",
+          "result": "300 Vitest、构建、Chromium 五幕固定响应通过。播放/暂停中追加场景原 iframe 标识和模式一致；原生仿真计数从1保持并增至2；幻灯片自然结束等待下一幕，自动接续至末幕无重置。首次自动播放初始化时序问题修正后复验通过；真实 Provider 0。",
+          "evidence": "/tmp/edumind-t101-browser.log；/tmp/edumind-t101/"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T102",

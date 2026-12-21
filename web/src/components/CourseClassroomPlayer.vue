@@ -11,7 +11,9 @@ import simulationTimeline from './classroom-simulation-timeline.js?raw';
 import { simulationDocument } from './classroom-simulation-document';
 import widgetStyle from './classroom-widgets.css?inline';
 
-const props = defineProps<{ artifact?: GeneratedClassroom; singleScene?: boolean }>();
+const props = defineProps<{ artifact?: GeneratedClassroom; singleScene?: boolean; autoPlay?: boolean }>()
+const emit = defineEmits<{ finished: []; interact: [] }>();
+const playbackToken = crypto.randomUUID();;
 const frame = ref<HTMLIFrameElement>();
 const charts = ref('');
 const chartError = ref(false);
@@ -197,6 +199,18 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
       }`)
       .replace('</head>', () => `<script type="application/json" id="edumind-c-highlights">${jsonScript(highlights)}<\/script></head>`);
   }
+  if (props.singleScene) {
+    // Hook the fixed upstream controller's natural completion. A manual pause
+    // does not reach this branch. The renderer and sequencer remain upstream.
+    const end = 'this.finished=!0,this.update({mode:"idle"});return';
+    if (!document.includes(end)) throw new Error('Classroom player completion hook unavailable');
+    document = document.replace(end, () => `this.finished=!0,this.update({mode:"idle"});parent.postMessage({type:"edumind:scene-finished",token:${JSON.stringify(playbackToken)}},"*");return`);
+    if (props.autoPlay) {
+      const show = 'n.sceneShown(t)},[n,t]';
+      if (!document.includes(show)) throw new Error('Classroom player start hook unavailable');
+      document = document.replace(show, 'n.sceneShown(t);n.play()},[n,t]');
+    }
+  }
   return document
     // Wrap the fixed standalone renderer and leave its element and action rendering intact.
     .replace(bundledSlideRenderer, 'var qy=V(ie());zF=globalThis.edumindWrapSlide(qy,zF);function UF')
@@ -215,9 +229,17 @@ const playerDocument = computed(() => {
   const document = props.artifact ? privateDocument(props.artifact, nonce) : classroom;
   const singleSceneStyles = props.singleScene ? 'header button[aria-expanded], footer [data-testid="previous"], footer [data-testid="next"], footer > div:has([data-testid="counter"]) { display:none !important }' : '';
   const scriptTag = nonce ? `<script nonce="${nonce}">` : '<script>';
+  const bridge = props.singleScene ? `
+    const notify = type => parent.postMessage({type, token: ${JSON.stringify(playbackToken)}}, '*');
+    document.addEventListener('pointerdown', () => notify('edumind:scene-interact'), true);
+    window.addEventListener('blur', () => setTimeout(() => {
+      if (document.activeElement instanceof HTMLIFrameElement) notify('edumind:scene-interact');
+    }, 0));
+
+  ` : '';
   return document.replace('</head>', () =>
     `<style>${toolbarStyles}
-${singleSceneStyles}</style>${scriptTag}${directoryScript}\n${nonce ? slideViewScript : ''}<\/script></head>`
+${singleSceneStyles}</style>${scriptTag}${directoryScript}\n${nonce ? slideViewScript : ''}\n${bridge}<\/script></head>`
   );
 });
 
@@ -226,8 +248,19 @@ function closePlayerDirectory(event: MouseEvent) {
   // The sandbox has an opaque origin. Only send the close command to this frame.
   frame.value?.contentWindow?.postMessage('edumind:close-scene-directory', '*');
 }
-onMounted(() => document.addEventListener('click', closePlayerDirectory, true));
-onBeforeUnmount(() => document.removeEventListener('click', closePlayerDirectory, true));
+function receivePlayback(event: MessageEvent) {
+  if (!props.singleScene || event.source !== frame.value?.contentWindow || event.data?.token !== playbackToken) return;
+  if (event.data.type === 'edumind:scene-finished') emit('finished');
+  if (event.data.type === 'edumind:scene-interact') emit('interact');
+}
+onMounted(() => {
+  document.addEventListener('click', closePlayerDirectory, true);
+  window.addEventListener('message', receivePlayback);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('click', closePlayerDirectory, true);
+  window.removeEventListener('message', receivePlayback);
+});
 </script>
 
 <template>

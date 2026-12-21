@@ -11,6 +11,7 @@ const emit = defineEmits<{ home: [] }>();
 const current = shallowRef(props.initial);
 const index = ref(0);
 const directory = ref(false);
+const autoPlay = ref(false);
 const readError = ref('');
 const forbidden = ref(false);
 const abort = new AbortController();
@@ -30,6 +31,9 @@ function showScene() {
   const scene = ready.value[index.value];
   const plan = artifact.value;
   if (!scene || !plan) { displayed.value = undefined; return; }
+  // Once admitted, scene versions are immutable. Keep the same iframe and
+  // scene object while polling updates the rest of the course.
+  if (displayed.value?.scenes?.[0]?.id === scene.id) return;
   displayed.value = { title: plan.title, language_directive: plan.language_directive,
     outlines: [plan.outlines![index.value]!], scenes: [scene] };
 }
@@ -40,8 +44,22 @@ function stateAt(order: number) {
   if (job.value.progress?.scene_order === order) return job.value.status === 'failed' ? '生成失败' : '生成中';
   return '等待生成';
 }
-function selectScene(next: number) {
-  if (next >= 0 && next < outlines.value.length) index.value = next;
+function selectScene(next: number, play = false) {
+  if (next < 0 || next >= outlines.value.length || next === index.value) return;
+  autoPlay.value = play;
+  index.value = next;
+}
+function sceneFinished() {
+  if (ready.value[index.value]?.type === 'slide') selectScene(index.value + 1, true);
+}
+
+function acceptProgress(latest: ClassroomProgress) {
+  if (latest.job.job_id !== job.value.job_id
+    || (artifact.value && JSON.stringify(latest.classroom?.outlines) !== JSON.stringify(artifact.value.outlines))
+    || ready.value.some((scene, i) => JSON.stringify(latest.classroom?.scenes?.[i]) !== JSON.stringify(scene))) {
+    throw new FreeCourseError(502, 'INVALID_RESPONSE');
+  }
+  current.value = latest;
 }
 async function refresh() {
   if (reading || abort.signal.aborted) return;
@@ -51,8 +69,7 @@ async function refresh() {
   try {
     const latest = await readClassroomProgress(job.value.course_id, abort.signal);
     if (abort.signal.aborted) return;
-    if (latest.job.job_id !== job.value.job_id) throw new FreeCourseError(502, 'INVALID_RESPONSE');
-    current.value = latest;
+    acceptProgress(latest);
   } catch (error) {
     if (abort.signal.aborted) return;
     forbidden.value = error instanceof FreeCourseError && [401, 403, 404].includes(error.status);
@@ -89,7 +106,15 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
         {{ readError }} <button type="button" class="secondary" @click="refresh">重新读取</button>
       </div>
       <div class="progressive-stage" @click="directory = false">
-        <CourseClassroomPlayer v-if="displayed" :artifact="displayed" single-scene />
+        <CourseClassroomPlayer
+          v-if="displayed"
+          :key="displayed.scenes?.[0]?.id"
+          :artifact="displayed"
+          single-scene
+          :auto-play="autoPlay"
+          @finished="sceneFinished"
+          @interact="directory = false"
+        />
         <div v-else class="preparing-scene" role="status">
           <h2>{{ selected?.title ?? '正在规划课程大纲' }}</h2>
           <p>{{ selected ? stateAt(selected.order) : generationLabels[job.status] }}</p>
