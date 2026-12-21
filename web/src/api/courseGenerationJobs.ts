@@ -1,4 +1,4 @@
-import { command, FreeCourseError, type PlannedClassroomScene } from './freeCourses';
+import { command, FreeCourseError, validGeneratedClassroom, type GeneratedClassroom, type PlannedClassroomScene } from './freeCourses';
 
 export const generationJobStages = ['outline', 'scene-content', 'scene-actions', 'assembly'] as const;
 type Stage = typeof generationJobStages[number];
@@ -94,4 +94,29 @@ export async function resumeCourseGenerationJob(courseId: string, csrf: string, 
   });
   if (job.course_id !== courseId) throw new FreeCourseError(502, 'INVALID_RESPONSE');
   return job;
+}
+
+export interface ClassroomProgress {
+  job: CourseGenerationJob;
+  classroom: GeneratedClassroom | null;
+}
+
+export async function readClassroomProgress(courseId: string, signal?: AbortSignal): Promise<ClassroomProgress> {
+  const value = await requestJson(`/${encodeURIComponent(courseId)}/classroom`, { signal });
+  const job = parseJob(value?.job);
+  const classroom: GeneratedClassroom | null = value.classroom;
+  const progress = job.progress;
+  if (job.course_id !== courseId
+    || (classroom === null ? Boolean(progress?.scenes.length) || job.status === 'succeeded'
+      : !classroom || !validGeneratedClassroom(classroom, courseId, job.status !== 'succeeded')
+        || !classroom.scenes || classroom.scenes.length !== progress?.completed
+        || classroom.outlines.length !== progress.scenes.length
+        || classroom.outlines.some((scene, i) => {
+          const planned = progress.scenes[i];
+          return scene.id !== planned.id || scene.order !== planned.order
+            || scene.title !== planned.title || scene.type !== planned.type;
+        }))) {
+    throw new FreeCourseError(502, 'INVALID_RESPONSE');
+  }
+  return { job, classroom };
 }

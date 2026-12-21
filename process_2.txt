@@ -719,3 +719,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-21T13:03:14] [PHASE-2-T119] FOLLOWUP | executor=Codex | branch=codex/phase-2-t119
 改动摘要：修正 README 的互动场景范围、代码演示限制及大纲预检错误位置 | 验证结果：核对 capabilities.mjs、widgets.mjs、engine.mjs，node --test backend/course-engine/engine.test.mjs 15 项通过，git diff --check 通过 | 遗留问题：仅文档修正，未改运行逻辑和评审结论 | 下一步：T100 待授权。
+
+[2026-12-21T13:05:25] [PHASE-2-T100] START | executor=Codex | branch=codex/phase-2-t100-t102
+改动摘要：T099 与 T119 放行，接入渐进课堂 URL、场景目录与首幕播放 | 验证结果：工作区已有 README P2 修订，保留 | 遗留问题：待前端接线 | 下一步：固定响应浏览器验收。
+
+[2026-12-21T13:14:25] [PHASE-2-T100] VERIFIED | executor=Codex
+改动摘要：首页与旧大纲入口统一课堂路由，复用逐幕投影，目录与舞台展示全部计划，首幕可读即播放，旧大纲组件退役 | 验证结果：300 Vitest、构建和 Chromium 三幕固定响应直入、0/3 计划、首幕1/3 播放、最终同 URL 通过 | 遗留问题：连续追加与恢复留 T101/T102，真实 Provider 0 | 下一步：T101 保持当前场景及讲稿。

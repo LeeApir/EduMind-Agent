@@ -3702,7 +3702,7 @@
       "id": "PHASE-2-T100",
       "phase": "Phase 2",
       "title": "提交学习目标后直接进入课堂播放器",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T099",
@@ -3721,7 +3721,16 @@
         "在真实 Vue 首页提交固定响应课程，分别停在大纲前、首幕前和首幕就绪后，检查 URL、目录、舞台与播放。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T100",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-21T13:05:25",
+      "completed_at": "2026-12-21T13:14:25",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web exec vitest run；pnpm --dir web build；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/edumind-t100 --api-port 8430 --web-port 5330",
+          "result": "300 Vitest、构建、真实 Vue/FastAPI/隔离 PG/固定响应 Chromium 通过。提交直接进入 classroom URL；大纲前准备，0/3 幕完整目录、等待状态、选页与外部关闭；1/3 幕可播放；成功同 URL。真实 Provider 0。",
+          "evidence": "/tmp/edumind-t100-browser.log；/tmp/edumind-t100/；/tmp/edumind-t100-web.log；/tmp/edumind-t100-build.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T101",

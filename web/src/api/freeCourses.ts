@@ -80,7 +80,7 @@ export interface PlannedClassroomScene {
   widget_type?: string | null;
   widget_language?: string | null;
 }
-type ClassroomScene = (ClassroomSlide | ClassroomQuiz | ClassroomInteractive) & { outlineId: string };
+export type ClassroomScene = (ClassroomSlide | ClassroomQuiz | ClassroomInteractive) & { outlineId: string };
 export type GeneratedClassroom = {
   title: string;
   language_directive: string;
@@ -111,14 +111,14 @@ export async function listCourses(cursor = '', signal?: AbortSignal): Promise<{ 
   if (!data || !Array.isArray(data.items) || !data.items.every(c => typeof c.course_id === 'string' && typeof c.original_goal === 'string' && c.course_kind === 'ai_draft' && c.endorsement === 'unendorsed' && (c.head_version === null || Number.isInteger(c.head_version) && c.head_version > 0)) || !(data.next_cursor === null || typeof data.next_cursor === 'string')) throw new FreeCourseError(502, 'INVALID_RESPONSE');
   return data;
 }
-export function validGeneratedClassroom(artifact: GeneratedClassroom, id: string): boolean {
+export function validGeneratedClassroom(artifact: GeneratedClassroom, id: string, partial = false): boolean {
   if (!artifact || typeof artifact.title !== 'string' || typeof artifact.language_directive !== 'string') return false;
   const validSlide = (scene: ClassroomSlide) => scene.type === 'slide' && scene.content?.type === 'slide'
     && Array.isArray(scene.content.canvas?.elements);
   if (artifact.scene) return !artifact.scenes && !artifact.outlines
     && artifact.scene.stageId === id && Array.isArray(artifact.scene.actions) && validSlide(artifact.scene);
-  if (!Array.isArray(artifact.outlines) || !Array.isArray(artifact.scenes) || !artifact.scenes.length
-    || artifact.outlines.length !== artifact.scenes.length) return false;
+  if (!Array.isArray(artifact.outlines) || !Array.isArray(artifact.scenes) || !artifact.outlines.length
+    || (partial ? artifact.scenes.length > artifact.outlines.length : artifact.outlines.length !== artifact.scenes.length)) return false;
   return artifact.scenes.every((scene, index) => {
     const planned = artifact.outlines[index];
     return scene && planned && planned.order === index + 1 && scene.order === planned.order

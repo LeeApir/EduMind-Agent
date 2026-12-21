@@ -5,13 +5,13 @@ import WorkspaceShell from "./components/WorkspaceShell.vue";
 import WorkspaceState from "./components/WorkspaceState.vue";
 import { FreeCourseError, readStored, writeStored, type Course } from "./api/freeCourses";
 import { readAccessibleCourse, testCourseReview, type DemoLesson, type GeneratedDemoLesson } from "./api/demoCourses";
-import { readCourseGenerationJob, type CourseGenerationJob } from './api/courseGenerationJobs';
+import { readClassroomProgress, type ClassroomProgress } from './api/courseGenerationJobs';
 import { useRoute, useRouter } from 'vue-router';
 import { courseLocation } from './router';
 import type { LessonView } from './components/LessonTabs.vue';
 import { saveBookmark } from './lessons/bookmark';
 import CourseOutline from "./components/CourseOutline.vue";
-import CourseGenerationOutline from './components/CourseGenerationOutline.vue';
+const ProgressiveClassroom = defineAsyncComponent(() => import('./components/ProgressiveClassroom.vue'));
 import DemoCourse from "./components/DemoCourse.vue";
 import CourseWorkspace from "./components/CourseWorkspace.vue";
 import LearningHome from "./components/LearningHome.vue";
@@ -78,12 +78,12 @@ const selectedVersion = ref(1);
 const resumeCue = ref(false);
 const autoEnter = ref(false);
 const selection = ref<Selection>();
-const access = ref<{ course: Course } | { demo: DemoLesson } | { sharedClassroom: GeneratedDemoLesson } | { job: CourseGenerationJob }>();
+const access = ref<{ course: Course } | { demo: DemoLesson } | { sharedClassroom: GeneratedDemoLesson } | { generation: ClassroomProgress }>();
 const owned = computed(() => access.value && 'course' in access.value ? access.value.course : undefined);
 const sharedClassroom = computed(() => access.value && 'sharedClassroom' in access.value ? access.value.sharedClassroom : undefined);
 const generatedClassroom = computed(() => owned.value?.om_classroom ?? sharedClassroom.value?.om_classroom);
 const shared = computed(() => access.value && 'demo' in access.value ? access.value.demo : undefined);
-const generationJob = computed(() => access.value && 'job' in access.value ? access.value.job : undefined);
+const generation = computed(() => access.value && 'generation' in access.value ? access.value.generation : undefined);
 const failure = ref<'error' | 'forbidden' | ''>('');
 const retry = ref(0);
 
@@ -136,16 +136,18 @@ watch([courseId, mode, retry, outlinePage], async ([id, runtime, , outline], [ol
     setOperation(intent?.operation || readStored<string>(`edumind:free:operation:${owner.value}:${id}`) || '');
   }
   try {
-    if (outline) {
-      const job = await readCourseGenerationJob(id, signal).catch(error => {
-        if (error instanceof FreeCourseError && [404, 422].includes(error.status)) return undefined;
-        throw error;
-      });
-      if (signal.aborted) return;
-      if (job) {
-        access.value = { job };
-        return;
+    const progress = await readClassroomProgress(id, signal).catch(error => {
+      if (error instanceof FreeCourseError && [404, 422].includes(error.status)) return undefined;
+      throw error;
+    });
+    if (signal.aborted) return;
+    if (progress) {
+      if (page.value !== 'course' || lessonView.value !== 'classroom') {
+        await router.replace(courseLocation(id, 'classroom'));
+        if (signal.aborted) return;
       }
+      access.value = { generation: progress };
+      return;
     }
     const result = await readAccessibleCourse(id, signal);
     if (signal.aborted) return;
@@ -174,7 +176,7 @@ watch([courseId, mode, retry, outlinePage], async ([id, runtime, , outline], [ol
 }, { immediate: true });
 
 watch([access, page, lessonView], () => {
-  if (!access.value || !courseId.value || generationJob.value) return;
+  if (!access.value || !courseId.value || generation.value) return;
   if (generatedClassroom.value) {
     if (page.value === 'course' && lessonView.value === 'classroom') {
       if (owned.value) saveBookmark(owner.value, { course: courseId.value });
@@ -193,7 +195,7 @@ watch([access, page, lessonView], () => {
     :focus-key="courseId ? courseId + (page === 'outline' ? ':outline' : '') : page"
     :dynamic="mode === 'dynamic'"
     :test-course-catalog="testCourseCatalog"
-    :compact-lesson="page === 'course' && (Boolean(generatedClassroom) || ['stack', 'head'].includes(shared?.item.topic ?? ''))"
+    :compact-lesson="page === 'course' && (Boolean(generatedClassroom || generation) || ['stack', 'head'].includes(shared?.item.topic ?? ''))"
     :course-active="Boolean(courseId)
       || (page === 'catalog' && catalogCourseActive)
       || (page === 'legacy' && legacyCourseActive)"
@@ -232,7 +234,7 @@ watch([access, page, lessonView], () => {
           @manage="manageCourse"
           @catalog="navigate('catalog')"
           @history="navigate('history')"
-          @generation-job="id => enter(id, 'outline')"
+          @generation-job="id => enter(id, 'classroom')"
         />
       </section>
       <template v-if="courseId">
@@ -248,12 +250,12 @@ watch([access, page, lessonView], () => {
           kind="loading"
           detail="正在读取课程。"
         />
-        <CourseGenerationOutline
-          v-else-if="outlinePage && generationJob"
-          :key="generationJob.job_id"
-          :initial-job="generationJob"
+        <ProgressiveClassroom
+          v-else-if="generation && page === 'course'"
+          :key="courseId"
+          :initial="generation"
+          :owner="owner"
           @home="navigate('learning')"
-          @play="selectView('classroom')"
         />
         <main
           v-else-if="generatedClassroom && page === 'course' && lessonView === 'classroom'"

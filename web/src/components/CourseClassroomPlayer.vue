@@ -11,7 +11,7 @@ import simulationTimeline from './classroom-simulation-timeline.js?raw';
 import { simulationDocument } from './classroom-simulation-document';
 import widgetStyle from './classroom-widgets.css?inline';
 
-const props = defineProps<{ artifact?: GeneratedClassroom }>();
+const props = defineProps<{ artifact?: GeneratedClassroom; singleScene?: boolean }>();
 const frame = ref<HTMLIFrameElement>();
 const charts = ref('');
 const chartError = ref(false);
@@ -213,9 +213,11 @@ const playerDocument = computed(() => {
   if ((needsCharts.value && !charts.value) || (cSamples.value.length && !highlightedCode.value)) return '';
   const nonce = props.artifact ? crypto.getRandomValues(new Uint32Array(4)).join('-') : '';
   const document = props.artifact ? privateDocument(props.artifact, nonce) : classroom;
+  const singleSceneStyles = props.singleScene ? 'header button[aria-expanded], footer [data-testid="previous"], footer [data-testid="next"], footer > div:has([data-testid="counter"]) { display:none !important }' : '';
   const scriptTag = nonce ? `<script nonce="${nonce}">` : '<script>';
   return document.replace('</head>', () =>
-    `<style>${toolbarStyles}</style>${scriptTag}${directoryScript}\n${nonce ? slideViewScript : ''}<\/script></head>`
+    `<style>${toolbarStyles}
+${singleSceneStyles}</style>${scriptTag}${directoryScript}\n${nonce ? slideViewScript : ''}<\/script></head>`
   );
 });
 
