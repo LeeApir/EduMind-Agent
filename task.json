@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119、T103、T105、T110 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
+    "phase_gate": "T066、T098、T119、T103、T105、T110 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。 讲义可靠性 T120–T121 后交用户独立评审 T122。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -4180,6 +4180,85 @@
         }
       ],
       "completed_at": "2026-12-21T20:59:42"
+    },
+    {
+      "id": "PHASE-2-T120",
+      "phase": "Phase 2",
+      "title": "讲义生成容错与失败诊断",
+      "status": "done",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T110"
+      ],
+      "scope": [
+        "仅修复讲义响应格式，核对自研提示词与现有准入规则。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "复用 OM 同源修复，拒绝重名、缺正文、错误关联及截断。",
+        "区分解析、修复、结构、核心关联、案例关联与截断，记录脱敏位置并显示易懂提示。",
+        "不改 OM 模板、课堂链路、模型参数或重试策略。"
+      ],
+      "verification": [
+        "运行讲义解析、脱敏及前端提示测试和构建。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T120",
+      "execution_gate": "仅离线和固定响应，禁止真实请求。",
+      "started_at": "2026-12-21T23:09:03",
+      "completed_at": "2026-12-21T23:13:59",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_handout_json.py tests/test_course_generation_jobs.py -k handout；pnpm --dir web exec vitest run tests/course-handout.spec.ts；pnpm --dir web build；定向 ruff、mypy、eslint；python3 scripts/check_catalog_workflow.py",
+          "result": "隔离 PG 固定响应 19 项、前端 13 项通过。截断等待手动重试，同课修复成功，课堂未重发。构建和静态检查通过。复用 jsonrepair 文本，保留重名检查，明确测验归入核心且不得入案例。",
+          "evidence": "/tmp/em120/"
+        }
+      ]
+    },
+    {
+      "id": "PHASE-2-T121",
+      "phase": "Phase 2",
+      "title": "跨课程离线回归与兼容性验证",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T120"
+      ],
+      "scope": [
+        "音乐九幕原大纲离线回放，回归头插法与进程和线程。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "验证测验归属、案例选择及错误分类，无课程特判。",
+        "同课单独重试，课堂保存播放正常，原课程不写入，真实请求为零。"
+      ],
+      "verification": [
+        "运行九幕固定响应、隔离 PG API 和双课浏览器回归。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T121",
+      "execution_gate": "仅离线和固定响应，禁止真实请求。"
+    },
+    {
+      "id": "PHASE-2-T122",
+      "phase": "Phase 2",
+      "title": "独立评审讲义生成可靠性",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T121"
+      ],
+      "scope": [
+        "用户负责独立复验 T120–T121。"
+      ],
+      "prd_source": "PRD §9.1 渐进式课堂与专业讲义",
+      "acceptance_criteria": [
+        "确认修复边界、脱敏、跨课兼容与请求计数。",
+        "独立给出评审结论，真实生成另行授权。"
+      ],
+      "verification": [
+        "检查提交并独立复跑音乐九幕及双课，确认原课剩余额度。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T122",
+      "execution_gate": "仅由用户独立评审，开发对话在此停止。"
     }
   ],
   "retired_tasks": [

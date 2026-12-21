@@ -109,3 +109,26 @@ test('native cases preserve ordered partial teacher settings and never infer scr
     { source: 'data', text: expect.stringContaining('没有可核对的结构化计算结果') },
   ]);
 });
+
+test.each([
+  ['JSON_PARSE', '没有识别出'],
+  ['JSON_REPAIR', '无法自动修复'],
+  ['DRAFT_STRUCTURE', '内容缺失'],
+  ['CORE_MAPPING', '本课大纲'],
+  ['CASE_MAPPING', '讲义案例'],
+  ['OUTPUT_TRUNCATED', '生成就中断'],
+  ['INVALID_DRAFT', '未通过检查'],
+])('explains %s and waits for a manual handout retry', async (error, message) => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({
+    course_id: 'a', status: 'failed', retry_available: true, error, draft: null,
+  }));
+  vi.stubGlobal('fetch', fetch);
+  const wrapper = mount(CourseHandout, { props });
+  await flushPromises();
+  expect(wrapper.text()).toContain(message);
+  expect(wrapper.text()).toContain('重试讲义');
+  expect(wrapper.text()).toContain('一次请求额度');
+  expect(wrapper.text()).not.toContain(error);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  wrapper.unmount();
+});

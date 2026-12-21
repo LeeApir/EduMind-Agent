@@ -7,6 +7,18 @@ import type { coursePositions } from '../lessons/bookmark';
 import { caseFor } from '../lessons/handoutCases';
 import { readStored, writeStored, type GeneratedClassroom } from '../api/freeCourses';
 
+const failureMessages: Record<string, string> = {
+  BUDGET: '本课剩余额度不足，无法生成讲义。',
+  UNKNOWN_RESULT: '讲义请求中断，结果未知。',
+  JSON_PARSE: '没有识别出可读取的讲义。',
+  JSON_REPAIR: '讲义格式有误，无法自动修复。',
+  DRAFT_STRUCTURE: '讲义内容缺失或格式不符合要求。',
+  CORE_MAPPING: '讲义知识点与本课大纲不匹配。',
+  CASE_MAPPING: '讲义案例与课堂演示没有正确对应。',
+  OUTPUT_TRUNCATED: '讲义还没写完，生成就中断了。',
+  INVALID_DRAFT: '这份讲义未通过检查。',
+};
+
 const props = defineProps<{ course: string; owner: string; title: string; artifact?: GeneratedClassroom | null; status?: string; linked?: string; positions?: ReturnType<typeof coursePositions> }>();
 const response = shallowRef<Handout>();
 const draft = computed(() => response.value?.draft);
@@ -267,8 +279,10 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
       </button>
     </template>
     <template v-else-if="response?.status === 'failed'">
-      {{ response.error === 'BUDGET' ? '本课剩余额度不足，无法生成讲义。' :
-        response.error === 'UNKNOWN_RESULT' ? '讲义请求中断，结果未知。重试会占用新的请求额度。' : '讲义生成失败，课堂进度已保留。' }}
+      {{ failureMessages[response.error ?? ''] ?? '讲义生成失败。' }}课堂进度已保留。
+      <template v-if="response.retry_available">
+        重试只生成讲义，会占用一次请求额度。
+      </template>
       <button
         v-if="response.retry_available"
         class="secondary"

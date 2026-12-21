@@ -115,3 +115,11 @@
 
 - 所有者 GET `/api/om-course-jobs/{course_id}/handout` 返回 course_id、status、error、calls_used、retry_available 和 draft。状态为 waiting、queued、running、ready、failed 或 unavailable。仅 ready 有通过结构和大纲校验的私有底稿。未进行正式资源发布。
 - 所有者 POST `/api/om-course-jobs/{course_id}/handout/retry` 复用会话 CSRF 和 Idempotency-Key，返回 202 及当前状态。相同键不重复领取。跨身份 404，禁用生成或不可重试时 409。两端均 no-store。
+
+### 响应容错与诊断（T120）
+
+核心知识覆盖全部大纲项，测验归入相关知识点，便于从测验定位讲义。案例可以为空，只选非测验幕，按幕次排序且不重复。系统不猜测缺失的归属。自研模板明确两套规则，沿用 v1 结构，模板摘要区分修订。课堂模板不变。
+
+先读取原始 JSON，允许外围说明或 Markdown 围栏。仅语法失败时使用与 OM 同版本的 jsonrepair，保留文本直到检查重复键。OM 的 parseJsonResponse 直接返回对象会覆盖同名字段，故不直接采用其结果。不得通过补齐截断容器、补正文或重写关联通过校验。格式恢复不调用模型。
+
+GET 的 error 保留旧记录 INVALID_DRAFT。新失败区分 JSON_PARSE（未识别单份响应）、JSON_REPAIR（无法安全修复）、DRAFT_STRUCTURE（结构或字段）、CORE_MAPPING（核心知识关联）、CASE_MAPPING（案例关联）、OUTPUT_TRUNCATED（服务端报告未完成或检测到疑似截断）。仅后端日志记录任务与尝试标识、原因、白名单字段路径和已报告输出 token 数。路径从零计数，缺少关联时指向输入 outlines。旧失败无法回溯具体原因。

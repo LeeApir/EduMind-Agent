@@ -9,7 +9,7 @@ from shutil import which
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm.attributes import flag_modified
@@ -20,7 +20,8 @@ from app.models.course_generation_job import CourseGenerationJob as Job
 from app.services import course_generation_jobs as jobs
 from app.services.course_engine import ENGINE_DIR
 from app.services.free_course_snapshots import SnapshotError
-from app.services.provider_gateway import ProviderError
+from app.services.handout_json import DraftError, parse_response
+from app.services.provider_gateway import OutputFailureReason, ProviderError, ProviderGateway
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
 Sessions = async_sessionmaker[AsyncSession]
@@ -65,32 +66,56 @@ class Handout(Strict):
     draft: Draft | None = None
 
 
-def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    obj = dict(pairs)
-    if len(obj) != len(pairs):
-        raise ValueError("Duplicate field")
-    return obj
-
-
 def validate_draft(text: str, outlines: list[dict[str, Any]]) -> dict[str, Any]:
-    if len(text.encode()) > 65536 or "\\u0000" in text:
-        raise ValueError("Invalid text")
-    raw = json.loads(text, object_pairs_hook=unique)
-    draft = Draft.model_validate(raw)
+    raw = parse_response(text)
+    try:
+        draft = Draft.model_validate(raw)
+    except ValidationError as exc:
+        issue = exc.errors(include_input=False, include_context=False, include_url=False)[0]
+        raise DraftError("DRAFT_STRUCTURE", issue["type"], issue["loc"]) from None
     # No authorized reference catalog in v1. Never expose model-supplied sources.
     draft.reading = []
     order = {item["id"]: item["order"] for item in outlines}
-    ids = [key for section in draft.core for key in section.outlineIds]
-    if sorted(ids) != sorted(order) or any(
-        section.outlineIds != sorted(section.outlineIds, key=order.__getitem__)
-        for section in draft.core
-    ):
-        raise ValueError("Invalid section mapping")
+    seen: set[str] = set()
+    for i, section in enumerate(draft.core):
+        previous = None
+        for j, key in enumerate(section.outlineIds):
+            path = ("core", i, "outlineIds", j)
+            if key not in order:
+                raise DraftError("CORE_MAPPING", "unknown_id", path)
+            if key in seen:
+                raise DraftError("CORE_MAPPING", "duplicate_id", path)
+            if previous is not None and order[key] < previous:
+                raise DraftError("CORE_MAPPING", "out_of_order", path)
+            previous = order[key]
+            seen.add(key)
+    for i, item in enumerate(outlines):
+        if item["id"] not in seen:
+            raise DraftError("CORE_MAPPING", "missing_id", ("outlines", i))
     eligible = {o["id"] for o in outlines if o["type"] != "quiz"}
-    cases = [case.outlineId for case in draft.cases]
-    if not set(cases) <= eligible or cases != sorted(set(cases), key=order.__getitem__):
-        raise ValueError("Invalid case mapping")
+    seen.clear()
+    previous = None
+    for i, case in enumerate(draft.cases):
+        key = case.outlineId
+        case_path = ("cases", i, "outlineId")
+        if key not in eligible:
+            reason = "quiz" if key in order else "unknown_id"
+            raise DraftError("CASE_MAPPING", "Invalid case mapping: " + reason, case_path)
+        if key in seen or (previous is not None and order[key] < previous):
+            reason = "duplicate_id" if key in seen else "out_of_order"
+            raise DraftError("CASE_MAPPING", "Invalid case mapping: " + reason, case_path)
+        seen.add(key)
+        previous = order[key]
     return draft.model_dump(mode="json")
+
+
+def diagnose(job_id: UUID, attempt: str, failure: DraftError, usage: Any) -> str:
+    logging.getLogger(__name__).warning(
+        "Handout rejected job=%s attempt=%s code=%s reason=%s path=%s offset=%s output_tokens=%s",
+        job_id, attempt, failure.code, failure.reason, failure.path, failure.offset,
+        getattr(usage, "output_tokens", None),
+    )
+    return failure.code
 
 
 def save(job: Job, branch: dict[str, Any]) -> None:
@@ -174,7 +199,7 @@ async def render(job: Job) -> dict[str, str]:
     return {**json.loads(stdout), "input": hashlib.sha256(data).hexdigest()}
 
 
-def handout_gateway():
+def handout_gateway() -> ProviderGateway:
     return provider_factory.build_default_provider_gateway()
 
 
@@ -232,11 +257,16 @@ async def dispatch(sessions: Sessions) -> bool:
                 jobs.course_text_request(prompt["system"], prompt["user"]), retry_safe=False
             )
             usage = answer.usage
-            draft = validate_draft(answer.text, outlines)
+            draft = await asyncio.to_thread(validate_draft, answer.text, outlines)
     except ProviderError as exc:
         usage, error = exc.usage, exc.code.value
-    except (ValueError, RecursionError):
-        error = "INVALID_DRAFT"
+        if exc.output_failure_reason in (
+            OutputFailureReason.OUTPUT_TOKEN_LIMIT, OutputFailureReason.RESPONSE_INCOMPLETE
+        ):
+            failure = DraftError("OUTPUT_TRUNCATED", exc.output_failure_reason.value)
+            error = diagnose(job_id, attempt, failure, usage)
+    except DraftError as exc:
+        error = diagnose(job_id, attempt, exc, usage)
     except (TimeoutError, asyncio.CancelledError) as exc:
         error = "UNKNOWN_RESULT"
         if isinstance(exc, asyncio.CancelledError):

@@ -884,7 +884,7 @@ def test_handout_retry_after_publication_is_single_flight(setup):
         wait_for(client, path, lambda h: h["status"] == "running")
         adapter.handout_release.set()
         failed = wait_for(client, path, lambda h: h["status"] == "failed")
-        assert failed["error"] == "INVALID_DRAFT"
+        assert failed["error"] == "DRAFT_STRUCTURE"
         assert client.post(path + "/retry").status_code == 403
         adapter.handout_failure = False
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -949,3 +949,39 @@ def test_bad_handout_references_and_duplicate_keys():
              "cases": [{"outlineId": "y", "question": "q"}], "reading": []}
     with pytest.raises(ValueError, match="case mapping"):
         validate_draft(json.dumps(draft), [{"id": "x", "order": 1, "type": "slide"}])
+
+
+def test_truncated_handout_waits_for_manual_retry_then_repairs(setup, monkeypatch, caplog):
+    adapter, _ = setup
+    generate = adapter.generate_text
+
+    async def respond(request):
+        result = await generate(request)
+        if "edumind.course-handout.v1" not in request.messages[0].content:
+            return result
+        if len(adapter.handout_calls) == 1:
+            raise ProviderError(
+                ProviderErrorCode.INVALID_OUTPUT,
+                output_failure_reason=OutputFailureReason.OUTPUT_TOKEN_LIMIT,
+                usage=result.usage,
+            )
+        return TextResult("讲义\n```json\n" + result.text[:-1] + ",}\n```", "fixed", result.usage)
+
+    monkeypatch.setattr(adapter, "generate_text", respond)
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        job = submit(client, headers).headers["Location"]
+        path = job + "/handout"
+        failed = wait_for(client, path, lambda h: h["status"] == "failed")
+        assert failed["error"] == "OUTPUT_TRUNCATED"
+        assert "reason=OUTPUT_TOKEN_LIMIT" in caplog.text
+        complete = wait_for(client, job, lambda j: j["status"] == "succeeded")
+        assert client.get(path).json() == failed
+        assert len(adapter.handout_calls) == 1
+        assert client.post(path + "/retry", headers=headers).status_code == 202
+        ready = wait_for(client, path, lambda h: h["status"] == "ready")
+        assert ready["course_id"] == failed["course_id"]
+        assert ready["calls_used"] == len(adapter.handout_calls) == 2
+        assert ready["draft"]["core"][0]["title"] == SLIDE
+        assert client.get(job).json() == complete
+        assert len(adapter.calls) == 3
