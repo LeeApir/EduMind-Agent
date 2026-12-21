@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119、T103、T105 已放行。T106 及后续依照评审依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
+    "phase_gate": "T066、T098、T119、T103、T105 已放行。T110 因新生成仿真的讲义条件和续学画面不一致阻塞，开发按 T108/T109 定向修复并交回独立复验。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -4103,7 +4103,7 @@
       "id": "PHASE-2-T110",
       "phase": "Phase 2",
       "title": "独立评审：多课程复用及最终验收",
-      "status": "todo",
+      "status": "blocked",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T105",
@@ -4125,7 +4125,36 @@
         "从真实 Vue 首页逐课走到末幕，验证并行讲义、故障续做、双向跳转与刷新，核对提交、请求记录和浏览器证据。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T110",
-      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。"
+      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。",
+      "started_at": "2026-12-21T17:13:13",
+      "blocked_reason": "P1 T108：新生成 simulation_html 案例只列默认值，丢失已保存的老师设定。P1 T109：刷新讲义再返回课堂时恢复了讲稿但跳过先前的仿真状态动作，画面与讲稿矛盾。需在两课固定响应路径补回归并交回独立复验。",
+      "verification_results": [
+        {
+          "command": "git diff d3409388..df9281bd；backend/.venv/bin/python /tmp/edumind-t110.nsbwMB/two.py --output /tmp/edumind-t110.nsbwMB/two --api-port 8573 --web-port 5473",
+          "result": "独立构造两门三幕固定响应课，从真实首页经 Vue、FastAPI、隔离 PG、内置 Node 引擎验证。首次脚本误判隐藏的场景标题，改为核对标题文本和可见播放按钮后两课均至末幕并刷新。第 1 幕时可读讲义，迟到案例自动补入。头插课 7 次课堂加 1 次讲义，指针顺序、7 → 4 → NULL 与原 C 返回值一致。进程课 7 次课堂加 2 次讲义（首份故意返回损坏结构，单独重试）。两个课程均使用 scene_1..3，未见跨课串用。脚本输出观测值，退出码不代表通过。",
+          "evidence": "/tmp/edumind-t110.nsbwMB/two.py、two.log:70–123、two/case-0.png、two/case-1.png"
+        },
+        {
+          "command": "复核 two.py 中进程课第 2 幕的 widget_setState、讲义详细案例与播放画面，检查 caseFor 和 simulation 两个分支",
+          "result": "P1 T108。课堂已将 8 个任务、4 KB、进程改为 8 个任务、64 KB、线程，讲义却只列默认值。simulation_html 无 comparison 时提前返回，未处理已准入动作。应明确区分初始和演示条件，按顺序应用有效的部分状态，保留动作来源。无可信结果时继续明确缺项，不从脚本推算数值。",
+          "evidence": "web/src/lessons/handoutCases.ts:12,24–29,47–53；/tmp/edumind-t110.nsbwMB/two.log:114–121、two/case-1.png、two/before.png"
+        },
+        {
+          "command": "同一进程课待老师切至线程后暂停，打开课程讲义，在讲义路由刷新，点返回课堂，比较同一句字幕前后的控件及结果",
+          "result": "P1 T109。刷新前 64 KB、thread、2400 ns，返回后 4 KB、process、9600 ns，字幕仍说线程和 64 KB。播放器从当前 speech 截取序列，跳过先前 widget_setState。恢复时应等组件就绪后恢复该句对应的已准入教师状态，避免重播旧语音、覆盖原返回点。新增断言同时核对画面、条件、字幕、暂停和偏移，覆盖刷新及重开。",
+          "evidence": "web/src/components/CourseClassroomPlayer.vue:203–205；web/src/components/classroom-speech-position.js:5–10；/tmp/edumind-t110.nsbwMB/two/before.png、two/after.png、two.log:120–123"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/edumind-t110.nsbwMB/progressive --api-port 8571 --web-port 5471；backend/.venv/bin/python /tmp/edumind-t110.nsbwMB/history-run.py",
+          "result": "隔离库固定响应五幕课全屏、播放追加、预览后刷新回原句、中断续做及其他身份拒绝通过。历史课件配固定接口与手写底稿，桌面头插及窄屏进程线程的知识点、代码、旧结构化仿真 9600/2400 ns、章节、思考提示和分析、位置恢复通过。旧仿真结果不能代替新生成原生仿真验收。讲义新增逻辑按组件类型关联，未发现按课程名或课程 ID 特判。当前 sources 为空，未提供外部来源，拓展阅读隐藏。",
+          "evidence": "/tmp/edumind-t110.nsbwMB/progressive.log、history.log、history.py、case0.png、case1.png；backend/app/services/course_handouts.py:80–81,147"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em106/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；pnpm --dir web build；pnpm --dir web exec vitest run；git diff --check d3409388..df9281bd；python3 scripts/check_catalog_workflow.py",
+          "result": "隔离库 edumind_catalog_p15_t020_h9bb4c8 后端 70 项通过，含并行、用量、重试、未知中断与身份隔离。前端构建及 49 套 309 项通过。真实 Provider 0，未验证真实生成质量或有授权来源时的拓展阅读。两项 P1 未解决，T110 不放行。",
+          "evidence": "/tmp/edumind-t110.nsbwMB/pg.log、build.log、web.log"
+        }
+      ]
     }
   ],
   "retired_tasks": [
