@@ -3895,7 +3895,7 @@
       "id": "PHASE-2-T104",
       "phase": "Phase 2",
       "title": "通用讲义提示词与生成流程设计",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T103"
@@ -3913,7 +3913,16 @@
         "用头插法和进程与线程两套大纲、已保存场景走查同一模板，展示讲义先完成和课堂先完成两种组合结果。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T104",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-21T15:21:25",
+      "completed_at": "2026-12-21T16:14:43",
+      "verification_results": [
+        {
+          "command": "node /tmp/edumind-check-t104.mjs；在 backend/course-engine 按 prompts/README.md 执行 diff 和 cmp，再运行 node prompt-check.mjs；git diff --check",
+          "result": "同一模板离线渲染 7 幕和 9 幕历史大纲，手写底稿覆盖全部 ID，三处案例与已保存场景匹配。核对 C 摘录、链表结果及时间轴示意 9600/2400 ns。推演两种顺序、单侧失败、额度和缺件。原版资产一致，9 个课堂模板检查通过。真实 Provider 0，未实施调度、接口或界面。",
+          "evidence": "docs/design/phase-2-learning/course-handout.md，/tmp/edumind-t104.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T105",
