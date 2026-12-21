@@ -3517,7 +3517,7 @@
       "id": "PHASE-2-T115",
       "phase": "Phase 2",
       "title": "迁入 OM 原版模板、公共片段和许可",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T099"
@@ -3534,7 +3534,16 @@
         "从锁文件干净安装，递归比较两个目录的相对路径和逐文件字节，核对 LICENSE 与来源记录。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T115",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-21T11:57:08",
+      "completed_at": "2026-12-21T11:58:35",
+      "verification_results": [
+        {
+          "command": "npm ci --ignore-scripts --no-audit --no-fund；diff -r templates/snippets；cmp LICENSE（见 prompts/README.md）",
+          "result": "干净安装后 37 个 Markdown 文件和 MIT 许可逐字节一致。3D 模板保留上游行尾空格，仅该文件设置 whitespace 属性。",
+          "evidence": "/tmp/em115/assets.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T116",

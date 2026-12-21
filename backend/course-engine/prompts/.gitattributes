@@ -1,0 +1,5 @@
+# Preserve upstream bytes, including indented blank lines in the 3D example.
+templates/**/*.md -text
+snippets/*.md -text
+LICENSE -text
+templates/visualization3d-content/system.md whitespace=-blank-at-eol
