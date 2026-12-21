@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119 已放行；T099–T102 已完成开发自测，交 T103 独立复验。T104 及后续依照评审依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
+    "phase_gate": "T066、T098、T119 已放行；T103 因渐进课堂全屏切幕 P1 阻塞，开发按 T100/T101 定向返工后交回独立复验，T104 尚未放行。T104 及后续依照评审依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -3817,7 +3817,7 @@
       "id": "PHASE-2-T103",
       "phase": "Phase 2",
       "title": "独立评审：渐进式课堂",
-      "status": "todo",
+      "status": "blocked",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T099",
@@ -3838,7 +3838,31 @@
         "用可控延迟和失败的多幕响应从真实 Vue 首页提交，验证首幕、后续幕、末幕和刷新，并检查相关提交与持久化记录。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T103",
-      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。"
+      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。",
+      "started_at": "2026-12-21T14:36:06",
+      "blocked_reason": "P1：渐进式课堂将全屏限制在单幕 iframe，自动换幕退出全屏，仿真全屏下目录和前后翻页不可用，右方向键也无法前进。按 T100/T101 修复跨幕全屏和导航，补齐新生成与已完成课程回归，交回 T103 后再放行 T104。",
+      "verification_results": [
+        {
+          "command": "git show 6d42b42d；git diff 20543105..1005c910；backend/.venv/bin/python /tmp/edumind-t103.irLBNb/autoplay.py --output /tmp/edumind-t103.irLBNb/fullscreen --api-port 8547 --web-port 5447；backend/.venv/bin/python /tmp/edumind-t103.irLBNb/nav.py",
+          "result": "P1，Chromium 真实 Vue。新五幕课第一幕全屏目标为 IFRAME，自动进入第二幕后已退出全屏。第三幕仿真时第四幕已就绪，全屏只有退出、暂停、字幕，右方向键仍在第三幕，退出全屏后可翻到第四幕。历史进程与线程第六幕同样不能前进，原头插整课可用方向键切幕。历史长讲稿自动换幕观察 50 秒超时，自动切幕结论由新五幕课验证。普通视图的目录移到右上角、翻页另占底栏，偏离原单栏布局。建议由稳定的课堂外层承载全屏与统一控制栏，保留互动控件键盘操作。",
+          "evidence": "web/src/components/CourseClassroomPlayer.vue:230,279；web/src/components/ProgressiveClassroom.vue:68,170,235,281；/tmp/edumind-t103.irLBNb/fullscreen.log、fullscreen/、nav.log、nav/"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/edumind-t103.irLBNb/progressive --api-port 8543 --web-port 5443",
+          "result": "普通窗口下五幕固定响应通过。首页提交直达课堂，计划和 1/5 可播放，追加时播放、暂停、仿真计数保留，追到待生成幕后接续至测验。另一任务第二幕失败，前一幕可读，刷新和首页重开定位第二幕，原 ID 同键续做未重复派发，累计 8 次，其他身份拒绝。",
+          "evidence": "/tmp/edumind-t103.irLBNb/progressive.log、progressive/"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/om_course_checkpoint.py --source \"$PWD/tmp/om-offline-verification/source\" --output /tmp/edumind-t103.irLBNb/checkpoint --api-port 8545 --web-port 5445；backend/.venv/bin/python /tmp/edumind-t103.irLBNb/history.py",
+          "result": "原六幕课保留前三幕和课程 ID，以 6 次固定响应完成后半段。另验 1、4 幕及历史头插、结构化和原生仿真课件，原件读取一致，互动、刷新和末幕通过，历史播放无 API 写入。",
+          "evidence": "/tmp/edumind-t103.irLBNb/checkpoint.log、history.log、history/"
+        },
+        {
+          "command": "pnpm --dir web build；pnpm --dir web exec vitest run；隔离 PG edumind_catalog_p15_t020_t103_irlbnb，dynamic、PYTHONPATH 含仓库根，backend 下 alembic upgrade head 和 pytest -q -ra --tb=short tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；python3 scripts/check_catalog_workflow.py",
+          "result": "构建及 303 项前端测试通过。初次 PG 缺少仓库根导入路径，修正后全部 64 项通过，含中断、旧执行隔离、续做及历史读取。真实 Provider 0，未验证真实模型生成质量。仅评审记录，T104 未领取。",
+          "evidence": "/tmp/edumind-t103.irLBNb/build.log、vitest.log、pg.log、pg-final.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T104",
