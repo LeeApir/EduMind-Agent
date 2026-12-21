@@ -40,7 +40,8 @@ OM 0.3.28 的生成函数通过 dist/prompts/index.js 导入 loader.js，未传�
 - 发送 `{"type":"generate","goal":"学习目标","stageId":"课程标识"}`。大纲模型回调成功后输出 `plan`，包含课名、授课语言和按原顺序排列的场景摘要。
 - 按序处理 `model_request` 的 `system`、`user`，回复 `{"type":"model_response","stage":"对应阶段","sceneOrder":1,"text":"模型文本"}`。大纲回调的 `sceneOrder` 为 `null`。每幕有 `scene-content` 和 `scene-actions` 两次回调。
 - 每幕组装后输出绑定大纲 ID、幕次、类型和课程 ID 的 `scene`。最后输出 `result` 和 `sceneCount`，调用方确认完整数量后再保存整课。
-- 当前播放器可学习幻灯片和测验。遇到互动、项目式学习或其他未支持类型，返回对应幕次和阶段的 `error` 并非零退出。
+- 播放器支持幻灯片、测验和三类互动场景：仿真（`simulation`）、图示（`diagram`）和代码演示（`code`）。代码演示目前仅支持 C 语言单链表头插法，学习目标须明确给出一组插入值（1–8 个有符号 32 位整数）。
+- 大纲预检遇到游戏（`interactive/game`）、项目式学习（`pbl`）等未支持的能力时，`plan.issues` 会列出对应幕次和缺失能力。引擎随后输出 `unsupported_scene_type` 错误（`stage: "outline"`、`sceneOrder: null`），以非零状态退出，不生成任何场景。
 
 固定回放覆盖 1、2、4 幕，分别实际执行 3、5、9 次回调。脚本从原版动作提示词提取运行时元素 ID，以验证高亮绑定和下一幕的讲稿上下文。
 
