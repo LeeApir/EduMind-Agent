@@ -46,7 +46,8 @@ def run(args):
             self.scene_types = ["slide", "slide", "interactive", "slide", "quiz"]
             self.simulation_html = (
                 '<!doctype html><html><body><button id="switches">调整切换次数</button>'
-                '<output id="count">0</output><script>let count=0;'
+                '<output id="count">0</output><input id="frequency" type="range" min="0" max="10" value="5">'
+                '<script>let count=0;'
                 'document.getElementById("switches").onclick=()=>'
                 'document.getElementById("count").textContent=++count;</script></body></html>'
             )
@@ -102,13 +103,38 @@ def run(args):
             page.locator(".preparing-scene").click()
             expect(directory).to_have_count(0)
             page.screenshot(path=args.output / "before-first-scene.png")
+            toolbar = page.locator(".progressive-navigation")
+            play = toolbar.get_by_test_id("play-toggle")
+            captions = toolbar.get_by_test_id("captions-toggle")
+            previous_page = toolbar.get_by_test_id("previous")
+            next_page = toolbar.get_by_test_id("next")
+            fullscreen_button = toolbar.get_by_role("button", name="全屏", exact=True)
+            expect(play).to_be_disabled()
+            fullscreen_button.click()
+            page.wait_for_function("document.fullscreenElement?.matches('.progressive-classroom')")
+            page.evaluate("document.fullscreenElement.dataset.instance = 'classroom'")
+
+            def check_fullscreen():
+                assert page.evaluate("document.fullscreenElement?.dataset.instance") == "classroom"
+                expect(toolbar.get_by_role("button", name="退出全屏")).to_be_visible()
+                controls = toolbar.locator("button")
+                expect(controls).to_have_count(6)
+                boxes = [button.bounding_box() for button in controls.all()]
+                assert all(box and box["y"] + box["height"] <= page.viewport_size["height"] for box in boxes)
+                assert max(box["y"] + box["height"] / 2 for box in boxes) - min(
+                    box["y"] + box["height"] / 2 for box in boxes
+                ) <= 1
+
             for gate in adapter.gates[1:3]:
                 gate.set()
             expect(page.get_by_text("已完成 1 / 5 幕", exact=False)).to_be_visible()
             frame = page.frame_locator("iframe.course-classroom-player")
             expect(frame.get_by_text("7 → 4 → NULL", exact=True)).to_be_visible()
-            frame.get_by_test_id("start-playback").click()
-            expect(frame.get_by_test_id("play-toggle")).to_have_attribute("data-mode", "playing")
+            expect(frame.locator("footer")).to_be_hidden()
+            expect(frame.get_by_role("button", name="全屏", exact=True)).to_have_count(0)
+            check_fullscreen()
+            play.click()
+            expect(play).to_have_attribute("data-mode", "playing")
             page.screenshot(path=args.output / "first-scene.png")
             assert len(adapter.calls) == 3
             print("PASS direct classroom, pending outline, all planned scenes, first scene playing before completion.", flush=True)
@@ -118,19 +144,28 @@ def run(args):
                 gate.set()
             expect(page.get_by_text("已完成 2 / 5 幕", exact=False)).to_be_visible()
             expect(frame.locator("body")).to_have_attribute("data-instance", "first")
-            expect(frame.get_by_test_id("play-toggle")).to_have_attribute("data-mode", "playing")
-            frame.get_by_test_id("play-toggle").click()
-            expect(frame.get_by_test_id("play-toggle")).to_have_attribute("data-mode", "paused")
+            expect(play).to_have_attribute("data-mode", "playing")
+            play.click()
+            expect(play).to_have_attribute("data-mode", "paused")
+            captions.click()
+            expect(captions).to_have_attribute("aria-pressed", "false")
             for gate in adapter.gates[5:7]:
                 gate.set()
             expect(page.get_by_text("已完成 3 / 5 幕", exact=False)).to_be_visible()
             expect(frame.locator("body")).to_have_attribute("data-instance", "first")
-            expect(frame.get_by_test_id("play-toggle")).to_have_attribute("data-mode", "paused")
+            expect(play).to_have_attribute("data-mode", "paused")
+            check_fullscreen()
             page.screenshot(path=args.output / "paused-append.png")
-            frame.get_by_test_id("play-toggle").click()
+            play.click()
             expect(frame.get_by_test_id("scene-title")).to_have_text("第 2 幕", timeout=15000)
-            expect(frame.get_by_test_id("play-toggle")).to_have_attribute("data-mode", "playing")
+            expect(play).to_have_attribute("data-mode", "playing")
+            expect(captions).to_have_attribute("aria-pressed", "false")
+            expect(frame.get_by_test_id("caption-bar")).to_have_count(0)
+            captions.click()
+            expect(captions).to_have_attribute("aria-pressed", "true")
+            check_fullscreen()
             expect(frame.get_by_test_id("scene-title")).to_have_text("第 3 幕", timeout=15000)
+            check_fullscreen()
             widget = frame.frame_locator("iframe")
             widget.locator("#switches").click()
             expect(widget.locator("#count")).to_have_text("1")
@@ -140,22 +175,62 @@ def run(args):
             expect(widget.locator("#count")).to_have_text("1")
             widget.locator("#switches").click()
             expect(widget.locator("#count")).to_have_text("2")
+            widget.locator("#frequency").press("ArrowRight")
+            expect(widget.locator("#frequency")).to_have_value("6")
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 3 幕")
+            toolbar.get_by_role("button", name="场景", exact=True).click()
+            expect(directory.get_by_role("button")).to_have_count(5)
+            expect(directory.get_by_role("button").nth(2)).to_have_attribute("aria-current", "step")
+            page.screenshot(path=args.output / "fullscreen-directory.png")
+            widget.locator("#switches").click()
+            expect(directory).to_have_count(0)
+            expect(widget.locator("#count")).to_have_text("3")
             page.screenshot(path=args.output / "simulation-append.png")
-            page.get_by_role("button", name="下一页", exact=True).click()
+            # A key focused on the slide player is handled by the outer
+            # classroom, while range-input keys stay in the simulation.
+            frame.locator("main").click(position={"x": 4, "y": 4})
+            page.keyboard.press("ArrowRight")
             expect(frame.get_by_test_id("scene-title")).to_have_text("第 4 幕")
+            check_fullscreen()
+            previous_page.click()
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 3 幕")
+            next_page.click()
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 4 幕")
+            page.keyboard.press("ArrowLeft")
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 3 幕")
+            toolbar.get_by_role("button", name="场景", exact=True).click()
+            directory.get_by_role("button").nth(3).click()
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 4 幕")
+            expect(directory).to_be_visible()
+            # Close the directory without changing the scene.
+            toolbar.get_by_role("button", name="场景", exact=True).click()
             frame.get_by_test_id("start-playback").click()
             expect(page.get_by_role("heading", name="第 5 幕", exact=True)).to_be_visible(timeout=15000)
             expect(page.locator(".preparing-scene")).to_contain_text("生成中")
+            check_fullscreen()
             page.screenshot(path=args.output / "waiting-frontier.png")
             for gate in adapter.gates[9:]:
                 gate.set()
             expect(page.get_by_text("已完成 5 / 5 幕", exact=False)).to_be_visible()
             expect(frame.get_by_test_id("scene-title")).to_have_text("第 5 幕")
             expect(frame.get_by_test_id("quiz-question")).to_have_count(1)
-            expect(page.get_by_role("button", name="下一页", exact=True)).to_be_disabled()
+            expect(next_page).to_be_disabled()
+            frame.get_by_text("next", exact=True).click()
+            frame.get_by_test_id("quiz-submit").click()
+            expect(frame.get_by_test_id("quiz-score")).to_contain_text("1 / 1")
+            check_fullscreen()
+            previous_page.click()
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 4 幕")
+            next_page.click()
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 5 幕")
+            check_fullscreen()
+            toolbar.get_by_role("button", name="退出全屏").click()
+            page.wait_for_function("!document.fullscreenElement")
+            expect(frame.get_by_test_id("scene-title")).to_have_text("第 5 幕")
+            page.screenshot(path=args.output / "ordinary-single-toolbar.png")
             assert len(adapter.calls) == 11
             expect(page).to_have_url(classroom_url)
-            print("PASS playing and paused append, original widget state, automatic frontier wait, last scene with no reset.", flush=True)
+            print("PASS single toolbar, continuous fullscreen across auto transitions and pending scenes, playback/captions, append, native range keyboard, directory, manual simulation/quiz navigation and fullscreen exit.", flush=True)
 
             # Induce a genuine rejected scene on a new job, rather than only
             # seeding an already-failed checkpoint.

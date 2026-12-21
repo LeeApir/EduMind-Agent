@@ -482,6 +482,8 @@ def browser(args, database_url):
         expect(
             frame.get_by_test_id("scene").get_by_text("代码演示：插入 4 和 7", exact=True)
         ).to_be_visible()
+        page.get_by_role("button", name="全屏", exact=True).click()
+        page.wait_for_function("document.fullscreenElement?.matches('.progressive-classroom')")
         next_page.click()
         frame.get_by_test_id("start-playback").click()
         widget = frame.frame_locator("iframe")
@@ -500,6 +502,7 @@ def browser(args, database_url):
         set_head.click()
         expect(widget.locator("#chain")).to_have_text("head → 7 → 4 → NULL")
         page.screenshot(path=args.output / "right-pointer-order.png")
+        assert page.evaluate("document.fullscreenElement?.matches('.progressive-classroom')")
         next_page.click()
         expect(frame.get_by_text("head_insertion.c", exact=True)).to_be_visible()
         code = next(
@@ -527,7 +530,10 @@ def browser(args, database_url):
         expect(frame.get_by_test_id("quiz-score")).to_contain_text("2 / 2")
         expect(frame.get_by_test_id("quiz-reference")).to_contain_text("先修改 head 会丢失旧表头")
         expect(next_page).to_be_disabled()
+        assert page.evaluate("document.fullscreenElement?.matches('.progressive-classroom')")
         page.screenshot(path=args.output / "quiz.png")
+        page.get_by_role("button", name="退出全屏", exact=True).click()
+        page.wait_for_function("!document.fullscreenElement")
         page.get_by_role("button", name="返回我的学习").click()
         page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
         expect(page).to_have_url(classroom)

@@ -17,6 +17,12 @@ const index = ref(Math.max(0, initialJob.progress?.scenes.findIndex(scene => sce
 const directory = ref(false);
 const directoryMenu = ref<HTMLElement>();
 const directoryToggle = ref<HTMLButtonElement>();
+const classroom = ref<HTMLElement>();
+const player = ref<InstanceType<typeof CourseClassroomPlayer>>();
+const fullscreen = ref(false);
+const fullscreenError = ref('');
+const playback = shallowRef<{ mode: string; label: string; captions: boolean }>();
+const captions = ref(true);
 const autoPlay = ref(false);
 const readError = ref('');
 const forbidden = ref(false);
@@ -43,10 +49,15 @@ const displayed = shallowRef<GeneratedClassroom>();
 function showScene() {
   const scene = ready.value[index.value];
   const plan = artifact.value;
-  if (!scene || !plan) { displayed.value = undefined; return; }
+  if (!scene || !plan) {
+    displayed.value = undefined;
+    playback.value = undefined;
+    return;
+  }
   // Once admitted, scene versions are immutable. Keep the same iframe and
   // scene object while polling updates the rest of the course.
   if (displayed.value?.scenes?.[0]?.id === scene.id) return;
+  playback.value = undefined;
   displayed.value = { title: plan.title, language_directive: plan.language_directive,
     outlines: [plan.outlines![index.value]!], scenes: [scene] };
 }
@@ -67,6 +78,37 @@ function selectScene(next: number, play = false) {
 }
 function sceneFinished() {
   if (ready.value[index.value]?.type === 'slide') selectScene(index.value + 1, true);
+}
+function updatePlayback(state: NonNullable<typeof playback.value>) {
+  playback.value = state;
+  captions.value = state.captions;
+}
+function navigateScene(direction: 'previous' | 'next') {
+  selectScene(index.value + (direction === 'previous' ? -1 : 1));
+}
+function handleKeyboard(event: KeyboardEvent) {
+  if (forbidden.value || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey
+    || (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], video, audio, [role=slider], [role=radio]'))) return;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    navigateScene(event.key === 'ArrowLeft' ? 'previous' : 'next');
+  } else if (event.key === ' ' && !event.shiftKey
+    && !(event.target instanceof Element && event.target.closest('button, a, summary'))) {
+    event.preventDefault();
+    player.value?.command('edumind:toggle-playback');
+  }
+}
+function syncFullscreen() {
+  fullscreen.value = document.fullscreenElement === classroom.value;
+}
+async function toggleFullscreen() {
+  fullscreenError.value = '';
+  try {
+    if (fullscreen.value) await document.exitFullscreen();
+    else await classroom.value?.requestFullscreen();
+  } catch {
+    fullscreenError.value = '暂时无法切换全屏，请重试。';
+  }
 }
 
 function acceptProgress(latest: ClassroomProgress) {
@@ -124,9 +166,20 @@ function closeDirectoryOutside(event: PointerEvent) {
     && !directoryMenu.value?.contains(event.target)
     && !directoryToggle.value?.contains(event.target)) directory.value = false;
 }
+function closeDirectoryOnFrameFocus() {
+  // A click directly into the nested simulation can move focus from the
+  // outer toolbar to the frame without the inner document receiving a blur.
+  setTimeout(() => {
+    const target = document.activeElement;
+    if (target instanceof HTMLIFrameElement && classroom.value?.contains(target)) directory.value = false;
+  }, 0);
+}
 onMounted(() => {
   saveBookmark(props.owner, { course: job.value.course_id });
   window.addEventListener('online', reconnect);
+  window.addEventListener('keydown', handleKeyboard);
+  window.addEventListener('blur', closeDirectoryOnFrameFocus);
+  document.addEventListener('fullscreenchange', syncFullscreen);
   document.addEventListener('pointerdown', closeDirectoryOutside, true);
   if (active.value) timer = setTimeout(refresh, 1000);
 });
@@ -134,12 +187,16 @@ onBeforeUnmount(() => {
   clearTimeout(timer);
   abort.abort();
   window.removeEventListener('online', reconnect);
+  window.removeEventListener('keydown', handleKeyboard);
+  window.removeEventListener('blur', closeDirectoryOnFrameFocus);
+  document.removeEventListener('fullscreenchange', syncFullscreen);
   document.removeEventListener('pointerdown', closeDirectoryOutside, true);
 });
 </script>
 
 <template>
   <main
+    ref="classroom"
     class="progressive-classroom"
     @click.self="directory = false"
   >
@@ -167,16 +224,6 @@ onBeforeUnmount(() => {
             {{ generationLabels[job.status] }} · 已完成 {{ ready.length }} / {{ outlines.length }} 幕
           </p>
         </div>
-        <button
-          ref="directoryToggle"
-          type="button"
-          class="secondary"
-          aria-label="场景"
-          :aria-expanded="directory"
-          @click="directory = !directory"
-        >
-          目录
-        </button>
       </header>
       <div
         v-if="job.status === 'failed'"
@@ -226,89 +273,198 @@ onBeforeUnmount(() => {
           重新读取
         </button>
       </div>
-      <div
-        class="progressive-stage"
-        @click="directory = false"
+      <p
+        v-if="fullscreenError"
+        class="generation-notice"
+        role="alert"
       >
-        <CourseClassroomPlayer
-          v-if="displayed"
-          :key="displayed.scenes?.[0]?.id"
-          :artifact="displayed"
-          single-scene
-          :auto-play="autoPlay"
-          @finished="sceneFinished"
-          @interact="directory = false"
-        />
+        {{ fullscreenError }}
+      </p>
+      <section class="progressive-player">
         <div
-          v-else
-          class="preparing-scene"
-          role="status"
+          class="progressive-stage"
+          @click="directory = false"
         >
-          <h2>{{ selected?.title ?? '正在规划课程大纲' }}</h2>
-          <p>{{ selected ? stateAt(selected.order) : generationLabels[job.status] }}</p>
-          <p v-if="active && job.stage">
-            {{ generationPhases[job.stage] }}
-          </p>
-        </div>
-        <nav
-          v-if="directory"
-          ref="directoryMenu"
-          aria-label="场景目录"
-          class="progressive-directory"
-          @click.stop
-        >
-          <h2>场景</h2>
-          <p v-if="!outlines.length">
-            正在准备大纲
-          </p>
-          <ol>
-            <li
-              v-for="scene in outlines"
-              :key="scene.id"
-            >
-              <button
-                type="button"
-                :aria-current="index + 1 === scene.order ? 'step' : undefined"
-                @click="selectScene(scene.order - 1)"
+          <CourseClassroomPlayer
+            v-if="displayed"
+            ref="player"
+            :key="displayed.scenes?.[0]?.id"
+            :artifact="displayed"
+            single-scene
+            :auto-play="autoPlay"
+            :captions="captions"
+            @finished="sceneFinished"
+            @interact="directory = false"
+            @navigate="navigateScene"
+            @playback="updatePlayback"
+          />
+          <div
+            v-else
+            class="preparing-scene"
+            role="status"
+          >
+            <h2>{{ selected?.title ?? '正在规划课程大纲' }}</h2>
+            <p>{{ selected ? stateAt(selected.order) : generationLabels[job.status] }}</p>
+            <p v-if="active && job.stage">
+              {{ generationPhases[job.stage] }}
+            </p>
+          </div>
+          <nav
+            v-if="directory"
+            ref="directoryMenu"
+            aria-label="场景目录"
+            class="progressive-directory"
+            @click.stop
+          >
+            <h2>场景</h2>
+            <p v-if="!outlines.length">
+              正在准备大纲
+            </p>
+            <ol>
+              <li
+                v-for="scene in outlines"
+                :key="scene.id"
               >
-                <span>{{ scene.order }}. {{ scene.title }}</span>
-                <small>{{ stateAt(scene.order) }}</small>
-              </button>
-            </li>
-          </ol>
-        </nav>
-      </div>
-      <footer class="progressive-navigation">
-        <button
-          type="button"
-          class="secondary"
-          :disabled="index === 0"
-          @click="selectScene(index - 1)"
-        >
-          上一页
-        </button>
-        <span>{{ outlines.length ? index + 1 : 0 }} / {{ outlines.length }}</span>
-        <button
-          type="button"
-          class="secondary"
-          :disabled="index + 1 >= outlines.length"
-          @click="selectScene(index + 1)"
-        >
-          下一页
-        </button>
-      </footer>
+                <button
+                  type="button"
+                  :aria-current="index + 1 === scene.order ? 'step' : undefined"
+                  @click="selectScene(scene.order - 1)"
+                >
+                  <span>{{ scene.order }}. {{ scene.title }}</span>
+                  <small>{{ stateAt(scene.order) }}</small>
+                </button>
+              </li>
+            </ol>
+          </nav>
+        </div>
+        <footer class="progressive-navigation">
+          <div class="navigation-group">
+            <button
+              ref="directoryToggle"
+              type="button"
+              class="toolbar-icon"
+              aria-label="场景"
+              title="场景"
+              :aria-expanded="directory"
+              @click="directory = !directory"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              ><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></svg>
+            </button>
+            <span
+              class="scene-counter"
+              data-testid="counter"
+            >{{ outlines.length ? index + 1 : 0 }} / {{ outlines.length }}</span>
+          </div>
+          <div class="navigation-group navigation-center">
+            <button
+              type="button"
+              class="page-button"
+              aria-label="上一页"
+              data-testid="previous"
+              :disabled="index === 0"
+              @click="selectScene(index - 1)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              ><path d="m15 6-6 6 6 6" /></svg><span>上一页</span>
+            </button>
+            <button
+              type="button"
+              class="play-button"
+              data-testid="play-toggle"
+              :data-mode="playback?.mode ?? 'idle'"
+              :aria-label="playback?.label ?? '播放'"
+              :title="playback?.label ?? '播放'"
+              :disabled="!playback"
+              @click="player?.command('edumind:toggle-playback')"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  v-if="playback?.mode === 'playing'"
+                  d="M8 5v14M16 5v14"
+                />
+                <path
+                  v-else
+                  class="play-icon"
+                  d="m9 5 11 7-11 7z"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="page-button"
+              aria-label="下一页"
+              data-testid="next"
+              :disabled="index + 1 >= outlines.length"
+              @click="selectScene(index + 1)"
+            >
+              <span>下一页</span><svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              ><path d="m9 6 6 6-6 6" /></svg>
+            </button>
+          </div>
+          <div class="navigation-group navigation-end">
+            <button
+              type="button"
+              class="toolbar-icon"
+              aria-label="字幕"
+              title="字幕"
+              data-testid="captions-toggle"
+              :aria-pressed="captions"
+              :disabled="!playback"
+              @click="player?.command('edumind:toggle-captions')"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              ><rect
+                x="3"
+                y="5"
+                width="18"
+                height="14"
+                rx="2"
+              /><path d="M10 10H7v4h3m7-4h-3v4h3" /></svg>
+            </button>
+            <button
+              type="button"
+              class="toolbar-icon"
+              :aria-label="fullscreen ? '退出全屏' : '全屏'"
+              :title="fullscreen ? '退出全屏' : '全屏'"
+              @click="toggleFullscreen"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path :d="fullscreen ? 'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6' : 'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6'" />
+              </svg>
+            </button>
+          </div>
+        </footer>
+      </section>
     </template>
   </main>
 </template>
 
 <style scoped>
-.progressive-classroom { display: flex; flex-direction: column; min-height: calc(100dvh - 32px); gap: 8px; }
+.progressive-classroom { display: flex; flex-direction: column; height: 100dvh; min-height: 480px; gap: 8px; padding-bottom: 8px; }
+.progressive-classroom:fullscreen { width: 100%; height: 100%; min-height: 0; padding: 0; background: white; }
 .progressive-header { display: flex; align-items: center; gap: 12px; padding: 8px; }
 .course-title { flex: 1; min-width: 0; }
 .course-title h1 { font-size: 18px; margin: 0; overflow-wrap: anywhere; }
 .course-title p { margin: 2px 0 0; color: #64748b; font-size: 13px; }
-.progressive-stage { position: relative; isolation: isolate; flex: 1; min-height: 380px; display: flex; }
-.progressive-stage :deep(.course-classroom-player) { flex: 1; min-height: 380px; height: max(380px, calc(100dvh - 152px)); }
+.progressive-player { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: white; }
+.progressive-classroom:fullscreen .progressive-player { border: 0; border-radius: 0; }
+.progressive-stage { position: relative; isolation: isolate; flex: 1; min-height: 0; display: flex; }
+.progressive-stage :deep(.course-classroom-player) { flex: 1; min-height: 0; height: 100%; border: 0; border-radius: 0; }
 .preparing-scene { display: grid; align-content: center; justify-items: center; text-align: center; width: 100%; padding: 24px; background: white; border: 1px solid var(--line); border-radius: 10px; }
 .preparing-scene h2 { font-size: 22px; }
 .progressive-directory { position: absolute; z-index: 2; inset: 0 0 0 auto; width: min(320px, 100%); background: white; border: 1px solid var(--line); box-shadow: -6px 0 24px #0f172a18; overflow: auto; }
@@ -317,6 +473,26 @@ onBeforeUnmount(() => {
 .progressive-directory button { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; padding: 10px; background: white; border: 0; border-radius: 6px; color: #334155; cursor: pointer; }
 .progressive-directory button[aria-current] { background: var(--accent-soft, #e0e7ff); color: var(--accent-dark, #3730a3); }
 .progressive-directory small { color: #64748b; }
-.generation-notice { padding: 8px 12px; background: #fff7ed; color: #9a3412; }
-.progressive-navigation { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; }
+.generation-notice { flex-shrink: 0; max-height: 30vh; overflow: auto; padding: 8px 12px; margin: 0; background: #fff7ed; color: #9a3412; }
+.progressive-navigation { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 56px; padding: 0 12px; border-top: 1px solid var(--line); background: white; flex-shrink: 0; }
+.navigation-group { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.navigation-center { gap: 18px; }
+.navigation-end { justify-content: flex-end; }
+.progressive-navigation button { display: inline-flex; justify-content: center; align-items: center; gap: 4px; height: 40px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: #334155; font-size: 14px; white-space: nowrap; }
+.progressive-navigation button:not(:disabled):hover { background: #f1f5f9; }
+.progressive-navigation button:disabled { opacity: .4; }
+.progressive-navigation .toolbar-icon { width: 40px; color: #64748b; }
+.progressive-navigation button[aria-pressed="true"], .progressive-navigation button[aria-expanded="true"] { color: var(--accent); }
+.progressive-navigation button.play-button { width: 36px; height: 36px; padding: 0; border-radius: 50%; background: var(--accent); color: white; }
+.progressive-navigation button.play-button:not(:disabled):hover { background: var(--accent-dark); }
+.progressive-navigation svg { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.play-icon { fill: currentColor; stroke: none; }
+.scene-counter { border-left: 1px solid var(--line); padding-left: 12px; font-size: 12px; color: #64748b; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 480px) {
+  .progressive-navigation { padding: 0 2px; }
+  .navigation-group { gap: 2px; }
+  .navigation-center { gap: 6px; }
+  .page-button span { display: none; }
+  .scene-counter { padding-left: 5px; }
+}
 </style>

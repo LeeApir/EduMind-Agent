@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119 已放行；T103 因渐进课堂全屏切幕 P1 阻塞，开发按 T100/T101 定向返工后交回独立复验，T104 尚未放行。T104 及后续依照评审依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
+    "phase_gate": "T066、T098、T119 已放行；T103 因渐进课堂全屏切幕 P1 阻塞，开发已按 T100/T101 定向返工并完成离线自测，待独立复验，T104 尚未放行。T104 及后续依照评审依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -3715,7 +3715,8 @@
       "acceptance_criteria": [
         "提交后即显示播放器和准备状态，大纲返回后可折叠目录显示全部场景。",
         "区分等待生成、生成中、已就绪、正在学习和失败，选中未就绪幕显示标题与状态。",
-        "首幕就绪即可播放，目录选页、播放和点击外部的行为符合已有课堂交互。"
+        "首幕就绪即可播放，目录选页、播放和点击外部的行为符合已有课堂交互。",
+        "普通和全屏课堂共用稳定外层及单底栏，目录、幕次、前后翻页、播放、字幕和全屏均可操作，目录选页后保持展开、点击画面关闭。"
       ],
       "verification": [
         "在真实 Vue 首页提交固定响应课程，分别停在大纲前、首幕前和首幕就绪后，检查 URL、目录、舞台与播放。"
@@ -3729,6 +3730,11 @@
           "command": "pnpm --dir web exec vitest run；pnpm --dir web build；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/edumind-t100 --api-port 8430 --web-port 5330",
           "result": "300 Vitest、构建、真实 Vue/FastAPI/隔离 PG/固定响应 Chromium 通过。提交直接进入 classroom URL；大纲前准备，0/3 幕完整目录、等待状态、选页与外部关闭；1/3 幕可播放；成功同 URL。真实 Provider 0。",
           "evidence": "/tmp/edumind-t100-browser.log；/tmp/edumind-t100/；/tmp/edumind-t100-web.log；/tmp/edumind-t100-build.log"
+        },
+        {
+          "command": "T103 定向返工自测：pnpm --dir web build；pnpm --dir web exec vitest run；定向 ESLint/Ruff；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/edumind-t103-rework-final --api-port 8548 --web-port 5448",
+          "result": "303 Vitest、构建及 lint 通过。真实 Vue/FastAPI/隔离 PG/Chromium：准备态与就绪态单一底栏，目录、计数、前后页、播放与字幕、全屏处于同一栏，单幕内部控件隐藏；目录选页保持展开，点击嵌套仿真后关闭；全屏主体为稳定课堂外层。真实 Provider 0。",
+          "evidence": "/tmp/edumind-t103-rework-final.log；/tmp/edumind-t103-rework-final/；/tmp/edumind-t103-rework-build.log；/tmp/edumind-t103-rework-vitest.log"
         }
       ]
     },
@@ -3748,7 +3754,8 @@
       "acceptance_criteria": [
         "新幕到达时保留当前画面、讲稿位置、播放或暂停状态以及正在操作的互动。",
         "学到已就绪内容末尾时显示下一幕准备状态，就绪后可接续，重复事件不会重复插幕。",
-        "可以从首幕连续学到末幕，整课完成时无跳回首幕。"
+        "可以从首幕连续学到末幕，整课完成时无跳回首幕。",
+        "自动进入下一幕及等待未就绪幕后接续时保持全屏，互动和测验支持全屏手动切幕及课堂方向键，课件自身输入控件保留键盘操作。"
       ],
       "verification": [
         "浏览器中分别在播放、暂停和操作仿真时延迟送达新幕，核对讲稿、交互状态、幕次及末幕。"
@@ -3762,6 +3769,11 @@
           "command": "pnpm --dir web exec vitest run；pnpm --dir web build；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/edumind-t101 --api-port 8431 --web-port 5331",
           "result": "300 Vitest、构建、Chromium 五幕固定响应通过。播放/暂停中追加场景原 iframe 标识和模式一致；原生仿真计数从1保持并增至2；幻灯片自然结束等待下一幕，自动接续至末幕无重置。首次自动播放初始化时序问题修正后复验通过；真实 Provider 0。",
           "evidence": "/tmp/edumind-t101-browser.log；/tmp/edumind-t101/"
+        },
+        {
+          "command": "T103 定向返工自测：backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/edumind-t103-rework-final --api-port 8548 --web-port 5448；backend/.venv/bin/python web/tests/e2e/om_course_checkpoint.py --source \"$PWD/tmp/om-offline-verification/source\" --output /tmp/edumind-t103-rework-checkpoint-final --api-port 8549 --web-port 5449；backend/.venv/bin/python /tmp/edumind-t103-rework-history.py",
+          "result": "五幕固定响应：从准备态全屏到首幕、自然换幕和待生成前沿自动接续均保持同一全屏元素；播放/暂停/字幕状态与仿真计数保留，方向键、目录、前后页、测验和正常退出全屏通过；嵌套滑块方向键只调整输入。失败重开及同键续做累计 8 次固定请求通过。六幕原 ID 续做、1/4 幕及三份历史头插/结构化/原生进程线程课堂快照全屏和刷新通过，历史播放 API 写 0。真实 Provider 0。待 T103 独立复验。",
+          "evidence": "/tmp/edumind-t103-rework-final.log；/tmp/edumind-t103-rework-final/；/tmp/edumind-t103-rework-checkpoint-final.log；/tmp/edumind-t103-rework-checkpoint-final/；/tmp/edumind-t103-rework-history.log；/tmp/edumind-t103-rework-history/history/"
         }
       ]
     },

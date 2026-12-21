@@ -11,9 +11,18 @@ import simulationTimeline from './classroom-simulation-timeline.js?raw';
 import { simulationDocument } from './classroom-simulation-document';
 import widgetStyle from './classroom-widgets.css?inline';
 
-const props = defineProps<{ artifact?: GeneratedClassroom; singleScene?: boolean; autoPlay?: boolean }>()
-const emit = defineEmits<{ finished: []; interact: [] }>();
-const playbackToken = crypto.randomUUID();;
+const props = defineProps<{ artifact?: GeneratedClassroom; singleScene?: boolean; autoPlay?: boolean; captions?: boolean }>();
+const emit = defineEmits<{
+  finished: [];
+  interact: [];
+  navigate: [direction: 'previous' | 'next'];
+  playback: [state: { mode: string; label: string; captions: boolean }];
+}>();
+const playbackToken = crypto.randomUUID();
+// The single-scene component is keyed by scene ID. Only use the preference
+// at mount; toggling captions must not rebuild the playback document.
+const initialCaptions = props.captions !== false;
+const framePermission = computed(() => props.singleScene ? "fullscreen 'none'" : 'fullscreen');
 const frame = ref<HTMLIFrameElement>();
 const charts = ref('');
 const chartError = ref(false);
@@ -204,12 +213,35 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
     // does not reach this branch. The renderer and sequencer remain upstream.
     const end = 'this.finished=!0,this.update({mode:"idle"});return';
     if (!document.includes(end)) throw new Error('Classroom player completion hook unavailable');
-    document = document.replace(end, () => `this.finished=!0,this.update({mode:"idle"});parent.postMessage({type:"edumind:scene-finished",token:${JSON.stringify(playbackToken)}},"*");return`);
+    document = document.replace(end, 'this.finished=!0,this.update({mode:"idle"});edumindNotify("edumind:scene-finished");return');
     if (props.autoPlay) {
       const show = 'n.sceneShown(t)},[n,t]';
       if (!document.includes(show)) throw new Error('Classroom player start hook unavailable');
       document = document.replace(show, 'n.sceneShown(t);n.play()},[n,t]');
     }
+    const navigation = 'X&&(B.preventDefault(),h(X))';
+    const controls = 'let I=t[i],E=a.stage?.name??"";';
+    const captions = '[b,L]=(0,Ya.useState)(!0)';
+    const startFocus = '"data-testid":"start-playback",autoFocus:!0';
+    if (![navigation, controls, captions, startFocus].every(hook => document.includes(hook))) {
+      throw new Error('Classroom player controls hook unavailable');
+    }
+    document = document
+      .replace(navigation, 'X&&edumindNavigate(B,X)')
+      // A new scene must not steal focus from the stable toolbar or directory.
+      .replace(startFocus, '"data-testid":"start-playback",autoFocus:!1')
+      .replace(captions, () => `[b,L]=(0,Ya.useState)(${initialCaptions})`)
+      .replace(controls, () => `(0,Ya.useEffect)(()=>{
+        edumindNotify("edumind:scene-playback",{mode:x,label:M,captions:b});
+      },[x,M,b]),(0,Ya.useEffect)(()=>{
+        const receive=event=>{
+          if(event.source!==parent||event.data?.token!==${JSON.stringify(playbackToken)})return;
+          if(event.data.type==="edumind:toggle-playback")v.toggle();
+          if(event.data.type==="edumind:toggle-captions")L(value=>!value);
+        };
+        window.addEventListener("message",receive);
+        return()=>window.removeEventListener("message",receive);
+      },[v,L]);${controls}`);
   }
   return document
     // Wrap the fixed standalone renderer and leave its element and action rendering intact.
@@ -227,13 +259,21 @@ const playerDocument = computed(() => {
   if ((needsCharts.value && !charts.value) || (cSamples.value.length && !highlightedCode.value)) return '';
   const nonce = props.artifact ? crypto.getRandomValues(new Uint32Array(4)).join('-') : '';
   const document = props.artifact ? privateDocument(props.artifact, nonce) : classroom;
-  const singleSceneStyles = props.singleScene ? 'header button[aria-expanded], footer [data-testid="previous"], footer [data-testid="next"], footer > div:has([data-testid="counter"]) { display:none !important }' : '';
+  const singleSceneStyles = props.singleScene ? 'header:has(button[aria-expanded]), footer:has([data-testid="play-toggle"]) { display:none !important }' : '';
   const scriptTag = nonce ? `<script nonce="${nonce}">` : '<script>';
   const bridge = props.singleScene ? `
-    const notify = type => parent.postMessage({type, token: ${JSON.stringify(playbackToken)}}, '*');
-    document.addEventListener('pointerdown', () => notify('edumind:scene-interact'), true);
+    const edumindNotify = (type, data = {}) => parent.postMessage({type, ...data, token: ${JSON.stringify(playbackToken)}}, '*');
+    function edumindNavigate(event, direction) {
+      // Keep scene shortcuts on the start overlay, and let exercise
+      // controls keep their keys.
+      const controls = 'button:not([data-testid=start-playback]),input,textarea,select,[contenteditable],video,audio,[role=slider],[role=radio]';
+      if (event.defaultPrevented || event.target?.closest?.(controls)) return;
+      event.preventDefault();
+      edumindNotify('edumind:scene-navigate', {direction});
+    }
+    document.addEventListener('pointerdown', () => edumindNotify('edumind:scene-interact'), true);
     window.addEventListener('blur', () => setTimeout(() => {
-      if (document.activeElement instanceof HTMLIFrameElement) notify('edumind:scene-interact');
+      if (document.activeElement instanceof HTMLIFrameElement) edumindNotify('edumind:scene-interact');
     }, 0));
 
   ` : '';
@@ -252,7 +292,18 @@ function receivePlayback(event: MessageEvent) {
   if (!props.singleScene || event.source !== frame.value?.contentWindow || event.data?.token !== playbackToken) return;
   if (event.data.type === 'edumind:scene-finished') emit('finished');
   if (event.data.type === 'edumind:scene-interact') emit('interact');
+  if (event.data.type === 'edumind:scene-navigate' && ['previous', 'next'].includes(event.data.direction)) {
+    emit('navigate', event.data.direction);
+  }
+  if (event.data.type === 'edumind:scene-playback' && typeof event.data.mode === 'string'
+    && typeof event.data.label === 'string' && typeof event.data.captions === 'boolean') {
+    emit('playback', { mode: event.data.mode, label: event.data.label, captions: event.data.captions });
+  }
 }
+function command(type: 'edumind:toggle-playback' | 'edumind:toggle-captions') {
+  if (props.singleScene) frame.value?.contentWindow?.postMessage({ type, token: playbackToken }, '*');
+}
+defineExpose({ command });
 onMounted(() => {
   document.addEventListener('click', closePlayerDirectory, true);
   window.addEventListener('message', receivePlayback);
@@ -276,7 +327,7 @@ onBeforeUnmount(() => {
     class="course-classroom-player"
     :title="`${artifact?.title ?? '单链表头插法微课'} · OpenMAIC 播放器`"
     sandbox="allow-scripts"
-    allow="fullscreen"
+    :allow="framePermission"
     referrerpolicy="no-referrer"
     :srcdoc="playerDocument"
   />
