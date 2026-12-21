@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119、T103 已放行。T104 及后续依照评审依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
+    "phase_gate": "T066、T098、T119、T103、T105 已放行。T106 及后续依照评审依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -3928,7 +3928,7 @@
       "id": "PHASE-2-T105",
       "phase": "Phase 2",
       "title": "独立评审：讲义生成方案",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T104"
@@ -3946,7 +3946,26 @@
         "对照原课件检查两份样例，推演案例迟到、缺少可靠参考资料及讲义单独失败时的处理。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T105",
-      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。"
+      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。",
+      "started_at": "2026-12-21T16:19:24",
+      "completed_at": "2026-12-21T16:22:17",
+      "verification_results": [
+        {
+          "command": "git diff 46c6526c..b1c0c1db；node /tmp/edumind-check-t104.mjs；node /tmp/edumind-t105.gBkVsW/review.mjs",
+          "result": "对照 PRD §9.1 和两份历史课件独立走查。相同 v1 模板可用最小输入，带占位符的引文按数据往返。两份人工样例的核心知识可独立阅读，7+9 共 16 个大纲项各归入一节，三个非测验案例关联正确。反向插入一批任务与预览和滤镜隔离均要求迁移原理，提示与参考分析分离。P2 样例未完整体现原授课语言指令的首次中英术语对照，后续生成样例时核对。",
+          "evidence": "backend/course-engine/prompts/templates/course-handout/system.md:3；docs/design/phase-2-learning/course-handout.md:41–100；/tmp/edumind-t105.gBkVsW/review.mjs、review.log、t104.log"
+        },
+        {
+          "command": "检查两课已存幕、web/src/components/classroom-widgets.js:15–56,208–210 和 classroom-simulation-timeline.js:158；用 review.mjs 按场景前缀、动作和选项值核对，另查同标题原生仿真历史课件",
+          "result": "讲义先到时第 4、6 幕分别可绑定头插案例，区分先连旧表与函数返回新地址，原文与 7 → 4 → NULL 相符。课堂先到时可从已保存第 6 幕按动作和选项复算 8 个任务、64 KB 下的 9600/2400 ns，仅为示意总量，讲稿额外费用未进入画面计算。另一门原生仿真也有 scene_6，但无有效变量和比较配置，不可借用上述数值。按设计应标明材料不足，不能执行脚本推算。无可靠出处省略拓展阅读。迟到、重复、跨课及无来源均为设计推演，实际装配留 T108。",
+          "evidence": "docs/design/phase-2-learning/course-handout.md:19–37,62–110；/tmp/edumind-t105.gBkVsW/review.log"
+        },
+        {
+          "command": "对照 backend/app/services/course_engine.py、course_generation_jobs.py 常量和分支推演次数与失败恢复；在 backend/course-engine 核对原版 diff -r -x course-handout、snippets 与 LICENSE，运行 node prompt-check.mjs；在 backend 运行 PYTHONPATH=. .venv/bin/python course-engine/compare_requests.py baseline 和 clean；git diff --check；python3 scripts/check_catalog_workflow.py",
+          "result": "通过 T105 设计评审，无 P0/P1。原版资产一致，9 类课堂模板及 12 次固定请求正文对照通过。按计划成功后并行启动，正常 7/9 幕合计 16/20 次，9 幕讲义失败后单独显式重试合计 21 次，重开不派发。默认上限 25 次，12 幕仅课堂需 25 次，接受优先课堂、讲义显示额度不足，不扩额。T106 应验证并发占用、字节上限、未知结果不自动重发及独立复用。真实 Provider 0，未验证真实输出质量、并行持久化或 UI。放行 T106。",
+          "evidence": "docs/design/phase-2-learning/course-handout.md:33–37,106–110；/tmp/edumind-t105.gBkVsW/limits.log、prompts.log、compare.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T106",
