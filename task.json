@@ -3326,7 +3326,7 @@
       "id": "PHASE-2-T066",
       "phase": "Phase 2",
       "title": "独立评审：淘汰旧生成链后的新旧课回归",
-      "status": "blocked",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T065"
@@ -3347,7 +3347,6 @@
       "commit_lookup": "Task-Completed: PHASE-2-T066",
       "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接。",
       "started_at": "2026-12-21T10:09:40",
-      "blocked_reason": "P1：按 PRD §9.1 和 T111 的旧导师禁发范围，原学习单元 /legacy 在 dynamic 仍能通过 POST /api/learning-units/{unit_id}/classroom/messages 新建导师回复。需定向修复并复验，T097 暂不放行。",
       "verification_results": [
         {
           "command": "git diff b14d9df0..400e9106；backend/.venv/bin/python /tmp/edumind-t066-browser.py（临时 Vue 5306、正式 FastAPI 路由、隔离 PG、固定导师适配器）",
@@ -3368,8 +3367,24 @@
           "command": "backend/.venv/bin/python web/tests/e2e/om_course_checkpoint.py --source \"$PWD/tmp/om-offline-verification/source\" --output /tmp/edumind-t066-om --api-port 8406 --web-port 5306",
           "result": "Chromium 固定响应新建 1、4 幕课，原六幕从第 4 幕续做，保持课程 ID、任务 ID 和前三幕，互动、完整 C、测验、首页重开及刷新通过。本轮真实 Provider 0，未执行全量历史测试。",
           "evidence": "/tmp/edumind-t066-om/；/tmp/edumind-t066-e2e.log"
+        },
+        {
+          "command": "git diff 9a09c376..161e52c2；backend/.venv/bin/python /tmp/edumind-t066-recheck-browser.py（临时 5311/8411、隔离 PG、固定适配器）",
+          "result": "独立复验通过。学习记录已改为查看历史生成记录，停止后刷新仍已停止。/legacy 展示历史对话，发送与重试已移除。刷新、手动读取、online、已发布/待确认/无操作 ID 恢复均无发言 POST。手动对已发布键、待确认键、新键和重复新键发言均 409，适配器调用 0，消息、操作、版本与游标不变。首次等待全页网络空闲超时，改等消息内容及重连 GET 后重跑通过。",
+          "evidence": "/tmp/edumind-t066-recheck-browser2.log；/tmp/edumind-t066-recheck-legacy.png；/tmp/edumind-t066-recheck-stop.png"
+        },
+        {
+          "command": "隔离 PG，沿用首次 T066 的 t020/t017/t018 分库 pytest 命令，t020 追加 tests/test_mvp03_openapi_contract.py；pnpm --dir web exec vitest run；pnpm --dir web build；backend 下 .venv/bin/python 读取 app.main.app.openapi()",
+          "result": "后端 87+11+12 通过，包含双模式拒绝、鉴权、CSRF、历史隔离与读取。前端 47 套 300 项通过，构建通过。P2 非阻断：docs/api/openapi.yaml 已更新，backend/app/api/classroom.py:228 注册的发言 POST 在运行时 OpenAPI 仍列出默认 200，建议同步实际错误响应。",
+          "evidence": "/tmp/edumind-t066-recheck-{020,017,018,web,build}.log"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/om_course_checkpoint.py --source \"$PWD/tmp/om-offline-verification/source\" --output /tmp/edumind-t066-recheck-om --api-port 8412 --web-port 5312",
+          "result": "修复后 Chromium 固定响应新建 1/4 幕课、原 6 幕同 ID 从第 4 幕续做通过。前三幕未改，互动、完整 C、测验、首页重开和刷新通过。真实 Provider 0，未跑全量历史动态 E2E。",
+          "evidence": "/tmp/edumind-t066-recheck-om.log；/tmp/edumind-t066-recheck-om/"
         }
-      ]
+      ],
+      "completed_at": "2026-12-21T10:43:24"
     },
     {
       "id": "PHASE-2-T097",

@@ -656,3 +656,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-21T10:35:40] [PHASE-2-T114] VERIFIED | executor=Codex
 改动摘要：历史课堂仅展示已提交对话，原待确认发言改用 GET 读状态，历史页入口改为查看历史生成记录 | 验证结果：47 suites / 300 Vitest passed、定向 ESLint、前端构建通过；真实 Chromium 5310 核对旧课停止并刷新、/legacy 历史导师回复重开、重新读取/online 事件仅 GET、发言 POST 0；手动直接重试 409，消息和操作未变，固定适配器派发 0。证据 /tmp/edumind-t066-fixes-browser.log 与同名前缀 legacy/stop 截图 | 遗留问题：T066 保持 blocked，修复待独立复验；无真实 Provider | 下一步：独立评审对话恢复 T066，T097 仍 todo。
+
+[2026-12-21T10:40:52] [PHASE-2-T066] RESUME | executor=Codex | branch=codex/phase-2-t066-recheck
+改动摘要：独立复验 T111/T114 定向返工 161e52c2 | 验证结果：已核对写路由退役、前端发送分支删除及历史引导更新 | 遗留问题：待验证真实页面和拒绝写入行为 | 下一步：复验历史消息、重连、停止、双模式拒绝和 OM 固定响应。
+
+[2026-12-21T10:43:24] [PHASE-2-T066] VERIFIED | executor=Codex | reviewer=Codex
+改动摘要：独立复验 161e52c2，原 P1 旧导师派发及 P2 历史引导已修复，T066 放行 | 验证结果：Chromium 5311 历史问答与停止刷新通过，重连无发言 POST，手动四次请求均 409，记录不变且派发 0。5312 固定响应 OM 新建及同 ID 续做、互动、测验、重开通过。隔离 PG 110 项、Vitest 300 项、前端构建、账本及 diff 检查通过，详见 task.json T066 | 遗留问题：P2 运行时 OpenAPI 的旧发言 POST 仍列默认 200，建议与已更新的静态文档对齐。未执行全量历史动态 E2E，真实 Provider 0 | 下一步：开发对话按授权领取 T097，完成后交独立评审 T098。
