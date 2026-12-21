@@ -698,3 +698,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-21T12:03:25] [PHASE-2-T116] VERIFIED | executor=Codex
 改动摘要：接通 EduMind 提示词加载 | 9 个模板的 system/user 和测验片段标记、自研 ID、回退检出和缺失失败通过，原件一致，15 项回归通过。 | 真实 Provider 0 | T117 HTTP 请求比对
+
+[2026-12-21T12:03:47] [PHASE-2-T117] START | executor=Codex | branch=codex/phase-2-t115-t118
+改动摘要：离线验证迁移前后最终模型请求完全一致 | 前置已完成 | 待验证 | 复用固定响应，在实际模型发送边界对照 T115 原路径与迁移后路径。
+
+[2026-12-21T12:05:29] [PHASE-2-T117] VERIFIED | executor=Codex
+改动摘要：离线验证迁移前后最终模型请求完全一致 | 对照 32c65cdd，默认 Responses MockTransport 两课 12 次完整 HTTP 请求正文逐字节相同，单字符检出第 1 次并恢复一致，9 模板检查及 15 回归通过。 | 真实 Provider 0 | T118 重装与镜像

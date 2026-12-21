@@ -74,8 +74,8 @@ function fixedResponse(request, planned, firstAction = 'spotlight') {
   ];
 }
 
-async function replay(context, planned, reply = (request) => fixedResponse(request, planned), inputGoal = goal, entry = engine) {
-  const child = spawn(process.execPath, [entry, 'generate'], { stdio: ['pipe', 'pipe', 'inherit'] });
+async function replay(context, planned, reply = (request) => fixedResponse(request, planned), inputGoal = goal, entry = engine, flags = []) {
+  const child = spawn(process.execPath, [...flags, entry, 'generate'], { stdio: ['pipe', 'pipe', 'inherit'] });
   context.after(() => child.kill());
   const closed = once(child, 'close');
   const output = createInterface({ input: child.stdout, crlfDelay: Infinity });

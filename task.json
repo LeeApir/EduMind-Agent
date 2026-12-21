@@ -3585,7 +3585,7 @@
       "id": "PHASE-2-T117",
       "phase": "Phase 2",
       "title": "离线验证迁移前后最终模型请求完全一致",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T116"
@@ -3603,7 +3603,16 @@
         "分别从迁移前基线和当前引擎回放同组输入，比较发送前序列化正文的原始字节，执行单字符反例，记录基线提交与差异结果。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T117",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-21T12:03:47",
+      "completed_at": "2026-12-21T12:05:29",
+      "verification_results": [
+        {
+          "command": "backend：PYTHONPATH=. .venv/bin/python course-engine/compare_requests.py baseline > /tmp/em115/http.json；同入口 negative < /tmp/em115/http.json；node course-engine/prompt-check.mjs；node --test course-engine/engine.test.mjs；定向 Ruff",
+          "result": "对照 32c65cdd，默认 Responses MockTransport 两课 12 次完整 HTTP 请求正文逐字节相同，单字符检出第 1 次并恢复一致，9 模板检查及 15 回归通过。",
+          "evidence": "/tmp/em115/parity.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T118",

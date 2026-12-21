@@ -86,3 +86,16 @@ PYTHONPATH=backend:. backend/.venv/bin/python -m scripts.generated_course_catalo
 ```
 
 登记命令复用课件准入，只保存课件与验收标签到本机 `data/test-courses/`。重新打开目录即可按原课程 ID 播放。历史课程的本地只读验收入口为 `scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom catalog-only`。旧生成开发 profiles 已退役。旧课的读取、停止、练习、反馈、历史证据校验，以及数据库模型和迁移继续兼容。旧调度器与模拟生成处理器只用于 `backend/tests/legacy_generation` 中的隔离测试构造，测试目录不进入后端镜像；历史请求摘要重建仍使用对应版本的原提示词。
+
+### 离线请求对照
+
+在 backend 执行以下命令。需要 T115 提交 32c65cdd 及其锁文件。baseline 从 Git 读取迁移前的四个引擎模块，读取安装包提示词。clean 使用当前引擎，negative 额外在临时目录给大纲加一个字符、验证首条差异并恢复复验。
+
+```sh
+export PYTHONPATH=.
+baseline=$(mktemp)
+.venv/bin/python course-engine/compare_requests.py baseline > "$baseline"
+.venv/bin/python course-engine/compare_requests.py negative < "$baseline"
+```
+
+固定时间和随机序列仅预加载到回放子进程。头插法覆盖大纲、幻灯片、测验、代码及其动作。进程与线程覆盖大纲、图示、仿真及互动动作。两边复用课程任务的文本请求构造、默认 Responses 适配器和固定模型配置。MockTransport 捕获序列化后的完整 HTTP 正文，按调用顺序比较原始字节。课堂走 generate_text，无额外结构化 schema。测试不连接真实服务，不覆盖可选传输或故障重试。

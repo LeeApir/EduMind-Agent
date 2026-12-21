@@ -63,6 +63,13 @@ RESUMABLE_FAILURES = frozenset({
 logger = logging.getLogger(__name__)
 
 
+def course_text_request(system: str, user: str) -> TextRequest:
+    return TextRequest(
+        (ChatMessage("system", system), ChatMessage("user", user)),
+        max_output_tokens=P0_DEFAULT_MAX_OUTPUT_TOKENS,
+    )
+
+
 def _budget_limit(name: str, ceiling: int) -> int:
     value = getenv(name)
     if value is None:
@@ -386,10 +393,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 raise CourseEngineError("MODEL_INPUT_BUDGET_EXHAUSTED", stage)
             try:
                 answer = await gateway.generate_text(
-                    TextRequest(
-                        (ChatMessage("system", system), ChatMessage("user", user)),
-                        max_output_tokens=P0_DEFAULT_MAX_OUTPUT_TOKENS,
-                    ),
+                    course_text_request(system, user),
                     retry_safe=False,
                 )
             except ProviderError as error:
