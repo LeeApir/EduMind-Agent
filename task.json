@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119 已放行；T103 因渐进课堂全屏切幕 P1 阻塞，开发已按 T100/T101 定向返工并完成离线自测，待独立复验，T104 尚未放行。T104 及后续依照评审依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
+    "phase_gate": "T066、T098、T119、T103 已放行。T104 及后续依照评审依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -3829,7 +3829,7 @@
       "id": "PHASE-2-T103",
       "phase": "Phase 2",
       "title": "独立评审：渐进式课堂",
-      "status": "blocked",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T099",
@@ -3852,7 +3852,6 @@
       "commit_lookup": "Task-Completed: PHASE-2-T103",
       "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。",
       "started_at": "2026-12-21T14:36:06",
-      "blocked_reason": "P1：渐进式课堂将全屏限制在单幕 iframe，自动换幕退出全屏，仿真全屏下目录和前后翻页不可用，右方向键也无法前进。按 T100/T101 修复跨幕全屏和导航，补齐新生成与已完成课程回归，交回 T103 后再放行 T104。",
       "verification_results": [
         {
           "command": "git show 6d42b42d；git diff 20543105..1005c910；backend/.venv/bin/python /tmp/edumind-t103.irLBNb/autoplay.py --output /tmp/edumind-t103.irLBNb/fullscreen --api-port 8547 --web-port 5447；backend/.venv/bin/python /tmp/edumind-t103.irLBNb/nav.py",
@@ -3873,8 +3872,24 @@
           "command": "pnpm --dir web build；pnpm --dir web exec vitest run；隔离 PG edumind_catalog_p15_t020_t103_irlbnb，dynamic、PYTHONPATH 含仓库根，backend 下 alembic upgrade head 和 pytest -q -ra --tb=short tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；python3 scripts/check_catalog_workflow.py",
           "result": "构建及 303 项前端测试通过。初次 PG 缺少仓库根导入路径，修正后全部 64 项通过，含中断、旧执行隔离、续做及历史读取。真实 Provider 0，未验证真实模型生成质量。仅评审记录，T104 未领取。",
           "evidence": "/tmp/edumind-t103.irLBNb/build.log、vitest.log、pg.log、pg-final.log"
+        },
+        {
+          "command": "git diff 0599c6a6..4e2d319c；git diff --check 0599c6a6..4e2d319c；pnpm --dir web build；pnpm --dir web exec vitest run；python3 scripts/check_catalog_workflow.py",
+          "result": "T103 独立复验 4e2d319c。稳定外层持有全屏和单底栏，单幕 iframe 通过来源和令牌校验传递播放状态及导航。构建、48 套 303 项测试和账本检查通过。返工未改后端，后端 64 项沿用上轮结果。",
+          "evidence": "/tmp/edumind-t103-retest.Uft6ml/build.log、vitest.log；web/src/components/ProgressiveClassroom.vue、CourseClassroomPlayer.vue"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/edumind-t103-retest.Uft6ml/progressive --api-port 8551 --web-port 5451",
+          "result": "真实 Vue/FastAPI、隔离 PG、Chromium 固定响应。五幕课准备态进入全屏，首幕提前播放，自动换幕、仿真手动翻页、等待与接续到末幕测验均保持同一全屏元素。单底栏、目录选页与外部收起、字幕、播放暂停、追加时互动状态、方向键与滑块分工通过。第二幕失败课同 ID 重开续做、重复键和身份隔离通过。",
+          "evidence": "/tmp/edumind-t103-retest.Uft6ml/progressive.log、progressive/fullscreen-directory.png、progressive/waiting-frontier.png、progressive/ordinary-single-toolbar.png"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/om_course_checkpoint.py --source \"$PWD/tmp/om-offline-verification/source\" --output /tmp/edumind-t103-retest.Uft6ml/checkpoint --api-port 8552 --web-port 5452；backend/.venv/bin/python /tmp/edumind-t103-retest.Uft6ml/history.py",
+          "result": "六幕课原 ID 和前三幕不变，6 次固定请求补齐后续，1/4 幕样本通过。历史头插、结构化及原生进程线程课堂可用。独立追加原故障复现，结构化仿真第 6 幕用右方向键进入第 7 幕、底栏返回第 6 幕，全屏元素不变。历史播放 API 写入 0。原 P1 解除，无剩余 P0/P1，放行 T104。真实 Provider 0，未评估真实生成质量。",
+          "evidence": "/tmp/edumind-t103-retest.Uft6ml/checkpoint.log、history.py、history.log、history/simulation-fullscreen.png、history/after-arrow-right.png"
         }
-      ]
+      ],
+      "completed_at": "2026-12-21T15:16:48"
     },
     {
       "id": "PHASE-2-T104",
