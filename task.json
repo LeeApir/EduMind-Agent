@@ -3484,7 +3484,7 @@
       "id": "PHASE-2-T099",
       "phase": "Phase 2",
       "title": "逐幕保存、读取与生成状态同步",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T098"
@@ -3502,7 +3502,16 @@
         "使用可暂停的多幕固定响应，逐幕核对保存和读取，验证越权、重连、重复通知及最终整课一致性。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T099",
-      "execution_gate": "由开发对话按授权批次和依赖领取。"
+      "execution_gate": "由开发对话按授权批次和依赖领取。",
+      "started_at": "2026-12-21T11:29:43",
+      "completed_at": "2026-12-21T11:32:47",
+      "verification_results": [
+        {
+          "command": "隔离 PG edumind_catalog_p15_t020_t099，pytest -q -ra --tb=short tests/test_course_generation_jobs.py tests/test_generated_classrooms.py；定向 Ruff；git diff --check",
+          "result": "41 passed，第二幕出站暂停后原 ID 读取第一幕、完整大纲及状态；重复读取/重连一致，未登录与他人拒绝，整课成功后原前缀与发布产物一致，真实 Provider 0。",
+          "evidence": "/tmp/edumind-t099-pg.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T100",

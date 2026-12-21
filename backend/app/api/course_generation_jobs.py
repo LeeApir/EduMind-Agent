@@ -1,7 +1,7 @@
 """Owner-only commands and progress reads for private course generation."""
 
 from datetime import datetime, timezone
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Response
@@ -16,6 +16,7 @@ from app.services.course_generation_jobs import (
     can_resume,
     list_unfinished_jobs,
     read_job,
+    read_job_classroom,
     reserve_job,
     resume_job,
 )
@@ -71,6 +72,12 @@ class OmJobStatus(BaseModel):
     progress: OmGenerationProgress | None
     created_at: datetime
     updated_at: datetime
+
+
+class CourseClassroomProgress(BaseModel):
+    job: OmJobStatus
+    classroom: dict[str, Any] | None
+
 
 
 def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
@@ -146,6 +153,23 @@ async def read(
         payload = _status(job, now)
     response.headers["Cache-Control"] = "no-store"
     return payload
+
+
+@router.get("/{course_id}/classroom")
+async def read_classroom(
+    course_id: UUID, response: Response, current: Owner, sessions: Sessions
+) -> CourseClassroomProgress:
+    """Read the job and its admitted prefix from the same stored state.
+
+    The classroom is null before planning, contains all planned outlines and only
+    committed scenes while generating, and is the published artifact on success.
+    """
+    async with sessions() as db:
+        job, now, classroom = await read_job_classroom(db, current.user.id, course_id)
+        payload = CourseClassroomProgress(job=_status(job, now), classroom=classroom)
+    response.headers["Cache-Control"] = "no-store"
+    return payload
+
 
 
 @router.post("/{course_id}/resume", status_code=202, responses={200: {"model": OmJobStatus}})

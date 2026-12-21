@@ -61,6 +61,7 @@ uv run python -m scripts.import_om_classroom --owner-id "$student_id" --course-i
 
 - `POST /api/om-course-jobs` 使用当前会话、`X-CSRF-Token`、`Idempotency-Key` 和 `{"goal":"学习目标"}`。首次提交返回 `202`，同键同目标返回原任务及 `200`，同键不同目标返回 `409`。
 - `GET /api/om-course-jobs/:courseId` 返回当前身份自己的目标、任务 ID、状态、阶段和错误码。新任务返回原大纲顺序、当前幕、已完成幕数、已占用请求额度和模型报告的用量。提交响应的 `Location` 指向这一地址。
+- `GET /api/om-course-jobs/:courseId/classroom` 返回同一持久状态中的 `job` 和 `classroom`。大纲前课件为 null，大纲后包含完整 `outlines` 与按顺序通过准入并提交的 `scenes` 前缀（可为空）。任务成功后返回同一课程的完整已发布产物。接口仅当前课程所有者可读，响应 no-store，重复读取不会生成内容。
 - 所有大纲项通过准入后，整课产物与 `succeeded` 在同一事务保存。失败时持久保留已完成幕，并显示停止位置。服务重启后会将运行期已过的任务收为中断。
 
 每门课默认最多 25 次请求、800 KiB 提示词和 900 秒。可通过 `EDUMIND_OM_MAX_MODEL_CALLS` 和 `EDUMIND_OM_MAX_PROMPT_BYTES` 下调本机进程的单课额度。每次出站前先持久化额度占用，每次最多 4,096 输出 token，关闭自动重试。对未返回用量的调用，进度只记录已占用额度，模型用量统计另带已报告次数。

@@ -454,6 +454,34 @@ def bind_generated_scene(outline: dict[str, Any], scene: dict[str, Any]) -> None
         raise SnapshotError("INVALID_OM_CLASSROOM")
 
 
+def generated_classroom_prefix(
+    course_id: UUID, plan: dict[str, Any], scenes: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Project the durable, admitted scene prefix without publishing a complete course."""
+    validate("OmCoursePlan", plan)
+    outlines = plan["outlines"]
+    if (
+        len(scenes) > len(outlines)
+        or len({outline["id"] for outline in outlines}) != len(outlines)
+        or any(outline["order"] != order for order, outline in enumerate(outlines, 1))
+        or len({scene["id"] for scene in scenes}) != len(scenes)
+    ):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    for outline, scene in zip(outlines, scenes):
+        if scene["stageId"] != str(course_id):
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+        bind_generated_scene(outline, scene)
+    artifact = {
+        "title": plan["title"],
+        "language_directive": plan["language_directive"],
+        "outlines": outlines,
+        "scenes": scenes,
+    }
+    _check_size(artifact, MAX_COURSE_BYTES)
+    return artifact
+
+
+
 def admit_generated_classroom(course_id: UUID, result: dict[str, Any]) -> dict[str, Any]:
     whole = "scenes" in result or "outlines" in result
     _check_size(result, MAX_COURSE_BYTES if whole else MAX_RESULT_BYTES)

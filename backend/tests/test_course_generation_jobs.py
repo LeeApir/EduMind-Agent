@@ -44,6 +44,7 @@ class ReplayAdapter:
         self.failure = ""
         self.fail_at = 1
         self.pause = ""
+        self.pause_order = None
         self.release = threading.Event()
         self.scene_types = ["slide"]
         self.call_offset = 0
@@ -142,7 +143,7 @@ class ReplayAdapter:
             assert CAPTION in user.content
             value = [{"type": "text", "content": "请选出第一次应该设置的指针。"}]
         self.calls.append(stage)
-        if stage == self.pause:
+        if stage == self.pause and (self.pause_order is None or order == self.pause_order):
             while not self.release.is_set():
                 await asyncio.sleep(0.01)
         if order == self.fail_at and stage == "scene-content":
@@ -650,3 +651,51 @@ def test_old_preflight_issues_are_rechecked_without_model_dispatch(setup, monkey
         assert checked["error_code"] == failed["error_code"]
         assert not checked["resume_available"] and checked["progress"] == failed["progress"]
     assert builds == [1, 1] and adapter.calls == ["outline"]
+
+def test_persisted_classroom_prefix_is_readable_before_publication(setup):
+    adapter, _ = setup
+    adapter.scene_types = ["slide", "slide", "quiz"]
+    adapter.pause = "scene-content"
+    adapter.pause_order = 2
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        created = submit(client, headers)
+        course_id = created.json()["course_id"]
+        path = f"{URL}/{course_id}"
+        classroom_path = path + "/classroom"
+        try:
+            running = wait_for(
+                client, path,
+                lambda job: job["progress"] and job["progress"]["completed"] == 1
+                and job["progress"]["calls_used"] == 4,
+            )
+            prefix = client.get(classroom_path)
+            assert prefix.status_code == 200
+            assert prefix.headers["Cache-Control"] == "no-store"
+            payload = prefix.json()
+            assert payload["job"] == running
+            artifact = payload["classroom"]
+            assert len(artifact["outlines"]) == 3
+            assert len(artifact["scenes"]) == 1
+            assert artifact["scenes"][0]["stageId"] == course_id
+            assert artifact["scenes"][0]["actions"]
+            assert client.get(f"/api/free-courses/{course_id}").status_code == 404
+            assert client.get(classroom_path).json() == payload
+            with TestClient(
+                app, base_url="https://testserver", cookies=dict(client.cookies)
+            ) as reopened:
+                assert reopened.get(classroom_path).json() == payload
+            with TestClient(app, base_url="https://testserver") as other:
+                assert other.get(classroom_path).status_code == 401
+                guest(other)
+                assert other.get(classroom_path).status_code == 404
+        finally:
+            adapter.release.set()
+        wait_for(client, path, lambda job: job["status"] == "succeeded")
+        complete = client.get(classroom_path).json()
+        assert complete["job"]["status"] == "succeeded"
+        assert complete["classroom"]["scenes"][:1] == artifact["scenes"]
+        assert len(complete["classroom"]["scenes"]) == 3
+        published = client.get(f"/api/free-courses/{course_id}").json()["om_classroom"]
+        assert complete["classroom"] == published
+        assert len(adapter.calls) == 7

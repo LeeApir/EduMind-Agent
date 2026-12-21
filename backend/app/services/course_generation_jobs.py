@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core import provider_factory
 from app.core.product_mode import course_generation_enabled
 from app.models.course_generation_job import CourseGenerationJob
+from app.models.free_course import FreeCourse
 from app.services.course_engine import (
     SIMULATION_OUTPUT_ERRORS,
     SIMULATION_REPAIR_GUIDANCE,
@@ -26,6 +27,7 @@ from app.services.free_course_snapshots import SnapshotError
 from app.services.generated_classrooms import (
     admit_generated_scene,
     bind_generated_scene,
+    generated_classroom_prefix,
     save_generated_classroom,
 )
 from app.services.provider_gateway import (
@@ -112,6 +114,33 @@ async def read_job(
     if row is None:
         raise SnapshotError("NOT_FOUND")
     return row[0], row[1]
+
+
+async def read_job_classroom(
+    db: AsyncSession, owner_id: UUID, course_id: UUID
+) -> tuple[CourseGenerationJob, datetime, dict[str, Any] | None]:
+    job, now = await read_job(db, owner_id, course_id)
+    if job.state == "succeeded":
+        artifact = await db.scalar(
+            select(FreeCourse.generated_classroom).where(
+                FreeCourse.id == job.published_course_id, FreeCourse.user_id == owner_id
+            )
+        )
+        if artifact is None:
+            raise SnapshotError("PUBLIC_PROJECTION_INVALID")
+        return job, now, artifact
+    plan = job.progress.get("plan")
+    if plan is None:
+        return job, now, None
+    scenes = job.progress.get("scenes", [])
+    if job.progress.get("scenes_completed", 0) != len(scenes):
+        raise SnapshotError("PUBLIC_PROJECTION_INVALID")
+    try:
+        artifact = generated_classroom_prefix(course_id, plan, scenes)
+    except (SnapshotError, KeyError, TypeError, ValueError):
+        raise SnapshotError("PUBLIC_PROJECTION_INVALID") from None
+    return job, now, artifact
+
 
 
 async def list_unfinished_jobs(
@@ -408,11 +437,13 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 bind_generated_scene(outlines[order - 1], scene)
                 if any(item["id"] == scene["id"] for item in saved):
                     raise SnapshotError("INVALID_OM_CLASSROOM")
+                updated_scenes = [*saved, scene]
+                generated_classroom_prefix(job.course_id, progress["plan"], updated_scenes)
                 next_order = order + 1 if order < len(outlines) else None
                 current.stage = "scene-content" if next_order else "assembly"
                 current.progress = {
                     **progress,
-                    "scenes": [*saved, scene],
+                    "scenes": updated_scenes,
                     "scenes_completed": order,
                     "scene_order": next_order,
                 }
