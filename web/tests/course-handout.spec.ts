@@ -83,3 +83,29 @@ test('distinguishes the returned pointer from an earlier data assignment', async
   }, 'x');
   expect(example?.blocks.at(-1)?.text).toContain('调用处用返回值更新 root');
 });
+
+test('native cases preserve ordered partial teacher settings and never infer script results', async () => {
+  const { caseFor } = await import('../src/lessons/handoutCases');
+  const example = caseFor('a', { title: '仿真', language_directive: '中文',
+    outlines: [{ id: 'x', title: '例', type: 'interactive', order: 1, widget_type: 'simulation' }],
+    scenes: [{ id: 's', title: '例', stageId: 'a', type: 'interactive', order: 1, outlineId: 'x',
+      actions: [
+        { type: 'widget_setState', id: 'size', state: { size: 64 } },
+        { type: 'widget_setState', id: 'bad', state: { mode: 'thread', size: 99 } },
+        { type: 'speech', id: 'comment', text: '999 ns' },
+        { type: 'widget_setState', id: 'choice', state: { mode: 'thread' } },
+      ], content: { type: 'interactive', widgetType: 'simulation', data: { kind: 'simulation_html',
+        html: '<script>show(2400)</script>', targets: [], eventHashes: [], variables: [
+          { name: 'size', label: '共享量', min: 0, max: 64, unit: 'KB', default: 4 },
+          { name: 'mode', label: '模式', default: 'process', options: [
+            { value: 'process', label: '进程' }, { value: 'thread', label: '线程' },
+          ] },
+        ] } } }],
+  }, 'x');
+  expect(example?.blocks).toEqual([
+    { source: 'data.variables', text: '初始条件：共享量 4 KB，模式 进程' },
+    { source: 'size', text: '教师演示 1：共享量 64 KB，模式 进程' },
+    { source: 'choice', text: '教师演示 2：共享量 64 KB，模式 线程' },
+    { source: 'data', text: expect.stringContaining('没有可核对的结构化计算结果') },
+  ]);
+});

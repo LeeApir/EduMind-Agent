@@ -4063,6 +4063,11 @@
           "command": "pnpm --dir web build；定向 ESLint、vitest run tests/course-handout.spec.ts tests/course-classroom-player.spec.ts；with_server.py + /tmp/em106/ui.py",
           "result": "11 passed。Chromium 固定底稿与历史课件核对原 C 源码、返回值、4/7 链及 8 任务 64 KB 示意总量 9600/2400 ns；另验迟到、重复、跨课及原生仿真缺数据。仅从已保存场景派生。",
           "evidence": "/tmp/em106/case0.png、case1.png、unit108"
+        },
+        {
+          "command": "web 下 pnpm exec vitest run tests/course-handout.spec.ts、pnpm build、定向 eslint",
+          "result": "6 项讲义测试、构建及定向 ESLint 通过。原生仿真不从脚本或讲稿推算结果，失效更新整步拒绝。",
+          "evidence": "/tmp/em110/unit108、build108"
         }
       ]
     },

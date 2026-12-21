@@ -1,40 +1,37 @@
-import type { ClassroomScene, ClassroomWidgetData, GeneratedClassroom } from '../api/freeCourses';
+import type { ClassroomScene, GeneratedClassroom } from '../api/freeCourses';
+import { simulationStates, type Simulation } from './simulationStates';
 import { completeCElement, plainText } from './sceneText';
 
 type Block = { text: string; source: string; code?: boolean };
-type Simulation = Extract<ClassroomWidgetData, { kind: 'simulation' | 'simulation_html' }>;
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object';
 }
 function simulation(data: Simulation, actions: unknown[]): Block[] {
   const variables = data.variables ?? [];
-  const values = new Map(variables.map(v => [v.name, v.default]));
+  const steps = simulationStates(data, actions);
   const comparison = data.kind === 'simulation' ? data.comparison : undefined;
   const choice = variables.find(v => v.name === comparison?.choice);
   const amount = variables.find(v => v.name === comparison?.input);
   const blocks: Block[] = [];
-  function describe(source: string) {
+  function describe({ source, values }: typeof steps[number], index: number) {
     const labels = variables.map(v => {
-      const value = values.get(v.name);
+      const value = values[v.name];
       const label = 'options' in v ? v.options.find(o => o.value === value)?.label : value + ' ' + (v.unit ?? '');
       return v.label + ' ' + label;
     });
-    if (labels.length) blocks.push({ source, text: labels.join('，') });
+    if (labels.length) blocks.push({ source, text: (index ? `教师演示 ${index}：` : '初始条件：') + labels.join('，') });
   }
   if (!comparison || !choice || !('options' in choice) || !amount || !('min' in amount)
     || comparison.rates.length !== choice.options.length) {
-    describe('data.variables');
+    steps.forEach(describe);
     blocks.push({ source: 'data', text: '本幕没有可核对的结构化计算结果。请在课堂演示中观察变化。' });
     return blocks;
   }
-  const seen = new Set<string>();
-  function snapshot(source: string) {
-    if (!comparison || !choice || !('options' in choice) || !amount) return;
-    const value = values.get(amount.name);
-    const key = JSON.stringify([...values].filter(([name]) => name !== choice.name));
-    if (seen.has(key) || typeof value !== 'number') return;
-    seen.add(key);
-    describe(source);
+  for (const [index, step] of steps.entries()) {
+    describe(step, index);
+    const { source, values } = step;
+    const value = values[amount.name];
+    if (typeof value !== 'number') continue;
     const totals = comparison.rates.map(rate => value * rate);
     const rows = choice.options.map((option, i) =>
       `${option.label}：${value} × ${comparison.rates[i]} = ${totals[i]} ${comparison.unit}`);
@@ -44,14 +41,6 @@ function simulation(data: Simulation, actions: unknown[]): Block[] {
       blocks.push({ source, text: `在这些条件下，第一项与第二项的示意总量之比约为 ${ratio} ∶ 1。` });
     }
   }
-  for (const action of actions) {
-    if (!record(action) || action.type !== 'widget_setState' || !record(action.state)) continue;
-    for (const [name, value] of Object.entries(action.state)) {
-      if (values.has(name) && (typeof value === 'number' || typeof value === 'string')) values.set(name, value);
-    }
-    snapshot(String(action.id));
-  }
-  if (!seen.size) snapshot('data.variables');
   const excluded = variables.filter(v => v !== choice && v !== amount).map(v => v.label);
   blocks.push({ source: 'data.comparison', text: `时间轴按「${amount.label} × 各选项费率」计算示意总量，不能当作单次实测值。`
     + (excluded.length ? `画面公式未计入${excluded.join('、')}，讲稿提及的额外影响无法由此验证。` : '') });
