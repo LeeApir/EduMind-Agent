@@ -3316,7 +3316,7 @@
       "id": "PHASE-2-T066",
       "phase": "Phase 2",
       "title": "独立评审：淘汰旧生成链后的新旧课回归",
-      "status": "todo",
+      "status": "blocked",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T065"
@@ -3335,7 +3335,31 @@
         "在现有 process_2.txt 记录结论、实际证据和待办，向用户报告通过或需修改；下一阶段依赖本项。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T066",
-      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接。"
+      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接。",
+      "started_at": "2026-12-21T10:09:40",
+      "blocked_reason": "P1：按 PRD §9.1 和 T111 的旧导师禁发范围，原学习单元 /legacy 在 dynamic 仍能通过 POST /api/learning-units/{unit_id}/classroom/messages 新建导师回复。需定向修复并复验，T097 暂不放行。",
+      "verification_results": [
+        {
+          "command": "git diff b14d9df0..400e9106；backend/.venv/bin/python /tmp/edumind-t066-browser.py（临时 Vue 5306、正式 FastAPI 路由、隔离 PG、固定导师适配器）",
+          "result": "学习记录停止排队旧课、刷新后已停止且派发 0。恢复已有学习单元后在 /legacy 向启智提问，POST 200，适配器收到一次 turn，刷新仍可读新回复。此路径独立于已关闭的 free-courses/tutor-turns，不会重新生成整课。",
+          "evidence": "backend/app/api/classroom.py:281,376；web/src/components/ClassroomPanel.vue:603；backend/tests/test_classroom_speech_api.py:194；/tmp/edumind-t066-legacy.png；/tmp/edumind-t066-stop.png"
+        },
+        {
+          "command": "隔离 PG，PYTHONPATH 含仓库根、backend、backend/tests，dynamic 下 python -m pytest -q -ra --tb=short，按 t020/t017/t018 分库运行 tests/test_{legacy_course_retirement,free_course_api,free_course_tutor_api,free_course_records_api,om_classrooms,om_course_jobs,catalog_mode,classroom_speech_api}.py、tests/test_free_course_feedback.py、tests/test_free_course_answers.py",
+          "result": "首轮导入路径和专用库不匹配，改正后 84+11+12 通过。覆盖两模式旧写拒绝、历史问答/停止、SSE、未知请求隔离、记录与权限。原课堂发言用例仍期待新回复发布成功，未覆盖禁发。",
+          "evidence": "/tmp/edumind-t066-{020,017,018}.log"
+        },
+        {
+          "command": "pnpm --dir web exec vitest run；pnpm --dir web build；node --test backend/om-engine/engine.test.mjs；backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom catalog-only",
+          "result": "303 前端、15 引擎测试通过，构建通过。Chromium 5297 验证 11 门目录、栈与二分原句续学、头插、练习反馈及权限。P2：LearningHistory.vue:142–144 仍提示可继续旧生成。",
+          "evidence": "/tmp/edumind-t066-hist.log"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/om_course_checkpoint.py --source \"$PWD/tmp/om-offline-verification/source\" --output /tmp/edumind-t066-om --api-port 8406 --web-port 5306",
+          "result": "Chromium 固定响应新建 1、4 幕课，原六幕从第 4 幕续做，保持课程 ID、任务 ID 和前三幕，互动、完整 C、测验、首页重开及刷新通过。本轮真实 Provider 0，未执行全量历史测试。",
+          "evidence": "/tmp/edumind-t066-om/；/tmp/edumind-t066-e2e.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T097",

@@ -638,3 +638,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-20T23:48:01] [PHASE-2-T065] VERIFIED | executor=Codex
 改动摘要：删除八份无现行消费者的旧专用生成入口、旧头插开发 profiles/执行 CLI、前端无消费者的两种旧发送客户端；历史目录改由独立读取启动器。正常 FastAPI 启动不加载旧大纲/场景提示词与执行模块；历史源校验仍按原摘要重建，模拟执行器仅在测试目录。历史课程 ID、所有数据、迁移和 OM 上游包保留。 | 验证结果：隔离 PG 73 passed、Node 15 passed、Vitest 47 suites 303 passed、前端构建、定向 Ruff 和账本检查通过；后端与脚本分别收集 3650/3057 项。实际 Chromium 原六幕从第4幕续做到最后，保留 ID 和前三幕，六个固定回调、互动/完整C/测验/首页重开及 1/4 幕通过（/tmp/edumind-t065-om-checkpoint-absolute）；历史课程目录 11 门、栈/二分/头插、练习反馈和恢复通过（/tmp/edumind-t065-history.log）。只读核对实际本地库旧 10 succeeded/3 cancelled、未结算 0、两槽 free；OM 3 succeeded，5217 同模式历史目录 API 已重启，11 门可访问。真实 Provider 0。 | 遗留问题：冻结试验脚本和原提示词供历史证据复核与隔离测试使用，未执行全量后端/历史试验；现有 5217 运行模式仍为历史测试目录（无真实 OM 生成开关），完整 OM 经独立固定响应验证。 | 下一步：交用户指定独立评审 T066，T097 依赖其放行。
+
+[2026-12-21T10:09:40] [PHASE-2-T066] START | executor=Codex | branch=codex/phase-2-t066
+改动摘要：独立评审 T111–T114、T065 的旧生成链淘汰和兼容性 | 验证结果：核对 b14d9df0..400e9106 五项完成提交及 PRD §9.1 | 遗留问题：待独立复验 | 下一步：检查产品入口、历史记录与停止，离线复验 OM 生成、续做和重开。
+
+[2026-12-21T10:18:21] [PHASE-2-T066] BLOCKED | executor=Codex
+改动摘要：独立复验 b14d9df0..400e9106，按 PRD §9.1 将原学习入口产生的新导师回复纳入 T111 禁发范围 | 验证结果：Chromium 临时 5297/5306 旧课、停止后刷新、OM 固定响应 1/4 幕整课及 6 幕同 ID 续做、互动、测验与重开通过。修正测试环境后 PG 107、Vitest 303、Node 15 通过，构建通过，真实 Provider 0。命令和证据见 task.json T066 | 遗留问题：P1 在 dynamic 恢复旧单元进 /legacy 提问，ClassroomPanel.vue:603 经 classroom.py:376、281 返回 200，固定适配器收到一次 turn，刷新新回复仍在。test_classroom_speech_api.py:194 仍断言此行为。P2 LearningHistory.vue:142–144 误称旧课能继续生成 | 下一步：开发按 T111/T114 定向处理原入口发送和重试，保留历史消息读取，验证两模式拒绝新提问且无新增记录或模型派发。交回 T066 复验前不放行 T097。
