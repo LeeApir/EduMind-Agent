@@ -3651,7 +3651,7 @@
       "id": "PHASE-2-T119",
       "phase": "Phase 2",
       "title": "独立评审：提示词迁移与请求一致性",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T115",
@@ -3672,7 +3672,31 @@
         "独立重跑资产核对、固定响应请求对照、缺失与改动反例、npm ci 和 Docker 构建及容器检查，区分离线验证和真实调用。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T119",
-      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。"
+      "execution_gate": "仅由用户指定的独立评审对话领取。开发对话在此停止并交接，P0/P1 修复复验通过后方可放行。",
+      "started_at": "2026-12-21T12:51:16",
+      "completed_at": "2026-12-21T12:58:18",
+      "verification_results": [
+        {
+          "command": "git diff 5e3b5360..4ca9a733；隔离目录 npm ci --omit=dev --ignore-scripts --no-audit --no-fund --engine-strict --offline；diff -r 对照 templates、snippets 和完整依赖包，cmp 对照 LICENSE",
+          "result": "独立审查通过。@openmaic/generation 0.3.28 的 13 对模板、11 份公共片段和 MIT 许可逐字节一致，工作区依赖包与重装副本一致。仅在导入时定向接入原版加载器，保留上游拼装逻辑。升级依赖时需复验内部导入路径。",
+          "evidence": "backend/course-engine/prompts/README.md、backend/course-engine/prompt-loader.mjs、/tmp/edumind-t119.zqBzda/assets/"
+        },
+        {
+          "command": "从 /tmp 执行 node <引擎目录>/engine.mjs check 和 node <引擎目录>/prompt-check.mjs；在 backend 下以 PYTHONPATH=. 执行 .venv/bin/python course-engine/compare_requests.py baseline 和 negative；PYTHONPATH=backend:backend/course-engine backend/.venv/bin/python /tmp/edumind-t119.zqBzda/independent.py",
+          "result": "两门课覆盖 9 类模板，固定响应下 12 次默认 Responses HTTP 请求正文与 T115 基线逐字节一致。单字符改动定位至请求 1。移开隔离副本的依赖模板和片段仍一致，恢复依赖后逐一移开 6 个自管文件均在对应阶段失败，无回退。修改讲稿片段影响请求 3、5、7、10、12，恢复后 12/12 一致。",
+          "evidence": "/tmp/edumind-t119.zqBzda/checks.log、compare.log、independent.py、independent.log"
+        },
+        {
+          "command": "TMPDIR=/tmp/edumind-t119.zqBzda bash backend/course-engine/check-install.sh",
+          "result": "原版及带标记副本分别完成 npm ci 与 Docker 无缓存构建。无网络、只读、无宿主挂载容器和本地重装结果一致，均通过原版 12 次请求对照及模板与公共片段标记检查。",
+          "evidence": "/tmp/edumind-t119.zqBzda/install.log，测试镜像 edumind-prompt-check-50941-clean 和 edumind-prompt-check-50941-marked"
+        },
+        {
+          "command": "node --test backend/course-engine/engine.test.mjs；backend 下 .venv/bin/python -m pytest -q tests/test_deepseek_responses.py；隔离 PostgreSQL 执行 alembic upgrade head 和 pytest -q -ra --tb=short tests/test_course_generation_jobs.py tests/test_generated_classrooms.py；python3 scripts/check_catalog_workflow.py",
+          "result": "引擎 15、Responses 55、隔离数据库 41 项通过，账本校验通过。无 P0/P1，放行 T100。既有 P2 是引擎 README 第 43 行仍将互动统列为不支持。真实 Provider 调用 0，未验证真实教学质量、其他传输方式或页面。",
+          "evidence": "/tmp/edumind-t119.zqBzda/engine.log、responses.log、pg.log，backend/course-engine/README.md:43"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T100",
