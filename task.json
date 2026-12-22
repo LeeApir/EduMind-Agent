@@ -4536,7 +4536,7 @@
       "id": "PHASE-2-T128",
       "phase": "Phase 2",
       "title": "设计通用互动课件的保存、播放和执行边界",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T127"
@@ -4555,7 +4555,16 @@
         "逐项对照原版模板、引擎分派、前后端契约与浏览器限制。用离线样例或隔离探针核对依赖和关键风险，列出支持与拒绝矩阵及验收方式。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T128",
-      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。",
+      "started_at": "2026-12-22T21:50:32",
+      "completed_at": "2026-12-22T21:57:44",
+      "verification_results": [
+        {
+          "command": "python3 /tmp/em128/check.py；在 backend/course-engine 执行 node /tmp/em128/probe.mjs；web/node_modules/.pnpm/esbuild@0.24.2/node_modules/esbuild/bin/esbuild /tmp/em128/demo.js --bundle --minify --outfile=/tmp/em128/three.js；backend/.venv/bin/python /tmp/em128/browser.py；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "兼容表与 ADR0069 A–E 待批准。固定上游 37 文件一致，链接通过。普通五类各 1 次固定回调，技能关闭 0 次、开启 1 次。断网 Chromium 单层沙箱 Three 160 与 OrbitControls 初始化和销毁，零请求。代码例仅推演，未验生产双层播放或执行环境。T127 P2 讲稿诊断未改。",
+          "evidence": "/tmp/em128/"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T129",

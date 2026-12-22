@@ -914,3 +914,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-22T21:46:58] [PHASE-2-T127] VERIFIED | executor=Codex | reviewer=Codex
 改动摘要：独立复验 539e36b6..8c8b490f，表格截断与精度、互动动作诊断和定向纠正两项 P1 解除，T127 放行 | 验证结果：离散数学、仿真、矩阵与银行家两种额度隔离回放通过，原课只读一致 8/10，真实请求 0。Node 18、PG 117、Vitest 317、构建及账本通过，详见 task.json 和 /tmp/edumind-t127-retest.9byIjL | 遗留问题：P2 engine.mjs:187 讲稿 content 为对象时早于 widgets.mjs:177 失败，仅有通用错误，建议补充脱敏定位。原课历史失败原因未知 | 下一步：开发对话按授权进入 T128 设计，交 T129 独立评审。
+
+[2026-12-22T21:50:32] [PHASE-2-T128] START | executor=Codex | branch=codex/phase-2-t128
+改动摘要：六类互动课件保存、播放与执行边界设计 | 验证结果：T127 放行 2b48985b | 遗留问题：仅离线设计，真实 Provider 0，重大契约待用户批准 | 下一步：固定上游核对与离线探针
+
+[2026-12-22T21:57:44] [PHASE-2-T128] VERIFIED | executor=Codex
+改动摘要：六类互动课件保存、播放与执行边界设计 | 验证结果：兼容表与 ADR0069 A–E 待批准。固定上游 37 文件一致，链接通过。普通五类各 1 次固定回调，技能关闭 0 次、开启 1 次。断网 Chromium 单层沙箱 Three 160 与 OrbitControls 初始化和销毁，零请求。代码例仅推演，未验生产双层播放或执行环境。T127 P2 讲稿诊断未改。 | 遗留问题：仅离线设计，真实 Provider 0，重大契约待用户批准 | 下一步：交回 T129 独立评审，不进入 T130
