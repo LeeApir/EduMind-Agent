@@ -4,8 +4,9 @@ import { validateScene } from '@openmaic/dsl';
 import { loadGeneration } from './prompt-loader.mjs';
 
 import { preflight, summarizeOutline } from './capabilities.mjs';
+import { preserveTableResponse, TableResponseError } from './table-response.mjs';
 import { readSimulationResponse, simulationContract, SimulationOutputError } from './simulation.mjs';
-import { checkWidgetActions, dataOnlyWidget, widgetActionInput, widgetData } from './widgets.mjs';
+import { checkWidgetActions, dataOnlyWidget, widgetActionInput, widgetData, WidgetActionError } from './widgets.mjs';
 
 const {
   buildCompleteScene,
@@ -136,9 +137,17 @@ async function generate() {
         return '<!doctype html><html><body></body></html>';
       } : async (system, user, images) => {
         const text = await askModel(system, user, images);
-        if (outline.type === 'slide') authoredElements = parseJsonResponse(text)?.elements;
-        return text;
+        if (outline.type !== 'slide') return text;
+        const authored = parseJsonResponse(text);
+        authoredElements = authored?.elements;
+        try {
+          return preserveTableResponse(text, authored);
+        } catch (error) {
+          if (error instanceof TableResponseError) diagnostic = error.diagnostic;
+          throw error;
+        }
       }, { languageDirective });
+      if (diagnostic) throw new Error('Rejected table source');
       // The upstream normalizer can drop a malformed element or replace its
       // type. Refuse partial slides rather than silently losing teaching data.
       if (Array.isArray(authoredElements) && generated?.elements) {
@@ -210,7 +219,8 @@ async function generate() {
       previousSpeeches = actions.filter(({ type }) => type === 'speech').map(({ text }) => text);
     }
     send({ type: 'result', sceneCount: outlines.length });
-  } catch {
+  } catch (error) {
+    if (error instanceof WidgetActionError) diagnostic = error.diagnostic;
     send({ type: 'error', stage, sceneOrder, code: failure, ...(diagnostic ? { diagnostic } : {}) });
     process.exitCode = 1;
   } finally {

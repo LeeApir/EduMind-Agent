@@ -163,6 +163,87 @@ def replay_checkpoint(page, args, adapter, base, source):
     print("PASS sufficient synthetic checkpoint, exact suffix requests, same ID through last scene and refresh.", flush=True)
 
 
+def replay_widget_repair(page, args, adapter, url):
+    from playwright.sync_api import expect
+    from test_course_generation_jobs import COMPARISON_VALUES, GOAL
+
+    page.goto(url)
+    page.get_by_label("这次学习的目标").fill(GOAL + "（比较条件与仿真操作）")
+    with page.expect_response(lambda r: r.url.endswith("/api/om-course-jobs") and r.request.method == "POST") as created:
+        page.get_by_role("button", name="生成我的课程", exact=True).click()
+    course_id = created.value.json()["course_id"]
+    classroom = f"{url}/courses/{course_id}/classroom"
+    expect(page).to_have_url(classroom)
+    frame = page.frame_locator("iframe.course-classroom-player")
+    table = frame.locator(".base-element-table table")
+
+    def read():
+        return page.evaluate("""async id => (await (await fetch(
+            '/api/om-course-jobs/' + id + '/classroom')).json())""", course_id)
+
+    def check_table():
+        expect(table).to_be_visible()
+        assert table.locator("td").all_inner_texts() == COMPARISON_VALUES
+        expect(table.locator("img, script")).to_have_count(0)
+
+    alert = page.get_by_role("alert").filter(has_text="第 2 幕")
+    expect(alert).to_contain_text("教师动作目标")
+    expect(alert).to_contain_text("动作 1")
+    expect(alert).to_contain_text("widget_highlight")
+    expect(alert).to_contain_text("字段 target")
+    initial = read()
+    check_table()
+    page.screenshot(path=args.output / "target-failure.png")
+    page.reload()
+    expect(alert).to_contain_text("教师动作目标")
+    check_table()
+    page.get_by_role("button", name="返回我的学习").click()
+    expect(page.get_by_role("region", name="课程生成记录").get_by_text("教师动作目标", exact=False)).to_be_visible()
+    page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
+    expect(page).to_have_url(classroom)
+    expect(alert).to_contain_text("教师动作目标")
+    assert len(adapter.calls) == 5
+
+    for next_failure, reason in [("widget-state", "INVALID_ACTION_TARGET"), ("", "INVALID_ACTION_STATE")]:
+        count = len(adapter.calls)
+        adapter.failure, adapter.call_offset = next_failure, 3 - count
+        page.get_by_role("button", name="继续生成", exact=True).click()
+        if next_failure:
+            expect(alert).to_contain_text("教师动作的变量或状态值无效")
+            expect(alert).to_contain_text("动作 2")
+            expect(alert).to_contain_text("widget_setState")
+            expect(alert).to_contain_text("字段 state")
+            page.reload()
+            expect(alert).to_contain_text("教师动作的变量或状态值无效")
+            page.screenshot(path=args.output / "state-failure.png")
+        else:
+            expect(page.locator(".progressive-header")).to_contain_text("课堂已就绪")
+        payload = read()
+        assert payload["job"]["job_id"] == initial["job"]["job_id"]
+        assert payload["classroom"]["scenes"][:1] == initial["classroom"]["scenes"]
+        assert "REJECTED_PRIVATE" not in json.dumps(payload)
+        prompts = adapter.scene_prompts[count:]
+        assert reason in prompts[1][1]
+        assert all("Repair this scene" not in user for i, (_, user) in enumerate(prompts) if i != 1)
+        assert all("REJECTED_PRIVATE" not in user for _, user in prompts)
+        check_table()
+
+    page.reload()
+    check_table()
+    page.screenshot(path=args.output / "comparison-reopened.png")
+    page.get_by_role("button", name="下一页", exact=True).click()
+    frame.get_by_test_id("start-playback").click()
+    widget = frame.frame_locator("iframe")
+    control = widget.locator("#switches")
+    expect(control).to_have_text("3")
+    control.click()
+    expect(control).to_have_text("4")
+    page.get_by_role("button", name="下一页", exact=True).click()
+    expect(frame.get_by_test_id("scene-title")).to_have_text("第 3 幕")
+    assert len(adapter.calls) == 11 and len(adapter.handout_calls) == 1
+    print("PASS table literals and decimal notation, safe HTML, target/state diagnostics, same-ID repair, student simulation and reload.", flush=True)
+
+
 def run(args):
     sys.path[:0] = [str(ROOT), str(ROOT / "backend"), str(ROOT / "backend/tests")]
     from scripts import run_catalog_db_tests
@@ -184,7 +265,7 @@ def run(args):
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True)
     import uvicorn
     from playwright.sync_api import expect, sync_playwright
-    from test_course_generation_jobs import GOAL, ReplayAdapter
+    from test_course_generation_jobs import GOAL, ReplayAdapter, configure_widget_repair
     from test_generated_classrooms import matrix_elements
     from app.main import app
     from app.core import provider_factory
@@ -317,7 +398,11 @@ def run(args):
             self.calls.append(item["system_prefix"])
             return TextResult(json.dumps(response, ensure_ascii=False), "fixed", TokenUsage(13, 7))
 
-    adapter = CheckpointAdapter() if source else GatedAdapter()
+    if args.widget_repair:
+        adapter = ReplayAdapter()
+        configure_widget_repair(adapter)
+    else:
+        adapter = CheckpointAdapter() if source else GatedAdapter()
     provider_factory.build_default_provider_gateway = lambda: ProviderGateway(adapter)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=args.api_port, log_level="error"))
     thread = threading.Thread(target=server.run, daemon=True)
@@ -338,6 +423,9 @@ def run(args):
         with sync_playwright() as playwright, playwright.chromium.launch() as browser:
             page = browser.new_page(viewport={"width": 1440, "height": 940})
             page.set_default_timeout(10000)
+            if args.widget_repair:
+                replay_widget_repair(page, args, adapter, url)
+                return
             if source:
                 replay_checkpoint(page, args, adapter, url, source)
                 return
@@ -720,6 +808,7 @@ if __name__ == "__main__":
     parser.add_argument("--checkpoint-suffix", type=Path)
     parser.add_argument("--checkpoint-mode", choices=["historical", "sufficient"], default="historical")
     parser.add_argument("--element-compatibility", action="store_true")
+    parser.add_argument("--widget-repair", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--api-port", type=int, default=8430)
     parser.add_argument("--web-port", type=int, default=5330)

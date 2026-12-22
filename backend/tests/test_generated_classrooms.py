@@ -1,5 +1,6 @@
 """Private storage and projections for assembled embedded-engine slides."""
 
+from html import unescape
 from uuid import uuid4
 
 import pytest
@@ -86,7 +87,7 @@ def test_native_code_keeps_source_as_data():
         admit_generated_classroom(course_id, result)
 
 
-def test_native_table_checks_merges_and_cleans_cell_text():
+def test_native_table_checks_merges_and_escapes_plain_text():
     course_id = uuid4()
     result = artifact(course_id, "表格")
     elements = result["scene"]["content"]["canvas"]["elements"]
@@ -104,7 +105,18 @@ def test_native_table_checks_merges_and_cleans_cell_text():
     elements.append(table)
     admitted = admit_generated_classroom(course_id, result)
     checked = admitted["scene"]["content"]["canvas"]["elements"][1]
-    assert checked["data"][0][0]["text"] == "<b>合并标题</b>"
+    assert unescape(checked["data"][0][0]["text"]) == table["data"][0][0]["text"]
+    assert "<script>" not in checked["data"][0][0]["text"]
+    # Previously admitted HTML remains valid and is cleaned again on reads
+    # before an existing checkpoint is published.
+    historical = admit_generated_classroom(course_id, result, admitted_tables=True)
+    old = historical["scene"]["content"]["canvas"]["elements"][1]
+    assert old["data"][0][0]["text"] == "<b>合并标题</b>"
+    assert admit_generated_classroom(
+        course_id, {"type": "result", "courseTitle": result["courseTitle"],
+                    "languageDirective": result["languageDirective"], "scene": historical["scene"]},
+        admitted_tables=True,
+    ) == historical
     assert checked["data"][1][0]["rowspan"] == 2
     table["data"][2][0]["colspan"] = 2
     with pytest.raises(SnapshotError):
@@ -504,3 +516,21 @@ def test_matrix_numbers_are_normalized_without_changing_cells_or_actions():
         matrices[0]["data"][1][1]["text"] = invalid
         with pytest.raises(SnapshotError):
             admit_generated_classroom(cid, result)
+
+
+def test_table_comparisons_and_literal_entities_survive_admission_and_publication():
+    cid = uuid4()
+    result = artifact(cid, "条件比较")
+    values = ["a<b", "x<y && y<z", "a >= b", "A & B", "&lt;", "<img src=x onerror=alert(1)>"]
+    element = dict(
+        result["scene"]["content"]["canvas"]["elements"][0],
+        id="table", type="table", colWidths=[1],
+        data=[[{"id": f"cell-{i}", "text": text}] for i, text in enumerate(values)],
+    )
+    result["scene"]["content"]["canvas"]["elements"].append(element)
+    artifact_value = admit_generated_classroom(cid, result)
+    table = artifact_value["scene"]["content"]["canvas"]["elements"][1]
+    assert [unescape(row[0]["text"]) for row in table["data"]] == values
+    assert all("<" not in row[0]["text"] for row in table["data"])
+    result["scene"] = artifact_value["scene"]
+    assert admit_generated_classroom(cid, result, admitted_tables=True) == artifact_value

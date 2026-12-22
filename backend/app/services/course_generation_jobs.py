@@ -234,8 +234,7 @@ def resume_blocker(job: CourseGenerationJob) -> str | None:
         return "NOT_FAILED"
     if job.failure_code not in RESUMABLE_FAILURES and not known_interruption:
         if job.failure_code == "INTERRUPTED" or (
-            progress.get("request_pending") is True
-            and job.failure_code != "PROVIDER_RATE_LIMITED"
+            progress.get("request_pending") is True and job.failure_code != "PROVIDER_RATE_LIMITED"
         ):
             return "UNKNOWN_RESULT"
         return "FAILURE_NOT_RESUMABLE"
@@ -298,7 +297,7 @@ def _checkpoint(progress: dict[str, Any], course_id: UUID) -> dict[str, Any]:
         raise SnapshotError("OM_CHECKPOINT_INVALID")
     scene_ids = set()
     for outline, scene in zip(outlines, scenes, strict=False):
-        admitted = admit_generated_scene(course_id, scene)
+        admitted = admit_generated_scene(course_id, scene, admitted_tables=True)
         bind_generated_scene(outline, admitted)
         if admitted["id"] in scene_ids:
             raise SnapshotError("OM_CHECKPOINT_INVALID")
@@ -620,7 +619,9 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                     "outlines": plan["outlines"],
                     "scenes": current.progress["scenes"],
                 }
-                await save_generated_classroom(db, job.user_id, job.course_id, job.goal, result)
+                await save_generated_classroom(
+                    db, job.user_id, job.course_id, job.goal, result, admitted_tables=True
+                )
                 current.progress = {
                     key: value for key, value in current.progress.items() if key != "scenes"
                 }

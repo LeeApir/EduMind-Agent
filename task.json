@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119、T103、T105、T110、T122 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110/T122。真实讲义生成另行授权。T123–T141 为跨课程生成与播放第一批。T127/T129/T132/T135/T139/T141 仅限用户指定的独立评审对话领取。开发到各评审点停止交接，评审通过后才能按授权进入下一段。全批真实 Provider 调用为零，既有课程与预算不变。 T123–T126 开发与隔离自测均完成，当前交 T127 独立评审，T128 尚待放行。"
+    "phase_gate": "T066、T098、T119、T103、T105、T110、T122 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110/T122。真实讲义生成另行授权。T123–T141 为跨课程生成与播放第一批。T127/T129/T132/T135/T139/T141 仅限用户指定的独立评审对话领取。开发到各评审点停止交接，评审通过后才能按授权进入下一段。全批真实 Provider 调用为零，既有课程与预算不变。 T123–T126 开发与隔离自测均完成，T127 评审阻塞，T123/T124/T125 已定向返工并完成离线自测，交 T127 独立复验，T128 尚待放行。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -4353,6 +4353,11 @@
           "command": "node --test backend/course-engine/engine.test.mjs；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py；pnpm --dir web build；pnpm --dir web exec vitest run；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/em123-126/browser123-final --api-port 8583 --web-port 5483",
           "result": "Node 15、隔离 PG 56、Vitest 317、构建；Chromium 缺列失败、首页与刷新、同 ID 续做通过。缺列、重名、错误目标、错绑持久化脱敏诊断与身份隔离通过。实际银行家算法只读核对 8/10、21+1/25、历史细项未知。",
           "evidence": "/tmp/em123-126/{node123,pg123-final,web123,build123,browser123-final}.log"
+        },
+        {
+          "command": "T127 返工开发自测：node --test backend/course-engine/engine.test.mjs；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_handout_json.py tests/test_handout_replay.py tests/test_free_course_api.py tests/test_catalog_mode.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --widget-repair --output /tmp/em127-rework/widget --api-port 8596 --web-port 5496；运行时 OpenAPI 检查",
+          "result": "评审原探针有效 #tilt 通过，无效目标返回 INVALID_ACTION_TARGET、动作序号、白名单类型及 target；非法状态返回 INVALID_ACTION_STATE、state，非法动作字段也可定位。仅脱敏结构写入库、日志及 API。Chromium 课堂和首页重开显示具体原因，敏感目标和状态值不回显。隔离 PG 117、Node 18、Vitest 317、构建及定向检查通过。 待 T127 独立复验。",
+          "evidence": "/tmp/em127-rework 下 node-final.log、pg-verified.log、probe.log、widget.log、widget/target-failure.png、widget/state-failure.png"
         }
       ]
     },
@@ -4386,6 +4391,11 @@
           "command": "node --test backend/course-engine/engine.test.mjs；backend/.venv/bin/python /tmp/em120/pg.py tests/test_generated_classrooms.py tests/test_course_generation_jobs.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --element-compatibility --output /tmp/em123-126/browser124-verified --api-port 8584 --web-port 5484；定向 Ruff；原检查点只读重新准入",
           "result": "Node 16、隔离 PG 58、Chromium 表格数值和顺序、图表真实 SVG、文本/形状/线/公式/内联图片/代码、目标动作及刷新通过。四列单格模板拒绝，显式跨四列及跨行列通过，原策略表 5x5 重新准入一致。只转有限安全数值为文本，保留安全单元格样式；禁止上游静默丢元素。原版模板差异为零。",
           "evidence": "/tmp/em123-126/node124.log；/tmp/em123-126/pg124.log；/tmp/em123-126/browser124-verified.log；/tmp/em123-126/browser124-verified/"
+        },
+        {
+          "command": "T127 返工开发自测：node --test backend/course-engine/engine.test.mjs；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_handout_json.py tests/test_handout_replay.py tests/test_free_course_api.py tests/test_catalog_mode.py；PYTHONPATH=backend backend/.venv/bin/python /tmp/edumind-r127.AX9zYe/probe.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --widget-repair --output /tmp/em127-rework/widget --api-port 8596 --web-port 5496；同入口 --element-compatibility --output /tmp/em127-rework/elements --api-port 8597 --web-port 5497",
+          "result": "新表格纯文本先转义再用原清洗器，已准入前缀重校验时不重复转义。a<b、x<y && y<z、实体字面量及 HTML 字面量在页面正确显示且未生成可执行标签。1.2300 保留原数字写法。1.0000000000000001、1e-400、超安全整数在原始 JSON 检查时按单元格拒绝，重复键和歧义 JSON 拒绝；缺列仍拒绝、明确合并通过。矩阵与图表播放、刷新、原银行家表格回归通过。严格 JSON 或完整 JSON 围栏；其他无法证明表格无损的格式拒绝。原版模板差异为零。 待 T127 独立复验。",
+          "evidence": "/tmp/em127-rework 下 node-final.log、pg-verified.log、probe.log、widget/comparison-reopened.png、elements.log、bank-old.log、bank-resume.log"
         }
       ]
     },
@@ -4419,6 +4429,11 @@
           "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/em123-126/browser125 --api-port 8585 --web-port 5485；定向 Ruff",
           "result": "隔离 PG 62 passed，第四幕失败后再次拒绝显示最新原因、再续做成功；第九幕失败后同 ID 到第十幕。内容与动作诊断分别只附加首个失败幕对应请求，历史未知不猜测，原前缀/大纲/讲义不变，上一幕讲稿衔接、重复键不派发。既有仿真续做通过，Chromium 原续做/刷新与独立讲义回归通过；原银行家检查点只读验证 startOrder=9。",
           "evidence": "/tmp/em123-126/pg125-final.log；/tmp/em123-126/browser125.log；/tmp/em123-126/browser125/"
+        },
+        {
+          "command": "T127 返工开发自测：backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_handout_json.py tests/test_handout_replay.py tests/test_free_course_api.py tests/test_catalog_mode.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --widget-repair --output /tmp/em127-rework/widget --api-port 8596 --web-port 5496；同入口 --checkpoint-source /tmp/em123-126/bank.json --checkpoint-mode historical --output /tmp/em127-rework/bank-old --api-port 8598 --web-port 5498；同入口 --checkpoint-source /tmp/em123-126/bank.json --checkpoint-suffix /tmp/em123-126/bank-suffix.json --checkpoint-mode sufficient --output /tmp/em127-rework/bank-resume --api-port 8598 --web-port 5498；backend/.venv/bin/python /tmp/edumind-r127.AX9zYe/original.py",
+          "result": "固定响应同课第2幕无效目标→非法状态→成功，分别只向失败幕动作请求附加对应脱敏纠正信息，后续测验无反馈串入。前缀、课程/任务 ID、大纲、讲义一致，重复键一次、刷新和他人隔离通过；数值精度失败只反馈内容请求。银行家历史计数副本零派发、模拟充足副本4次固定后缀到第10幕；原课只读摘要一致。真实 Provider 0。 待 T127 独立复验。",
+          "evidence": "/tmp/em127-rework 下 pg-verified.log、widget.log、bank-old.log、bank-resume.log、original.log"
         }
       ]
     },

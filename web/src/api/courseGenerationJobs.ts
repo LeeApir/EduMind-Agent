@@ -12,6 +12,7 @@ export interface PlaybackDiagnostic {
   row?: number | null;
   cell?: number | null;
   action?: number | null;
+  action_type?: "speech" | "widget_highlight" | "widget_annotation" | "widget_reveal" | "widget_setState" | null;
 }
 
 export interface SharedGenerationBudget {

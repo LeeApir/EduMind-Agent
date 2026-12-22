@@ -4,6 +4,7 @@ import json
 import math
 import re
 from copy import deepcopy
+from html import escape, unescape
 from typing import Any, get_args
 from uuid import UUID
 
@@ -119,7 +120,7 @@ def _admit_quiz(scene: dict[str, Any]) -> None:
     scene["content"] = {"type": "quiz", "questions": questions}
 
 
-def _admit_slide(scene: dict[str, Any]) -> set[str]:
+def _admit_slide(scene: dict[str, Any], *, admitted_tables: bool = False) -> set[str]:
     canvas = scene["content"]["canvas"]
     if canvas.get("background", {}).get("type") not in (None, "solid", "gradient"):
         raise SnapshotError("INVALID_OM_CLASSROOM")
@@ -144,7 +145,7 @@ def _admit_slide(scene: dict[str, Any]) -> set[str]:
             except SnapshotError:
                 raise PlaybackCheckError("INVALID_CODE", element=index + 1) from None
         elif kind == "table":
-            canvas["elements"][index] = _admit_table(element, index + 1)
+            canvas["elements"][index] = _admit_table(element, index + 1, admitted=admitted_tables)
         elif kind == "chart":
             try:
                 canvas["elements"][index] = _admit_chart(element)
@@ -206,7 +207,9 @@ def _admit_code(element: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def _admit_table(element: dict[str, Any], position: int) -> dict[str, Any]:
+def _admit_table(
+    element: dict[str, Any], position: int, *, admitted: bool = False
+) -> dict[str, Any]:
     rows, widths = element.get("data"), element.get("colWidths")
     height = element.get("cellMinHeight", 32)
     if (
@@ -256,7 +259,8 @@ def _admit_table(element: dict[str, Any], position: int) -> dict[str, Any]:
                 or not cell_id.strip()
                 or len(cell_id) > 128
                 or not isinstance(text, str)
-                or len(text) > 2000
+                or len(text) > (12000 if admitted else 2000)
+                or (admitted and len(unescape(text)) > 2000)
                 or type(down) is not int
                 or not 1 <= down <= len(rows) - row_order
                 or type(across) is not int
@@ -274,9 +278,22 @@ def _admit_table(element: dict[str, Any], position: int) -> dict[str, Any]:
                 )
             occupied.update(cells)
             ids.add(cell_id)
+            # OM's table cells are plain text. Escape it before the existing
+            # HTML cleaner, since its standalone renderer consumes HTML.
+            # A persisted prefix already contains cleaned HTML; never escape
+            # it again or reinterpret historical rich-text cells.
+            cleaned = _clean_text(text if admitted else escape(text, quote=False))
+            if not admitted and (unescape(cleaned) != text or "\r" in text or "\x00" in text):
+                raise PlaybackCheckError(
+                    "INVALID_CELL",
+                    element=position,
+                    row=row_order + 1,
+                    cell=cell_order,
+                    field="text",
+                )
             admitted_cell = {
                 "id": cell_id,
-                "text": _clean_text(text),
+                "text": cleaned,
                 "rowspan": down,
                 "colspan": across,
             }
@@ -466,7 +483,9 @@ def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
         raise SnapshotError("INVALID_OM_CLASSROOM")
 
 
-def admit_generated_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
+def admit_generated_scene(
+    course_id: UUID, raw: dict[str, Any], *, admitted_tables: bool = False
+) -> dict[str, Any]:
     _check_size(raw, MAX_RESULT_BYTES)
     # Select the scene variant first so an unrelated oneOf branch cannot
     # obscure the failing element/action. Only report schema-owned field names.
@@ -495,7 +514,7 @@ def admit_generated_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any
     if scene["stageId"] != str(course_id):
         raise PlaybackCheckError("SCENE_BINDING", field="stageId")
     if scene["type"] == "slide":
-        element_ids = _admit_slide(scene)
+        element_ids = _admit_slide(scene, admitted_tables=admitted_tables)
     else:
         if scene["type"] == "quiz":
             _admit_quiz(scene)
@@ -512,7 +531,13 @@ def admit_generated_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any
             try:
                 _check_widget_action(scene["content"]["data"], action)
             except SnapshotError:
-                raise PlaybackCheckError("INVALID_ACTION_TARGET", action=index) from None
+                is_state = action["type"] == "widget_setState"
+                raise PlaybackCheckError(
+                    "INVALID_ACTION_STATE" if is_state else "INVALID_ACTION_TARGET",
+                    action=index,
+                    field="state" if is_state else "target",
+                    action_type=action["type"],
+                ) from None
         elif action["elementId"] not in element_ids:
             raise PlaybackCheckError("INVALID_ACTION_TARGET", action=index, field="elementId")
     if not any(
@@ -564,7 +589,9 @@ def generated_classroom_prefix(
     return artifact
 
 
-def admit_generated_classroom(course_id: UUID, result: dict[str, Any]) -> dict[str, Any]:
+def admit_generated_classroom(
+    course_id: UUID, result: dict[str, Any], *, admitted_tables: bool = False
+) -> dict[str, Any]:
     whole = "scenes" in result or "outlines" in result
     _check_size(result, MAX_COURSE_BYTES if whole else MAX_RESULT_BYTES)
     if result.get("type") != "result" or (whole and "scene" in result):
@@ -580,7 +607,9 @@ def admit_generated_classroom(course_id: UUID, result: dict[str, Any]) -> dict[s
     }
     validate("OmClassroom", artifact)
     if not whole:
-        artifact["scene"] = admit_generated_scene(course_id, artifact["scene"])
+        artifact["scene"] = admit_generated_scene(
+            course_id, artifact["scene"], admitted_tables=admitted_tables
+        )
         return artifact
     outlines, scenes = artifact["outlines"], artifact["scenes"]
     if len(outlines) != len(scenes) or len({outline["id"] for outline in outlines}) != len(
@@ -593,7 +622,9 @@ def admit_generated_classroom(course_id: UUID, result: dict[str, Any]) -> dict[s
         if outline["order"] != order:
             raise SnapshotError("INVALID_OM_CLASSROOM")
         bind_generated_scene(outline, scene)
-    artifact["scenes"] = [admit_generated_scene(course_id, scene) for scene in scenes]
+    artifact["scenes"] = [
+        admit_generated_scene(course_id, scene, admitted_tables=admitted_tables) for scene in scenes
+    ]
     return artifact
 
 
@@ -603,11 +634,13 @@ async def save_generated_classroom(
     course_id: UUID,
     goal: str,
     result: dict[str, Any],
+    *,
+    admitted_tables: bool = False,
 ) -> None:
     """Insert the completed course atomically and allow an identical import to be replayed."""
     if not goal.strip() or len(goal) > 4000:
         raise SnapshotError("INVALID_OM_CLASSROOM")
-    artifact = admit_generated_classroom(course_id, result)
+    artifact = admit_generated_classroom(course_id, result, admitted_tables=admitted_tables)
     if await db.scalar(select(User.id).where(User.id == owner_id)) is None:
         raise SnapshotError("NOT_FOUND")
     inserted = await db.scalar(

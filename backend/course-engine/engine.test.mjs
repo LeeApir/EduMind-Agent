@@ -301,3 +301,77 @@ test('refuses a partially normalized slide with an unknown element type', async 
   });
   assert.equal(result.calls.length, 2);
 });
+
+test('table numbers retain decimal notation or fail before actions are requested', async context => {
+  const planned = outline.slice(0, 1);
+  const table = {
+    id: 'table', type: 'table', left: 100, top: 150, width: 600, height: 180,
+    colWidths: [1], data: [[{ id: 'cell', text: 'RAW_TOKEN' }]],
+    outline: { width: 1, style: 'solid', color: '#333' },
+  };
+  for (const [token, valid] of [
+    ['1.23', true], ['1.2300', true], ['2.5e-3', true], ['9007199254740991', true],
+    ['"a<b"', true], ['"x<y && y<z"', true],
+    ['1.0000000000000001', false], ['1e-400', false], ['9007199254740992', false], ['9007199254740993', false],
+    ['1e309', false],
+  ]) {
+    const result = await replay(context, planned, request => {
+      if (request.stage === 'outline') return fixedResponse(request, planned);
+      if (request.stage === 'scene-content') {
+        return JSON.stringify({ elements: [table] }).replace('"RAW_TOKEN"', token);
+      }
+      return [{ type: 'text', content: firstSpeech }];
+    });
+    assert.equal(result.exitCode, valid ? 0 : 1);
+    if (valid) {
+      const stored = result.scenes[0].content.canvas.elements[0].data[0][0].text;
+      assert.equal(stored, token.startsWith('"') ? JSON.parse(token) : token);
+    } else {
+      assert.equal(result.calls.length, 2);
+      assert.deepEqual(result.messages.at(-1).diagnostic, {
+        reason: 'TABLE_NUMBER_PRECISION', element: 1, row: 1, cell: 1, field: 'text',
+      });
+    }
+  }
+  for (const content of [
+    JSON.stringify({ elements: [table] }).replace('"text":"RAW_TOKEN"', '"text":"a","text":"b"'),
+    JSON.stringify({ elements: [table] }).replace('"text":"RAW_TOKEN"', '"text":"unclosed'),
+  ]) {
+    const result = await replay(context, planned, request => request.stage === 'outline'
+      ? fixedResponse(request, planned) : content);
+    assert.equal(result.exitCode, 1);
+    assert.equal(result.messages.at(-1).diagnostic.reason, 'TABLE_SOURCE_AMBIGUOUS');
+  }
+});
+
+test('simulation teacher failures preserve only the action position, type and field', async context => {
+  const planned = [{
+    ...outline[0], type: 'interactive', widgetType: 'simulation', widgetOutline: { concept: 'angle' },
+  }];
+  const config = { type: 'simulation', concept: 'angle',
+    variables: [{ name: 'angle', label: 'Angle', min: 0, max: 90, default: 45 }] };
+  const html = '<button id="tilt" onclick="this.textContent=30">45</button>'
+    + `<script type="application/json" id="widget-config">${JSON.stringify(config)}</script>`;
+  for (const [name, params, reason, field] of [
+    ['widget_highlight', { target: '#tilt' }, null, null],
+    ['widget_setState', { state: { angle: 30 } }, null, null],
+    ['widget_setState', { state: { angle: 91 } }, 'INVALID_ACTION_STATE', 'state'],
+    ['widget_highlight', { target: '#PRIVATE_TARGET' }, 'INVALID_ACTION_TARGET', 'target'],
+    ['widget_setState', { state: { privateVariable: 'PRIVATE_VALUE' } }, 'INVALID_ACTION_STATE', 'state'],
+    ['widget_annotation', { target: '#tilt', content: 'x'.repeat(301) }, 'INVALID_ACTION_FIELDS', 'content'],
+  ]) {
+    const result = await replay(context, planned, request => {
+      if (request.stage === 'outline') return fixedResponse(request, planned);
+      if (request.stage === 'scene-content') return html;
+      return [{ type: 'text', content: firstSpeech }, { type: 'action', name, params }];
+    });
+    assert.equal(result.exitCode, reason ? 1 : 0);
+    if (reason) {
+      assert.deepEqual(result.messages.at(-1), {
+        type: 'error', stage: 'assembly', sceneOrder: 1, code: 'generation_failed',
+        diagnostic: { reason, field, action: 2, action_type: name },
+      });
+      assert(!JSON.stringify(result.messages.at(-1)).includes('PRIVATE'));
+    }
+  }
+});

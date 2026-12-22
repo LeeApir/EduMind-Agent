@@ -36,6 +36,28 @@ TITLE = "单链表头插法"
 SLIDE = "先接旧链，再更新表头"
 CAPTION = "把 7 的 next 指向 4，再更新 head，得到 7 → 4 → NULL。"
 TERMINAL = {"succeeded", "failed"}
+COMPARISON_VALUES = ["a<b", "x<y && y<z", "A & B", "&lt;", "<img src=x onerror=alert(1)>",
+                     "1.2300"]
+
+
+def configure_widget_repair(adapter):
+    adapter.scene_types = ["slide", "interactive", "quiz"]
+    adapter.fail_at = 2
+    adapter.failure = "widget-target"
+    adapter.comparison_table = True
+    config = {
+        "type": "simulation", "concept": "切换次数",
+        "variables": [{"name": "count", "label": "数量", "min": 1, "max": 10,
+                       "default": 2, "unit": ""}],
+    }
+    adapter.simulation_html = (
+        '<button id="switches" onclick="this.textContent=Number(this.textContent)+1">2</button>'
+        '<script type="application/json" id="widget-config">' + json.dumps(config)
+        + '</script><script>window.addEventListener("message", e => {'
+        'if(e.data.type==="SET_WIDGET_STATE")document.getElementById("switches").textContent='
+        'e.data.state.count;});</script>'
+    )
+
 
 
 class ReplayAdapter:
@@ -55,6 +77,7 @@ class ReplayAdapter:
         self.simulation_html = None
         self.simulation_prompts = []
         self.scene_prompts = []
+        self.comparison_table = False
 
     async def generate_text(self, request: TextRequest) -> TextResult:
         system, user = request.messages
@@ -121,6 +144,16 @@ class ReplayAdapter:
                     }
                 ],
             }
+            if self.comparison_table and order == 1:
+                value["elements"].append({
+                    "id": "comparisons", "type": "table", "left": 50, "top": 120,
+                    "width": 800, "height": 340, "colWidths": [1],
+                    "data": [[{"id": f"cell-{i}", "text": text}]
+                             for i, text in enumerate(COMPARISON_VALUES)],
+                    "outline": {"width": 1, "style": "solid", "color": "#333"},
+                })
+                raw = json.dumps(value, ensure_ascii=False)
+                value = raw.replace('"1.2300"', "1.2300")
             if self.failure in ("missing-columns", "duplicate-cell") and order == self.fail_at:
                 value["elements"].append({
                     "id": "table", "type": "table", "left": 50, "top": 150,
@@ -163,6 +196,16 @@ class ReplayAdapter:
             stage = "scene-actions"
             assert "switches" in user.content
             value = [{"type": "text", "content": "调整切换次数并查看开销。"}]
+            if self.comparison_table:
+                target = (
+                    "#REJECTED_PRIVATE_TARGET" if self.failure == "widget-target" else "#switches"
+                )
+                state = {"count": "REJECTED_PRIVATE_VALUE" if self.failure == "widget-state" else 3}
+                value = [
+                    {"type": "action", "name": "widget_highlight", "params": {"target": target}},
+                    {"type": "action", "name": "widget_setState", "params": {"state": state}},
+                    {"type": "text", "content": CAPTION},
+                ]
         elif system.content.startswith("# Quiz Content Generator"):
             stage = "scene-content"
             value = [
@@ -415,6 +458,7 @@ def test_failure_is_persisted_without_a_course(setup, failure, stage, code, call
         accepted = submit(client, headers)
         path = accepted.headers["Location"]
         course_id = accepted.json()["course_id"]
+        wait_for(client, path + "/handout", lambda handout: handout["status"] == "ready")
         failed = wait_for(client, path, lambda job: job["status"] in TERMINAL)
         assert failed["status"] == "failed" and failed["error_code"] == code, failed
         assert failed["stage"] == stage
@@ -719,6 +763,7 @@ def test_persisted_classroom_prefix_is_readable_before_publication(setup):
         path = f"{URL}/{course_id}"
         classroom_path = path + "/classroom"
         try:
+            wait_for(client, path + "/handout", lambda handout: handout["status"] == "ready")
             running = wait_for(
                 client, path,
                 lambda job: job["progress"] and job["progress"]["completed"] == 1
@@ -1163,12 +1208,19 @@ def test_shared_budget_matches_classroom_and_handout_commands(setup, monkeypatch
     adapter.scene_types = ["slide"] * 9 + ["quiz"]
     adapter.fail_at, adapter.failure, adapter.handout_failure = 9, "missing-columns", True
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", str(limit))
+    # Reserve the initial handout while the classroom still has its initial
+    # budget, independently of the relative speed of Node and the handout worker.
+    adapter.pause, adapter.pause_order = "scene-content", 1
     with TestClient(app, base_url="https://testserver") as client:
         headers = guest(client)
         path = submit(client, headers).headers["Location"]
+        try:
+            handout = wait_for(client, path + "/handout", lambda job: job["status"] == "failed")
+        finally:
+            adapter.release.set()
         wait_for(client, path, lambda job: job["status"] == "failed")
-        handout = wait_for(client, path + "/handout", lambda job: job["status"] == "failed")
         failed = client.get(path).json()
+        handout = client.get(path + "/handout").json()
         budget = failed["budget"]
         assert budget["call_limit"] == limit
         assert budget["classroom_calls"] == 19 and budget["handout_calls"] == 1
@@ -1192,6 +1244,8 @@ def test_shared_budget_matches_classroom_and_handout_commands(setup, monkeypatch
 
         adapter.failure, adapter.call_offset, adapter.handout_failure = "", -2, False
         adapter.pause = "scene-content"
+        adapter.pause_order = 9
+        adapter.release.clear()
         keys = {**headers, "Idempotency-Key": "resume-budget"}
         with ThreadPoolExecutor(3) as pool:
             tasks = [
@@ -1233,3 +1287,106 @@ def test_resume_input_budget_message(setup, monkeypatch):
         assert blocked["resume_blocker"] == "INPUT_BUDGET" and not blocked["resume_available"]
         assert client.post(path + "/resume", headers=headers).status_code == 409
         assert len(adapter.calls) == 5
+
+
+def test_widget_failure_diagnostics_and_same_scene_action_repair(setup, caplog):
+    from html import unescape
+
+    adapter, _ = setup
+    configure_widget_repair(adapter)
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        path = submit(client, headers).headers["Location"]
+        failed = wait_for(client, path, lambda job: job["status"] == "failed")
+        saved = client.get(path + "/classroom").json()["classroom"]
+        handout = wait_for(client, path + "/handout", lambda job: job["status"] == "ready")
+        assert len(saved["scenes"]) == 1 and len(adapter.calls) == 5
+        cells = saved["scenes"][0]["content"]["canvas"]["elements"][1]["data"]
+        assert [unescape(row[0]["text"]) for row in cells] == COMPARISON_VALUES
+        assert failed["diagnostic"]["reason"] == "INVALID_ACTION_TARGET"
+        assert failed["diagnostic"]["action_type"] == "widget_highlight"
+        assert failed["diagnostic"]["field"] == "target" and failed["diagnostic"]["action"] == 1
+        for error, expected, reason in [
+            ("widget-state", "failed", "INVALID_ACTION_TARGET"),
+            ("", "succeeded", "INVALID_ACTION_STATE"),
+        ]:
+            count = len(adapter.calls)
+            adapter.failure = error
+            adapter.call_offset = 3 - count
+            key = {**headers, "Idempotency-Key": str(uuid4())}
+            assert client.post(path + "/resume", headers=key).status_code == 202
+            assert client.post(path + "/resume", headers=key).status_code == 200
+            done = wait_for(client, path, lambda job: job["status"] in TERMINAL)
+            assert done["status"] == expected, done
+            prompts = adapter.scene_prompts[count:]
+            assert reason in prompts[1][1]
+            assert all("Repair this scene" not in user
+                       for i, (_, user) in enumerate(prompts) if i != 1)
+            assert all("REJECTED_PRIVATE" not in user for _, user in prompts)
+            current = client.get(path + "/classroom").json()
+            assert current["job"]["job_id"] == failed["job_id"]
+            assert current["classroom"]["scenes"][:1] == saved["scenes"]
+            assert current["classroom"]["outlines"] == saved["outlines"]
+            assert client.get(path + "/handout").json() == handout
+            assert "REJECTED_PRIVATE" not in json.dumps(current)
+            assert "REJECTED_PRIVATE" not in caplog.text
+            if error:
+                diagnostic = done["diagnostic"]
+                assert diagnostic["reason"] == "INVALID_ACTION_STATE"
+                assert diagnostic["field"] == "state" and diagnostic["action"] == 2
+                assert diagnostic["action_type"] == "widget_setState"
+                assert client.get(path).json()["diagnostic"] == diagnostic
+            else:
+                assert len(current["classroom"]["scenes"]) == 3
+                assert done["diagnostic"] is None
+        assert len(adapter.calls) == 11 and len(adapter.handout_calls) == 1
+
+        with TestClient(
+            app, base_url="https://testserver", cookies=dict(client.cookies)
+        ) as reopened:
+            assert reopened.get(path + "/classroom").json() == current
+        with TestClient(app, base_url="https://testserver") as other:
+            guest(other)
+            assert other.get(path + "/classroom").status_code == 404
+
+
+@pytest.mark.parametrize("token", ["1.0000000000000001", "1e-400", "9007199254740993"])
+def test_table_precision_diagnostic_is_saved_before_action_dispatch(setup, monkeypatch, token):
+    adapter, _ = setup
+    adapter.scene_types = ["slide", "slide", "quiz"]
+    generate = adapter.generate_text
+
+    async def reply(request):
+        answer = await generate(request)
+        if len(adapter.calls) == 4 and adapter.calls[-1] == "scene-content":
+            data = json.loads(answer.text)
+            data["elements"].append({
+                "id": "table", "type": "table", "left": 50, "top": 150,
+                "width": 700, "height": 300, "colWidths": [1],
+                "data": [[{"id": "cell", "text": "RAW_TOKEN"}]],
+                "outline": {"width": 1, "style": "solid", "color": "#333"},
+            })
+            return TextResult(json.dumps(data).replace('"RAW_TOKEN"', token), "fixed", answer.usage)
+        return answer
+
+    monkeypatch.setattr(adapter, "generate_text", reply)
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        path = submit(client, headers).headers["Location"]
+        failed = wait_for(client, path, lambda job: job["status"] == "failed")
+        assert failed["stage"] == "scene-content"
+        assert failed["progress"]["completed"] == 1
+        assert failed["diagnostic"]["reason"] == "TABLE_NUMBER_PRECISION"
+        assert failed["diagnostic"]["field"] == "text"
+        for key, value in {"element": 2, "row": 1, "cell": 1}.items():
+            assert failed["diagnostic"][key] == value
+        assert len(adapter.calls) == 4 and token not in json.dumps(failed["diagnostic"])
+        initial = client.get(path + "/classroom").json()["classroom"]
+        adapter.call_offset = -1
+        assert client.post(path + "/resume", headers=headers).status_code == 202
+        done = wait_for(client, path, lambda job: job["status"] == "succeeded")
+        assert done["progress"]["completed"] == 3
+        final = client.get(path + "/classroom").json()["classroom"]
+        assert final["scenes"][:1] == initial["scenes"]
+        assert "TABLE_NUMBER_PRECISION" in adapter.scene_prompts[4][1]
+        assert all("Repair this scene" not in user for _, user in adapter.scene_prompts[5:])

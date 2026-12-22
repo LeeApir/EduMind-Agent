@@ -121,29 +121,67 @@ function validState(data, state) {
   });
 }
 
-function widgetAction(data, action) {
+export class WidgetActionError extends Error {
+  constructor(reason, field, action, type) {
+    super(reason);
+    this.diagnostic = {
+      reason, field, ...(action === undefined ? {} : { action }),
+      ...(['speech', 'widget_setState', ...targetedActions].includes(type) ? { action_type: type } : {}),
+    };
+  }
+}
+
+function widgetAction(data, action, index) {
   const { id, type, content, target, state } = action;
   if (type === 'speech') return { id, type, text: action.text };
   const stateAction = type === 'widget_setState';
   const fields = ['id', 'type', 'content', stateAction ? 'state' : 'target'];
-  if (Object.keys(action).some(key => !fields.includes(key)) || (content !== undefined && !text(content, 1, 300))
-      || (stateAction ? !validState(data, state) : !(targetedActions.has(type)
-        && targetIds(data).some(id => `#${id}` === target)))) {
-    throw new Error('Unsupported widget action');
+  const position = index + 1;
+  if (!stateAction && !targetedActions.has(type)) {
+    throw new WidgetActionError('INVALID_ACTION_FIELDS', 'type', position, type);
+  }
+  if (Object.keys(action).some(key => !fields.includes(key))) {
+    throw new WidgetActionError('INVALID_ACTION_FIELDS', 'actions', position, type);
+  }
+  if (content !== undefined && !text(content, 1, 300)) {
+    throw new WidgetActionError('INVALID_ACTION_FIELDS', 'content', position, type);
+  }
+  if (stateAction && !validState(data, state)) {
+    throw new WidgetActionError('INVALID_ACTION_STATE', 'state', position, type);
+  }
+  if (!stateAction && !targetIds(data).some(id => `#${id}` === target)) {
+    throw new WidgetActionError('INVALID_ACTION_TARGET', 'target', position, type);
   }
   return { id, type, ...(stateAction ? { state } : { target }), ...(content === undefined ? {} : { content }) };
 }
 
 export function checkWidgetActions(data, actions, raw) {
-  const items = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''));
-  if (!Array.isArray(items) || items.length !== actions.length || items.length > 100
-      || items.some(item => !object(item) || (item.type === 'action'
-        ? !['widget_setState', ...targetedActions].includes(item.name ?? item.tool_name)
-          || Object.hasOwn(item.params ?? item.parameters ?? {}, 'type')
-        : item.type !== 'text'))) {
-    throw new Error('Unsupported widget action');
+  let items;
+  try {
+    items = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''));
+  } catch {
+    throw new WidgetActionError('INVALID_ACTION_FIELDS', 'actions');
   }
-  for (const action of actions) widgetAction(data, action);
+  if (!Array.isArray(items) || items.length > 100) {
+    throw new WidgetActionError('INVALID_ACTION_FIELDS', 'actions');
+  }
+  for (const [index, item] of items.entries()) {
+    const type = item?.name ?? item?.tool_name;
+    if (!object(item) || (item.type !== 'action' && item.type !== 'text')) {
+      throw new WidgetActionError('INVALID_ACTION_FIELDS', 'type', index + 1);
+    }
+    if (item.type === 'action' && (!['widget_setState', ...targetedActions].includes(type)
+        || Object.hasOwn(item.params ?? item.parameters ?? {}, 'type'))) {
+      throw new WidgetActionError('INVALID_ACTION_FIELDS', 'type', index + 1, type);
+    }
+    if (item.type === 'text' && !text(item.content, 1, Infinity)) {
+      throw new WidgetActionError('INVALID_ACTION_FIELDS', 'content', index + 1, 'speech');
+    }
+  }
+  if (!Array.isArray(actions) || items.length !== actions.length) {
+    throw new WidgetActionError('INVALID_ACTION_FIELDS', 'actions');
+  }
+  actions.forEach((action, index) => widgetAction(data, action, index));
 }
 
 export function dataOnlyWidget(scene, data) {
@@ -151,6 +189,6 @@ export function dataOnlyWidget(scene, data) {
   return {
     id, outlineId, stageId, type, title, order,
     content: { type, widgetType: content.widgetType, data },
-    actions: actions.map(action => widgetAction(data, action)),
+    actions: actions.map((action, index) => widgetAction(data, action, index)),
   };
 }

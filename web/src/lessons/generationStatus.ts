@@ -51,11 +51,15 @@ const playbackReasons: Record<string, string> = {
   TABLE_MISSING_COLUMNS: '表格行缺少单元格，无法覆盖声明的列',
   DUPLICATE_CELL_ID: '表格单元格标识重复',
   INVALID_CELL: '表格单元格内容或合并范围无效',
+  TABLE_SOURCE_AMBIGUOUS: '表格原始数据存在歧义，无法确认无损',
+  TABLE_NUMBER_PRECISION: '表格数值精度无法无损保留',
   TABLE_OVERLAP: '表格合并单元格互相重叠',
   INVALID_CHART: '图表数据维度、类型或颜色无效',
   INVALID_CODE: '代码块字段或行标识无效',
   INVALID_IMAGE: '图片不是允许的内联图片',
   INVALID_ACTION_TARGET: '教师动作目标不存在或类型不匹配',
+  INVALID_ACTION_STATE: '教师动作的变量或状态值无效',
+  INVALID_ACTION_FIELDS: '教师动作字段或类型无效',
   INVALID_WIDGET: '互动课件配置无效',
   SCENE_BINDING: '场景与课程或大纲绑定不一致',
   COURSE_STRUCTURE: '整课顺序或标识不一致',
@@ -71,6 +75,7 @@ export function generationFailure(job: CourseGenerationJob): string {
     issue.row && `第 ${issue.row} 行`,
     issue.cell && `第 ${issue.cell} 个单元格`,
     issue.action && `动作 ${issue.action}`,
+    issue.action_type,
     issue.field && `字段 ${issue.field}`,
   ].filter(Boolean).join(' · ');
   return position ? `${reason}（${position}）。` : reason + '。';
