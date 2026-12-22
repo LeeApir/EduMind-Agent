@@ -5,6 +5,15 @@ type Stage = typeof generationJobStages[number];
 const states = ['queued', 'running', 'succeeded', 'failed'] as const;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
+export interface PlaybackDiagnostic {
+  reason: string;
+  field?: string | null;
+  element?: number | null;
+  row?: number | null;
+  cell?: number | null;
+  action?: number | null;
+}
+
 export interface CourseGenerationJob {
   job_id: string;
   course_id: string;
@@ -13,6 +22,7 @@ export interface CourseGenerationJob {
   stage: Stage | null;
   error_code: string | null;
   resume_available?: boolean;
+  diagnostic?: PlaybackDiagnostic | null;
   progress?: CourseGenerationProgress | null;
 }
 

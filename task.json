@@ -4327,7 +4327,7 @@
       "id": "PHASE-2-T123",
       "phase": "Phase 2",
       "title": "定位课件未通过播放检查的具体原因",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T122"
@@ -4345,7 +4345,16 @@
         "用缺列、重复单元格 ID、无效动作目标和场景错绑分别触发拒绝，核对日志、隔离库、API、Vue 刷新与所有者隔离。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T123",
-      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。",
+      "started_at": "2026-12-22T18:07:03",
+      "completed_at": "2026-12-22T18:14:09",
+      "verification_results": [
+        {
+          "command": "node --test backend/course-engine/engine.test.mjs；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py；pnpm --dir web build；pnpm --dir web exec vitest run；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/em123-126/browser123-final --api-port 8583 --web-port 5483",
+          "result": "Node 15、隔离 PG 56、Vitest 317、构建；Chromium 缺列失败、首页与刷新、同 ID 续做通过。缺列、重名、错误目标、错绑持久化脱敏诊断与身份隔离通过。实际银行家算法只读核对 8/10、21+1/25、历史细项未知。",
+          "evidence": "/tmp/em123-126/{node123,pg123-final,web123,build123,browser123-final}.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T124",

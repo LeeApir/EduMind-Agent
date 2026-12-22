@@ -3,9 +3,10 @@
 import json
 import re
 from copy import deepcopy
-from typing import Any
+from typing import Any, get_args
 from uuid import UUID
 
+from jsonschema.exceptions import best_match  # type: ignore[import-untyped]
 from nh3 import Cleaner
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -13,8 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.auth import User
 from app.models.free_course import FreeCourse
-from app.services.free_course_contract import validate
+from app.services.free_course_contract import contract_validator, validate
 from app.services.free_course_snapshots import SnapshotError
+from app.services.playback_diagnostics import FieldName, PlaybackCheckError
 
 MAX_RESULT_BYTES = 512 * 1024
 MAX_COURSE_BYTES = 8 * 1024 * 1024
@@ -79,7 +81,7 @@ def _check_size(value: dict[str, Any], limit: int) -> None:
     except (TypeError, ValueError, RecursionError):
         raise SnapshotError("INVALID_OM_CLASSROOM") from None
     if size > limit:
-        raise SnapshotError("INVALID_OM_CLASSROOM")
+        raise PlaybackCheckError("SIZE_LIMIT")
 
 
 def _admit_quiz(scene: dict[str, Any]) -> None:
@@ -125,7 +127,7 @@ def _admit_slide(scene: dict[str, Any]) -> set[str]:
     for index, element in enumerate(canvas["elements"]):
         kind = element["type"]
         if element["id"] in element_ids:
-            raise SnapshotError("INVALID_OM_CLASSROOM")
+            raise PlaybackCheckError("DUPLICATE_ELEMENT_ID", element=index + 1, field="id")
         element_ids.add(element["id"])
         if kind == "text":
             element["content"] = _clean_text(element.get("content"))
@@ -136,15 +138,21 @@ def _admit_slide(scene: dict[str, Any]) -> set[str]:
         elif kind == "latex" and "html" in element:
             element["html"] = _clean_text(element["html"])
         elif kind == "code":
-            canvas["elements"][index] = _admit_code(element)
+            try:
+                canvas["elements"][index] = _admit_code(element)
+            except SnapshotError:
+                raise PlaybackCheckError("INVALID_CODE", element=index + 1) from None
         elif kind == "table":
-            canvas["elements"][index] = _admit_table(element)
+            canvas["elements"][index] = _admit_table(element, index + 1)
         elif kind == "chart":
-            canvas["elements"][index] = _admit_chart(element)
+            try:
+                canvas["elements"][index] = _admit_chart(element)
+            except SnapshotError:
+                raise PlaybackCheckError("INVALID_CHART", element=index + 1) from None
         elif kind == "image" and (
             not isinstance(element.get("src"), str) or not INLINE_IMAGE.fullmatch(element["src"])
         ):
-            raise SnapshotError("INVALID_OM_CLASSROOM")
+            raise PlaybackCheckError("INVALID_IMAGE", element=index + 1, field="src")
     return element_ids
 
 
@@ -196,7 +204,7 @@ def _admit_code(element: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def _admit_table(element: dict[str, Any]) -> dict[str, Any]:
+def _admit_table(element: dict[str, Any], position: int) -> dict[str, Any]:
     rows, widths = element.get("data"), element.get("colWidths")
     height = element.get("cellMinHeight", 32)
     if (
@@ -209,27 +217,38 @@ def _admit_table(element: dict[str, Any]) -> dict[str, Any]:
         or type(height) not in (int, float)
         or not 8 <= height <= 256
     ):
-        raise SnapshotError("INVALID_OM_CLASSROOM")
+        raise PlaybackCheckError("INVALID_TABLE_LAYOUT", element=position, field="colWidths")
     occupied: set[tuple[int, int]] = set()
     ids: set[str] = set()
     data = []
     for row_order, row in enumerate(rows):
         if not isinstance(row, list) or len(row) > len(widths):
-            raise SnapshotError("INVALID_OM_CLASSROOM")
+            raise PlaybackCheckError(
+                "INVALID_TABLE_LAYOUT", element=position, row=row_order + 1, field="data"
+            )
         output = []
         col = 0
-        for cell in row:
+        for cell_order, cell in enumerate(row, 1):
             if not isinstance(cell, dict):
-                raise SnapshotError("INVALID_OM_CLASSROOM")
+                raise PlaybackCheckError(
+                    "INVALID_CELL", element=position, row=row_order + 1, cell=cell_order
+                )
             while (row_order, col) in occupied:
                 col += 1
             cell_id, text = cell.get("id"), cell.get("text")
             down, across = cell.get("rowspan", 1), cell.get("colspan", 1)
+            if isinstance(cell_id, str) and cell_id in ids:
+                raise PlaybackCheckError(
+                    "DUPLICATE_CELL_ID",
+                    element=position,
+                    row=row_order + 1,
+                    cell=cell_order,
+                    field="id",
+                )
             if (
                 not isinstance(cell_id, str)
                 or not cell_id.strip()
                 or len(cell_id) > 128
-                or cell_id in ids
                 or not isinstance(text, str)
                 or len(text) > 2000
                 or type(down) is not int
@@ -237,12 +256,16 @@ def _admit_table(element: dict[str, Any]) -> dict[str, Any]:
                 or type(across) is not int
                 or not 1 <= across <= len(widths) - col
             ):
-                raise SnapshotError("INVALID_OM_CLASSROOM")
+                raise PlaybackCheckError(
+                    "INVALID_CELL", element=position, row=row_order + 1, cell=cell_order
+                )
             cells = {
                 (r, c) for r in range(row_order, row_order + down) for c in range(col, col + across)
             }
             if cells & occupied:
-                raise SnapshotError("INVALID_OM_CLASSROOM")
+                raise PlaybackCheckError(
+                    "TABLE_OVERLAP", element=position, row=row_order + 1, cell=cell_order
+                )
             occupied.update(cells)
             ids.add(cell_id)
             output.append(
@@ -250,7 +273,9 @@ def _admit_table(element: dict[str, Any]) -> dict[str, Any]:
             )
             col += across
         if any((row_order, c) not in occupied for c in range(len(widths))):
-            raise SnapshotError("INVALID_OM_CLASSROOM")
+            raise PlaybackCheckError(
+                "TABLE_MISSING_COLUMNS", element=position, row=row_order + 1, field="data"
+            )
         data.append(output)
     return {
         **_element_box(element),
@@ -372,8 +397,11 @@ def _check_simulation(data: dict[str, Any]) -> None:
         source = variables.get(comparison["input"])
         choice = variables.get(comparison["choice"])
         if (
-            not source or "options" in source or source["min"] < 0
-            or not choice or "options" not in choice
+            not source
+            or "options" in source
+            or source["min"] < 0
+            or not choice
+            or "options" not in choice
             or len(comparison["rates"]) != len(choice["options"])
         ):
             raise SnapshotError("INVALID_OM_CLASSROOM")
@@ -406,8 +434,7 @@ def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
         valid = set(state) == {"node"} and state["node"] in data["revealOrder"]
     else:
         valid = all(
-            _valid_simulation_value(variables.get(name), value)
-            for name, value in state.items()
+            _valid_simulation_value(variables.get(name), value) for name, value in state.items()
         )
     if not valid:
         raise SnapshotError("INVALID_OM_CLASSROOM")
@@ -415,43 +442,73 @@ def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
 
 def admit_generated_scene(course_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
     _check_size(raw, MAX_RESULT_BYTES)
-    validate("OmGeneratedScene", raw)
+    # Select the scene variant first so an unrelated oneOf branch cannot
+    # obscure the failing element/action. Only report schema-owned field names.
+    validator = contract_validator("OmGeneratedScene")
+    scene_type = raw.get("type")
+    if scene_type == "slide":
+        root = contract_validator("OmClassroom")
+        validator = root.evolve(schema=root.schema["properties"]["scene"])
+    elif scene_type == "quiz":
+        validator = contract_validator("OmQuizScene")
+    elif scene_type == "interactive":
+        validator = contract_validator("OmInteractiveScene")
+    error = best_match(validator.iter_errors(raw))
+    if error is not None:
+        path = list(error.absolute_path)
+        location: dict[str, Any] = {}
+        for target, name in (("elements", "element"), ("actions", "action")):
+            if target in path:
+                next_index = path.index(target) + 1
+                if next_index < len(path) and type(path[next_index]) is int:
+                    location[name] = path[next_index] + 1
+        if path and path[-1] in get_args(FieldName):
+            location["field"] = path[-1]
+        raise PlaybackCheckError("INVALID_FIELDS", **location)
     scene = deepcopy(raw)
     if scene["stageId"] != str(course_id):
-        raise SnapshotError("INVALID_OM_CLASSROOM")
+        raise PlaybackCheckError("SCENE_BINDING", field="stageId")
     if scene["type"] == "slide":
         element_ids = _admit_slide(scene)
     else:
         if scene["type"] == "quiz":
             _admit_quiz(scene)
         else:
-            _admit_widget(scene["content"])
+            try:
+                _admit_widget(scene["content"])
+            except SnapshotError:
+                raise PlaybackCheckError("INVALID_WIDGET", field="content") from None
         element_ids = set()
-    for action in scene["actions"]:
+    for index, action in enumerate(scene["actions"], 1):
         if action["type"] == "speech":
             action.pop("audioRef", None)
         elif scene["type"] == "interactive":
-            _check_widget_action(scene["content"]["data"], action)
+            try:
+                _check_widget_action(scene["content"]["data"], action)
+            except SnapshotError:
+                raise PlaybackCheckError("INVALID_ACTION_TARGET", action=index) from None
         elif action["elementId"] not in element_ids:
-            raise SnapshotError("INVALID_OM_CLASSROOM")
+            raise PlaybackCheckError("INVALID_ACTION_TARGET", action=index, field="elementId")
     if not any(
         action["type"] == "speech" and action["text"].strip() for action in scene["actions"]
     ):
-        raise SnapshotError("INVALID_OM_CLASSROOM")
+        raise PlaybackCheckError("MISSING_NARRATION", field="actions")
     _check_size(scene, MAX_RESULT_BYTES)
     return scene
 
 
 def bind_generated_scene(outline: dict[str, Any], scene: dict[str, Any]) -> None:
-    if scene["outlineId"] != outline["id"] or any(
-        scene[field] != outline[field] for field in ("order", "type", "title")
+    for field, expected in (
+        ("outlineId", outline["id"]),
+        *((key, outline[key]) for key in ("order", "type", "title")),
     ):
-        raise SnapshotError("INVALID_OM_CLASSROOM")
+        if scene[field] != expected:
+            raise PlaybackCheckError("SCENE_BINDING", field=field)
     if (
         scene["type"] == "interactive"
         and outline.get("widget_type") != scene["content"]["widgetType"]
     ):
-        raise SnapshotError("INVALID_OM_CLASSROOM")
+        raise PlaybackCheckError("SCENE_BINDING", field="widgetType")
 
 
 def generated_classroom_prefix(
@@ -466,10 +523,10 @@ def generated_classroom_prefix(
         or any(outline["order"] != order for order, outline in enumerate(outlines, 1))
         or len({scene["id"] for scene in scenes}) != len(scenes)
     ):
-        raise SnapshotError("INVALID_OM_CLASSROOM")
+        raise PlaybackCheckError("COURSE_STRUCTURE")
     for outline, scene in zip(outlines, scenes):
         if scene["stageId"] != str(course_id):
-            raise SnapshotError("INVALID_OM_CLASSROOM")
+            raise PlaybackCheckError("SCENE_BINDING", field="stageId")
         bind_generated_scene(outline, scene)
     artifact = {
         "title": plan["title"],
@@ -479,7 +536,6 @@ def generated_classroom_prefix(
     }
     _check_size(artifact, MAX_COURSE_BYTES)
     return artifact
-
 
 
 def admit_generated_classroom(course_id: UUID, result: dict[str, Any]) -> dict[str, Any]:

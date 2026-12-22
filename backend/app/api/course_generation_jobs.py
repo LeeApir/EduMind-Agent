@@ -21,6 +21,7 @@ from app.services.course_generation_jobs import (
     reserve_job,
     resume_job,
 )
+from app.services.playback_diagnostics import PlaybackDiagnostic, safe_diagnostic
 
 router = APIRouter(prefix="/api/om-course-jobs", tags=["Private Classroom Jobs"])
 Owner = Annotated[AuthenticatedSession, Depends(require_authenticated_session)]
@@ -70,6 +71,7 @@ class OmJobStatus(BaseModel):
     stage: Literal["outline", "scene-content", "scene-actions", "assembly"] | None
     error_code: str | None
     resume_available: bool
+    diagnostic: PlaybackDiagnostic | None = None
     progress: OmGenerationProgress | None
     created_at: datetime
     updated_at: datetime
@@ -78,7 +80,6 @@ class OmJobStatus(BaseModel):
 class CourseClassroomProgress(BaseModel):
     job: OmJobStatus
     classroom: dict[str, Any] | None
-
 
 
 def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
@@ -92,6 +93,9 @@ def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
             "status": "failed" if expired else job.state,
             "stage": job.stage,
             "error_code": "INTERRUPTED" if expired else job.failure_code,
+            "diagnostic": safe_diagnostic(progress.get("diagnostic"))
+            if job.state == "failed" and not expired
+            else None,
             "resume_available": not expired and course_generation_enabled() and can_resume(job),
             "progress": {
                 "scenes": progress.get("plan", {}).get("outlines", []),
@@ -170,7 +174,6 @@ async def read_classroom(
         payload = CourseClassroomProgress(job=_status(job, now), classroom=classroom)
     response.headers["Cache-Control"] = "no-store"
     return payload
-
 
 
 @router.post("/{course_id}/resume", status_code=202, responses={200: {"model": OmJobStatus}})

@@ -15,11 +15,15 @@ CONTRACT: dict[str, Any] = json.loads(
 SCHEMAS: dict[str, Any] = CONTRACT["components"]["schemas"]
 
 
-def validate(name: str, value: Any) -> None:
+def contract_validator(name: str) -> Draft202012Validator:
     schema = json.loads(
         json.dumps({**SCHEMAS[name], "$defs": SCHEMAS}).replace("#/components/schemas/", "#/$defs/")
     )
-    if not Draft202012Validator(schema, format_checker=FormatChecker()).is_valid(value):
+    return Draft202012Validator(schema, format_checker=FormatChecker())
+
+
+def validate(name: str, value: Any) -> None:
+    if not contract_validator(name).is_valid(value):
         raise SnapshotError("INVALID_API_INPUT")
 
 

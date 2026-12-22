@@ -363,7 +363,7 @@ def run(args):
             adapter.calls.clear()
             adapter.scene_types = ["slide", "slide", "quiz"]
             adapter.fail_at = 2
-            adapter.failure = "engine"
+            adapter.failure = "missing-columns"
             page.get_by_role("button", name="返回我的学习").click()
             page.get_by_label("这次学习的目标").fill(GOAL + "（失败续做）")
             with page.expect_response(lambda r: r.url.endswith("/api/om-course-jobs") and r.request.method == "POST") as failed_created:
@@ -382,21 +382,24 @@ def run(args):
                 }""", failed_id)
 
             failed = read_job()
-            assert failed["job"]["error_code"] == "ENGINE_REJECTED_OUTPUT"
-            assert len(adapter.calls) == failed["job"]["progress"]["calls_used"] == 4
+            assert failed["job"]["error_code"] == "ARTIFACT_REJECTED"
+            assert failed["job"]["diagnostic"]["reason"] == "TABLE_MISSING_COLUMNS"
+            expect(page.get_by_role("alert").filter(has_text="表格行缺少单元格")).to_be_visible()
+            assert len(adapter.calls) == failed["job"]["progress"]["calls_used"] == 5
             expect(frame.get_by_text("7 → 4 → NULL", exact=True)).to_be_visible()
             page.get_by_role("button", name="下一页", exact=True).click()
             expect(page.locator(".preparing-scene")).to_contain_text("生成失败")
             page.reload()
             expect(page.locator(".preparing-scene")).to_contain_text("第 2 幕")
             page.get_by_role("button", name="返回我的学习").click()
+            expect(page.get_by_role("region", name="课程生成记录").get_by_text("表格行缺少单元格", exact=False)).to_be_visible()
             page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
             expect(page).to_have_url(failed_url)
             expect(page.locator(".preparing-scene")).to_contain_text("第 2 幕")
             page.screenshot(path=args.output / "failed-reopened.png")
 
             adapter.failure = ""
-            adapter.call_offset = -1
+            adapter.call_offset = -2
             with page.expect_response(lambda r: r.url.endswith("/"+failed_id+"/resume")) as continued:
                 page.get_by_role("button", name="继续生成", exact=True).click()
             assert continued.value.status == 202
@@ -414,7 +417,7 @@ def run(args):
             result = read_job()
             assert result["job"]["job_id"] == failed["job"]["job_id"]
             assert result["classroom"]["scenes"][:1] == failed["classroom"]["scenes"]
-            assert result["job"]["progress"]["calls_used"] == len(adapter.calls) == 8
+            assert result["job"]["progress"]["calls_used"] == len(adapter.calls) == 9
             expect(frame.get_by_test_id("scene-title")).to_have_text("第 2 幕")
             page.reload()
             expect(frame.get_by_test_id("scene-title")).to_have_text("第 2 幕")
@@ -456,7 +459,7 @@ def run(args):
             assert saved["status"] == "ready" and saved["course_id"] == failed_id
             assert saved["draft"]["core"][0]["paragraphs"] == paragraphs
             assert saved["calls_used"] == adapter.replay_attempt == 3
-            assert len(adapter.calls) == 8
+            assert len(adapter.calls) == 9
             print("PASS persisted rejection, manual retries and lossless handout.", flush=True)
     finally:
         for gate in adapter.gates:

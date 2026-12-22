@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { FreeCourseError, readStored, writeStored, type GeneratedClassroom } from '../api/freeCourses';
 import { readClassroomProgress, resumeCourseGenerationJob, type ClassroomProgress } from '../api/courseGenerationJobs';
-import { generationFailureMessages, generationLabels, generationPhases } from '../lessons/generationStatus';
+import { generationFailure, generationLabels, generationPhases } from '../lessons/generationStatus';
 import CourseClassroomPlayer from './CourseClassroomPlayer.vue';
 import CourseHandout from './CourseHandout.vue';
 import WorkspaceState from './WorkspaceState.vue';
@@ -47,7 +47,7 @@ watch(selected, scene => {
 }, { immediate: true });
 const active = computed(() => ['queued', 'running'].includes(job.value.status));
 const title = computed(() => artifact.value?.title ?? job.value.goal);
-const failure = computed(() => generationFailureMessages[job.value.error_code ?? ''] ?? '课程生成未能完成。');
+const failure = computed(() => generationFailure(job.value));
 const displayed = shallowRef<GeneratedClassroom>();
 function showScene() {
   const scene = ready.value[index.value];

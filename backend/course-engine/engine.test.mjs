@@ -49,6 +49,7 @@ test('rejects play_video on a text element that accepts spotlight', { timeout: 5
   assert.equal(exitCode, 1);
   assert.deepEqual(messages.at(-1), {
     type: 'error', stage: 'assembly', sceneOrder: 1, code: 'generation_failed',
+    diagnostic: { reason: 'INVALID_ACTION_TARGET', action: 1, field: 'elementId' },
   });
 });
 
@@ -90,7 +91,10 @@ test('stops on malformed content and does not replace missing narration with a d
     ));
     assert.equal(exitCode, 1);
     assert.equal(calls.at(-1).stage, stage);
-    assert.deepEqual(messages.at(-1), { type: 'error', stage, sceneOrder: 1, code: 'generation_failed' });
+    assert.deepEqual(messages.at(-1), { type: 'error', stage, sceneOrder: 1, code: 'generation_failed',
+      diagnostic: stage === 'scene-content' ? { reason: 'EMPTY_CONTENT', field: 'content' }
+        : { reason: 'MISSING_NARRATION', field: 'actions' },
+    });
   }
 });
 

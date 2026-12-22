@@ -30,6 +30,7 @@ from app.services.generated_classrooms import (
     generated_classroom_prefix,
     save_generated_classroom,
 )
+from app.services.playback_diagnostics import PlaybackCheckError, PlaybackDiagnostic
 from app.services.provider_gateway import (
     P0_DEFAULT_MAX_OUTPUT_TOKENS,
     ChatMessage,
@@ -46,20 +47,22 @@ MAX_PROMPT_BYTES = 800 * 1024
 MAX_RESUME_KEYS = 32
 # Bump when the bundled engine admits an outline it previously reported as unsupported.
 PREFLIGHT_REVISION = "om-v1"
-RESUMABLE_FAILURES = frozenset({
-    *SIMULATION_OUTPUT_ERRORS,
-    "UNSUPPORTED_SCENE_TYPE",
-    "ENGINE_REJECTED_OUTPUT",
-    "ARTIFACT_REJECTED",
-    "ENGINE_UNAVAILABLE",
-    "PROVIDER_CONFIGURATION_MISSING",
-    "PROVIDER_INVALID_TARGET",
-    "PROVIDER_AUTHENTICATION_FAILED",
-    "PROVIDER_CAPABILITY_UNAVAILABLE",
-    "PROVIDER_INVALID_OUTPUT",
-    "MODEL_BUDGET_EXHAUSTED",
-    "MODEL_INPUT_BUDGET_EXHAUSTED",
-})
+RESUMABLE_FAILURES = frozenset(
+    {
+        *SIMULATION_OUTPUT_ERRORS,
+        "UNSUPPORTED_SCENE_TYPE",
+        "ENGINE_REJECTED_OUTPUT",
+        "ARTIFACT_REJECTED",
+        "ENGINE_UNAVAILABLE",
+        "PROVIDER_CONFIGURATION_MISSING",
+        "PROVIDER_INVALID_TARGET",
+        "PROVIDER_AUTHENTICATION_FAILED",
+        "PROVIDER_CAPABILITY_UNAVAILABLE",
+        "PROVIDER_INVALID_OUTPUT",
+        "MODEL_BUDGET_EXHAUSTED",
+        "MODEL_INPUT_BUDGET_EXHAUSTED",
+    }
+)
 logger = logging.getLogger(__name__)
 
 
@@ -149,7 +152,6 @@ async def read_job_classroom(
     return job, now, artifact
 
 
-
 async def list_unfinished_jobs(
     db: AsyncSession, owner_id: UUID
 ) -> list[tuple[CourseGenerationJob, datetime]]:
@@ -173,7 +175,8 @@ def _effective_limits(progress: dict[str, Any]) -> tuple[int, int]:
         min(
             progress["prompt_byte_limit"],
             _budget_limit("EDUMIND_OM_MAX_PROMPT_BYTES", MAX_PROMPT_BYTES),
-        ) - branch.get("bytes", 0),
+        )
+        - branch.get("bytes", 0),
     )
 
 
@@ -240,7 +243,9 @@ def _checkpoint(progress: dict[str, Any], course_id: UUID) -> dict[str, Any]:
         "startOrder": len(scenes) + 1,
         "previousSpeeches": [
             action["text"] for action in scenes[-1]["actions"] if action["type"] == "speech"
-        ] if scenes else [],
+        ]
+        if scenes
+        else [],
     }
 
 
@@ -277,6 +282,7 @@ async def resume_job(
         "resume_keys": [*keys, key],
         "scene_order": order if order <= len(checkpoint["outlines"]) else None,
         "repair_code": repair_code,
+        "diagnostic": None,
         "request_pending": False,
     }
     job.state = "queued"
@@ -335,20 +341,36 @@ async def _fail(
     claim: CourseGenerationJob,
     code: str,
     stage: str | None = None,
+    diagnostic: PlaybackDiagnostic | None = None,
 ) -> None:
-    values: dict[str, str | None] = {"state": "failed", "deadline_at": None, "failure_code": code}
+    values: dict[str, Any] = {"state": "failed", "deadline_at": None, "failure_code": code}
     if stage is not None:
         values["stage"] = stage
     async with sessions.begin() as db:
-        await db.execute(
-            update(CourseGenerationJob)
+        current = await db.scalar(
+            select(CourseGenerationJob)
             .where(
                 CourseGenerationJob.id == claim.id,
                 CourseGenerationJob.state == "running",
                 CourseGenerationJob.deadline_at == claim.deadline_at,
             )
-            .values(**values)
+            .with_for_update()
         )
+        if current is None:
+            return
+        for key, value in values.items():
+            setattr(current, key, value)
+        progress = dict(current.progress)
+        progress.pop("diagnostic", None)
+        if diagnostic is not None:
+            progress["diagnostic"] = diagnostic.model_dump(exclude_none=True)
+            logger.warning(
+                "Classroom playback rejected stage=%s order=%s diagnostic=%s",
+                current.stage,
+                progress.get("scene_order"),
+                progress["diagnostic"],
+            )
+        current.progress = progress
 
 
 async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenerationJob) -> None:
@@ -364,7 +386,8 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
 
         async def record_usage(usage: TokenUsage | None, *, settled: bool = False) -> None:
             reported = (
-                usage is not None and usage.input_tokens is not None
+                usage is not None
+                and usage.input_tokens is not None
                 and usage.output_tokens is not None
             )
             if not settled and not reported:
@@ -375,7 +398,8 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 if settled:
                     progress["request_pending"] = False
                 if (
-                    usage is not None and usage.input_tokens is not None
+                    usage is not None
+                    and usage.input_tokens is not None
                     and usage.output_tokens is not None
                 ):
                     progress.update(
@@ -386,8 +410,12 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 current.progress = progress
 
         async def ask(stage: str, order: int | None, system: str, user: str) -> str:
-            if (checkpoint and order == checkpoint["startOrder"]
-                    and stage == "scene-content" and repair_code in SIMULATION_OUTPUT_ERRORS):
+            if (
+                checkpoint
+                and order == checkpoint["startOrder"]
+                and stage == "scene-content"
+                and repair_code in SIMULATION_OUTPUT_ERRORS
+            ):
                 guidance = SIMULATION_REPAIR_GUIDANCE[repair_code]
                 user += (
                     f"\n\n## Repair this simulation scene ({repair_code})\n{guidance}\n"
@@ -401,7 +429,8 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 if progress.get("scene_order") != order:
                     raise CourseEngineError("ENGINE_PROTOCOL_ERROR", stage)
                 simulation_content = (
-                    stage == "scene-content" and order is not None
+                    stage == "scene-content"
+                    and order is not None
                     and progress["plan"]["outlines"][order - 1].get("widget_type") == "simulation"
                 )
                 calls = progress.get("calls_used", 0)
@@ -411,8 +440,11 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 input_allowed = size <= byte_limit
                 if call_allowed and input_allowed:
                     current.progress = {
-                        **progress, "calls_used": calls + 1, "prompt_bytes": size,
-                        "request_pending": True, "dispatched_stage": stage,
+                        **progress,
+                        "calls_used": calls + 1,
+                        "prompt_bytes": size,
+                        "request_pending": True,
+                        "dispatched_stage": stage,
                     }
             if not call_allowed:
                 raise CourseEngineError("MODEL_BUDGET_EXHAUSTED", stage)
@@ -453,7 +485,8 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                     **current.progress,
                     **({"handout": {"status": "queued"}} if not blocked and prior is None else {}),
                     "plan": plan,
-                    "preflight_revision": PREFLIGHT_REVISION, "dispatched_stage": None,
+                    "preflight_revision": PREFLIGHT_REVISION,
+                    "dispatched_stage": None,
                     "scene_order": None if blocked else start_order,
                 }
 
@@ -469,14 +502,15 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                     raise CourseEngineError("ENGINE_PROTOCOL_ERROR", "assembly")
                 bind_generated_scene(outlines[order - 1], scene)
                 if any(item["id"] == scene["id"] for item in saved):
-                    raise SnapshotError("INVALID_OM_CLASSROOM")
+                    raise PlaybackCheckError("COURSE_STRUCTURE", field="id")
                 updated_scenes = [*saved, scene]
                 generated_classroom_prefix(job.course_id, progress["plan"], updated_scenes)
                 next_order = order + 1 if order < len(outlines) else None
                 current.stage = "scene-content" if next_order else "assembly"
                 current.progress = {
                     **progress,
-                    "scenes": updated_scenes, "dispatched_stage": None,
+                    "scenes": updated_scenes,
+                    "dispatched_stage": None,
                     "scenes_completed": order,
                     "scene_order": next_order,
                 }
@@ -517,9 +551,17 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
     except ProviderError as error:
         await _fail(sessions, job, f"PROVIDER_{error.code.value}")
     except CourseEngineError as error:
-        await _fail(sessions, job, error.code, error.stage)
+        await _fail(sessions, job, error.code, error.stage, error.diagnostic)
+    except PlaybackCheckError as error:
+        await _fail(sessions, job, "ARTIFACT_REJECTED", "assembly", error.diagnostic)
     except SnapshotError:
-        await _fail(sessions, job, "ARTIFACT_REJECTED", "assembly")
+        await _fail(
+            sessions,
+            job,
+            "ARTIFACT_REJECTED",
+            "assembly",
+            PlaybackDiagnostic(reason="INVALID_FIELDS"),
+        )
     except Exception as error:
         logger.error("Course generation execution failed (%s)", type(error).__name__)
         await _fail(sessions, job, "GENERATION_FAILED")

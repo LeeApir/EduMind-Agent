@@ -12,6 +12,7 @@ from uuid import UUID
 from app.services.free_course_contract import validate
 from app.services.free_course_snapshots import SnapshotError
 from app.services.generated_classrooms import MAX_RESULT_BYTES
+from app.services.playback_diagnostics import PlaybackDiagnostic, safe_diagnostic
 
 MAX_WIRE_LINE = 2 * MAX_RESULT_BYTES
 ENGINE_DIR = Path(__file__).resolve().parents[2] / "course-engine"
@@ -63,10 +64,13 @@ Record = Callable[[dict[str, Any]], Awaitable[None]]
 class CourseEngineError(RuntimeError):
     """A content-free error from the engine boundary."""
 
-    def __init__(self, code: str, stage: str | None = None) -> None:
+    def __init__(
+        self, code: str, stage: str | None = None, diagnostic: PlaybackDiagnostic | None = None
+    ) -> None:
         super().__init__(code)
         self.code = code
         self.stage = stage
+        self.diagnostic = diagnostic
 
 
 async def run_engine(
@@ -131,7 +135,9 @@ async def run_engine(
             if failure_stage == "scene-content" and isinstance(code, str):
                 if code in SIMULATION_OUTPUT_ERRORS:
                     raise CourseEngineError(code, failure_stage)
-            raise CourseEngineError("ENGINE_REJECTED_OUTPUT", failure_stage)
+            raise CourseEngineError(
+                "ENGINE_REJECTED_OUTPUT", failure_stage, safe_diagnostic(message.get("diagnostic"))
+            )
         if message.get("type") != kind:
             raise CourseEngineError("ENGINE_PROTOCOL_ERROR", stage)
         return message
@@ -154,9 +160,14 @@ async def run_engine(
         await send({"type": "model_response", "stage": stage, "sceneOrder": order, "text": text})
 
     try:
-        await send({
-            "type": "generate", "goal": goal, "stageId": str(course_id), "checkpoint": checkpoint,
-        })
+        await send(
+            {
+                "type": "generate",
+                "goal": goal,
+                "stageId": str(course_id),
+                "checkpoint": checkpoint,
+            }
+        )
         if checkpoint is None:
             await exchange("outline", None)
         message = await receive("plan", "outline", None)

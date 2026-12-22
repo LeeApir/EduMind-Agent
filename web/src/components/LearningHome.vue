@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ensureCatalogSession } from '../api/catalog';
 import { listCourses, readCourse, readScene, FreeCourseError, readStored, writeStored, type CourseSummary } from '../api/freeCourses';
 import { listUnfinishedGenerationJobs, readCourseGenerationJob, submitCourseGenerationJob, type CourseGenerationJob } from '../api/courseGenerationJobs';
+import { generationFailure } from '../lessons/generationStatus';
 import { bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
 import { bindClassroom, planFor } from '../lessons/registry';
 import { illustrationFor, illustrationOrder, normalizeCourseSearch } from '../lessons/courseCards';
@@ -312,6 +313,9 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
               {{ jobLabels[job.status] }}<template v-if="job.progress?.scenes.length">
                 · 已保存 {{ job.progress.completed }} / {{ job.progress.scenes.length }} 幕
               </template>
+            </p>
+            <p v-if="job.status === 'failed'">
+              <template v-if="job.progress?.scene_order">第 {{ job.progress.scene_order }} 幕 · </template>{{ generationFailure(job) }}
             </p>
           </div>
           <button

@@ -54,6 +54,7 @@ class ReplayAdapter:
         self.call_offset = 0
         self.simulation_html = None
         self.simulation_prompts = []
+        self.scene_prompts = []
 
     async def generate_text(self, request: TextRequest) -> TextResult:
         system, user = request.messages
@@ -80,6 +81,7 @@ class ReplayAdapter:
             }
             return TextResult("{}" if self.handout_failure else json.dumps(draft),
                               "fixed-response", TokenUsage(17, 9))
+        self.scene_prompts.append((system.content, user.content))
         order = (len(self.calls) + 1 + self.call_offset) // 2
         if system.content.startswith("# Scene Outline Generator"):
             stage = "outline"
@@ -119,6 +121,15 @@ class ReplayAdapter:
                     }
                 ],
             }
+            if self.failure in ("missing-columns", "duplicate-cell") and order == self.fail_at:
+                value["elements"].append({
+                    "id": "table", "type": "table", "left": 50, "top": 150,
+                    "width": 700, "height": 300, "colWidths": [.5, .5],
+                    "data": [[{"id": "sensitive-cell", "text": "REJECTED_PRIVATE_TEXT"}] +
+                             ([{"id": "sensitive-cell", "text": "second"}]
+                              if self.failure == "duplicate-cell" else [])],
+                    "outline": {"width": 1, "style": "solid", "color": "#333"},
+                })
             if self.failure == "engine" and order == self.fail_at:
                 value = {}
             if self.failure == "admission" and order == self.fail_at:
@@ -139,7 +150,9 @@ class ReplayAdapter:
             ID = re.search(r'- id: "([^"]+)", type: "text"', user.content)
             assert ID and "7 → 4 → NULL" in user.content
             value = [
-                {"type": "action", "name": "spotlight", "params": {"elementId": ID.group(1)}},
+                {"type": "action", "name": "spotlight", "params": {"elementId":
+                    "REJECTED_PRIVATE_TARGET" if self.failure == "invalid-action"
+                    and order == self.fail_at else ID.group(1)}},
                 {"type": "text", "content": CAPTION},
             ]
         elif system.content.startswith("# Simulation Widget Content Generator"):
@@ -985,3 +998,48 @@ def test_truncated_handout_waits_for_manual_retry_then_repairs(setup, monkeypatc
         assert ready["draft"]["core"][0]["title"] == SLIDE
         assert client.get(job).json() == complete
         assert len(adapter.calls) == 3
+
+
+@pytest.mark.parametrize(("failure", "reason", "position"), [
+    ("missing-columns", "TABLE_MISSING_COLUMNS", {"element": 2, "row": 1}),
+    ("duplicate-cell", "DUPLICATE_CELL_ID", {"element": 2, "row": 1, "cell": 2}),
+    ("invalid-action", "INVALID_ACTION_TARGET", {"action": 1}),
+    ("wrong-binding", "SCENE_BINDING", {"field": "stageId"}),
+])
+def test_playback_diagnostic_is_private_and_persisted(setup, monkeypatch, caplog, failure,
+                                                       reason, position):
+    adapter, _ = setup
+    adapter.scene_types = ["slide"] * 3
+    adapter.failure, adapter.fail_at = failure, 2
+    if failure == "wrong-binding":
+        original = course_generation_jobs.run_engine
+
+        async def wrong_binding(goal, course_id, ask, plan, record, **kwargs):
+            async def swapped(scene):
+                if scene["order"] == 2:
+                    scene["stageId"] = str(uuid4())
+                await record(scene)
+            await original(goal, course_id, ask, plan, swapped, **kwargs)
+
+        monkeypatch.setattr(course_generation_jobs, "run_engine", wrong_binding)
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        path = submit(client, headers).headers["Location"]
+        failed = wait_for(client, path, lambda job: job["status"] in TERMINAL)
+        assert failed["status"] == "failed" and failed["progress"]["completed"] == 1
+        assert failed["progress"]["scene_order"] == 2
+        diagnostic = failed["diagnostic"]
+        assert diagnostic["reason"] == reason
+        assert all(diagnostic[key] == value for key, value in position.items())
+        assert "REJECTED_PRIVATE" not in json.dumps(failed)
+        assert "REJECTED_PRIVATE" not in caplog.text and reason in caplog.text
+        calls = list(adapter.calls)
+        with TestClient(app, base_url="https://testserver", cookies=dict(client.cookies)) as reader:
+            projection = reader.get(path + "/classroom").json()
+            assert projection["job"]["diagnostic"] == diagnostic
+            assert len(projection["classroom"]["scenes"]) == 1
+            assert reader.get(URL).json()[0]["diagnostic"] == diagnostic
+        with TestClient(app, base_url="https://testserver") as stranger:
+            guest(stranger)
+            assert stranger.get(path + "/classroom").status_code == 404
+        assert adapter.calls == calls

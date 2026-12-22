@@ -55,6 +55,7 @@ async function generate() {
   let stage = 'input';
   let sceneOrder = null;
   let failure = 'generation_failed';
+  let diagnostic;
 
   const askModel = async (system, user, images) => {
     try {
@@ -136,10 +137,17 @@ async function generate() {
         ? simulation ?? widgetData(outline, request.goal, generated) : null;
       const content = data ? widgetActionInput(data, outline.widgetType) : generated;
       if (!(data || content?.elements?.length || content?.questions?.length)) {
+        diagnostic = { reason: 'EMPTY_CONTENT', field: 'content' };
         throw new Error('Empty scene content');
       }
 
       stage = 'scene-actions';
+      const elementTypes = new Map((content.elements ?? []).map(({ id, type }) => [id, type]));
+      const invalidTarget = ({ type, elementId }) => (
+        type === 'play_video' ? elementTypes.get(elementId) !== 'video'
+          : ['spotlight', 'laser'].includes(type) && !elementTypes.has(elementId)
+      );
+      let invalidParsedAction = -1;
       let generatedSpeech = false;
       let rawWidgetActions;
       let parsedWidgetActions;
@@ -155,24 +163,30 @@ async function generate() {
           rawWidgetActions = text;
           parsedWidgetActions = parsed;
         }
+        if (!data) invalidParsedAction = parsed.findIndex(invalidTarget);
         generatedSpeech = hasSpeech(parsed);
         return text;
       }, {
         languageDirective,
         ctx: { pageIndex: sceneOrder, totalPages: outlines.length, allTitles, previousSpeeches },
       });
-      if (!generatedSpeech || !hasSpeech(actions)) throw new Error('Missing generated narration');
+      if (!generatedSpeech || !hasSpeech(actions)) {
+        diagnostic = { reason: 'MISSING_NARRATION', field: 'actions' };
+        throw new Error('Missing generated narration');
+      }
 
       stage = 'assembly';
       if (data) checkWidgetActions(data, parsedWidgetActions, rawWidgetActions);
       const scene = buildCompleteScene(outline, content, actions, request.stageId);
-      const elementTypes = new Map((content.elements ?? []).map(({ id, type }) => [id, type]));
-      const targetedActions = actions.filter(
-        ({ type }) => type === 'spotlight' || type === 'laser' || type === 'play_video',
-      );
-      if (!scene || !validateScene(scene).valid || targetedActions.some(({ type, elementId }) => (
-        type === 'play_video' ? elementTypes.get(elementId) !== 'video' : !elementTypes.has(elementId)
-      ))) {
+      // Check the model's targets before the upstream generator can replace
+      // an unknown spotlight target with the first element.
+      const invalidAction = invalidParsedAction >= 0 ? invalidParsedAction : actions.findIndex(invalidTarget);
+      if (invalidAction >= 0) {
+        diagnostic = { reason: 'INVALID_ACTION_TARGET', action: invalidAction + 1, field: 'elementId' };
+        throw new Error('Invalid action target');
+      }
+      if (!scene || !validateScene(scene).valid) {
+        diagnostic = { reason: 'INVALID_FIELDS' };
         throw new Error('Invalid assembled scene');
       }
       send({ type: 'scene', scene: data ? dataOnlyWidget(scene, data) : scene });
@@ -180,7 +194,7 @@ async function generate() {
     }
     send({ type: 'result', sceneCount: outlines.length });
   } catch {
-    send({ type: 'error', stage, sceneOrder, code: failure });
+    send({ type: 'error', stage, sceneOrder, code: failure, ...(diagnostic ? { diagnostic } : {}) });
     process.exitCode = 1;
   } finally {
     input.close();

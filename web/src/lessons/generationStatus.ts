@@ -1,3 +1,5 @@
+import type { CourseGenerationJob } from "../api/courseGenerationJobs";
+
 export const generationPhases = {
   outline: '规划课程大纲',
   'scene-content': '生成课堂画面',
@@ -32,9 +34,44 @@ export const generationFailureMessages: Record<string, string> = {
   SIMULATION_VARIABLE_INVALID: '互动仿真的变量范围、默认值或选项无效。',
   SIMULATION_PRESET_INVALID: '互动仿真的预设引用了未知变量或无效取值。',
   SIMULATION_COMPARISON_INVALID: '互动仿真的对比结果与变量或选项不匹配。',
-  ARTIFACT_REJECTED: '课件未通过播放检查。',
+  ARTIFACT_REJECTED: '课件未通过播放检查，历史记录缺少具体失败项，原因未知。',
   UNSUPPORTED_SCENE_TYPE: '当前播放器暂不支持这个场景类型。',
   MODEL_BUDGET_EXHAUSTED: '本次模型调用额度已用完。',
   MODEL_INPUT_BUDGET_EXHAUSTED: '下一步的提示词会超过本次输入预算。',
   GENERATION_FAILED: '课程生成遇到内部错误，请稍后重试。',
 };
+
+const playbackReasons: Record<string, string> = {
+  INVALID_FIELDS: '课件字段格式或类型无效',
+  EMPTY_CONTENT: '课堂画面缺少可播放内容',
+  MISSING_NARRATION: '缺少有效的教师讲稿',
+  INVALID_ELEMENT: '元素无法通过格式检查',
+  DUPLICATE_ELEMENT_ID: '重复的元素标识',
+  INVALID_TABLE_LAYOUT: '表格列宽或行结构无效',
+  TABLE_MISSING_COLUMNS: '表格行缺少单元格，无法覆盖声明的列',
+  DUPLICATE_CELL_ID: '表格单元格标识重复',
+  INVALID_CELL: '表格单元格内容或合并范围无效',
+  TABLE_OVERLAP: '表格合并单元格互相重叠',
+  INVALID_CHART: '图表数据维度、类型或颜色无效',
+  INVALID_CODE: '代码块字段或行标识无效',
+  INVALID_IMAGE: '图片不是允许的内联图片',
+  INVALID_ACTION_TARGET: '教师动作目标不存在或类型不匹配',
+  INVALID_WIDGET: '互动课件配置无效',
+  SCENE_BINDING: '场景与课程或大纲绑定不一致',
+  COURSE_STRUCTURE: '整课顺序或标识不一致',
+  SIZE_LIMIT: '课件超过保存大小限制',
+};
+
+export function generationFailure(job: CourseGenerationJob): string {
+  const issue = job.diagnostic;
+  const reason = issue && Object.hasOwn(playbackReasons, issue.reason) && playbackReasons[issue.reason];
+  if (!issue || !reason) return generationFailureMessages[job.error_code ?? ''] ?? '课程生成未能完成。';
+  const position = [
+    issue.element && `元素 ${issue.element}`,
+    issue.row && `第 ${issue.row} 行`,
+    issue.cell && `第 ${issue.cell} 个单元格`,
+    issue.action && `动作 ${issue.action}`,
+    issue.field && `字段 ${issue.field}`,
+  ].filter(Boolean).join(' · ');
+  return position ? `${reason}（${position}）。` : reason + '。';
+}
