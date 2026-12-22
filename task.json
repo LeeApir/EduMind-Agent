@@ -4570,7 +4570,7 @@
       "id": "PHASE-2-T129",
       "phase": "Phase 2",
       "title": "独立评审互动课件设计与安全边界",
-      "status": "todo",
+      "status": "blocked",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T128"
@@ -4587,7 +4587,21 @@
         "从课程目标走查到播放、越权拒绝、异常退出和刷新，核对固定上游与样例，确认后续任务与已批准范围一致。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T129",
-      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。"
+      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。",
+      "started_at": "2026-12-22T22:16:37",
+      "blocked_reason": "用户明确要求先停在 T129，保留 ADR0069 原提案，讨论后再定。A 暂缓，保留现有格式。B 已解释浏览器隔离局限，未确认扩展。C 暂缓运行环境设计。D 已解释执行接口与留存目的，未批准。E 暂时关闭操作技能，后续单独确认。T130 及后续依赖不放行。",
+      "verification_results": [
+        {
+          "command": "git diff --check 2b48985b..091cb314；python3 /tmp/em128/check.py；backend/course-engine 下 node /tmp/em128/probe.mjs；从固定上游 959909c5 提取 lib/config/feature-flags.ts，node /tmp/edumind-t129.AO53TL/gates.mjs；PYTHONPATH=backend backend/.venv/bin/python /tmp/edumind-t129.AO53TL/vectors.py；python3 scripts/check_catalog_workflow.py",
+          "result": "独立核对 T128 提案与已有四类课件数据、权限和回滚路径。37 个上游模板及片段一致。五类普通内容各一次固定回调，操作技能双开关四组合仅双开生效。25 次上限下 12 幕含讲义差 1 次，13、14 幕仅课堂各差 2、4 次。复算 C 与 Python 样例预期值，未执行学生程序。普通课件不能取得代码执行权限。真实 Provider 0。",
+          "evidence": "/tmp/edumind-t129.AO53TL/check.log、dispatch.log、gates.log、vectors.log"
+        },
+        {
+          "command": "web/node_modules/.pnpm/esbuild@0.24.2/node_modules/esbuild/bin/esbuild /tmp/edumind-t129.AO53TL/check3d.js --bundle --minify --outfile=/tmp/edumind-t129.AO53TL/check3d.min.js；backend/.venv/bin/python /tmp/edumind-t129.AO53TL/check.py",
+          "result": "断网 Chromium 双层 srcdoc 样例中本地 Three r160 和 OrbitControls 正常绘制，改变视角后画面变化，释放上下文及移除 iframe 后仅余主窗口，未观察到页面请求或错误。仅验证构造样例，未验证生产 Vue 接入、所有外联路径、CPU 或内存硬隔离。用户决定保留原提案，未授权新增运行能力。",
+          "evidence": "/tmp/edumind-t129.AO53TL/double.log、front.png、turned.png"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T130",
