@@ -4459,7 +4459,7 @@
       "id": "PHASE-2-T127",
       "phase": "Phase 2",
       "title": "独立评审幻灯片兼容、失败诊断与续做",
-      "status": "todo",
+      "status": "blocked",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T126"
@@ -4476,7 +4476,31 @@
         "审查提交范围，独立构造另一门课的表格、图表及错误动作，复跑隔离库和真实 Vue，核对预算、脱敏及重开。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T127",
-      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。"
+      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。",
+      "started_at": "2026-12-22T20:32:51",
+      "blocked_reason": "P1 T124：表格纯文本比较式被当作 HTML 截断，数值也可能在检查前被舍入。P1 T123/T125：仿真错误动作在引擎内丢失诊断，续做不能定向纠正。按原任务补回归，交回 T127，T128 等待。",
+      "verification_results": [
+        {
+          "command": "git diff --check 58f86250..afcb6fca；node --test backend/course-engine/engine.test.mjs；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_handout_json.py tests/test_handout_replay.py tests/test_free_course_api.py tests/test_catalog_mode.py；pnpm --dir web build；pnpm --dir web exec vitest run；python3 scripts/check_catalog_workflow.py",
+          "result": "核对 T123–T126 四项完成提交。Node 16、隔离 PG 112、Vitest 317、构建和账本通过。课堂原版模板无改动。固定响应，真实模型调用为零。",
+          "evidence": "/tmp/edumind-r127.AX9zYe/node.log、pg.log、build.log、vitest.log"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --api-port 8594 --web-port 5494，分别用 --element-compatibility --output /tmp/edumind-r127.AX9zYe/elements 和 --checkpoint-source /tmp/em123-126/bank.json --checkpoint-suffix /tmp/em123-126/bank-suffix.json --checkpoint-mode historical 或 sufficient --output /tmp/edumind-r127.AX9zYe/对应模式；backend/.venv/bin/python /tmp/edumind-r127.AX9zYe/original.py",
+          "result": "隔离 PG、真实 Vue Chromium。银行家十幕原计数 21+1/25，已存 8 幕可读，剩 3、课堂需 4、讲义另 1，两项均被拦截，零派发。模拟充足副本以 19+1 起步，4 次固定回调续至第十幕并刷新，前八幕与讲义不变。矩阵、图表、缺列与同键重放通过。只读比对原课与开发备份一致，历史失败细项未知。",
+          "evidence": "/tmp/edumind-r127.AX9zYe/historical.log、sufficient.log、elements.log、original.log 及对应截图目录"
+        },
+        {
+          "command": "PYTHONPATH=web/tests/e2e backend/.venv/bin/python /tmp/edumind-r127.AX9zYe/review.py --output /tmp/edumind-r127.AX9zYe/other --api-port 8595 --web-port 5495；PYTHONPATH=backend backend/.venv/bin/python /tmp/edumind-r127.AX9zYe/probe.py",
+          "result": "P1 T124。原版 slide-content/system.md:446 要求纯文本，generated_classrooms.py:279 当富文本清洗。独立离散数学课 a<b 变 a，x<y && y<z 变 x，保存、同 ID 续做完成及刷新后仍错。柱状图值 7/4/2 正确。engine.mjs:139 解析数值后，generated_classrooms.py:244 无法发现 1.0000000000000001 变 1、1e-400 变 0。保证纯文本安全显示且值不变，无法确认无损时定位单元格并拒绝，不得放宽 HTML 清洗。保留原四列缺格拒绝、显式 colspan=4 通过及旧课兼容。",
+          "evidence": "/tmp/edumind-r127.AX9zYe/review.py、review.log、other/reopened.png、probe.py、probe.log"
+        },
+        {
+          "command": "PYTHONPATH=backend backend/.venv/bin/python /tmp/edumind-r127.AX9zYe/probe.py；同上离散数学 Vue 对照",
+          "result": "P1 T123/T125。仿真中 widget_highlight 指向 #tilt 通过，改为不存在的 #bad 后 widgets.mjs:132、engine.mjs:196 抛出普通异常，run_engine 仅返回 assembly / ENGINE_REJECTED_OUTPUT，diagnostic 为空。course_generation_jobs.py:347、:504 不能生成定向修复提示。对照幻灯片错误动作可定位并只纠正该幕动作。请让互动目标和状态校验也保留脱敏类型、动作序号和字段，补持久化、Vue 重开、只在失败幕动作请求纠正及敏感值不回显的回归。",
+          "evidence": "/tmp/edumind-r127.AX9zYe/probe.py、probe.log、review.log、other/other.png"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T128",
