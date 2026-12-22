@@ -30,7 +30,12 @@ from app.services.generated_classrooms import (
     generated_classroom_prefix,
     save_generated_classroom,
 )
-from app.services.playback_diagnostics import PlaybackCheckError, PlaybackDiagnostic
+from app.services.playback_diagnostics import (
+    PlaybackCheckError,
+    PlaybackDiagnostic,
+    repair_instruction,
+    safe_diagnostic,
+)
 from app.services.provider_gateway import (
     P0_DEFAULT_MAX_OUTPUT_TOKENS,
     ChatMessage,
@@ -277,11 +282,18 @@ async def resume_job(
         and job.failure_code in SIMULATION_OUTPUT_ERRORS
         else None
     )
+    diagnostic = (
+        safe_diagnostic(job.progress.get("diagnostic"))
+        if job.failure_code in ("ARTIFACT_REJECTED", "ENGINE_REJECTED_OUTPUT")
+        and job.progress.get("scene_order") == order
+        else None
+    )
     job.progress = {
         **job.progress,
         "resume_keys": [*keys, key],
         "scene_order": order if order <= len(checkpoint["outlines"]) else None,
         "repair_code": repair_code,
+        "repair_diagnostic": diagnostic.model_dump(exclude_none=True) if diagnostic else None,
         "diagnostic": None,
         "request_pending": False,
     }
@@ -381,6 +393,9 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
             else None
         )
         repair_code = job.progress.get("repair_code") if checkpoint else None
+        repair_diagnostic = (
+            safe_diagnostic(job.progress.get("repair_diagnostic")) if checkpoint else None
+        )
         publish_only = checkpoint and checkpoint["startOrder"] > len(checkpoint["outlines"])
         gateway = None if publish_only else provider_factory.build_default_provider_gateway()
 
@@ -422,6 +437,8 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                     "Keep the original scene topic and teaching goals. "
                     "Return the complete replacement HTML for this scene only."
                 )
+            if checkpoint and order == checkpoint["startOrder"] and repair_diagnostic:
+                user += repair_instruction(repair_diagnostic, stage)
             async with sessions.begin() as db:
                 current = await _running(db, job)
                 current.stage = stage
@@ -510,6 +527,8 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 current.progress = {
                     **progress,
                     "scenes": updated_scenes,
+                    "repair_code": None,
+                    "repair_diagnostic": None,
                     "dispatched_stage": None,
                     "scenes_completed": order,
                     "scene_order": next_order,

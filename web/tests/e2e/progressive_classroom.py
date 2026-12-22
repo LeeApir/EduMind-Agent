@@ -469,6 +469,7 @@ def run(args):
             page.screenshot(path=args.output / "failed-reopened.png")
 
             adapter.failure = ""
+            repair_start = len(adapter.scene_prompts)
             adapter.call_offset = -2
             with page.expect_response(lambda r: r.url.endswith("/"+failed_id+"/resume")) as continued:
                 page.get_by_role("button", name="继续生成", exact=True).click()
@@ -488,6 +489,10 @@ def run(args):
             assert result["job"]["job_id"] == failed["job"]["job_id"]
             assert result["classroom"]["scenes"][:1] == failed["classroom"]["scenes"]
             assert result["job"]["progress"]["calls_used"] == len(adapter.calls) == 9
+            repaired = adapter.scene_prompts[repair_start:]
+            assert "TABLE_MISSING_COLUMNS" in repaired[0][1]
+            assert all("Repair this scene" not in user for _, user in repaired[1:])
+            assert result["job"]["diagnostic"] is None
             expect(frame.get_by_test_id("scene-title")).to_have_text("第 2 幕")
             page.reload()
             expect(frame.get_by_test_id("scene-title")).to_have_text("第 2 幕")

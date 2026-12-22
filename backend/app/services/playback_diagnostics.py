@@ -86,3 +86,49 @@ class PlaybackCheckError(SnapshotError):
     def __init__(self, reason: Reason, **location: object) -> None:
         super().__init__("INVALID_OM_CLASSROOM")
         self.diagnostic = PlaybackDiagnostic.model_validate({"reason": reason, **location})
+
+
+REPAIR_GUIDANCE: dict[Reason, str] = {
+    "INVALID_FIELDS": "Return all required fields with their declared types.",
+    "EMPTY_CONTENT": "Return complete, nonempty scene content in the requested format.",
+    "MISSING_NARRATION": "Include a valid nonempty teacher speech.",
+    "INVALID_ELEMENT": "Return supported, complete elements without dropping teaching material.",
+    "DUPLICATE_ELEMENT_ID": "Use unique element IDs within the scene.",
+    "INVALID_TABLE_LAYOUT": "Use positive column width ratios summing to one and consistent rows.",
+    "TABLE_MISSING_COLUMNS": (
+        "Every table row must cover every declared column using explicit cells or valid spans. "
+        "Preserve all teaching values, row and column labels and the intended merges."
+    ),
+    "DUPLICATE_CELL_ID": "Use unique table cell IDs; preserve cell content and position.",
+    "INVALID_CELL": "Use valid cell text and positive, in-bounds row and column spans.",
+    "TABLE_OVERLAP": "Use non-overlapping explicit table spans and complete row coverage.",
+    "INVALID_CHART": "Match series lengths to labels and legends; preserve data values.",
+    "INVALID_CODE": "Use unique code line IDs and one source line per entry.",
+    "INVALID_IMAGE": "Use supported inline raster images without external resources.",
+    "INVALID_ACTION_TARGET": "Use actual targets and matching types from the new scene content.",
+    "INVALID_WIDGET": "Use the declared widget type, valid configuration and supported controls.",
+    "SCENE_BINDING": "Follow the supplied scene outline and teaching goals exactly.",
+    "COURSE_STRUCTURE": "Return the requested scene in its original outline position.",
+    "SIZE_LIMIT": "Return a more compact complete scene within the output size limit.",
+}
+
+
+def repair_instruction(diagnostic: PlaybackDiagnostic, stage: str) -> str:
+    action_failure = diagnostic.reason in ("INVALID_ACTION_TARGET", "MISSING_NARRATION") or (
+        diagnostic.action is not None or diagnostic.field == "actions"
+    )
+    if stage != ("scene-actions" if action_failure else "scene-content"):
+        return ""
+    position = diagnostic.model_dump(exclude_none=True)
+    reason = position.pop("reason")
+    return (
+        f"\n\n## Repair this scene ({reason})\n"
+        + (
+            "Previous check location: " + ", ".join(f"{k}={v}" for k, v in position.items()) + ".\n"
+            if position
+            else ""
+        )
+        + REPAIR_GUIDANCE[diagnostic.reason]
+        + "\nKeep the original scene topic and teaching goals. Return the complete replacement "
+        "for this request only."
+    )

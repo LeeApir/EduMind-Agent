@@ -1043,3 +1043,107 @@ def test_playback_diagnostic_is_private_and_persisted(setup, monkeypatch, caplog
             guest(stranger)
             assert stranger.get(path + "/classroom").status_code == 404
         assert adapter.calls == calls
+
+
+@pytest.mark.parametrize(("stop", "length", "repeat"), [(4, 5, True), (9, 10, False)])
+def test_diagnostic_repairs_only_the_failed_scene(setup, stop, length, repeat):
+    adapter, _ = setup
+    adapter.scene_types = ["slide"] * (length - 1) + ["quiz"]
+    adapter.fail_at = stop
+    adapter.failure = "missing-columns"
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        path = submit(client, headers).headers["Location"]
+        failed = wait_for(client, path, lambda job: job["status"] == "failed")
+        assert failed["progress"]["completed"] == stop - 1
+        assert failed["diagnostic"]["reason"] == "TABLE_MISSING_COLUMNS"
+        assert failed["resume_available"]
+        saved = client.get(path + "/classroom").json()["classroom"]
+        handout = wait_for(client, path + "/handout", lambda job: job["status"] == "ready")
+        assert len(adapter.handout_calls) == 1
+        initial_calls = 1 + 2 * stop
+        assert len(adapter.calls) == initial_calls
+
+        def resume(failure, expected_state):
+            previous_calls = len(adapter.calls)
+            adapter.failure = failure
+            adapter.call_offset = 2 * (stop - 1) + 1 - previous_calls
+            keys = {**headers, "Idempotency-Key": str(uuid4())}
+            assert client.post(path + "/resume", headers=keys).status_code == 202
+            assert client.post(path + "/resume", headers=keys).status_code == 200
+            result = wait_for(client, path, lambda job: job["status"] in TERMINAL)
+            assert result["status"] == expected_state, result
+            assert result["job_id"] == failed["job_id"]
+            assert result["course_id"] == failed["course_id"]
+            projection = client.get(path + "/classroom").json()["classroom"]
+            assert projection["scenes"][:stop - 1] == saved["scenes"]
+            assert projection["outlines"] == saved["outlines"]
+            assert client.get(path + "/handout").json() == handout
+            assert len(adapter.handout_calls) == 1
+            prompts = adapter.scene_prompts[previous_calls:]
+            assert adapter.calls[previous_calls:previous_calls + 2] == [
+                "scene-content", "scene-actions",
+            ]
+            assert CAPTION in prompts[1][1]
+            assert "REJECTED_PRIVATE" not in prompts[0][1]
+            assert all("Repair this scene" not in user for _, user in prompts[1:])
+            return result, prompts[0][1]
+
+        if repeat:
+            latest, message = resume("duplicate-cell", "failed")
+            assert "TABLE_MISSING_COLUMNS" in message
+            assert latest["diagnostic"]["reason"] == "DUPLICATE_CELL_ID"
+            assert latest["progress"]["completed"] == stop - 1
+            assert latest["progress"]["calls_used"] == initial_calls + 2
+
+        done, message = resume("", "succeeded")
+        assert ("DUPLICATE_CELL_ID" if repeat else "TABLE_MISSING_COLUMNS") in message
+        assert len(client.get(path + "/classroom").json()["classroom"]["scenes"]) == length
+        expected = initial_calls + 2 * int(repeat) + 2 * (length - stop + 1)
+        assert done["progress"]["calls_used"] == expected
+        assert done["diagnostic"] is None and not done["resume_available"]
+
+
+def test_historical_artifact_failure_does_not_guess_repair(setup):
+    adapter, _ = setup
+    adapter.scene_types = ["slide", "slide", "quiz"]
+    adapter.failure, adapter.fail_at = "missing-columns", 2
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        path = submit(client, headers).headers["Location"]
+        failed = wait_for(client, path, lambda job: job["status"] == "failed")
+
+        async def remove_diagnostic(sessions):
+            async with sessions.begin() as db:
+                job = await db.get(CourseGenerationJob, UUID(failed["job_id"]))
+                job.progress = {key: value for key, value in job.progress.items()
+                                if key != "diagnostic"}
+
+        dbwork(remove_diagnostic)
+        adapter.failure = ""
+        adapter.call_offset = -2
+        count = len(adapter.calls)
+        assert client.post(path + "/resume", headers=headers).status_code == 202
+        done = wait_for(client, path, lambda job: job["status"] == "succeeded")
+        assert done["progress"]["completed"] == 3
+        assert all("Repair this scene" not in user for _, user in adapter.scene_prompts[count:])
+
+
+def test_action_repair_targets_actions_of_same_scene(setup):
+    adapter, _ = setup
+    adapter.scene_types = ["slide", "slide", "quiz"]
+    adapter.failure, adapter.fail_at = "invalid-action", 2
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        path = submit(client, headers).headers["Location"]
+        failed = wait_for(client, path, lambda job: job["status"] == "failed")
+        assert failed["diagnostic"]["reason"] == "INVALID_ACTION_TARGET"
+        count = len(adapter.calls)
+        adapter.failure, adapter.call_offset = "", -2
+        assert client.post(path + "/resume", headers=headers).status_code == 202
+        done = wait_for(client, path, lambda job: job["status"] == "succeeded")
+        assert done["progress"]["completed"] == 3
+        prompts = adapter.scene_prompts[count:]
+        assert "INVALID_ACTION_TARGET" in prompts[1][1]
+        for i in (0, 2, 3):
+            assert "Repair this scene" not in prompts[i][1]
