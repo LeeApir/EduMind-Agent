@@ -89,16 +89,11 @@ def parse_response(text: str) -> Any:
 def decode(text: str) -> Any:
     # Prefer a complete JSON document. Never select a nested object from a valid array.
     decoder = json.JSONDecoder(object_pairs_hook=Pairs)
-    body = text.strip()
-    if not body.startswith(("{", "[")):
-        fence = re.search(r"```(?:json)?\s*(?=[{\[])", body, re.I)
-        if fence:
-            body = body[fence.end() :]
-        else:
-            start = body.find("{")
-            if start == -1:
-                raise DraftError("JSON_PARSE", "no_document")
-            body = body[start:]
+    # A fence is decoration, not permission to discard an earlier document.
+    start = re.search(r"[{\[]", text)
+    if not start:
+        raise DraftError("JSON_PARSE", "no_document")
+    body = text[start.start() :]
     try:
         value, end = decoder.raw_decode(body)
     except json.JSONDecodeError as exc:
@@ -107,9 +102,72 @@ def decode(text: str) -> Any:
         except DraftError as failure:
             failure.offset = exc.pos
             raise failure from None
-    if re.search(r"[{}\[\]]", body[end:]):
+    if re.search(r'''[{}\[\]]|[,，]\s*["'“][^"'”\n]+["'”]\s*:''', body[end:]):
         raise DraftError("JSON_PARSE", "ambiguous_suffix")
     return unpack(value)
+
+
+# A second, deliberately narrow reading of the source. Only punctuation and
+# quoting conventions may differ from the repaired document. Never infer a
+# separator between adjacent strings in an array (it might split a paragraph).
+QUOTES = {'"': '"', "'": "'", "“": "”", "‘": "’"}
+PRIMITIVE = re.compile(r"null|true|false|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
+BARE_KEY = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?=\s*:)")
+
+
+def lexical_form(source: str) -> list[str]:
+    tokens: list[str] = []
+    depth = 0
+    i = 0
+    while i < len(source):
+        char = source[i]
+        if char.isspace():
+            i += 1
+            continue
+        if tokens and depth == 0:
+            raise DraftError("JSON_PARSE", "ambiguous_suffix")
+        if char in "{}[]:,":
+            if char in "{[":
+                depth += 1
+            elif char in "}]":
+                depth -= 1
+                if tokens and tokens[-1] == ",":
+                    tokens.pop()
+            tokens.append(char)
+            i += 1
+            continue
+
+        if char in QUOTES:
+            end = i + 1
+            while end < len(source) and source[end] != QUOTES[char]:
+                end += 2 if source[end] == "\\" else 1
+            if end >= len(source):
+                raise DraftError("JSON_REPAIR", "ambiguous_quote")
+            literal = source[i + 1 : end]
+            if char != '"' and '"' in literal:
+                raise DraftError("JSON_REPAIR", "mixed_quotes")
+            try:
+                value = json.loads('"' + literal + '"', strict=False)
+            except json.JSONDecodeError:
+                raise DraftError("JSON_REPAIR", "invalid_escape") from None
+            i = end + 1
+        elif match := BARE_KEY.match(source, i):
+            value = match.group()
+            i = match.end()
+        elif match := PRIMITIVE.match(source, i):
+            tokens.append(match.group())
+            i = match.end()
+            continue
+        else:
+            raise DraftError("JSON_REPAIR", "ambiguous_token")
+        while i < len(source) and source[i].isspace():
+            i += 1
+        if i < len(source) and source[i] == ":" and tokens and tokens[-1] not in ("{", ","):
+            tokens.append(",")
+        tokens.append(json.dumps(value))
+    if depth > 0:
+        raise DraftError("OUTPUT_TRUNCATED", "missing_container_end")
+    return tokens
 
 
 def recover(body: str, exc: json.JSONDecodeError) -> tuple[Any, int]:
@@ -119,17 +177,12 @@ def recover(body: str, exc: json.JSONDecodeError) -> tuple[Any, int]:
     if exc.pos >= end:
         raise DraftError("OUTPUT_TRUNCATED", "missing_root_end") from None
     candidate = body[:end]
+    original = lexical_form(candidate)
     fixed = repair(candidate)
-    # jsonrepair can silently close a truncated object. Permit only lexical
-    # corrections, never inserted/removed containers (including empty arrays).
-    original = re.findall(rb"[{}\[\]]", candidate.encode())
-    repaired = re.findall(rb"[{}\[\]]", fixed)
-    if repaired != original:
-        if repaired[: len(original)] == original:
-            raise DraftError("OUTPUT_TRUNCATED", "missing_container_end")
-        raise DraftError("JSON_REPAIR", "changed_containers")
     if len(fixed) > MAX_BYTES:
         raise DraftError("JSON_REPAIR", "oversize")
+    if original != lexical_form(fixed.decode()):
+        raise DraftError("JSON_REPAIR", "changed_content")
     try:
         value = json.loads(fixed, object_pairs_hook=Pairs)
     except (ValueError, RecursionError):

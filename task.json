@@ -4211,6 +4211,11 @@
           "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_handout_json.py tests/test_course_generation_jobs.py -k handout；pnpm --dir web exec vitest run tests/course-handout.spec.ts；pnpm --dir web build；定向 ruff、mypy、eslint；python3 scripts/check_catalog_workflow.py",
           "result": "隔离 PG 固定响应 19 项、前端 13 项通过。截断等待手动重试，同课修复成功，课堂未重发。构建和静态检查通过。复用 jsonrepair 文本，保留重名检查，明确测验归入核心且不得入案例。",
           "evidence": "/tmp/em120/"
+        },
+        {
+          "command": "backend 下 .venv/bin/pytest -q tests/test_handout_json.py tests/test_handout_replay.py；PYTHONPATH=.:tests .venv/bin/python /tmp/edumind-t122.9MSP2G/probe.py；定向 Ruff 和 mypy",
+          "result": "21 项通过，逐项比较修复前后的值与边界，原探针中有损转义、拆段、ID 拼接均 JSON_REPAIR，多文档 JSON_PARSE",
+          "evidence": "/tmp/em122fix/"
         }
       ]
     },
