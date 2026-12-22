@@ -14,6 +14,7 @@ const {
   generateSceneOutlinesFromRequirements,
   loadPrompt,
   parseActionsFromStructuredOutput,
+  parseJsonResponse,
 } = await loadGeneration();
 
 const templateRevision = '959909c5e20f22c85b759312b29d53135a0c59c6';
@@ -120,6 +121,7 @@ async function generate() {
       sceneOrder = outline.order;
       stage = 'scene-content';
       let simulation;
+      let authoredElements;
       const simulationScene = outline.type === 'interactive' && outline.widgetType === 'simulation';
       const generated = await generateSceneContent(outline, simulationScene ? async (system, user, images) => {
         const response = await askModel(system, user + simulationContract, images);
@@ -132,7 +134,22 @@ async function generate() {
         // The simulation is validated as the browser will receive it. Keep the
         // upstream prompt and assembly without its separate classic-only parser.
         return '<!doctype html><html><body></body></html>';
-      } : askModel, { languageDirective });
+      } : async (system, user, images) => {
+        const text = await askModel(system, user, images);
+        if (outline.type === 'slide') authoredElements = parseJsonResponse(text)?.elements;
+        return text;
+      }, { languageDirective });
+      // The upstream normalizer can drop a malformed element or replace its
+      // type. Refuse partial slides rather than silently losing teaching data.
+      if (Array.isArray(authoredElements) && generated?.elements) {
+        const changed = authoredElements.findIndex((element, index) =>
+          !element || element.type !== generated.elements[index]?.type);
+        if (changed >= 0 || authoredElements.length !== generated.elements.length) {
+          diagnostic = { reason: 'INVALID_ELEMENT', field: 'elements',
+            ...(changed >= 0 ? { element: changed + 1 } : {}) };
+          throw new Error('Incomplete element projection');
+        }
+      }
       const data = outline.type === 'interactive'
         ? simulation ?? widgetData(outline, request.goal, generated) : null;
       const content = data ? widgetActionInput(data, outline.widgetType) : generated;

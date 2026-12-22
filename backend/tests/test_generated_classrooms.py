@@ -434,3 +434,73 @@ def test_simulation_choice_and_comparison_validate_presets_and_teacher_state():
     data["comparison"]["input"] = "mode"
     with pytest.raises(SnapshotError):
         admit_generated_classroom(course_id, result)
+
+
+def matrix_elements():
+    """Fixed teaching values; matrix rows intentionally contain numeric JSON cells."""
+    def table(name, rows, x, y, width=430, height=160):
+        columns = len(rows[0])
+        return {
+            "type": "table", "id": name, "left": x, "top": y,
+            "width": width, "height": height, "cellMinHeight": 32,
+            "colWidths": [1 / columns] * columns,
+            "data": [[{"id": f"{name}-{r}-{c}", "text": value,
+                       **({"style": {"bold": True, "color": "#123456"}} if r == 0 else {})}
+                      for c, value in enumerate(row)] for r, row in enumerate(rows)],
+            "outline": {"width": 1, "style": "solid", "color": "#333"},
+        }
+
+    return [
+        table("max", [["Max", "A", "B", "C"], ["P0", 7, 5, 3], ["P1", 3, 2, 2]], 40, 100),
+        table("allocation", [["Allocation", "A", "B", "C"], ["P0", 0, 1, 0],
+                             ["P1", 2, 0, 0]], 510, 100),
+        table("need", [["Need", "A", "B", "C"], ["P0", 7, 4, 3], ["P1", 1, 2, 2]], 40, 300),
+        table("available", [["Available", "A", "B", "C"], ["", 3, 3, 2]], 510, 300),
+    ]
+
+
+def test_table_template_requires_explicit_coverage_and_preserves_merges():
+    from app.services.playback_diagnostics import PlaybackCheckError
+
+    cid = uuid4()
+    result = artifact(cid, "表格")
+    template = {
+        "id": "table_001", "type": "table", "left": 100, "top": 150,
+        "width": 600, "height": 180, "colWidths": [.25] * 4,
+        "data": [[{"id": "c1", "colspan": 1, "rowspan": 1, "text": "Header"}]],
+        "outline": {"width": 2, "style": "solid", "color": "#eeece1"},
+    }
+    result["scene"]["content"]["canvas"]["elements"].append(template)
+    with pytest.raises(PlaybackCheckError) as missing:
+        admit_generated_classroom(cid, result)
+    assert missing.value.diagnostic.reason == "TABLE_MISSING_COLUMNS"
+    template["data"][0][0]["colspan"] = 4
+    admitted = admit_generated_classroom(cid, result)
+    cell = admitted["scene"]["content"]["canvas"]["elements"][1]["data"][0][0]
+    assert cell == template["data"][0][0]
+    template["data"][0][0]["colspan"] = 5
+    with pytest.raises(PlaybackCheckError):
+        admit_generated_classroom(cid, result)
+
+
+def test_matrix_numbers_are_normalized_without_changing_cells_or_actions():
+    cid = uuid4()
+    result = artifact(cid, "资源矩阵")
+    matrices = matrix_elements()
+    scene = result["scene"]
+    scene["content"]["canvas"]["elements"].extend(matrices)
+    scene["actions"][0]["elementId"] = "need"
+    admitted = admit_generated_classroom(cid, result)
+    checked = admitted["scene"]["content"]["canvas"]["elements"][1:]
+    assert admitted["scene"]["actions"] == scene["actions"]
+    for original, saved in zip(matrices, checked, strict=True):
+        assert original["colWidths"] == saved["colWidths"]
+        for row, read in zip(original["data"], saved["data"], strict=True):
+            assert [c["text"] for c in read] == [str(c["text"]) for c in row]
+            assert [c["id"] for c in read] == [c["id"] for c in row]
+            assert all(c["colspan"] == c["rowspan"] == 1 for c in read)
+            assert read[0].get("style") == row[0].get("style")
+    for invalid in (None, True, 2**53, {}):
+        matrices[0]["data"][1][1]["text"] = invalid
+        with pytest.raises(SnapshotError):
+            admit_generated_classroom(cid, result)

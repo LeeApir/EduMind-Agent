@@ -1,6 +1,7 @@
 """Admit a finished engine result to its private course record."""
 
 import json
+import math
 import re
 from copy import deepcopy
 from typing import Any, get_args
@@ -157,9 +158,10 @@ def _admit_slide(scene: dict[str, Any]) -> set[str]:
 
 
 def _element_box(element: dict[str, Any]) -> dict[str, Any]:
-    if not all(0 < element[key] <= 10_000 for key in ("width", "height")) or not all(
-        abs(element[key]) <= 10_000 for key in ("top", "left")
-    ):
+    if not all(
+        type(element.get(key)) in (int, float) and 0 < element[key] <= 10_000
+        for key in ("width", "height")
+    ) or not all(abs(element[key]) <= 10_000 for key in ("top", "left")):
         raise SnapshotError("INVALID_OM_CLASSROOM")
     return {key: element[key] for key in ("id", "type", "left", "top", "width", "height")}
 
@@ -237,6 +239,10 @@ def _admit_table(element: dict[str, Any], position: int) -> dict[str, Any]:
                 col += 1
             cell_id, text = cell.get("id"), cell.get("text")
             down, across = cell.get("rowspan", 1), cell.get("colspan", 1)
+            # The native table renderer consumes text. A finite, safely
+            # representable JSON number has an unambiguous textual value.
+            if type(text) in (int, float) and abs(text) <= 2**53 - 1 and math.isfinite(text):
+                text = str(text)
             if isinstance(cell_id, str) and cell_id in ids:
                 raise PlaybackCheckError(
                     "DUPLICATE_CELL_ID",
@@ -268,9 +274,29 @@ def _admit_table(element: dict[str, Any], position: int) -> dict[str, Any]:
                 )
             occupied.update(cells)
             ids.add(cell_id)
-            output.append(
-                {"id": cell_id, "text": _clean_text(text), "rowspan": down, "colspan": across}
-            )
+            admitted_cell = {
+                "id": cell_id,
+                "text": _clean_text(text),
+                "rowspan": down,
+                "colspan": across,
+            }
+            style = cell.get("style")
+            if isinstance(style, dict):
+                safe_style = {
+                    key: value
+                    for key, value in style.items()
+                    if (key == "bold" and type(value) is bool)
+                    or (
+                        key in ("color", "backcolor")
+                        and isinstance(value, str)
+                        and CHART_COLOR.fullmatch(value)
+                    )
+                    or (key == "fontsize" and type(value) in (int, float) and 8 <= value <= 64)
+                    or (key == "align" and value in ("left", "center", "right"))
+                }
+                if safe_style:
+                    admitted_cell["style"] = safe_style
+            output.append(admitted_cell)
             col += across
         if any((row_order, c) not in occupied for c in range(len(widths))):
             raise PlaybackCheckError(

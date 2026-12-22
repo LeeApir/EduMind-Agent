@@ -285,3 +285,19 @@ test('loads mixed simulation controls from the HTML config and gives specific fa
     }
   }
 });
+
+test('refuses a partially normalized slide with an unknown element type', async context => {
+  const planned = outline.slice(0, 1);
+  const result = await replay(context, planned, request => {
+    if (request.stage === 'scene-content') return {
+      ...sceneContent, elements: [...sceneContent.elements, { type: 'unrecognized', id: 'private' }],
+    };
+    return fixedResponse(request, planned);
+  });
+  assert.equal(result.exitCode, 1);
+  assert.deepEqual(result.messages.at(-1), {
+    type: 'error', stage: 'scene-content', sceneOrder: 1, code: 'generation_failed',
+    diagnostic: { reason: 'INVALID_ELEMENT', field: 'elements', element: sceneContent.elements.length + 1 },
+  });
+  assert.equal(result.calls.length, 2);
+});

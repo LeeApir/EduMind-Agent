@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -38,6 +39,7 @@ def run(args):
     import uvicorn
     from playwright.sync_api import expect, sync_playwright
     from test_course_generation_jobs import GOAL, ReplayAdapter
+    from test_generated_classrooms import matrix_elements
     from app.main import app
     from app.core import provider_factory
     from app.services.provider_gateway import ProviderGateway
@@ -103,6 +105,41 @@ def run(args):
             while not gate.is_set():
                 await asyncio.sleep(0.02)
             answer = await super().generate_text(request)
+            if self.scene_types == ["slide", "slide", "interactive", "slide", "quiz"]:
+                if args.element_compatibility and request.messages[0].content.startswith("# Slide Content Generator"):
+                    data = json.loads(answer.text)
+                    order = (len(self.calls)) // 2
+                    if order == 4:
+                        data["elements"].extend(matrix_elements())
+                    elif order == 2:
+                        data["elements"].extend([
+                            {"id": "chart", "type": "chart", "left": 50, "top": 130,
+                             "width": 460, "height": 300, "chartType": "bar",
+                             "data": {"labels": ["A", "B", "C"], "legends": ["Available"],
+                                      "series": [[3, 3, 2]]}, "themeColors": ["#354ab7"]},
+                            {"id": "shape", "type": "shape", "left": 550, "top": 130,
+                             "width": 160, "height": 70, "fill": "#dbeafe", "path": "M0 0H200V100H0Z",
+                             "viewBox": [200, 100], "text": {"content": "<p>资源</p>",
+                                                             "defaultFontName": "Arial", "defaultColor": "#123"}},
+                            {"id": "line", "type": "line", "left": 550, "top": 230, "width": 3,
+                             "start": [0, 0], "end": [100, 0], "color": "#333", "style": "solid",
+                             "points": ["", "arrow"]},
+                            {"id": "formula", "type": "latex", "left": 550, "top": 260, "width": 300,
+                             "height": 60, "latex": "7-0=7", "color": "#123"},
+                            {"id": "code", "type": "code", "left": 550, "top": 340, "width": 330,
+                             "height": 90, "language": "c", "lines": [{"id": "l1", "content": "int need = 7;"}]},
+                            {"id": "image", "type": "image", "left": 900, "top": 160, "width": 30,
+                             "height": 30, "fixedRatio": True,
+                             "src": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"},
+                        ])
+                    return replace(answer, text=json.dumps(data, ensure_ascii=False))
+                if args.element_compatibility and len(self.calls) == 9:
+                    user = request.messages[1].content
+                    target = re.search(r'- id: "([^"]+)", type: "table"', user)
+                    assert target
+                    data = json.loads(answer.text)
+                    data[0]["params"]["elementId"] = target.group(1)
+                    return replace(answer, text=json.dumps(data))
             if request.messages[0].content.startswith("# Interactive Scene Action Generator"):
                 def change(**state):
                     return {"type": "action", "name": "widget_setState",
@@ -214,6 +251,19 @@ def run(args):
             play.click()
             expect(frame.get_by_test_id("scene-title")).to_have_text("第 2 幕", timeout=15000)
             expect(play).to_have_attribute("data-mode", "playing")
+            if args.element_compatibility:
+                play.click()
+                expect(play).to_have_attribute("data-mode", "paused")
+                expect(frame.locator(".base-element-chart [data-chart-state=ready] svg").first).to_be_visible()
+                chart = frame.locator(".base-element-chart svg")
+                texts = chart.locator("text").all_text_contents()
+                assert texts[-6:] == ["A", "B", "C", "3", "3", "2"], texts
+                for kind in ("shape", "line", "latex", "image"):
+                    expect(frame.locator(".base-element-" + kind)).to_be_visible()
+                expect(frame.locator(".base-element-code")).to_contain_text("int need = 7;")
+                expect(frame.get_by_text("资源", exact=True)).to_be_visible()
+                page.screenshot(path=args.output / "chart-and-elements.png")
+                play.click()
             expect(captions).to_have_attribute("aria-pressed", "false")
             expect(frame.get_by_test_id("caption-bar")).to_have_count(0)
             captions.click()
@@ -257,6 +307,21 @@ def run(args):
             directory.get_by_role("button").nth(3).click()
             expect(frame.get_by_test_id("scene-title")).to_have_text("第 4 幕")
             expect(directory).to_be_visible()
+            if args.element_compatibility:
+                def check_matrix():
+                    tables = frame.locator(".base-element-table table")
+                    expect(tables).to_have_count(4)
+                    expected = [[[str(c["text"]) for c in row] for row in element["data"]]
+                                for element in matrix_elements()]
+                    assert tables.evaluate_all("tables => tables.map(t => Array.from(t.rows, r => Array.from(r.cells,c=>c.innerText)))") == expected
+                    page.screenshot(path=args.output / "matrix.png")
+                    print("PASS matrix cell values and row order.", flush=True)
+                check_matrix()
+                projection = page.evaluate("""async id => (await fetch(
+                    '/api/om-course-jobs/' + id + '/classroom')).json()""", course_id)
+                scene = projection["classroom"]["scenes"][3]
+                target = scene["actions"][0]["elementId"]
+                assert next(e for e in scene["content"]["canvas"]["elements"] if e["id"] == target)["type"] == "table"
             # Close the directory without changing the scene.
             toolbar.get_by_role("button", name="场景", exact=True).click()
             frame.get_by_test_id("start-playback").click()
@@ -355,6 +420,11 @@ def run(args):
                 page.wait_for_function("window.lines?.length > 0")
                 assert set(page.evaluate("window.lines")) == {bookmark["id"]}
                 page.screenshot(path=args.output / f"native-{step}.png")
+            if args.element_compatibility:
+                next_page.click()
+                expect(frame.get_by_test_id("scene-title")).to_have_text("第 4 幕")
+                page.reload()
+                check_matrix()
             assert len(adapter.handout_calls) == 1 and len(adapter.calls) == 11
             print("PASS native teacher steps, caption, paused offset, parameters and total after reload and reopen.", flush=True)
 
@@ -472,6 +542,7 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--element-compatibility", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--api-port", type=int, default=8430)
     parser.add_argument("--web-port", type=int, default=5330)

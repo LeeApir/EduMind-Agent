@@ -4360,7 +4360,7 @@
       "id": "PHASE-2-T124",
       "phase": "Phase 2",
       "title": "提升幻灯片元素的兼容性，优先修复表格",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T123"
@@ -4378,7 +4378,16 @@
         "离线运行引擎及 tests/test_generated_classrooms.py 相关回归，真实 Vue 检查表格与图表显示、讲解目标、翻页和刷新。对照原始输入逐项核对数值。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T124",
-      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。",
+      "started_at": "2026-12-22T18:14:34",
+      "completed_at": "2026-12-22T18:22:51",
+      "verification_results": [
+        {
+          "command": "node --test backend/course-engine/engine.test.mjs；backend/.venv/bin/python /tmp/em120/pg.py tests/test_generated_classrooms.py tests/test_course_generation_jobs.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --element-compatibility --output /tmp/em123-126/browser124-verified --api-port 8584 --web-port 5484；定向 Ruff；原检查点只读重新准入",
+          "result": "Node 16、隔离 PG 58、Chromium 表格数值和顺序、图表真实 SVG、文本/形状/线/公式/内联图片/代码、目标动作及刷新通过。四列单格模板拒绝，显式跨四列及跨行列通过，原策略表 5x5 重新准入一致。只转有限安全数值为文本，保留安全单元格样式；禁止上游静默丢元素。原版模板差异为零。",
+          "evidence": "/tmp/em123-126/node124.log；/tmp/em123-126/pg124.log；/tmp/em123-126/browser124-verified.log；/tmp/em123-126/browser124-verified/"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T125",
