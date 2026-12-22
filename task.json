@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119、T103、T105、T110、T122 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110/T122。真实讲义生成另行授权。"
+    "phase_gate": "T066、T098、T119、T103、T105、T110、T122 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110/T122。真实讲义生成另行授权。T123–T141 为跨课程生成与播放第一批。T127/T129/T132/T135/T139/T141 仅限用户指定的独立评审对话领取。开发到各评审点停止交接，评审通过后才能按授权进入下一段。全批真实 Provider 调用为零，既有课程与预算不变。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -4322,6 +4322,453 @@
         }
       ],
       "completed_at": "2026-12-22T10:51:39"
+    },
+    {
+      "id": "PHASE-2-T123",
+      "phase": "Phase 2",
+      "title": "定位课件未通过播放检查的具体原因",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T122"
+      ],
+      "scope": [
+        "贯通引擎、后端准入、任务状态和课堂提示，覆盖内容、动作、场景组装和保存前检查。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "区分元素与字段、动作目标、场景绑定和整课限制。只保留脱敏的阶段、幕次、类型、位置及稳定原因码。诊断日志、错误状态和错误响应不得包含被拒正文、HTML、讲稿、密钥或堆栈。",
+        "从课堂和首页重开能看到失败幕及可理解的原因。历史 ARTIFACT_REJECTED 缺少细项时明确原因未知，保留已通过的前缀。",
+        "接口变更同步 OpenAPI、Vue 类型和旧响应兼容。诊断不触发额外请求。"
+      ],
+      "verification": [
+        "用缺列、重复单元格 ID、无效动作目标和场景错绑分别触发拒绝，核对日志、隔离库、API、Vue 刷新与所有者隔离。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T123",
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+    },
+    {
+      "id": "PHASE-2-T124",
+      "phase": "Phase 2",
+      "title": "提升幻灯片元素的兼容性，优先修复表格",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T123"
+      ],
+      "scope": [
+        "对齐固定 OM 画布输出、EduMind 准入与 Vue 渲染，区分可确定的格式修复和有歧义的教学数据。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "核对文本、形状、连线、公式、内联图片、代码、表格、图表和教师动作的合法样例。保留原版模板和既有清洗规则。",
+        "以原版四列单格模板及其显式跨四列的对照样例、策略对比表、银行家算法矩阵、跨行跨列和图表为样例。只做能证明无损的规范化，缺值、冲突、错位不得猜填或丢弃。",
+        "核对 Max、Allocation、Need、Available 各行列、表头、数字、合并关系及关联动作。歧义样例按 T123 定位，不以空白图或替换场景通过。"
+      ],
+      "verification": [
+        "离线运行引擎及 tests/test_generated_classrooms.py 相关回归，真实 Vue 检查表格与图表显示、讲解目标、翻页和刷新。对照原始输入逐项核对数值。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T124",
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+    },
+    {
+      "id": "PHASE-2-T125",
+      "phase": "Phase 2",
+      "title": "按失败诊断从原课程的失败幕续做",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T124"
+      ],
+      "scope": [
+        "复用 T082 检查点与 T092 定向修复方式，覆盖普通幻灯片和新增互动类型共用的续做入口。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "学生手动续做时只给首个失败幕附加已知且脱敏的纠正信息。模板不改，未知历史原因不猜测，后续幕沿用正常流程。",
+        "原课程 ID、大纲、顺序、已保存幕和既有讲义保持一致，衔接上一幕讲稿。课堂失败不自动重试讲义，刷新、重复点击或相同幂等键不会重复出站。",
+        "校验仍失败时停在对应幕，显示最新原因，已完成幕可学。所有计划幕通过后才显示就绪。"
+      ],
+      "verification": [
+        "用隔离 PG 和固定响应回放第 4 幕、第 9 幕失败、续做再次失败及成功至第 10 幕三种路径，核对前缀摘要、出站内容、计数及刷新。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T125",
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+    },
+    {
+      "id": "PHASE-2-T126",
+      "phase": "Phase 2",
+      "title": "让学生看懂剩余额度和续做条件",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T125"
+      ],
+      "scope": [
+        "沿用现有授权与累计计费规则，在课堂解释为何能或不能继续，覆盖课堂和讲义共享额度。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "按检查点计算剩余幕所需的最低请求数，区分课堂和讲义开销、字节限制、未知请求结果及其他拒绝原因。后端判定与按钮一致。",
+        "十幕课已存八幕、课堂用 21 次、讲义用 1 次、总上限 25 时，显示剩 3 次、课堂至少需 4 次，讲义另需 1 次。保留八幕入口且无自动出站。",
+        "用隔离副本验证额度恰好、差一次、充足和并发重试。不得私增原课额度、重置计数、新建课程绕过限制或暗示授权等于已调整上限。"
+      ],
+      "verification": [
+        "核对 tests/test_course_generation_jobs.py、讲义预算与 progressive_classroom.py 对应场景。读取、刷新及按钮不可用时请求增量为零。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T126",
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+    },
+    {
+      "id": "PHASE-2-T127",
+      "phase": "Phase 2",
+      "title": "独立评审幻灯片兼容、失败诊断与续做",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T126"
+      ],
+      "scope": [
+        "独立复验 T123–T126。审查提交与证据，将结论、问题位置、影响和复验结果追加至 process_2.txt。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "复现模板与校验差异，分别验证可修复与不可修复样例，不把推测写成历史失败根因。",
+        "独立核对银行家算法十幕固定回放，额度不足时能学前八幕，充足的隔离副本同 ID 到末幕，讲义独立且原课不变。"
+      ],
+      "verification": [
+        "审查提交范围，独立构造另一门课的表格、图表及错误动作，复跑隔离库和真实 Vue，核对预算、脱敏及重开。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T127",
+      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。"
+    },
+    {
+      "id": "PHASE-2-T128",
+      "phase": "Phase 2",
+      "title": "设计通用互动课件的保存、播放和执行边界",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T127"
+      ],
+      "scope": [
+        "基于 ADR0067 与固定上游 959909c5，比对仿真、图解、代码、游戏、三维和操作技能。将差异更新到现有兼容表，重大契约形成待批准 ADR。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "逐类型列出真实大纲入口、开关、提示词、资源、教师动作、存储、重开和失败处理。区分原生 HTML、旧数据版与代码执行，保留历史课程。",
+        "为代码提出支持语言清单与运行/测试方式，核对 OM 的 Python、JavaScript、TypeScript 与现有 C 需求。给出非头插 C 算法与另一门编程课的交互样例，列明哪些需要独立执行环境。",
+        "为三维和代码设计固定版本、本地打包的资源方案。明确权限、网络、时间与内存上限、终止、跨幕消息和清理，禁止直接在宿主页或业务后端运行学生代码。",
+        "明确操作技能的上游启用条件与兼容路径。列出重大 API、持久化和安全变动需要确认的选项，区分技术可行性与用户授权。"
+      ],
+      "verification": [
+        "逐项对照原版模板、引擎分派、前后端契约与浏览器限制。用离线样例或隔离探针核对依赖和关键风险，列出支持与拒绝矩阵及验收方式。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T128",
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+    },
+    {
+      "id": "PHASE-2-T129",
+      "phase": "Phase 2",
+      "title": "独立评审互动课件设计与安全边界",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T128"
+      ],
+      "scope": [
+        "独立复验 T128。审查提交与证据，将结论、问题位置、影响和复验结果追加至 process_2.txt。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "核对通用性、旧课兼容、代码执行与普通课件隔离、三维资源、操作技能及验收样例，不将头插法专用逻辑当作通用方案。",
+        "重大接口、持久化、运行权限或安全决策须有用户批准依据。未决项列出影响和可选方案，评审不得代替用户批准。"
+      ],
+      "verification": [
+        "从课程目标走查到播放、越权拒绝、异常退出和刷新，核对固定上游与样例，确认后续任务与已批准范围一致。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T129",
+      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。"
+    },
+    {
+      "id": "PHASE-2-T130",
+      "phase": "Phase 2",
+      "title": "复用原生仿真沙箱承载多种互动课件",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T129"
+      ],
+      "scope": [
+        "按 T129 通过的契约抽取共用的 HTML 保存、校验、隔离播放与教师动作机制。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "原生仿真和旧数据版仿真、旧图解与头插法保持可读可操作。保留来源与原始课件，播放文档单独处理，类型和课程绑定一致。",
+        "新增类型只有真实可用时才通过预检。检查原版模板是否随包加载，生成、准入、API、Vue 的支持范围一致。未知能力明确报告，不跳幕或偷换类型。",
+        "复用 T123–T126 的诊断与续做。教师高亮、批注、展示和状态变化只作用于允许的本幕目标。切幕清理旧实例，禁止越权、任意外联及跨幕消息。"
+      ],
+      "verification": [
+        "离线运行引擎、API 及浏览器回归，核对原生和数据版仿真、旧图解、头插法的重开、断网、切幕、失效消息及另一身份访问拒绝。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T130",
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+    },
+    {
+      "id": "PHASE-2-T131",
+      "phase": "Phase 2",
+      "title": "新图解使用 OM 原生 HTML 互动",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T130"
+      ],
+      "scope": [
+        "从 diagram 大纲进入原版内容与教师动作生成，沿同一课程保存并在共用沙箱播放。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "资源分配图和另一学科结构图保留各自布局、节点、连线与说明，点击、逐步展示、重置和教师定位符合样例。",
+        "新图解不依赖旧节点图渲染器的固定模板。旧数据版图解能重开。错误内容可诊断、续做，不用静态图替代。"
+      ],
+      "verification": [
+        "用两门课的固定响应进入真实 Vue，操作节点并检查画面变化、教师动作、下一幕、首页重开和旧课兼容。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T131",
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+    },
+    {
+      "id": "PHASE-2-T132",
+      "phase": "Phase 2",
+      "title": "独立评审通用沙箱与原生图解",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T131"
+      ],
+      "scope": [
+        "独立复验 T130–T131。审查提交与证据，将结论、问题位置、影响和复验结果追加至 process_2.txt。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "按批准边界验证真实 Vue 画面、学生操作和教师动作，旧仿真、头插法和图解均能重开。",
+        "独立复验课程隔离、外部资源、切幕清理、错误提示及续做。仅预检或接口成功不算播放通过。"
+      ],
+      "verification": [
+        "复跑两门图解课与新旧仿真，加入未用于开发的图解和错误消息样例，对照提交、依赖及浏览器结果。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T132",
+      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。"
+    },
+    {
+      "id": "PHASE-2-T133",
+      "phase": "Phase 2",
+      "title": "为互动代码提供获准的隔离执行与测试能力",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T132"
+      ],
+      "scope": [
+        "按已批准的语言和执行方案实现可复用的运行、测试和终止能力，独立于具体教学主题。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "每种获准可运行语言都能接收学生修改、返回真实输出与测试结果。错误、超时、资源不足及不支持的语言可区分，无预制运行结果。",
+        "依赖按锁文件及许可打包，按批准的权限、资源限制与清理规则运行。切课、停止和重复运行互不污染，不依赖公共 CDN。"
+      ],
+      "verification": [
+        "逐语言离线核对正确、修改后失败、语法错误、超时终止、恢复运行及隔离性。核对构建后资源齐全与无外联。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T133",
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+    },
+    {
+      "id": "PHASE-2-T134",
+      "phase": "Phase 2",
+      "title": "解除互动代码对 C 语言头插法的限定",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T133"
+      ],
+      "scope": [
+        "打通 interactive/code 从大纲到学生操作和同 ID 重开，复用获准的执行能力，保留旧课。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "新课按语言、能力与课件契约路由，不依赖课程名、关键词、固定输入或课程 ID。支持非头插 C 算法互动与跨课程编程示例，严格区分代码展示、状态演示和真实运行。",
+        "按批准范围在课堂编辑、运行、查看结果、纠错、重测和复位。教师讲解与控件关联。未支持的执行能力在出站前给出明确原因，不伪装执行。",
+        "旧头插课仍可验证赋值顺序和自环，普通幻灯片代码块、讲义案例和学习位置不受影响。"
+      ],
+      "verification": [
+        "用银行家算法和另一主题的固定大纲走完整生成链，实际修改输入与代码看结果变化，核对测试失败后恢复、讲解、刷新、切课及旧课。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T134",
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+    },
+    {
+      "id": "PHASE-2-T135",
+      "phase": "Phase 2",
+      "title": "独立评审通用代码互动",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T134"
+      ],
+      "scope": [
+        "独立复验 T133–T134。审查提交与证据，将结论、问题位置、影响和复验结果追加至 process_2.txt。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "用未见课程与不同输入确认没有头插法限定，逐一核对已批准语言的真实运行与测试能力，核查不支持语言的提示。",
+        "验收隔离、终止、资源清理、讲义联动及旧课重开。若仅有只读代码、假输出或一门课固定演示，通用代码验收不通过。"
+      ],
+      "verification": [
+        "检查运行环境与依赖，独立修改示例程序，验证测试从通过到失败、修正后再通过，在真实 Vue 复验超时、切课和重开。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T135",
+      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。"
+    },
+    {
+      "id": "PHASE-2-T136",
+      "phase": "Phase 2",
+      "title": "接入原生 HTML 教学游戏",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T135"
+      ],
+      "scope": [
+        "按 game 大纲生成、校验、保存和隔离播放自包含的教学游戏。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "保留原游戏规则与输入。学生能操作、看到反馈与目标达成状态，并可重新开始。不得以测验页或固定动画代替。",
+        "教师讲解与互动目标相符，离开后输入及计时器不影响其他幕，坏课件可定位和续做。"
+      ],
+      "verification": [
+        "用排序游戏与跨学科匹配游戏离线生成混合课，实际操作成功和失败分支、重置、切幕及同 ID 重开。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T136",
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+    },
+    {
+      "id": "PHASE-2-T137",
+      "phase": "Phase 2",
+      "title": "接入原生三维可视化及本地资源",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T136"
+      ],
+      "scope": [
+        "按 visualization3d 生成互动课件，按批准方案随包交付 Three.js 和所需控件。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "处理原版模板的模块路径与本地固定版本资源，断网可加载，拒绝未知外部依赖，不扩大通用课件网络权限。",
+        "至少两种不同三维场景可见，旋转、缩放及样例提供的教学操作可验证，切幕释放资源。缺少 WebGL 或加载失败时显示明确原因，保留其他幕。"
+      ],
+      "verification": [
+        "在构建产物中回放几何与天体样例，验证真实绘制和操作前后画面、网络记录、切幕与刷新。单独验证无 WebGL 和缺失资源提示。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T137",
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+    },
+    {
+      "id": "PHASE-2-T138",
+      "phase": "Phase 2",
+      "title": "实现操作技能互动的兼容路径",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T137"
+      ],
+      "scope": [
+        "按已确认方案处理 procedural-skill 的上游开关、大纲、内容和播放，保留原版模板。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "验证默认与启用路径，明确实际分派类型。支持路径能从大纲进入操作练习，无法承接时给出具体原因，不把静态流程图计作操作练习通过。",
+        "用状态变化、操作选择、错误后果、完成条件与重置验证兼容方案，讲解动作绑定本幕，刷新后原课可重开。"
+      ],
+      "verification": [
+        "用流程操作和故障排查样例固定回放，覆盖错误顺序、纠正、完成、重置、上游开关与旧图解兼容。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T138",
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+    },
+    {
+      "id": "PHASE-2-T139",
+      "phase": "Phase 2",
+      "title": "独立评审游戏、三维和操作技能",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T138"
+      ],
+      "scope": [
+        "独立复验 T136–T138。审查提交与证据，将结论、问题位置、影响和复验结果追加至 process_2.txt。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "独立核对三类课件从大纲到真实操作及反馈，每类至少检查一个跨主题样例，确认没有静默替换或运行时外联。",
+        "检查缺依赖、能力不可用、异常切幕和原课续做。记录实际运行环境与未验证项。"
+      ],
+      "verification": [
+        "检查提交与打包依赖，独立复跑断网浏览器操作、重开、失败和恢复路径，复查原版模板一致性。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T139",
+      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。"
+    },
+    {
+      "id": "PHASE-2-T140",
+      "phase": "Phase 2",
+      "title": "跨课程整课回放与兼容表更新",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T139"
+      ],
+      "scope": [
+        "复用现有渐进课堂及检查点回放入口，核对第一批能力在同一生成流程中组合使用。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "隔离副本重现银行家算法十幕、前八幕可读、第九幕失败及续做至末幕。明确原件、构造失败和固定补充响应的来源，不推定历史拒绝原因。",
+        "使用不同学科、不同幕数的混合大纲覆盖全部本批能力，包含旧课回归与未支持场景。首页进入、逐幕追加、讲义往返、失败续做、末幕、刷新和同 ID 重开连续可用。",
+        "更新现有 om-compatibility.md，分别标注预检、保存、浏览器实操、离线回放和真实模型证据。记录支持语言、资源、限制和延期项，不新增按任务复制的脚本或验收包。"
+      ],
+      "verification": [
+        "复用 web/tests/e2e/progressive_classroom.py 与 om_course_checkpoint.py，运行相关引擎、隔离数据库、前端测试和构建，核对每课回调、前缀及课程身份。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T140",
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+    },
+    {
+      "id": "PHASE-2-T141",
+      "phase": "Phase 2",
+      "title": "独立验收第一批跨课程生成与播放",
+      "status": "todo",
+      "priority": "P0",
+      "depends_on": [
+        "PHASE-2-T140"
+      ],
+      "scope": [
+        "独立复验 T140 及 T123–T139 累计结果。审查提交与证据，将结论、问题位置、影响和复验结果追加至 process_2.txt。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "独立复验真实 Vue、FastAPI、隔离 PG、内置引擎和固定响应，用开发样例之外的组合覆盖不同课程，核对学生能操作、学习到末幕并原位重开。",
+        "审查原版提示词、支持矩阵、失败诊断、累计预算、旧课兼容、沙箱和讲义联动。P0/P1 清零后才放行。",
+        "结论明确离线验证范围与剩余风险。真实模型整课、原课续做与第二批均需另行授权。"
+      ],
+      "verification": [
+        "按提交范围独立检查并复跑代表性正反例，核对历史原课未写入、模型真实调用为零、账本依赖和已批准契约，记录结论。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T141",
+      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。"
     }
   ],
   "retired_tasks": [
