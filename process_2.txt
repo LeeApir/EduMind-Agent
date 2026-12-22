@@ -932,3 +932,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-22T22:47:46] [PHASE-2-T129] VERIFIED | executor=Codex
 改动摘要：按用户确认的 A–E 收敛 ADR0069、PRD §9.1、兼容表及后续任务，通用课件增量兼容，编程仅 Python 与 JavaScript 浏览器本地练习，T138 延期 | 验证结果：T128 设计及修订范围复核通过，37 份原版文件一致，固定分派、开关、样例预期及账本检查通过，命令见 task.json | 遗留问题：浏览器无 CPU、内存硬配额，Worker 网络及存储隔离须实测，未验生产运行，真实 Provider 0 | 下一步：开发对话从 T130 按基础版串行交付至 T131，交 T132 独立复验。
+
+[2026-12-22T22:51:47] [PHASE-2-T130] START | executor=Codex | branch=codex/phase-2-t130-t131
+改动摘要：复用原生仿真沙箱承载多种互动课件 | 验证结果：前置任务已提交 | 遗留问题：固定响应，真实 Provider 0 | 下一步：实现并验证
+
+[2026-12-22T23:05:40] [PHASE-2-T130] VERIFIED | executor=Codex
+改动摘要：复用原生仿真沙箱承载多种互动课件 | 验证结果：Node 20、PG 91、Vitest 317、构建与模板检查通过。原生仿真双层隔离、网络与 Worker 拒绝、失效消息、重开及身份通过。历史头插和数据仿真、合成旧图解开始播放后鼠标与刷新通过。T127 P2 补讲稿字段定位。见 node3、pg、live2.log、mouse3.log。 | 遗留问题：固定响应，真实 Provider 0 | 下一步：领取 T131

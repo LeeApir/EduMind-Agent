@@ -35,3 +35,14 @@ export function preflight(outlines, goal) {
   }
   return issues;
 }
+
+// Keep the original requirement and OM templates intact.
+export const planningContext = `
+
+EduMind playback capabilities:
+Plan slide, quiz and interactive scenes only. Interactive requires widgetType
+and widgetOutline. Available: self-contained simulation and diagram.
+The only code widget is a C head-insertion state demonstration with explicit
+integer inputs. No student code execution. Use slide text for code examples.
+No game, visualization3d, procedural-skill, PBL or external media.
+Never present static examples as execution or silently substitute a requested activity.`;

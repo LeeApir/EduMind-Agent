@@ -3,10 +3,10 @@ import { createInterface } from 'node:readline';
 import { validateScene } from '@openmaic/dsl';
 import { loadGeneration } from './prompt-loader.mjs';
 
-import { preflight, summarizeOutline } from './capabilities.mjs';
+import { preflight, summarizeOutline, planningContext } from './capabilities.mjs';
 import { preserveTableResponse, TableResponseError } from './table-response.mjs';
 import { readSimulationResponse, simulationContract, SimulationOutputError } from './simulation.mjs';
-import { checkWidgetActions, dataOnlyWidget, widgetActionInput, widgetData, WidgetActionError } from './widgets.mjs';
+import { checkWidgetActions, checkWidgetItems, dataOnlyWidget, widgetActionInput, widgetData, WidgetActionError } from './widgets.mjs';
 
 const {
   buildCompleteScene,
@@ -82,12 +82,13 @@ async function generate() {
     }
 
     stage = 'outline';
+    checkInstallation();
     const checkpoint = request.checkpoint;
     const result = checkpoint ? null : await generateSceneOutlinesFromRequirements(
       { requirement: request.goal },
       undefined,
       undefined,
-      askModel,
+      (system, user, images) => askModel(system, user + planningContext, images),
     );
     if (!checkpoint && (!result.success || !result.data)) throw new Error('Outline generation failed');
     const { outlines, languageDirective, courseTitle } = checkpoint ?? result.data;
@@ -184,7 +185,13 @@ async function generate() {
               ? 'Only use widget_setState for validated variables listed in the configuration above.'
               : 'No teacher state variables are available. Do not return a widget_setState action.')
           : user);
-        const parsed = parseActionsFromStructuredOutput(text, data ? undefined : outline.type);
+        let parsed;
+        try {
+          parsed = parseActionsFromStructuredOutput(text, data ? undefined : outline.type);
+        } catch (error) {
+          if (data) checkWidgetItems(text);
+          throw error;
+        }
         if (data) {
           rawWidgetActions = text;
           parsedWidgetActions = parsed;

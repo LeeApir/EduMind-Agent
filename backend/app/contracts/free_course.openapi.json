@@ -2789,6 +2789,7 @@
                   {"$ref": "#/components/schemas/OmHeadInsertion"},
                   {"$ref": "#/components/schemas/OmSimulation"},
                   {"$ref": "#/components/schemas/OmSimulationHtml"},
+                  {"$ref": "#/components/schemas/OmWidgetHtml"},
                   {"$ref": "#/components/schemas/OmDiagram"}
                 ]
               }
@@ -2825,6 +2826,28 @@
         "required": ["kind", "values"]
       },
       "OmWidgetIdentifier": {"type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$"},
+      "OmWidgetHtml": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "kind": {"const": "widget_html"}, "version": {"const": 1},
+          "html": {"type": "string", "minLength": 1, "maxLength": 524288},
+          "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "assetSet": {"const": "inline-v1"}, "messageProfile": {"const": "diagram-v1"},
+          "targets": {"$ref": "#/components/schemas/OmSimulationHtml/properties/targets"},
+          "eventHashes": {"$ref": "#/components/schemas/OmSimulationHtml/properties/eventHashes"},
+          "config": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "type": {"const": "diagram"},
+              "nodes": {"$ref": "#/components/schemas/OmDiagram/properties/nodes"},
+              "edges": {"$ref": "#/components/schemas/OmDiagram/properties/edges"},
+              "revealOrder": {"$ref": "#/components/schemas/OmDiagram/properties/revealOrder"}
+            },
+            "required": ["type", "nodes", "edges", "revealOrder"]
+          }
+        },
+        "required": ["kind", "version", "html", "sha256", "assetSet", "messageProfile", "config", "targets", "eventHashes"]
+      },
       "OmSimulationHtml": {
         "type": "object", "additionalProperties": false,
         "properties": {

@@ -18,6 +18,7 @@ from app.models.auth import User
 from app.models.free_course import FreeCourse
 from app.services.free_course_contract import contract_validator, validate
 from app.services.free_course_snapshots import SnapshotError
+from app.services.native_widget import check_native_widget
 from app.services.playback_diagnostics import FieldName, PlaybackCheckError
 
 MAX_RESULT_BYTES = 512 * 1024
@@ -376,6 +377,10 @@ def _admit_widget(content: dict[str, Any]) -> None:
     if expected == "simulation" and data["kind"] == "simulation_html":
         _check_simulation(data)
         return
+    if expected == "diagram" and data["kind"] == "widget_html":
+        check_native_widget(data)
+        _check_diagram(data["config"])
+        return
     if data["kind"] != expected:
         raise SnapshotError("INVALID_OM_CLASSROOM")
     if expected == "diagram":
@@ -453,7 +458,7 @@ def _check_simulation(data: dict[str, Any]) -> None:
 def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
     kind = data["kind"]
     variables = {item["name"]: item for item in data.get("variables", [])}
-    if kind == "simulation_html":
+    if kind in ("simulation_html", "widget_html"):
         targets = {f"#{target}" for target in data["targets"]}
     elif kind == "simulation":
         targets = {f"#{prefix}-{name}" for name in variables for prefix in ("variable", "value")}
@@ -472,6 +477,11 @@ def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
     if kind == "head_insertion":
         valid = all(
             key in ("showHint", "reset") and type(value) is bool for key, value in state.items()
+        )
+    elif kind == "widget_html":
+        valid = all(
+            key in data["config"]["revealOrder"] and type(value) is bool
+            for key, value in state.items()
         )
     elif kind == "diagram":
         valid = set(state) == {"node"} and state["node"] in data["revealOrder"]

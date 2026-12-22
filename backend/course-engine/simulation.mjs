@@ -30,7 +30,7 @@ const text = (value, low, high) => typeof value === 'string' && value.trim().len
 const numeric = value => Number.isFinite(value) && Math.abs(value) <= 1000000;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-function readConfig(document) {
+export function readConfig(document) {
   const stack = [document];
   let script;
   while (stack.length) {
@@ -114,7 +114,7 @@ function readSimulationConfig(document) {
   return [...variables.values()];
 }
 
-export function readSimulationResponse(response) {
+export function inspectWidget(response) {
   const wrapped = !response.trimStart().startsWith('<')
     && response.match(/^[\t ]*```(?:html)?[\t ]*\r?\n([\s\S]*?)\r?\n[\t ]*```[\t ]*$/im);
   const html = wrapped ? wrapped[1] : response;
@@ -171,9 +171,12 @@ export function readSimulationResponse(response) {
       throw new SimulationOutputError('SIMULATION_SCRIPT_IMPORT_UNSUPPORTED');
     }
   }
-  const authored = {
-    kind: 'simulation_html', html, targets: [...targets], eventHashes: [...eventHashes],
-  };
+  return { document, html, targets: [...targets], eventHashes: [...eventHashes] };
+}
+
+export function readSimulationResponse(response) {
+  const { document, ...source } = inspectWidget(response);
+  const authored = { kind: 'simulation_html', ...source };
   try {
     return { ...authored, variables: readSimulationConfig(document) };
   } catch (error) {

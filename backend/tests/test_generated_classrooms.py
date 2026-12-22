@@ -534,3 +534,39 @@ def test_table_comparisons_and_literal_entities_survive_admission_and_publicatio
     assert all("<" not in row[0]["text"] for row in table["data"])
     result["scene"] = artifact_value["scene"]
     assert admit_generated_classroom(cid, result, admitted_tables=True) == artifact_value
+
+
+def test_native_widget_manifest_and_teacher_binding(api):
+    import hashlib
+    import json
+
+    client, owner, _ = api()
+    cid = uuid4()
+    config = {"type": "diagram", "edges": [], "revealOrder": ["x"],
+              "nodes": [{"id": "x", "label": "X", "details": "d", "icon": ""}]}
+    html = ('<html><body><button id="node-x">X</button>'
+            '<script type="application/json" id="widget-config">' + json.dumps(config)
+            + '</script><script>document.querySelector("button").onclick = function(){'
+            'this.textContent="d"}</script></body></html>')
+    data = {
+        "kind": "widget_html", "version": 1, "config": config, "html": html,
+        "sha256": hashlib.sha256(html.encode()).hexdigest(), "messageProfile": "diagram-v1",
+        "assetSet": "inline-v1", "targets": ["node-x"], "eventHashes": [],
+    }
+    result = widget_artifact(cid, "图解", "diagram", data)
+    actions = result["scenes"][0]["actions"]
+    actions.append({"type": "widget_setState", "id": "show", "state": {"x": True}})
+    save(owner, cid, "图解", result)
+    stored = client.get(f"/api/free-courses/{cid}").json()["om_classroom"]
+    assert stored["scenes"][0]["content"]["data"] == data
+    for key, bad in [
+        ("html", html + " "), ("version", 2), ("targets", ["other"]),
+        ("config", {**config, "type": "simulation"}), ("eventHashes", ["a"*43+"="]),
+    ]:
+        data[key], original = bad, data[key]
+        with pytest.raises(SnapshotError):
+            admit_generated_classroom(cid, result)
+        data[key] = original
+    actions[-1]["state"] = {"other": True}
+    with pytest.raises(SnapshotError):
+        admit_generated_classroom(cid, result)

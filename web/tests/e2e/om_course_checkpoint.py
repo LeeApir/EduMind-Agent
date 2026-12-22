@@ -369,10 +369,11 @@ def browser_native_simulation(page, base, read, args):
     }""")
     scene_id = saved["om_classroom"]["scenes"][0]["id"]
     widget.owner.evaluate("""(iframe, sceneId) => {
-        iframe.contentWindow.postMessage({widgetSceneId: sceneId, probe: 'accepted'}, '*');
+        iframe.contentWindow.postMessage({widgetSceneId: sceneId, probe: 'missing-instance'}, '*');
         iframe.contentWindow.postMessage({widgetSceneId: 'other-scene', probe: 'ignored'}, '*');
     }""", scene_id)
-    expect(widget.locator("body")).to_have_attribute("data-message-probe", "accepted")
+    page.wait_for_timeout(150)
+    assert widget.locator("body").get_attribute("data-message-probe") is None
     with page.context.browser.new_context() as other:
         visitor = other.new_page()
         visitor.goto(base)

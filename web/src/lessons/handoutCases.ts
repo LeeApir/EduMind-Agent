@@ -59,12 +59,13 @@ function material(scene: ClassroomScene): Block[] {
       });
       return [...steps, { source: 'data.values', text: '每次先接上旧链，原有节点仍可到达。若先覆盖唯一入口，再取当前 head 作为后继，新节点会指向自己。' }];
     }
-    if (data.kind === 'diagram') {
-      const names = new Map(data.nodes.map(node => [node.id, node.label]));
-      return data.revealOrder.flatMap(id => {
-        const node = data.nodes.find(n => n.id === id);
+    if (data.kind === 'diagram' || data.kind === 'widget_html') {
+      const diagram = data.kind === 'diagram' ? data : data.config;
+      const names = new Map(diagram.nodes.map(node => [node.id, node.label]));
+      return diagram.revealOrder.flatMap(id => {
+        const node = diagram.nodes.find(n => n.id === id);
         if (!node) return [];
-        const edges = data.edges.filter(e => e.from === id).map(e => e.label + ' → ' + names.get(e.to));
+        const edges = diagram.edges.filter(e => e.from === id).map(e => e.label + ' → ' + names.get(e.to));
         return [{ source: id, text: [node.label, node.details, ...edges].filter(Boolean).join(' · ') }];
       });
     }

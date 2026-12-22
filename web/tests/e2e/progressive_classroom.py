@@ -653,6 +653,22 @@ def run(args):
                 }""")
 
             bookmark = check_simulation()
+            assert widget.locator("body").evaluate("""async () => {
+                const denied = await fetch('/widget-probe').then(() => false, () => true);
+                let worker = false;
+                try {
+                    const w = new Worker(URL.createObjectURL(new Blob(['postMessage(1)'])));
+                    worker = await new Promise(resolve => {
+                        w.onmessage = () => resolve(true);
+                        w.onerror = () => resolve(false);
+                        setTimeout(() => resolve(false), 300);
+                    });
+                    w.terminate();
+                } catch {}
+                return denied && !worker && origin === 'null' && !window.RTCPeerConnection;
+            }""")
+            old_instance = widget.owner.get_attribute("data-instance")
+            assert old_instance
             assert bookmark["elapsed"] >= 500
             page.get_by_role("button", name="课程讲义").click()
             page.get_by_role("button", name="二、详细案例").click()
@@ -675,6 +691,15 @@ def run(args):
                     page.goto(classroom_url)
                 assert check_simulation() == bookmark
                 page.wait_for_function("window.lines?.length > 0")
+                assert widget.owner.get_attribute("data-instance") != old_instance
+                widget.owner.evaluate("""(frame, instance) => {
+                    frame.contentWindow.postMessage({instance,sequence:2,
+                        type:'SET_WIDGET_STATE',state:{shared:4,mode:'process'},
+                        widgetSceneId:JSON.parse(document.getElementById(
+                            'openmaic-classroom').textContent).scenes[0].id}, '*');
+                }""", old_instance)
+                page.wait_for_timeout(100)
+                check_simulation()
                 assert set(page.evaluate("window.lines")) == {bookmark["id"]}
                 page.screenshot(path=args.output / f"native-{step}.png")
             if args.element_compatibility:

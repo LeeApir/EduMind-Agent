@@ -375,3 +375,31 @@ test('simulation teacher failures preserve only the action position, type and fi
     }
   }
 });
+
+test('planning advertises installed limits and rejects disabled activities before content', async context => {
+  const planned = [outline[0], ...['procedural-skill', 'code'].map((widgetType, index) => ({
+    ...outline[index + 1], type: 'interactive', widgetType,
+    widgetOutline: widgetType === 'code' ? { language: 'python' } : {},
+  }))];
+  const result = await replay(context, planned);
+  assert.equal(result.calls.length, 1);
+  assert.ok(result.calls[0].user.includes(goal));
+  assert.match(result.calls[0].user, /No student code execution/);
+  assert.deepEqual(result.messages[1].issues, [
+    { order: 2, capability: 'interactive/procedural-skill' },
+    { order: 3, capability: 'interactive/code/python' },
+  ]);
+});
+
+test('reports a non-text teacher narration without exposing its value', async context => {
+  const planned = [{ ...outline[0], type: 'interactive', widgetType: 'simulation', widgetOutline: {} }];
+  const result = await replay(context, planned, request => {
+    if (request.stage === 'outline') return fixedResponse(request, planned);
+    if (request.stage === 'scene-content') return '<button onclick="this.hidden=true">Go</button>';
+    return [{ type: 'text', content: { text: 'PRIVATE' } }];
+  });
+  assert.equal(result.exitCode, 1);
+  assert.deepEqual(result.messages.at(-1).diagnostic, {
+    reason: 'INVALID_ACTION_FIELDS', action: 1, action_type: 'speech', field: 'content',
+  });
+});

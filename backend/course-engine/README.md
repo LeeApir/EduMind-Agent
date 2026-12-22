@@ -107,3 +107,9 @@ baseline=$(mktemp)
 从仓库根运行 `bash backend/course-engine/check-install.sh`。需要可用的 backend/.venv、Node、npm、Docker 和构建期依赖下载。脚本导出 HEAD 的 backend 到临时目录，使用工作区 Dockerfile 和 prompt-check.mjs。测试前先提交待验证的引擎文件。
 
 在同一副本先验证原版，再加入临时标记并重新执行 npm ci，比较两次安装的 generation 包。两轮分别执行 docker build --no-cache，构建时自检目录，随后以 --network none --read-only 运行镜像，无宿主卷。原版通过标准输入接收 T115 请求基线，标记版检查两门课的 HTTP 正文。构建日志中的 edumind-prompt-check-<pid>-marked 仅用于测试，不用于部署。脚本保留临时副本、同名前缀的 .baseline 和 .package、两份本地镜像供复核。
+
+## 通用互动课件
+
+生成前检查当前安装的模板与片段。规划请求在原用户消息后说明支持范围，保留目标和上游模板。完整大纲在首幕内容前预检，操作技能、游戏、三维和学生程序执行尚未开放。不能把算法演示计作运行。
+
+原生 HTML 在服务端只作数据。widget_html/v1 使用 inline-v1 资源集和分类型消息协议。保存原件、内容摘要、配置、目标与内联事件摘要，读取端单独生成沙箱文档。两层仅允许脚本，教师消息另验挂载实例、顺序和已准入动作。切换挂载后旧实例失效。浏览器沙箱不提供脚本 CPU 和内存硬限额。旧头插、数据图解、数据仿真及 simulation_html 沿用对应格式。

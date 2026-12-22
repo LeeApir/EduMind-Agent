@@ -155,7 +155,7 @@ function widgetAction(data, action, index) {
   return { id, type, ...(stateAction ? { state } : { target }), ...(content === undefined ? {} : { content }) };
 }
 
-export function checkWidgetActions(data, actions, raw) {
+export function checkWidgetItems(raw) {
   let items;
   try {
     items = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''));
@@ -178,6 +178,11 @@ export function checkWidgetActions(data, actions, raw) {
       throw new WidgetActionError('INVALID_ACTION_FIELDS', 'content', index + 1, 'speech');
     }
   }
+  return items;
+}
+
+export function checkWidgetActions(data, actions, raw) {
+  const items = checkWidgetItems(raw);
   if (!Array.isArray(actions) || items.length !== actions.length) {
     throw new WidgetActionError('INVALID_ACTION_FIELDS', 'actions');
   }

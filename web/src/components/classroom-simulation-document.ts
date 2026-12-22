@@ -9,7 +9,7 @@ function meta(attrs: Record<string, string>) {
   return tree.createElement('meta', html.NS.HTML, Object.entries(attrs).map(([name, value]) => ({ name, value })));
 }
 
-export function simulationDocument(source: string, nonce: string, sceneId: string) {
+export function simulationDocument(source: string, nonce: string, sceneId: string, guard = '') {
   // Previously saved model responses may still include a Markdown wrapper.
   const wrapped = !source.trimStart().startsWith('<')
     && source.match(/^[\t ]*```(?:html)?[\t ]*\r?\n([\s\S]*?)\r?\n[\t ]*```[\t ]*$/im);
@@ -27,8 +27,8 @@ export function simulationDocument(source: string, nonce: string, sceneId: strin
       tree.detachNode(node);
       continue;
     }
-    node.attrs = attrs.filter(({ name, value }) => name !== 'nonce' && name !== 'ping'
-      && !(tagName === 'a' && name === 'href' && !value.startsWith('#')));
+    node.attrs = attrs.filter(({ name, value }) => name !== 'nonce' && name !== 'ping' && name !== 'srcset' && name !== 'action' && name !== 'formaction'
+      && !(['href', 'src'].includes(name) && !value.startsWith('data:image/') && !value.startsWith('#')));
     if (tagName === 'script' && inlineScript.test(attrs.find(attr => attr.name === 'type')?.value.trim() ?? '')) {
       node.attrs.push({ name: 'nonce', value: nonce });
     }
@@ -38,6 +38,7 @@ export function simulationDocument(source: string, nonce: string, sceneId: strin
   const bootstrap = tree.createElement('script', html.NS.HTML, [{ name: 'nonce', value: nonce }]);
   const expected = JSON.stringify(sceneId).replaceAll('<', '\\u003c');
   tree.insertText(bootstrap, `
+    ${guard}
     // WebRTC transports are outside connect-src.
     for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'mozRTCPeerConnection']) {
       Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });
@@ -48,7 +49,7 @@ export function simulationDocument(source: string, nonce: string, sceneId: strin
   `);
   const prefix = [
     meta({ 'http-equiv': 'Content-Security-Policy', content: [
-      "default-src 'none'", "script-src 'unsafe-inline'", "style-src 'unsafe-inline'",
+      "worker-src 'none'", "connect-src 'none'", "default-src 'none'", "script-src 'unsafe-inline'", "style-src 'unsafe-inline'",
       'img-src data:', "base-uri 'none'", "form-action 'none'", "frame-src 'none'",
     ].join('; ') }),
     meta({ name: 'referrer', content: 'no-referrer' }),

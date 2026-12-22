@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
-import { restoredSimulation } from '../lessons/simulationStates';
+import { bindWidgetChannel, restoreWidget, widgetGuard } from './widget-channel';
 import { plainText, completeCElement } from '../lessons/sceneText';
 import type { SpeechPosition } from '../lessons/bookmark';
 import speechBridge from './classroom-speech-position.js?raw';
@@ -31,7 +31,7 @@ const restored = props.resume;
 const actionIndex = props.artifact?.scenes?.[0]?.actions.findIndex(action =>
   !!action && typeof action === 'object' && 'type' in action && action.type === 'speech'
   && 'id' in action && action.id === restored?.id) ?? -1;
-const settings = restoredSimulation(props.artifact?.scenes?.[0], actionIndex);
+const settings = restoreWidget(props.artifact?.scenes?.[0], actionIndex);
 const initialCaptions = props.captions !== false;
 const framePermission = computed(() => props.singleScene ? "fullscreen 'none'" : 'fullscreen');
 const frame = ref<HTMLIFrameElement>();
@@ -110,13 +110,14 @@ watch(cSamples, async (samples, _previous, onCleanup) => {
   }
 }, { immediate: true });
 
-function widgetDocument(id: string, title: string, data: Exclude<ClassroomWidgetData, { kind: 'simulation_html' }>, nonce: string) {
+function widgetDocument(id: string, title: string, data: Exclude<ClassroomWidgetData, { kind: 'simulation_html' | 'widget_html' }>, nonce: string, guard: string) {
   const simulation = data.kind === 'simulation' && Boolean(data.comparison);
   return `<!doctype html><html lang="zh-CN"${simulation ? ' data-classroom-simulation="comparison"' : ''}><meta charset="utf-8">
     <style>${widgetStyle}</style><main><h1 id="widget-title"></h1>
     <div id="exercise"></div><p role="status" id="status"></p><p id="teacher-note" aria-live="polite"></p></main>
     <script type="application/json" id="widget-data">${jsonScript({ id, title, data })}<\/script>
-    <script nonce="${nonce}">${simulation ? simulationTimeline : ''}
+    <script nonce="${nonce}">${guard}
+${simulation ? simulationTimeline : ''}
 ${widgetScript}<\/script></html>`;
 }
 
@@ -149,7 +150,8 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
       };
       if (scene.type !== 'interactive') return scene;
       const { widgetType, data } = scene.content;
-      if (data.kind === 'simulation_html') {
+      const guard = widgetGuard(scene, settings);
+      if (data.kind === 'simulation_html' || data.kind === 'widget_html') {
         for (const hash of data.eventHashes) {
           if (/^[A-Za-z0-9+/]{43}=$/.test(hash)) eventHashes.add(`'sha256-${hash}'`);
         }
@@ -160,9 +162,9 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
         content: {
           type: 'interactive',
           widgetType,
-          html: data.kind === 'simulation_html'
-            ? simulationDocument(data.html, nonce, scene.id)
-            : widgetDocument(scene.id, scene.title, data, nonce),
+          html: data.kind === 'simulation_html' || data.kind === 'widget_html'
+            ? simulationDocument(data.html, nonce, scene.id, guard)
+            : widgetDocument(scene.id, scene.title, data, nonce, guard),
         },
       };
     }),
@@ -174,7 +176,7 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
     'img-src data:', 'font-src data:', "base-uri 'none'", "form-action 'none'", "frame-src 'none'",
     eventHashes.size ? `script-src-attr 'unsafe-hashes' ${[...eventHashes].join(' ')}` : "script-src-attr 'none'",
   ].join('; ');
-  let document = classroom.replace('allow-scripts allow-forms allow-popups', 'allow-scripts');
+  let document = bindWidgetChannel(classroom).replace('allow-scripts allow-forms allow-popups', 'allow-scripts');
   const highlights = highlightedCode.value;
   if (highlights?.length) {
     // The fixed standalone export replaces Shiki with a never-settling stub.
@@ -205,12 +207,12 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
       .replace(speech, 'await edumindSpeech(t,a,rH(r),Ps)')
       .replace(play, 'this.sequencer.play(edumindResume ? t.actions.slice(edumindResume.index) : t.actions??[])')
       .replace(show, () => `n.sceneShown(t);edumindController=n;${initialPlay || actionIndex >= 0 ? 'n.play()' : ''}},[n,t]`);
-    if (settings) {
+    if (settings.length) {
       // The child frame has its own opaque origin. Wait for OM to confirm the
       // attached frame loaded, then restore before it drains newer commands.
       const loaded = 'markLoaded(t){if(t!==this.frame)return;this.loaded=!0;';
       if (!document.includes(loaded)) throw new Error('Classroom widget load hook unavailable');
-      document = document.replace(loaded, () => loaded + 'if(edumindSettings){this.post(edumindSettings);edumindSettings=null;}');
+      document = document.replace(loaded, () => loaded + 'if(edumindSettings){for(const msg of edumindSettings)this.post(msg);edumindSettings=null;}');
     }
     const navigation = 'X&&(B.preventDefault(),h(X))';
     const controls = 'let I=t[i],E=a.stage?.name??"";';

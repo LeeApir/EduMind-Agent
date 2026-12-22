@@ -34,14 +34,20 @@ export type SimulationHtml = {
   eventHashes: string[];
   variables: SimulationVariable[];
 };
-export type ClassroomWidgetData = { kind: 'head_insertion'; values: number[] } | SimulationHtml | {
+export type NativeWidget = Pick<SimulationHtml, 'html' | 'targets' | 'eventHashes'> & {
+  kind: 'widget_html'; version: 1; sha256: string;
+  assetSet: 'inline-v1'; messageProfile: 'diagram-v1';
+  config: Omit<Diagram, 'kind'> & { type: 'diagram' };
+};
+export type ClassroomWidgetData = NativeWidget | Diagram | { kind: 'head_insertion'; values: number[] } | SimulationHtml | {
   kind: 'simulation';
   concept: string;
   description: string;
   variables: SimulationVariable[];
   presets: { name: string; variables: Record<string, number | string> }[];
   comparison?: { label: string; unit: string; note: string; input: string; choice: string; rates: number[] };
-} | {
+};
+type Diagram = {
   kind: 'diagram';
   nodes: { id: string; label: string; icon: string; details: string }[];
   edges: { from: string; to: string; label: string }[];
@@ -56,6 +62,15 @@ function validWidget(scene: ClassroomInteractive, planned: PlannedClassroomScene
   const data = content?.data;
   if (content?.type !== 'interactive' || content.widgetType !== planned.widget_type) return false;
   if (content.widgetType === 'diagram') {
+    if (data?.kind === 'widget_html') {
+      return data.version === 1 && data.assetSet === 'inline-v1' && data.messageProfile === 'diagram-v1'
+        && typeof data.html === 'string' && !!data.html && data.html.length <= 524288
+        && /^[a-f0-9]{64}$/.test(data.sha256) && data.config?.type === 'diagram'
+        && Array.isArray(data.targets) && Array.isArray(data.eventHashes)
+        && Array.isArray(data.config.nodes) && Array.isArray(data.config.edges)
+        && Array.isArray(data.config.revealOrder)
+        && data.config.nodes.every(node => data.targets.includes('node-' + node.id));
+    }
     return data?.kind === 'diagram' && Array.isArray(data.nodes) && Array.isArray(data.edges)
       && Array.isArray(data.revealOrder);
   }
