@@ -4248,6 +4248,11 @@
           "command": "backend/.venv/bin/python /tmp/em120/verify.py；backend/.venv/bin/python /tmp/em120/pg.py tests/test_handout_json.py tests/test_handout_replay.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；pnpm --dir web build；pnpm --dir web exec vitest run；backend/.venv/bin/python /tmp/edumind-t110-retest.TzkjER/two.py --output /tmp/em120/two --api-port 8581 --web-port 5481；定向 ruff；python3 scripts/check_catalog_workflow.py",
           "result": "首页双课到末幕，讲义单独重试、头插顺序、仿真刷新与重开 2400 ns 通过。只读复核音乐课原输入摘要一致、9 幕、已用 4 次讲义、剩余 2 次且字节足够。三课原大纲固定响应及隔离 PG 共 92 项、Vitest 317 项、构建通过。见 /tmp/em120/verified、pg121、two.log、allweb。",
           "evidence": "/tmp/em120/"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_handout_json.py tests/test_handout_replay.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/em122fix/live --api-port 8577 --web-port 5477",
+          "result": "三课正反例与隔离 PG 共 98 项通过，Chromium 刷新两类失败均无底稿与自动重发，手动重试后合法转义和段落原样保存，课堂请求不变。见 pg.log、live.log 及 live/JSON_REPAIR.png、live/JSON_PARSE.png",
+          "evidence": "/tmp/em122fix/"
         }
       ]
     },

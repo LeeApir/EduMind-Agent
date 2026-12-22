@@ -98,3 +98,43 @@ def test_bad_associations_after_repair(ids):
         with pytest.raises(DraftError) as error:
             validate_draft(json.dumps(draft)[:-1] + ",}", OUTLINES["melody"])
         assert error.value.code == code
+
+
+@pytest.mark.parametrize("name", OUTLINES)
+def test_preserve_escaped_content_and_reject_lossy_edits(name):
+    draft = sample(name)
+    draft["core"][0]["paragraphs"] = [
+        r"匹配 \d+ 与 \w+，比较 \sqrt{4}。",
+        '示例：printf("Hello")。',
+        r"路径 D:\music\score，括号 [] {} 和 ```json 都是正文。",
+    ]
+    raw = json.dumps(draft, ensure_ascii=False)
+    wrapped = "说明：\n```json\n" + raw.replace('"summary"', "“summary”")[:-1] + ",}\n```"
+    assert validate_draft(wrapped, OUTLINES[name]) == draft
+    for original, broken in [
+        (r"\\d+", r"\d+"),
+        (r"\\sqrt", r"\sqrt"),
+        (r"D:\\music", r"D:\music"),
+        (r"printf(\"Hello\")", 'printf("Hello")'),
+        ("scene_", r"scene\_"),
+        ("scene_", 'scene" + "_'),
+        ("Hello", 'a" "b'),
+    ]:
+        assert original in raw
+        with pytest.raises(DraftError) as error:
+            validate_draft(raw.replace(original, broken, 1), OUTLINES[name])
+        assert error.value.code == "JSON_REPAIR"
+
+
+@pytest.mark.parametrize("name", OUTLINES)
+def test_do_not_choose_between_documents(name):
+    draft = sample(name)
+    first = json.dumps(draft, ensure_ascii=False)
+    draft["summary"] = "第二份讲义"
+    second = json.dumps(draft, ensure_ascii=False)
+    fenced = f"```json\n{second}\n```"
+    assert validate_draft(f"以下是讲义：\n{fenced}\n以上。", OUTLINES[name]) == draft
+    for a, b in [(first, fenced), (fenced, first), (fenced, fenced), (first[:-1] + ",}", fenced)]:
+        with pytest.raises(DraftError) as error:
+            validate_draft(f"版本一：{a}\n版本二：{b}", OUTLINES[name])
+        assert error.value.code == "JSON_PARSE"

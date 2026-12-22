@@ -55,6 +55,8 @@ def run(args):
         ],
     }
 
+    paragraphs = [r"正则表达式 \d+", 'C 示例 printf("Hello")。']
+
     class GatedAdapter(ReplayAdapter):
         def __init__(self):
             super().__init__()
@@ -75,13 +77,24 @@ def run(args):
                 'document.getElementById("switches").onclick=()=>'
                 'document.getElementById("count").textContent=++count;</script></body></html>'
             )
+            self.replay_attempt = 0
             self.gates = [threading.Event() for _ in range(11)]
 
         async def generate_text(self, request):
             if "edumind.course-handout.v1" in request.messages[0].content:
                 answer = await super().generate_text(request)
                 if "interactive" not in self.scene_types:
-                    return answer
+                    self.replay_attempt += 1
+                    draft = json.loads(answer.text)
+                    draft["core"][0]["paragraphs"] = paragraphs
+                    raw = json.dumps(draft, ensure_ascii=False)
+                    if self.replay_attempt == 1:
+                        text = raw.replace(r"\\d+", r"\d+")
+                    elif self.replay_attempt == 2:
+                        text = "初稿：" + answer.text + "\n另一份：\n```json\n" + raw + "\n```"
+                    else:
+                        text = "讲义如下：\n```json\n" + raw[:-1] + ",}\n```"
+                    return replace(answer, text=text)
                 draft = json.loads(answer.text)
                 draft["cases"].append({"outlineId": draft["core"][0]["outlineIds"][2],
                                        "question": "演示用了哪些参数？"})
@@ -414,6 +427,37 @@ def run(args):
             finally:
                 other.close()
             print("PASS actual middle-scene failure, same-ID resume and repeated receipt, position restore, owner isolation.", flush=True)
+            page.get_by_role("button", name="课程讲义").click()
+            retry = page.get_by_role("button", name="重试讲义")
+
+            def saved_handout():
+                return page.evaluate("""async id => (await fetch(
+                    '/api/om-course-jobs/' + id + '/handout')).json()""", failed_id)
+
+            for count, (code, message) in enumerate([
+                ("JSON_REPAIR", "讲义格式有误"),
+                ("JSON_PARSE", "没有识别出可读取的讲义"),
+            ], start=1):
+                expect(page.get_by_text(message, exact=False)).to_be_visible()
+                page.reload()
+                expect(page.get_by_text(message, exact=False)).to_be_visible()
+                expect(page.locator(".handout article")).to_have_count(0)
+                saved = saved_handout()
+                assert saved["status"] == "failed" and saved["error"] == code
+                assert saved["draft"] is None
+                assert saved["calls_used"] == adapter.replay_attempt == count
+                page.screenshot(path=args.output / f"{code}.png")
+                retry.click()
+            expect(page.locator(".handout article")).to_contain_text(paragraphs[0])
+            page.reload()
+            for paragraph in paragraphs:
+                expect(page.locator(".handout article")).to_contain_text(paragraph)
+            saved = saved_handout()
+            assert saved["status"] == "ready" and saved["course_id"] == failed_id
+            assert saved["draft"]["core"][0]["paragraphs"] == paragraphs
+            assert saved["calls_used"] == adapter.replay_attempt == 3
+            assert len(adapter.calls) == 8
+            print("PASS persisted rejection, manual retries and lossless handout.", flush=True)
     finally:
         for gate in adapter.gates:
             gate.set()
