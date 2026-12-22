@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { validateScene } from '@openmaic/dsl';
@@ -6,7 +7,7 @@ import { loadGeneration } from './prompt-loader.mjs';
 import { preflight, summarizeOutline, planningContext } from './capabilities.mjs';
 import { preserveTableResponse, TableResponseError } from './table-response.mjs';
 import { readSimulationResponse, simulationContract, SimulationOutputError } from './simulation.mjs';
-import { checkWidgetActions, checkWidgetItems, dataOnlyWidget, widgetActionInput, widgetData, WidgetActionError } from './widgets.mjs';
+import { checkWidgetActions, checkWidgetItems, diagramContract, nativeDiagram, dataOnlyWidget, widgetActionInput, widgetData, WidgetActionError } from './widgets.mjs';
 
 const {
   buildCompleteScene,
@@ -18,6 +19,7 @@ const {
   parseJsonResponse,
 } = await loadGeneration();
 
+const diagramActionContract = '\nOnly use listed #IDs. widget_setState maps up to eight node IDs to boolean visibility.';
 const templateRevision = '959909c5e20f22c85b759312b29d53135a0c59c6';
 
 function checkInstallation() {
@@ -105,12 +107,22 @@ async function generate() {
     }
     const allTitles = outlines.map(({ title }) => title);
     const issues = preflight(outlines, request.goal);
+    // A missing profile on an old checkpoint denotes the data-only renderer.
+    const diagramProfile = outlines.some(o => o.widgetType === 'diagram')
+      && (!checkpoint || checkpoint.diagramProfile)
+      ? createHash('sha256').update(JSON.stringify([
+        templateRevision, 'widget_html/v1', 'inline-v1', 'diagram-v1', diagramContract, diagramActionContract,
+        loadPrompt('diagram-content'), loadPrompt('interactive-actions'),
+      ])).digest('hex') : undefined;
+    if (checkpoint && checkpoint.diagramProfile !== diagramProfile) {
+      throw new Error('Diagram profile unavailable');
+    }
     send({
       type: 'plan',
       courseTitle: courseTitle ?? allTitles[0].trim().slice(0, 120),
       languageDirective,
       outlines: outlines.map(summarizeOutline),
-      generationOutlines: outlines,
+      generationOutlines: outlines, diagramProfile,
       issues,
     });
     if (issues.length) {
@@ -122,18 +134,20 @@ async function generate() {
     for (const outline of outlines.slice(startOrder - 1)) {
       sceneOrder = outline.order;
       stage = 'scene-content';
-      let simulation;
+      let native;
       let authoredElements;
       const simulationScene = outline.type === 'interactive' && outline.widgetType === 'simulation';
-      const generated = await generateSceneContent(outline, simulationScene ? async (system, user, images) => {
-        const response = await askModel(system, user + simulationContract, images);
+      const diagramScene = diagramProfile && outline.type === 'interactive' && outline.widgetType === 'diagram';
+      const generated = await generateSceneContent(outline, simulationScene || diagramScene ? async (system, user, images) => {
+        const response = await askModel(system, user + (diagramScene ? diagramContract : simulationContract), images);
         try {
-          simulation = readSimulationResponse(response);
+          native = diagramScene ? nativeDiagram(response, outline) : readSimulationResponse(response);
         } catch (error) {
-          if (error instanceof SimulationOutputError) failure = error.code;
+          if (diagramScene) diagnostic = { reason: 'INVALID_WIDGET', field: error.field ?? 'html' };
+          else if (error instanceof SimulationOutputError) failure = error.code;
           throw error;
         }
-        // The simulation is validated as the browser will receive it. Keep the
+        // The native widget is validated as the browser will receive it. Keep the
         // upstream prompt and assembly without its separate classic-only parser.
         return '<!doctype html><html><body></body></html>';
       } : async (system, user, images) => {
@@ -161,7 +175,7 @@ async function generate() {
         }
       }
       const data = outline.type === 'interactive'
-        ? simulation ?? widgetData(outline, request.goal, generated) : null;
+        ? native ?? widgetData(outline, request.goal, generated) : null;
       const content = data ? widgetActionInput(data, outline.widgetType) : generated;
       if (!(data || content?.elements?.length || content?.questions?.length)) {
         diagnostic = { reason: 'EMPTY_CONTENT', field: 'content' };
@@ -179,7 +193,9 @@ async function generate() {
       let rawWidgetActions;
       let parsedWidgetActions;
       const actions = await generateSceneActions(outline, content, async (system, user) => {
-        const text = await askModel(system, simulationScene
+        const text = await askModel(system, diagramScene
+          ? user + diagramActionContract
+          : simulationScene
           ? user + '\nFor widget targets use only actual #IDs. '
             + (data.variables.length
               ? 'Only use widget_setState for validated variables listed in the configuration above.'

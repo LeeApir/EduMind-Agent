@@ -304,6 +304,7 @@ def _checkpoint(progress: dict[str, Any], course_id: UUID) -> dict[str, Any]:
         scene_ids.add(admitted["id"])
     return {
         "outlines": original,
+        **({"diagramProfile": plan["diagram_profile"]} if "diagram_profile" in plan else {}),
         "languageDirective": plan["language_directive"],
         "courseTitle": plan["title"],
         "startOrder": len(scenes) + 1,

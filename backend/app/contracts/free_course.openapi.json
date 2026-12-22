@@ -2678,6 +2678,7 @@
               "$ref": "#/components/schemas/OmOutlineItem"
             }
           },
+          "diagram_profile": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
           "generation_outlines": {
             "type": "array",
             "minItems": 1,

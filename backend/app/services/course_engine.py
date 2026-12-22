@@ -176,6 +176,10 @@ async def run_engine(
             "language_directive": message.get("languageDirective"),
             "outlines": message.get("outlines"),
             "generation_outlines": message.get("generationOutlines"),
+            **(
+                {"diagram_profile": message["diagramProfile"]}
+                if "diagramProfile" in message else {}
+            ),
             "issues": message.get("issues"),
         }
         try:

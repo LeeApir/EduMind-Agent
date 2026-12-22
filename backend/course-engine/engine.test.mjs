@@ -161,6 +161,8 @@ test('keeps prescribed diagram nodes and rejects missing edge targets', async (c
       if (request.stage === 'scene-actions') return [{ type: 'text', content: '顺着连线查看节点。' }];
       const config = { nodes, edges: [{ from: 'start', to: target, label: '下一步' }], revealOrder: ['start', 'finish'] };
       return `<!doctype html><html><script type="application/json" id="widget-config">${JSON.stringify(config)}</script></html>`;
+    }, goal, undefined, [], {
+      outlines: [{ ...planned[0], order: 1 }], courseTitle: title, languageDirective, startOrder: 1,
     });
     assert.equal(result.exitCode, exit);
     if (exit === 0) assert.deepEqual(result.scenes[0].content.data.revealOrder, ['start', 'finish']);
@@ -402,4 +404,33 @@ test('reports a non-text teacher narration without exposing its value', async co
   assert.deepEqual(result.messages.at(-1).diagnostic, {
     reason: 'INVALID_ACTION_FIELDS', action: 1, action_type: 'speech', field: 'content',
   });
+});
+
+test('native diagrams retain exact source and reject unusable documents before actions', async context => {
+  const nodes = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
+  const planned = [{ ...outline[0], type: 'interactive', widgetType: 'diagram', widgetOutline: { nodes } }];
+  const config = { nodes, edges: [{ from: 'a', to: 'b' }], revealOrder: ['a', 'b'] };
+  const html = '<html><body><svg><text id="node-a">A</text><text id="node-b">B</text></svg>'
+    + '<script id="widget-config" type="application/json">' + JSON.stringify(config) + '</script>'
+    + '<script>document.onclick=()=>document.title="A";window.addEventListener("message", e=>document.title=e.data.type)</script></body></html>';
+  for (const source of [html, html.replace('node-b', 'node-a'), html.replace('"to":"b"', '"to":"c"'),
+    html.replace('<script>', '<script type="text/plain">'), html.replace('"from":"a"', '"unknown":42,"from":"a"'),
+    html.replace('<svg>', '<style>@import "/lib.css";</style><svg>'),
+    html.replace('document.onclick', 'document.onchange'), html.replace('<svg>', '<script src="/lib"></script><svg>')]) {
+    const result = await replay(context, planned, request => {
+      if (request.stage === 'outline') return fixedResponse(request, planned);
+      if (request.stage === 'scene-content') return '```html\n' + source + '\n```';
+      return [{ type: 'action', name: 'widget_setState', params: { state: { b: true } } },
+        { type: 'text', content: '展示 B' }];
+    });
+    if (source === html) {
+      assert.equal(result.exitCode, 0, JSON.stringify(result.messages.at(-1)));
+      assert.equal(result.scenes[0].content.data.html, source);
+      assert.equal(result.scenes[0].content.data.kind, 'widget_html');
+    } else {
+      assert.equal(result.exitCode, 1);
+      assert.equal(result.calls.length, 2);
+      assert.equal(result.messages.at(-1).diagnostic.reason, 'INVALID_WIDGET');
+    }
+  }
 });

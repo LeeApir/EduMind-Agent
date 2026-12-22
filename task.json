@@ -4646,7 +4646,7 @@
       "id": "PHASE-2-T131",
       "phase": "Phase 2",
       "title": "新图解使用 OM 原生 HTML 互动",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T130"
@@ -4664,7 +4664,16 @@
         "用两门课的固定响应进入真实 Vue，操作节点并检查画面变化、教师动作、下一幕、首页重开和旧课兼容。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T131",
-      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。",
+      "started_at": "2026-12-22T23:05:56",
+      "completed_at": "2026-12-22T23:24:50",
+      "verification_results": [
+        {
+          "command": "cd backend/course-engine && node --test engine.test.mjs && node prompt-check.mjs；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --api-port 8582 --web-port 5482 --output /tmp/em130/diagrams5 --diagrams；backend/.venv/bin/ruff check web/tests/e2e/native_diagrams.py backend/app/services/course_engine.py backend/app/services/course_generation_jobs.py；python3 scripts/check_catalog_workflow.py",
+          "result": "Node 21、模板、隔离 PG 91（Starlette 废弃警告 1）、Ruff 与账本通过。两门固定响应课保留原生横纵 SVG，验证错误连线原 ID 续做、四种教师动作、讲稿书签后刷新重建展示与状态、断网点击重置、测验切换及首页重开。旧检查点沿用数据图解，旧课浏览器证据复用 T130。见 node131、prompts131、pg131、diagrams5.log 和 diagrams5/。首句书签前暂停不保证恢复。",
+          "evidence": "/tmp/em130/"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T132",

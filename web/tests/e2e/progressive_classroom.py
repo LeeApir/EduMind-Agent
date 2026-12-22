@@ -398,7 +398,10 @@ def run(args):
             self.calls.append(item["system_prefix"])
             return TextResult(json.dumps(response, ensure_ascii=False), "fixed", TokenUsage(13, 7))
 
-    if args.widget_repair:
+    if args.diagrams:
+        import native_diagrams
+        adapter = native_diagrams.DiagramAdapter()
+    elif args.widget_repair:
         adapter = ReplayAdapter()
         configure_widget_repair(adapter)
     else:
@@ -423,6 +426,9 @@ def run(args):
         with sync_playwright() as playwright, playwright.chromium.launch() as browser:
             page = browser.new_page(viewport={"width": 1440, "height": 940})
             page.set_default_timeout(10000)
+            if args.diagrams:
+                native_diagrams.replay(page, args, adapter, url)
+                return
             if args.widget_repair:
                 replay_widget_repair(page, args, adapter, url)
                 return
@@ -833,6 +839,7 @@ if __name__ == "__main__":
     parser.add_argument("--checkpoint-suffix", type=Path)
     parser.add_argument("--checkpoint-mode", choices=["historical", "sufficient"], default="historical")
     parser.add_argument("--element-compatibility", action="store_true")
+    parser.add_argument("--diagrams", action="store_true")
     parser.add_argument("--widget-repair", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--api-port", type=int, default=8430)

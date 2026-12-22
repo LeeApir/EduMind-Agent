@@ -40,7 +40,9 @@ export async function capture(directory) {
           : { type: 'simulation', concept: '上下文切换', variables: [] };
         return '<html><body><button id="toggle">比较</button><script type="application/json" id="widget-config">'
           + JSON.stringify(config) + '</script>'
-          + (kind === 'simulation' ? '<script>document.title = "切换";</script>' : '') + '</body></html>';
+          + (kind === 'simulation' ? '<script>document.title = "切换";</script>' : '<svg><text id="node-process">进程</text><text id="node-thread">线程</text></svg>'
+            + '<script>toggle.onclick=()=>document.getElementById("node-thread").style.opacity=1;'
+            + 'window.addEventListener("message",e=>document.title=e.data.type)</script>') + '</body></html>';
       }, goal, join(directory, 'engine.mjs'), ['--import', new URL('./replay-clock.mjs', import.meta.url).href]);
       assert.equal(result.exitCode, 0, JSON.stringify(result.messages.at(-1)));
       assert.equal(result.calls.length, 1 + 2 * planned.length);

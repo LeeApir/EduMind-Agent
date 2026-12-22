@@ -1,4 +1,5 @@
-import { supportedSimulationValue } from './simulation.mjs';
+import { createHash } from 'node:crypto';
+import { inspectWidget, readConfig, supportedSimulationValue } from './simulation.mjs';
 
 const headTopic = /头插|head insertion|insert(?:ion)? at (?:the )?head/i;
 
@@ -84,7 +85,7 @@ export function widgetData(outline, goal, content) {
 const targetedActions = new Set(['widget_highlight', 'widget_annotation', 'widget_reveal']);
 
 function targetIds(data) {
-  if (data.kind === 'simulation_html') return data.targets;
+  if (['simulation_html', 'widget_html'].includes(data.kind)) return data.targets;
   if (data.kind === 'simulation') {
     const controls = data.variables.flatMap(({ name }) => [`variable-${name}`, `value-${name}`]);
     if (data.comparison) controls.push('simulation-comparison');
@@ -103,6 +104,9 @@ function stateGuide(data) {
 }
 
 export function widgetActionInput(data, widgetType) {
+  if (data.kind === 'widget_html') {
+    return { widgetType, html: data.html, widgetConfig: data.config };
+  }
   const { html = targetIds(data).map(id => `<div id="${id}">${id}</div>`).join(''),
     eventHashes, teacherConfigWarning, ...config } = data;
   return { widgetType, widgetConfig: { type: widgetType, ...config, teacherStateExample: stateGuide(data) }, html };
@@ -112,6 +116,8 @@ function validState(data, state) {
   if (!object(state)) return false;
   const pairs = Object.entries(state);
   if (!pairs.length) return false;
+  if (data.kind === 'widget_html') return pairs.length <= 8 && pairs.every(
+    ([key, value]) => data.config.revealOrder.includes(key) && typeof value === 'boolean');
   if (data.kind === 'diagram') return pairs.length === 1 && data.revealOrder.includes(state.node);
   if (data.kind === 'head_insertion') return pairs.every(([key, value]) =>
     ['showHint', 'reset'].includes(key) && typeof value === 'boolean');
@@ -195,5 +201,62 @@ export function dataOnlyWidget(scene, data) {
     id, outlineId, stageId, type, title, order,
     content: { type, widgetType: content.widgetType, data },
     actions: actions.map((action, index) => widgetAction(data, action, index)),
+  };
+}
+
+export const diagramContract = `
+
+EduMind native diagram playback (inline-v1):
+Return one complete HTML document with self-contained inline CSS and JS.
+Use an SVG diagram, clickable nodes, step-by-step reveal and reset. No imports,
+network, navigation, workers, external assets or code execution. Include exactly
+one <script type="application/json" id="widget-config"> with the diagram schema
+above (type "diagram", nodes, edges, revealOrder). Give every node a matching
+id="node-{id}" and use unique simple IDs. Handle teacher messages and clicks
+through the same display logic. Show annotation text using textContent.`;
+
+export function nativeDiagram(response, outline) {
+  const { html, document, targets, eventHashes } = inspectWidget(response);
+  const invalid = field => { throw Object.assign(new Error('Invalid native diagram'), { field }); };
+  const ids = new Set();
+  const stack = [document];
+  let svg = false;
+  let click = false;
+  let message = false;
+  while (stack.length) {
+    const node = stack.pop();
+    const attrs = new Map(node.attrs?.map(({ name, value }) => [name, value]));
+    const id = attrs.get('id');
+    if (attrs.has('id') && (!id || ids.has(id))) invalid('id');
+    if (id) ids.add(id);
+    if (['base', 'link', 'frame', 'iframe', 'object', 'embed', 'portal', 'fencedframe', 'form', 'template'].includes(node.tagName)
+        || ['src', 'srcset', 'http-equiv'].some(name => attrs.has(name))
+        || ['href', 'xlink:href'].some(name => attrs.has(name) && !attrs.get(name).startsWith('#'))) invalid('src');
+    const css = node.tagName === 'style' ? node.childNodes.map(child => child.value).join('') : attrs.get('style');
+    if (css && /@import|url\(\s*(?!['"]?#)/i.test(css)) invalid('src');
+    if (node.tagName === 'svg') svg = true;
+    if (attrs.get('onclick')?.trim()) click = true;
+    if (node.tagName === 'script' && id !== 'widget-config') {
+      if (attrs.has('nomodule') || !['', 'module', 'text/javascript', 'application/javascript']
+        .includes(attrs.get('type') ?? '')) invalid('html');
+      const code = node.childNodes.map(child => child.value).join('');
+      if (/\b(?:location|open|fetch|XMLHttpRequest|WebSocket|Worker|SharedWorker|import|eval|Function)\s*(?:[.(=\[]|\bnew\b)/.test(code)) invalid('src');
+      if (/\.onclick\s*=|addEventListener\s*\(\s*['"]click['"]/.test(code)) click = true;
+      if (/\bonmessage\s*=|addEventListener\s*\(\s*['"]message['"]/.test(code)) message = true;
+    }
+    stack.push(...node.childNodes ?? []);
+  }
+  if (!svg || !click || !message) invalid('html');
+  const config = readConfig(document);
+  if (!object(config) || Object.keys(config).some(key => !['type', 'nodes', 'edges', 'revealOrder'].includes(key))) invalid('data');
+  const diagram = diagramData({ type: 'diagram', ...config }, outline.widgetOutline);
+  if (diagram && (config.nodes.some(n => Object.keys(n).some(k => !['id', 'label', 'icon', 'details'].includes(k)))
+      || config.edges.some(e => Object.keys(e).some(k => !['from', 'to', 'label'].includes(k))))) invalid('data');
+  if (!diagram || diagram.nodes.some(node => !targets.includes('node-' + node.id))) invalid('data');
+  const { nodes, edges, revealOrder } = diagram;
+  return {
+    kind: 'widget_html', version: 1, html, sha256: createHash('sha256').update(html).digest('hex'),
+    config: { type: 'diagram', nodes, edges, revealOrder }, targets, eventHashes,
+    assetSet: 'inline-v1', messageProfile: 'diagram-v1',
   };
 }
