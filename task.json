@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119、T103、T105、T110、T122 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110/T122。真实讲义生成另行授权。T123–T141 为跨课程生成与播放第一批。T127/T129/T132/T135/T139/T141 仅限用户指定的独立评审对话领取。开发到各评审点停止交接，评审通过后才能按授权进入下一段。全批真实 Provider 调用为零，既有课程与预算不变。 T123–T126 开发与隔离自测均完成，T127 评审阻塞，T123/T124/T125 已定向返工并完成离线自测，交 T127 独立复验，T128 尚待放行。"
+    "phase_gate": "T066、T098、T119、T103、T105、T110、T122 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110/T122。真实讲义生成另行授权。T123–T141 为跨课程生成与播放第一批。T127/T129/T132/T135/T139/T141 仅限用户指定的独立评审对话领取。开发到各评审点停止交接，评审通过后才能按授权进入下一段。全批真实 Provider 调用为零，既有课程与预算不变。T127 已放行。T129 起仅按 ADR0069 基础版推进，T138 延期，T139 直接依赖 T137。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -4570,7 +4570,7 @@
       "id": "PHASE-2-T129",
       "phase": "Phase 2",
       "title": "独立评审互动课件设计与安全边界",
-      "status": "blocked",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T128"
@@ -4578,7 +4578,7 @@
       "scope": [
         "独立复验 T128。审查提交与证据，将结论、问题位置、影响和复验结果追加至 process_2.txt。"
       ],
-      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；ADR0069 基础版；docs/design/phase-2-learning/om-compatibility.md",
       "acceptance_criteria": [
         "核对通用性、旧课兼容、代码执行与普通课件隔离、三维资源、操作技能及验收样例，不将头插法专用逻辑当作通用方案。",
         "重大接口、持久化、运行权限或安全决策须有用户批准依据。未决项列出影响和可选方案，评审不得代替用户批准。"
@@ -4589,7 +4589,6 @@
       "commit_lookup": "Task-Completed: PHASE-2-T129",
       "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。",
       "started_at": "2026-12-22T22:16:37",
-      "blocked_reason": "用户明确要求先停在 T129，保留 ADR0069 原提案，讨论后再定。A 暂缓，保留现有格式。B 已解释浏览器隔离局限，未确认扩展。C 暂缓运行环境设计。D 已解释执行接口与留存目的，未批准。E 暂时关闭操作技能，后续单独确认。T130 及后续依赖不放行。",
       "verification_results": [
         {
           "command": "git diff --check 2b48985b..091cb314；python3 /tmp/em128/check.py；backend/course-engine 下 node /tmp/em128/probe.mjs；从固定上游 959909c5 提取 lib/config/feature-flags.ts，node /tmp/edumind-t129.AO53TL/gates.mjs；PYTHONPATH=backend backend/.venv/bin/python /tmp/edumind-t129.AO53TL/vectors.py；python3 scripts/check_catalog_workflow.py",
@@ -4600,8 +4599,14 @@
           "command": "web/node_modules/.pnpm/esbuild@0.24.2/node_modules/esbuild/bin/esbuild /tmp/edumind-t129.AO53TL/check3d.js --bundle --minify --outfile=/tmp/edumind-t129.AO53TL/check3d.min.js；backend/.venv/bin/python /tmp/edumind-t129.AO53TL/check.py",
           "result": "断网 Chromium 双层 srcdoc 样例中本地 Three r160 和 OrbitControls 正常绘制，改变视角后画面变化，释放上下文及移除 iframe 后仅余主窗口，未观察到页面请求或错误。仅验证构造样例，未验证生产 Vue 接入、所有外联路径、CPU 或内存硬隔离。用户决定保留原提案，未授权新增运行能力。",
           "evidence": "/tmp/edumind-t129.AO53TL/double.log、front.png、turned.png"
+        },
+        {
+          "command": "python3 /tmp/em128/check.py；backend/course-engine 下 node /tmp/em128/probe.mjs；node /tmp/edumind-t129.AO53TL/gates.mjs；python3 /tmp/edumind-t129.AO53TL/review_basic.py；node /tmp/edumind-t129.AO53TL/vector_js.mjs；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "用户确认 ADR0069 基础版。A 增量兼容，B 普通课件双层沙箱与固定本地资源，C 仅 Python 和 JavaScript 浏览器 Worker，D 仅本地练习无上传和运行留存，E 关闭操作技能。37 份原版模板及片段、链接、固定分派、技能开关、样例预期值和评审依赖复核通过。T138 原样延期，T139 接 T137。设计放行至 T130。现有代码仍限头插法，浏览器运行、禁外联与资源清理须开发后实测。未执行学生代码、未写原课、真实 Provider 0。",
+          "evidence": "docs/ADR/0069-interactive-courseware.md、docs/PRD.md §9.1、docs/design/phase-2-learning/om-compatibility.md 及 /tmp/edumind-t129.AO53TL/review_basic.py、vector_js.mjs"
         }
-      ]
+      ],
+      "completed_at": "2026-12-22T22:47:46"
     },
     {
       "id": "PHASE-2-T130",
@@ -4615,11 +4620,12 @@
       "scope": [
         "按 T129 通过的契约抽取共用的 HTML 保存、校验、隔离播放与教师动作机制。"
       ],
-      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；ADR0069 基础版；docs/design/phase-2-learning/om-compatibility.md",
       "acceptance_criteria": [
-        "原生仿真和旧数据版仿真、旧图解与头插法保持可读可操作。保留来源与原始课件，播放文档单独处理，类型和课程绑定一致。",
-        "新增类型只有真实可用时才通过预检。检查原版模板是否随包加载，生成、准入、API、Vue 的支持范围一致。未知能力明确报告，不跳幕或偷换类型。",
-        "复用 T123–T126 的诊断与续做。教师高亮、批注、展示和状态变化只作用于允许的本幕目标。切幕清理旧实例，禁止越权、任意外联及跨幕消息。"
+        "增量扩展 widget_html/v1，同步引擎、后端准入、OpenAPI、Vue 类型与读取，先兼容旧课再写新格式。保留课件原件、来源和课程绑定，播放副本单独处理。原生仿真、数据版仿真、旧图解与头插法均可重开操作。",
+        "在原版模板不变的前提下向规划传递可用能力，首幕内容请求前预检全纲。按安装、准入、API 和播放支持范围启用。关闭操作技能，明确报告不支持的类型和语言，不跳幕或静默替换。",
+        "复用 T123–T126 的诊断与续做。教师高亮、批注、展示和状态变化只作用于允许的本幕目标。切幕清理旧实例，禁止越权、任意外联及跨幕消息。",
+        "两层沙箱沿用 ADR0067 权限，不为普通课件开放 Worker 或学生程序运行。按实例核验来源与消息，断网验证资源与跨幕清理。"
       ],
       "verification": [
         "离线运行引擎、API 及浏览器回归，核对原生和数据版仿真、旧图解、头插法的重开、断网、切幕、失效消息及另一身份访问拒绝。"
@@ -4639,10 +4645,11 @@
       "scope": [
         "从 diagram 大纲进入原版内容与教师动作生成，沿同一课程保存并在共用沙箱播放。"
       ],
-      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；ADR0069 基础版；docs/design/phase-2-learning/om-compatibility.md",
       "acceptance_criteria": [
         "资源分配图和另一学科结构图保留各自布局、节点、连线与说明，点击、逐步展示、重置和教师定位符合样例。",
-        "新图解不依赖旧节点图渲染器的固定模板。旧数据版图解能重开。错误内容可诊断、续做，不用静态图替代。"
+        "新图解不依赖旧节点图渲染器的固定模板。旧数据版图解能重开。错误内容可诊断、续做，不用静态图替代。",
+        "同一套生成、存储和播放逻辑适配不同学科，不按标题、课程 ID、知识点、固定节点或数值分支。"
       ],
       "verification": [
         "用两门课的固定响应进入真实 Vue，操作节点并检查画面变化、教师动作、下一幕、首页重开和旧课兼容。"
@@ -4662,13 +4669,13 @@
       "scope": [
         "独立复验 T130–T131。审查提交与证据，将结论、问题位置、影响和复验结果追加至 process_2.txt。"
       ],
-      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；ADR0069 基础版；docs/design/phase-2-learning/om-compatibility.md",
       "acceptance_criteria": [
         "按批准边界验证真实 Vue 画面、学生操作和教师动作，旧仿真、头插法和图解均能重开。",
         "独立复验课程隔离、外部资源、切幕清理、错误提示及续做。仅预检或接口成功不算播放通过。"
       ],
       "verification": [
-        "复跑两门图解课与新旧仿真，加入未用于开发的图解和错误消息样例，对照提交、依赖及浏览器结果。"
+        "复跑两门图解课与新旧仿真，加入未用于开发的图解和错误消息样例，对照提交、依赖及浏览器结果。检查未支持类型在首幕内容派发前明确停止，普通课件无运行学生代码的入口。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T132",
       "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。"
@@ -4676,22 +4683,24 @@
     {
       "id": "PHASE-2-T133",
       "phase": "Phase 2",
-      "title": "为互动代码提供获准的隔离执行与测试能力",
+      "title": "提供 Python 与 JavaScript 浏览器本地运行和测试",
       "status": "todo",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T132"
       ],
       "scope": [
-        "按已批准的语言和执行方案实现可复用的运行、测试和终止能力，独立于具体教学主题。"
+        "为共用编辑器提供专用 Worker 运行、测试与终止能力。Python 使用本地 Pyodide，JavaScript 在浏览器运行。按 ADR0069 C、D 限定权限和数据去向。"
       ],
-      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；ADR0069 基础版；docs/design/phase-2-learning/om-compatibility.md",
       "acceptance_criteria": [
-        "每种获准可运行语言都能接收学生修改、返回真实输出与测试结果。错误、超时、资源不足及不支持的语言可区分，无预制运行结果。",
-        "依赖按锁文件及许可打包，按批准的权限、资源限制与清理规则运行。切课、停止和重复运行互不污染，不依赖公共 CDN。"
+        "Python 与 JavaScript 均能真实执行修改后的程序和输入，逐例独立比较公开预期。区分语法及运行错误、结果不符、超时、输出超限和环境不可用。反馈仅供练习。",
+        "运行环境与普通课件隔离，依赖及许可按锁文件随包提供，禁止外联、访问业务凭据和持久存储。不得放宽普通课件权限，不可用时明确关闭，不回退至主线程或服务端。",
+        "在执行环境外控制停止、超时和输出上限。停止、重跑、切幕、离开和登出都清理旧实例，迟到消息无效。对浏览器缺少硬性资源配额的局限如实说明。",
+        "仅在浏览器内存使用学生代码、输入与结果，不上传、不持久化、不写遥测。无后端运行 API、收据、判题服务、微虚拟机或正式计分。"
       ],
       "verification": [
-        "逐语言离线核对正确、修改后失败、语法错误、超时终止、恢复运行及隔离性。核对构建后资源齐全与无外联。"
+        "在构建产物离线实测两种语言的正确、错误、超时、停止、输出超限、重跑和环境不可用。核对资源、网络、日志、存储、消息来源与清理，不用固定输出替代运行。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T133",
       "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
@@ -4699,23 +4708,24 @@
     {
       "id": "PHASE-2-T134",
       "phase": "Phase 2",
-      "title": "解除互动代码对 C 语言头插法的限定",
+      "title": "接通跨课程通用编程练习并保留旧课",
       "status": "todo",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T133"
       ],
       "scope": [
-        "打通 interactive/code 从大纲到学生操作和同 ID 重开，复用获准的执行能力，保留旧课。"
+        "从 interactive/code 到 code_lab/v1、共用 Vue 编辑器和同 ID 重开，复用 T133，原版 OM 提示词保持不变。"
       ],
-      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；ADR0069 基础版；docs/design/phase-2-learning/om-compatibility.md",
       "acceptance_criteria": [
-        "新课按语言、能力与课件契约路由，不依赖课程名、关键词、固定输入或课程 ID。支持非头插 C 算法互动与跨课程编程示例，严格区分代码展示、状态演示和真实运行。",
-        "按批准范围在课堂编辑、运行、查看结果、纠错、重测和复位。教师讲解与控件关联。未支持的执行能力在出站前给出明确原因，不伪装执行。",
-        "旧头插课仍可验证赋值顺序和自环，普通幻灯片代码块、讲义案例和学习位置不受影响。"
+        "从唯一 widget-config 读取初始代码、公开测试与提示，同步校验、OpenAPI 和 Vue 契约。原始编辑器 HTML 与参考解仅存私有生成记录，课堂、讲义和错误响应不可泄漏。拒绝不明确的调用约定。",
+        "按语言与能力路由，不按课程名、ID、知识点、关键词或固定输入分支。Python 与 JavaScript 都能编辑、运行、测试、纠错、重测和复位。只有学生主动操作才运行。教师可定位或提示，预览、重开、模型消息均不能运行。",
+        "旧头插课保留赋值顺序和自环演示。C 可展示代码和演示算法，无真实编译。新课不走头插专用逻辑，明确拒绝不支持的执行语言，禁止伪造运行、换语言或跳幕。",
+        "错误或手动停止后可保留编辑区继续修改。复位或离开清除临时数据，刷新从初始代码和同版用例重开。普通代码块、讲义和课堂学习位置不受影响。"
       ],
       "verification": [
-        "用银行家算法和另一主题的固定大纲走完整生成链，实际修改输入与代码看结果变化，核对测试失败后恢复、讲解、刷新、切课及旧课。"
+        "固定响应生成 Python 文本处理和 JavaScript 数组求和课，在真实 Vue 修改输入及程序，验证通过、失败、纠错、重测、切课和刷新。检查旧头插法、C 算法展示、未支持语言预检及学生改动无上传。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T134",
       "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
@@ -4732,13 +4742,13 @@
       "scope": [
         "独立复验 T133–T134。审查提交与证据，将结论、问题位置、影响和复验结果追加至 process_2.txt。"
       ],
-      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；ADR0069 基础版；docs/design/phase-2-learning/om-compatibility.md",
       "acceptance_criteria": [
-        "用未见课程与不同输入确认没有头插法限定，逐一核对已批准语言的真实运行与测试能力，核查不支持语言的提示。",
-        "验收隔离、终止、资源清理、讲义联动及旧课重开。若仅有只读代码、假输出或一门课固定演示，通用代码验收不通过。"
+        "用未见主题和不同输入分别核对 Python、JavaScript 在浏览器真实运行与测试。C 只验展示和算法演示。新课无知识点专用逻辑，不以单课、假输出、静态展示代替运行。",
+        "复核只有学生可触发运行，普通课件无此权限。检查本地依赖、无外联、源码和结果无上传或持久化、超时终止、资源清理、讲义联动及旧课重开。两种语言都通过才放行。"
       ],
       "verification": [
-        "检查运行环境与依赖，独立修改示例程序，验证测试从通过到失败、修正后再通过，在真实 Vue 复验超时、切课和重开。"
+        "检查运行环境与依赖，独立修改示例程序，验证测试从通过到失败、修正后再通过，在真实 Vue 复验超时、切课和重开。核对浏览器请求、存储、日志和执行隔离，检查未支持语言及缺资源提示。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T135",
       "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。"
@@ -4755,7 +4765,7 @@
       "scope": [
         "按 game 大纲生成、校验、保存和隔离播放自包含的教学游戏。"
       ],
-      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；ADR0069 基础版；docs/design/phase-2-learning/om-compatibility.md",
       "acceptance_criteria": [
         "保留原游戏规则与输入。学生能操作、看到反馈与目标达成状态，并可重新开始。不得以测验页或固定动画代替。",
         "教师讲解与互动目标相符，离开后输入及计时器不影响其他幕，坏课件可定位和续做。"
@@ -4778,7 +4788,7 @@
       "scope": [
         "按 visualization3d 生成互动课件，按批准方案随包交付 Three.js 和所需控件。"
       ],
-      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；ADR0069 基础版；docs/design/phase-2-learning/om-compatibility.md",
       "acceptance_criteria": [
         "处理原版模板的模块路径与本地固定版本资源，断网可加载，拒绝未知外部依赖，不扩大通用课件网络权限。",
         "至少两种不同三维场景可见，旋转、缩放及样例提供的教学操作可验证，切幕释放资源。缺少 WebGL 或加载失败时显示明确原因，保留其他幕。"
@@ -4790,43 +4800,20 @@
       "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
     },
     {
-      "id": "PHASE-2-T138",
+      "id": "PHASE-2-T139",
       "phase": "Phase 2",
-      "title": "实现操作技能互动的兼容路径",
+      "title": "独立评审教学游戏和三维可视化",
       "status": "todo",
-      "priority": "P1",
+      "priority": "P0",
       "depends_on": [
         "PHASE-2-T137"
       ],
       "scope": [
-        "按已确认方案处理 procedural-skill 的上游开关、大纲、内容和播放，保留原版模板。"
+        "独立复验 T136–T137。审查提交与证据，将结论、问题位置、影响和复验结果追加至 process_2.txt。"
       ],
-      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；ADR0069 基础版；docs/design/phase-2-learning/om-compatibility.md",
       "acceptance_criteria": [
-        "验证默认与启用路径，明确实际分派类型。支持路径能从大纲进入操作练习，无法承接时给出具体原因，不把静态流程图计作操作练习通过。",
-        "用状态变化、操作选择、错误后果、完成条件与重置验证兼容方案，讲解动作绑定本幕，刷新后原课可重开。"
-      ],
-      "verification": [
-        "用流程操作和故障排查样例固定回放，覆盖错误顺序、纠正、完成、重置、上游开关与旧图解兼容。"
-      ],
-      "commit_lookup": "Task-Completed: PHASE-2-T138",
-      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
-    },
-    {
-      "id": "PHASE-2-T139",
-      "phase": "Phase 2",
-      "title": "独立评审游戏、三维和操作技能",
-      "status": "todo",
-      "priority": "P0",
-      "depends_on": [
-        "PHASE-2-T138"
-      ],
-      "scope": [
-        "独立复验 T136–T138。审查提交与证据，将结论、问题位置、影响和复验结果追加至 process_2.txt。"
-      ],
-      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
-      "acceptance_criteria": [
-        "独立核对三类课件从大纲到真实操作及反馈，每类至少检查一个跨主题样例，确认没有静默替换或运行时外联。",
+        "独立核对游戏和三维从大纲到真实操作及反馈，每类至少一个跨主题样例，无静默替换或运行时外联。操作技能保持关闭，明确报告不支持，不以图解计作通过。",
         "检查缺依赖、能力不可用、异常切幕和原课续做。记录实际运行环境与未验证项。"
       ],
       "verification": [
@@ -4847,10 +4834,10 @@
       "scope": [
         "复用现有渐进课堂及检查点回放入口，核对第一批能力在同一生成流程中组合使用。"
       ],
-      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；ADR0069 基础版；docs/design/phase-2-learning/om-compatibility.md",
       "acceptance_criteria": [
         "隔离副本重现银行家算法十幕、前八幕可读、第九幕失败及续做至末幕。明确原件、构造失败和固定补充响应的来源，不推定历史拒绝原因。",
-        "使用不同学科、不同幕数的混合大纲覆盖全部本批能力，包含旧课回归与未支持场景。首页进入、逐幕追加、讲义往返、失败续做、末幕、刷新和同 ID 重开连续可用。",
+        "不同学科和幕数的混合大纲覆盖仿真、图解、Python 与 JavaScript 练习、游戏、三维及旧课。首页进入、逐幕追加、讲义往返、失败续做、末幕、刷新和同 ID 重开连续可用。另验操作技能关闭、未支持语言预检，不将其计作已实现。",
         "更新现有 om-compatibility.md，分别标注预检、保存、浏览器实操、离线回放和真实模型证据。记录支持语言、资源、限制和延期项，不新增按任务复制的脚本或验收包。"
       ],
       "verification": [
@@ -4869,9 +4856,9 @@
         "PHASE-2-T140"
       ],
       "scope": [
-        "独立复验 T140 及 T123–T139 累计结果。审查提交与证据，将结论、问题位置、影响和复验结果追加至 process_2.txt。"
+        "独立复验 T140 及 T123–T137、T139 基础版累计结果。审查提交与证据，将结论、问题位置、影响和复验结果追加至 process_2.txt。"
       ],
-      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；ADR0069 基础版；docs/design/phase-2-learning/om-compatibility.md",
       "acceptance_criteria": [
         "独立复验真实 Vue、FastAPI、隔离 PG、内置引擎和固定响应，用开发样例之外的组合覆盖不同课程，核对学生能操作、学习到末幕并原位重开。",
         "审查原版提示词、支持矩阵、失败诊断、累计预算、旧课兼容、沙箱和讲义联动。P0/P1 清零后才放行。",
@@ -5011,6 +4998,39 @@
           "PHASE-2-T086"
         ],
         "evidence_note": "原 /tmp/edumind-t069-live 目录本次未找到；原始大纲、检查点和回执的保留副本在 tmp/om-offline-verification/source，回执中的任务和课程 ID 与旧记录一致。真实七幕证据在 tmp/om-live-20261203 与 tmp/om-live-20261203-resumed。"
+      }
+    },
+    {
+      "id": "PHASE-2-T138",
+      "phase": "Phase 2",
+      "title": "实现操作技能互动的兼容路径",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T137"
+      ],
+      "scope": [
+        "按已确认方案处理 procedural-skill 的上游开关、大纲、内容和播放，保留原版模板。"
+      ],
+      "prd_source": "PRD §9.1 跨课程生成与播放第一批；ADR0067；docs/design/phase-2-learning/om-compatibility.md",
+      "acceptance_criteria": [
+        "验证默认与启用路径，明确实际分派类型。支持路径能从大纲进入操作练习，无法承接时给出具体原因，不把静态流程图计作操作练习通过。",
+        "用状态变化、操作选择、错误后果、完成条件与重置验证兼容方案，讲解动作绑定本幕，刷新后原课可重开。"
+      ],
+      "verification": [
+        "用流程操作和故障排查样例固定回放，覆盖错误顺序、纠正、完成、重置、上游开关与旧图解兼容。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T138",
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。",
+      "closeout": {
+        "decided_at": "2026-12-22T22:46:42",
+        "disposition": "deferred",
+        "reason": "用户确认 ADR0069 E，基础版暂时关闭操作技能。保留原任务，不计完成。恢复需另行授权并重核依赖、模板与预算。",
+        "related_tasks": [
+          "PHASE-2-T129",
+          "PHASE-2-T137",
+          "PHASE-2-T139"
+        ]
       }
     }
   ]
