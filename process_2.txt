@@ -851,3 +851,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-22T10:43:45] [PHASE-2-T121] VERIFIED | executor=Codex
 改动摘要：T122 返工，backend/.venv/bin/python /tmp/em120/pg.py tests/test_handout_json.py tests/test_handout_replay.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/em122fix/live --api-port 8577 --web-port 5477 | 验证结果：三课正反例与隔离 PG 共 98 项通过，Chromium 刷新两类失败均无底稿与自动重发，手动重试后合法转义和段落原样保存，课堂请求不变。见 pg.log、live.log 及 live/JSON_REPAIR.png、live/JSON_PARSE.png | 遗留问题：真实 Provider 0，T122 保持 blocked | 下一步：交回 T122 独立复验
+
+[2026-12-22T10:49:07] [PHASE-2-T122] RESUME | executor=Codex | branch=codex/phase-2-t122-retest
+改动摘要：接收 T120 543118e3 及 T121 0f1f143d，独立复验讲义修复 | 验证结果：已核对新增值与边界比较、多文档拒绝规则及测试 | 遗留问题：待复跑原反例与持久化路径 | 下一步：只读核对音乐课，隔离库、固定响应和真实 Vue 复验。
+
+[2026-12-22T10:51:39] [PHASE-2-T122] VERIFIED | executor=Codex | reviewer=Codex
+改动摘要：独立复验 c2ca6257..0f1f143d，上轮有损修复与多份文档两项解除，T122 放行 | 验证结果：原反例刷新后无底稿、无自动重发，正确转义和段落保留，双课与渐进课堂手动重试通过，后端 98 项、前端 317 项及构建通过，证据见 task.json 与 /tmp/edumind-t122-retest.qwNMn1 | 遗留问题：P2 方括号标签可能误拒。原音乐课剩余 2 次，真实调用 0，真实生成质量未验 | 下一步：独立复验结束。常驻后端尚未重启，真实重试须另行授权。
