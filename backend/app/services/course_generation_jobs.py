@@ -185,29 +185,91 @@ def _effective_limits(progress: dict[str, Any]) -> tuple[int, int]:
     )
 
 
-def can_resume(job: CourseGenerationJob) -> bool:
+def remaining_scene_calls(job: CourseGenerationJob) -> int:
+    """The minimum number of new calls, including a full replay of a failed scene."""
+    progress = job.progress
+    remaining = 2 * max(
+        0, len(progress.get("plan", {}).get("outlines", [])) - progress.get("scenes_completed", 0)
+    )
+    if job.state == "running" and job.stage in ("scene-content", "scene-actions"):
+        remaining -= int(job.stage == "scene-actions") + int(
+            progress.get("dispatched_stage") == job.stage
+        )
+    return max(0, remaining)
+
+
+def shared_budget(job: CourseGenerationJob) -> dict[str, int] | None:
+    progress = job.progress
+    if "call_limit" not in progress or "prompt_byte_limit" not in progress:
+        return None
+    branch = progress.get("handout", {})
+    calls, byte_limit = _effective_limits(progress)
+    classroom_calls = progress.get("calls_used", 0)
+    handout_calls = branch.get("calls", 0)
+    classroom_bytes = progress.get("prompt_bytes", 0)
+    handout_bytes = branch.get("bytes", 0)
+    return {
+        "call_limit": calls + handout_calls,
+        "classroom_calls": classroom_calls,
+        "handout_calls": handout_calls,
+        "remaining_calls": max(0, calls - classroom_calls),
+        "classroom_minimum_calls": remaining_scene_calls(job),
+        "handout_minimum_calls": int(branch.get("status") in ("failed", "queued")),
+        "prompt_byte_limit": byte_limit + handout_bytes,
+        "classroom_prompt_bytes": classroom_bytes,
+        "handout_prompt_bytes": handout_bytes,
+        "remaining_prompt_bytes": max(0, byte_limit - classroom_bytes),
+        "last_denied_prompt_bytes": progress.get("denied_prompt_bytes") or 0,
+    }
+
+
+def resume_blocker(job: CourseGenerationJob) -> str | None:
     progress = job.progress
     plan = progress.get("plan", {})
     remaining = len(plan.get("outlines", [])) - len(progress.get("scenes", []))
     known_interruption = (
         job.failure_code == "INTERRUPTED" and progress.get("request_pending") is False
     )
-    if (
-        job.state != "failed"
-        or (job.failure_code not in RESUMABLE_FAILURES and not known_interruption)
-        or not plan.get("generation_outlines")
-        or (plan.get("issues") and progress.get("preflight_revision") == PREFLIGHT_REVISION)
-        or remaining < 0
-        or len(progress.get("resume_keys", [])) >= MAX_RESUME_KEYS
-    ):
-        return False
-    if remaining == 0:
-        return known_interruption
-    call_limit, byte_limit = _effective_limits(progress)
-    return (
-        progress.get("calls_used", 0) + 2 * remaining <= call_limit
-        and progress.get("prompt_bytes", 0) < byte_limit
-    )
+    if job.state != "failed":
+        return "NOT_FAILED"
+    if job.failure_code not in RESUMABLE_FAILURES and not known_interruption:
+        if job.failure_code == "INTERRUPTED" or (
+            progress.get("request_pending") is True
+            and job.failure_code != "PROVIDER_RATE_LIMITED"
+        ):
+            return "UNKNOWN_RESULT"
+        return "FAILURE_NOT_RESUMABLE"
+    if not plan.get("generation_outlines"):
+        return "CHECKPOINT_MISSING"
+    if plan.get("issues") and progress.get("preflight_revision") == PREFLIGHT_REVISION:
+        return "UNSUPPORTED_OUTLINE"
+    if remaining < 0 or progress.get("scenes_completed", 0) != len(progress.get("scenes", [])):
+        return "CHECKPOINT_INVALID"
+    if len(progress.get("resume_keys", [])) >= MAX_RESUME_KEYS:
+        return "RESUME_LIMIT"
+    if remaining == 0 and not known_interruption:
+        return "FAILURE_NOT_RESUMABLE"
+    if remaining:
+        budget = shared_budget(job)
+        if budget is None:
+            return "CHECKPOINT_INVALID"
+        if budget["remaining_calls"] < budget["classroom_minimum_calls"]:
+            return "CALL_BUDGET"
+        if budget["remaining_prompt_bytes"] == 0 or (
+            job.failure_code == "MODEL_INPUT_BUDGET_EXHAUSTED"
+            and job.stage == "scene-content"
+            and progress.get("denied_base_prompt_bytes", 0) > budget["remaining_prompt_bytes"]
+        ):
+            return "INPUT_BUDGET"
+    try:
+        _checkpoint(progress, job.course_id)
+    except (SnapshotError, KeyError, TypeError, ValueError):
+        return "CHECKPOINT_INVALID"
+    return None
+
+
+def can_resume(job: CourseGenerationJob) -> bool:
+    return resume_blocker(job) is None
 
 
 def _widget_language(raw: dict[str, Any]) -> Any:
@@ -425,6 +487,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 current.progress = progress
 
         async def ask(stage: str, order: int | None, system: str, user: str) -> str:
+            base_prompt_bytes = len(system.encode()) + len(user.encode())
             if (
                 checkpoint
                 and order == checkpoint["startOrder"]
@@ -455,9 +518,17 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 call_limit, byte_limit = _effective_limits(progress)
                 call_allowed = calls < call_limit
                 input_allowed = size <= byte_limit
+                if call_allowed and not input_allowed:
+                    current.progress = {
+                        **progress,
+                        "denied_prompt_bytes": len(system.encode()) + len(user.encode()),
+                        "denied_base_prompt_bytes": base_prompt_bytes,
+                    }
                 if call_allowed and input_allowed:
                     current.progress = {
                         **progress,
+                        "denied_prompt_bytes": None,
+                        "denied_base_prompt_bytes": 0,
                         "calls_used": calls + 1,
                         "prompt_bytes": size,
                         "request_pending": True,

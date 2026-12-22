@@ -816,6 +816,7 @@ def test_restart_during_unknown_model_request_preserves_readable_prefix(setup):
     with TestClient(app, base_url="https://testserver", cookies=cookies) as reopened:
         failed = reopened.get(path).json()
         assert failed["error_code"] == "INTERRUPTED" and not failed["resume_available"]
+        assert failed["resume_blocker"] == "UNKNOWN_RESULT"
         assert reopened.get(path + "/classroom").json()["classroom"] == original
         assert reopened.post(path + "/resume", headers=headers).status_code == 409
         assert reopened.get(path).json()["progress"]["calls_used"] == 4
@@ -996,7 +997,14 @@ def test_truncated_handout_waits_for_manual_retry_then_repairs(setup, monkeypatc
         assert ready["course_id"] == failed["course_id"]
         assert ready["calls_used"] == len(adapter.handout_calls) == 2
         assert ready["draft"]["core"][0]["title"] == SLIDE
-        assert client.get(job).json() == complete
+        updated = client.get(job).json()
+        # The public shared budget now includes the independent handout retry.
+        before, after = complete.pop("budget"), updated.pop("budget")
+        assert updated == complete
+        assert after["handout_calls"] == before["handout_calls"] + 1
+        assert after["remaining_calls"] == before["remaining_calls"] - 1
+        assert after["classroom_calls"] == before["classroom_calls"] == 3
+        assert after["handout_prompt_bytes"] > before["handout_prompt_bytes"]
         assert len(adapter.calls) == 3
 
 
@@ -1147,3 +1155,81 @@ def test_action_repair_targets_actions_of_same_scene(setup):
         assert "INVALID_ACTION_TARGET" in prompts[1][1]
         for i in (0, 2, 3):
             assert "Repair this scene" not in prompts[i][1]
+
+
+@pytest.mark.parametrize("limit", [23, 24, 25])
+def test_shared_budget_matches_classroom_and_handout_commands(setup, monkeypatch, limit):
+    adapter, _ = setup
+    adapter.scene_types = ["slide"] * 9 + ["quiz"]
+    adapter.fail_at, adapter.failure, adapter.handout_failure = 9, "missing-columns", True
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", str(limit))
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        path = submit(client, headers).headers["Location"]
+        wait_for(client, path, lambda job: job["status"] == "failed")
+        handout = wait_for(client, path + "/handout", lambda job: job["status"] == "failed")
+        failed = client.get(path).json()
+        budget = failed["budget"]
+        assert budget["call_limit"] == limit
+        assert budget["classroom_calls"] == 19 and budget["handout_calls"] == 1
+        assert budget["remaining_calls"] == limit - 20
+        assert budget["classroom_minimum_calls"] == 4 and budget["handout_minimum_calls"] == 1
+        assert failed["resume_available"] == (limit >= 24)
+        assert handout["retry_available"] == (limit == 25)
+        assert len(client.get(path + "/classroom").json()["classroom"]["scenes"]) == 8
+        assert client.get(path).json() == failed
+        assert len(adapter.calls) == 19 and len(adapter.handout_calls) == 1
+        if limit < 24:
+            assert failed["resume_blocker"] == "CALL_BUDGET"
+            assert client.post(path + "/resume", headers=headers).status_code == 409
+        if limit < 25:
+            assert handout["retry_blocker"] == "CALL_BUDGET"
+            assert client.post(path + "/handout/retry", headers=headers).status_code == 409
+        if limit == 23:
+            assert client.get(path).json() == failed
+            assert len(adapter.calls) == 19 and len(adapter.handout_calls) == 1
+            return
+
+        adapter.failure, adapter.call_offset, adapter.handout_failure = "", -2, False
+        adapter.pause = "scene-content"
+        keys = {**headers, "Idempotency-Key": "resume-budget"}
+        with ThreadPoolExecutor(3) as pool:
+            tasks = [
+                pool.submit(client.post, path + "/resume", headers=keys),
+                pool.submit(client.post, path + "/resume", headers=keys),
+            ]
+            if limit == 25:
+                tasks.append(pool.submit(client.post, path + "/handout/retry", headers=headers))
+            statuses = [future.result().status_code for future in tasks]
+        assert sorted(statuses[:2]) == [200, 202]
+        if limit == 25:
+            assert statuses[2] == 202
+        adapter.release.set()
+        complete = wait_for(client, path, lambda job: job["status"] == "succeeded")
+        if limit == 25:
+            wait_for(client, path + "/handout", lambda job: job["status"] == "ready")
+        complete = client.get(path).json()
+        assert complete["budget"]["remaining_calls"] == 0
+        assert complete["budget"]["classroom_minimum_calls"] == 0
+        assert complete["budget"]["classroom_calls"] == len(adapter.calls) == 23
+        assert complete["budget"]["handout_calls"] == len(adapter.handout_calls) == limit - 23
+
+
+def test_resume_input_budget_message(setup, monkeypatch):
+    adapter, _ = setup
+    adapter.scene_types = ["slide", "slide", "quiz"]
+    adapter.failure, adapter.fail_at = "missing-columns", 2
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        path = submit(client, headers).headers["Location"]
+        wait_for(client, path, lambda job: job["status"] == "failed")
+        wait_for(client, path + "/handout", lambda job: job["status"] == "ready")
+        failed = client.get(path).json()
+        budget = failed["budget"]
+        consumed = budget["classroom_prompt_bytes"] + budget["handout_prompt_bytes"]
+        monkeypatch.setenv("EDUMIND_OM_MAX_PROMPT_BYTES", str(consumed))
+        blocked = client.get(path).json()
+        assert blocked["budget"]["remaining_prompt_bytes"] == 0
+        assert blocked["resume_blocker"] == "INPUT_BUDGET" and not blocked["resume_available"]
+        assert client.post(path + "/resume", headers=headers).status_code == 409
+        assert len(adapter.calls) == 5

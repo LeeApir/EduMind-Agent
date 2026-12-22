@@ -14,12 +14,13 @@ from app.core.product_mode import course_generation_enabled
 from app.models.course_generation_job import CourseGenerationJob
 from app.services import course_handouts
 from app.services.course_generation_jobs import (
-    can_resume,
     list_unfinished_jobs,
     read_job,
     read_job_classroom,
     reserve_job,
+    resume_blocker,
     resume_job,
+    shared_budget,
 )
 from app.services.playback_diagnostics import PlaybackDiagnostic, safe_diagnostic
 
@@ -63,6 +64,20 @@ class OmGenerationProgress(BaseModel):
     issues: list[OmCapabilityIssue]
 
 
+class OmSharedBudget(BaseModel):
+    call_limit: int
+    classroom_calls: int
+    handout_calls: int
+    remaining_calls: int
+    classroom_minimum_calls: int
+    handout_minimum_calls: int
+    prompt_byte_limit: int
+    classroom_prompt_bytes: int
+    handout_prompt_bytes: int
+    remaining_prompt_bytes: int
+    last_denied_prompt_bytes: int
+
+
 class OmJobStatus(BaseModel):
     job_id: UUID
     course_id: UUID
@@ -72,6 +87,8 @@ class OmJobStatus(BaseModel):
     error_code: str | None
     resume_available: bool
     diagnostic: PlaybackDiagnostic | None = None
+    budget: OmSharedBudget | None = None
+    resume_blocker: str | None = None
     progress: OmGenerationProgress | None
     created_at: datetime
     updated_at: datetime
@@ -85,6 +102,9 @@ class CourseClassroomProgress(BaseModel):
 def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
     expired = job.deadline_at is not None and job.deadline_at <= now
     progress = job.progress
+    blocker = "UNKNOWN_RESULT" if expired else resume_blocker(job)
+    if blocker is None and not course_generation_enabled():
+        blocker = "GENERATION_DISABLED"
     return OmJobStatus.model_validate(
         {
             "job_id": job.id,
@@ -96,7 +116,9 @@ def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
             "diagnostic": safe_diagnostic(progress.get("diagnostic"))
             if job.state == "failed" and not expired
             else None,
-            "resume_available": not expired and course_generation_enabled() and can_resume(job),
+            "resume_available": blocker is None,
+            "resume_blocker": blocker if expired or job.state == "failed" else None,
+            "budget": shared_budget(job),
             "progress": {
                 "scenes": progress.get("plan", {}).get("outlines", []),
                 "completed": progress.get("scenes_completed", 0),

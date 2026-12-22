@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { FreeCourseError, readStored, writeStored, type GeneratedClassroom } from '../api/freeCourses';
 import { readClassroomProgress, resumeCourseGenerationJob, type ClassroomProgress } from '../api/courseGenerationJobs';
-import { generationFailure, generationLabels, generationPhases } from '../lessons/generationStatus';
+import { generationFailure, generationLabels, generationPhases, resumeBlockerMessages } from '../lessons/generationStatus';
 import CourseClassroomPlayer from './CourseClassroomPlayer.vue';
 import CourseHandout from './CourseHandout.vue';
 import WorkspaceState from './WorkspaceState.vue';
@@ -94,7 +94,10 @@ function updatePlayback(state: NonNullable<typeof playback.value>) {
   if (props.reading && state.mode === 'playing') player.value?.command('edumind:pause');
 }
 watch(() => props.reading, reading => {
-  if (!reading) linked.value = undefined;
+  if (!reading) {
+    linked.value = undefined;
+    void refresh();
+  }
   if (reading) {
     directory.value = false;
     player.value?.command('edumind:pause');
@@ -273,11 +276,31 @@ onBeforeUnmount(() => {
             第 {{ issue.order }} 幕「{{ outlines[issue.order - 1]?.title }}」暂不支持 {{ issue.capability }}
           </li>
         </ul>
+        <div
+          v-if="job.budget"
+          class="generation-budget"
+        >
+          <p>
+            共享请求额度 {{ job.budget.call_limit }} 次 · 课堂已用 {{ job.budget.classroom_calls }} 次 · 讲义已用 {{ job.budget.handout_calls }} 次 · 剩余 {{ job.budget.remaining_calls }} 次
+          </p>
+          <p>
+            课堂至少需 {{ job.budget.classroom_minimum_calls }} 次<template v-if="job.budget.handout_minimum_calls">
+              ，讲义另需 {{ job.budget.handout_minimum_calls }} 次
+            </template>。
+            输入额度剩余 {{ job.budget.remaining_prompt_bytes.toLocaleString() }} 字节。
+          </p>
+          <p v-if="job.error_code === 'MODEL_INPUT_BUDGET_EXHAUSTED' && job.budget.last_denied_prompt_bytes">
+            上次请求需要 {{ job.budget.last_denied_prompt_bytes.toLocaleString() }} 字节，后续请求仍逐次检查额度。
+          </p>
+        </div>
+        <p v-if="job.resume_blocker">
+          {{ resumeBlockerMessages[job.resume_blocker] ?? '当前无法续做。' }} 已完成的场景仍可学习。
+        </p>
         <button
-          v-if="job.resume_available"
+          v-if="job.progress?.scenes.length || job.resume_available"
           type="button"
           class="primary"
-          :disabled="resuming"
+          :disabled="resuming || !job.resume_available"
           @click="resume"
         >
           {{ resuming ? '正在继续生成' : '继续生成' }}
@@ -512,6 +535,7 @@ onBeforeUnmount(() => {
 .progressive-directory button { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; padding: 10px; background: white; border: 0; border-radius: 6px; color: #334155; cursor: pointer; }
 .progressive-directory button[aria-current] { background: var(--accent-soft, #e0e7ff); color: var(--accent-dark, #3730a3); }
 .progressive-directory small { color: #64748b; }
+.generation-budget p { margin: 4px 0; font-size: 13px; }
 .generation-notice { flex-shrink: 0; max-height: 30vh; overflow: auto; padding: 8px 12px; margin: 0; background: #fff7ed; color: #9a3412; }
 .progressive-navigation { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 56px; padding: 0 12px; border-top: 1px solid var(--line); background: white; flex-shrink: 0; }
 .navigation-group { display: flex; align-items: center; gap: 4px; min-width: 0; }

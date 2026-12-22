@@ -283,6 +283,15 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
       <template v-if="response.retry_available">
         重试只生成讲义，会占用一次请求额度。
       </template>
+      <template v-else-if="response.retry_blocker === 'CALL_BUDGET'">
+        剩余共享请求额度需保留给课堂或已经用完，无法再提交讲义请求。
+      </template>
+      <template v-else-if="response.retry_blocker === 'INPUT_BUDGET'">
+        本课剩余输入额度不足，无法重试讲义。
+      </template>
+      <template v-else-if="response.retry_blocker">
+        本课剩余共享额度不足，无法重试讲义。
+      </template>
       <button
         v-if="response.retry_available"
         class="secondary"

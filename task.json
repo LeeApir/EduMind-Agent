@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119、T103、T105、T110、T122 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110/T122。真实讲义生成另行授权。T123–T141 为跨课程生成与播放第一批。T127/T129/T132/T135/T139/T141 仅限用户指定的独立评审对话领取。开发到各评审点停止交接，评审通过后才能按授权进入下一段。全批真实 Provider 调用为零，既有课程与预算不变。"
+    "phase_gate": "T066、T098、T119、T103、T105、T110、T122 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110/T122。真实讲义生成另行授权。T123–T141 为跨课程生成与播放第一批。T127/T129/T132/T135/T139/T141 仅限用户指定的独立评审对话领取。开发到各评审点停止交接，评审通过后才能按授权进入下一段。全批真实 Provider 调用为零，既有课程与预算不变。 T123–T126 开发与隔离自测均完成，当前交 T127 独立评审，T128 尚待放行。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -4426,7 +4426,7 @@
       "id": "PHASE-2-T126",
       "phase": "Phase 2",
       "title": "让学生看懂剩余额度和续做条件",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T125"
@@ -4444,7 +4444,16 @@
         "核对 tests/test_course_generation_jobs.py、讲义预算与 progressive_classroom.py 对应场景。读取、刷新及按钮不可用时请求增量为零。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T126",
-      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。",
+      "started_at": "2026-12-22T18:29:25",
+      "completed_at": "2026-12-22T18:42:17",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_handout_json.py tests/test_handout_replay.py tests/test_free_course_api.py tests/test_catalog_mode.py；pnpm --dir web build；pnpm --dir web exec vitest run；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --element-compatibility --output /tmp/em123-126/progressive126 --api-port 8585 --web-port 5485；同入口 --checkpoint-source /tmp/em123-126/bank.json --checkpoint-mode historical --output /tmp/em123-126/bank-historical-final --api-port 8586 --web-port 5486；同入口 --checkpoint-source /tmp/em123-126/bank.json --checkpoint-suffix /tmp/em123-126/bank-suffix.json --checkpoint-mode sufficient --output /tmp/em123-126/bank-sufficient-final --api-port 8587 --web-port 5487；只读摘要比对、OpenAPI、账本检查",
+          "result": "隔离 PG 112、Vitest 317、构建、ESLint/Ruff、OpenAPI 和账本通过。共享额度差一次/恰好/充足及并发同键、字节限制、未知结果验证。真实 Vue 原银行家算法隔离账本 8/10，21+1/25，余3、课堂需4及讲义另1，续做与讲义请求 409，零派发。独立构造充足副本保留原前八幕及同课程/任务 ID、大纲，以模拟的19次课堂历史+1次讲义开销为起点，4次固定后缀请求完成10幕、测验及刷新，讲义未重发。固定响应非实际模型输出；原数据库只读摘要前后相同，原课仍8/10。",
+          "evidence": "/tmp/em123-126/pg126-verified.log；/tmp/em123-126/web126-final.log；/tmp/em123-126/build126-final.log；/tmp/em123-126/progressive126.log；/tmp/em123-126/bank-historical-final.log；/tmp/em123-126/bank-sufficient-final.log；同名截图目录；/tmp/em123-126/bank-before.sha 与 bank-after.sha"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T127",

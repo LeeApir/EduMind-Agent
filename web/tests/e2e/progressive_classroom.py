@@ -8,13 +8,159 @@ import re
 import subprocess
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from om_course_checkpoint import ready
 
 ROOT = Path(__file__).resolve().parents[3]
+
+
+def replay_checkpoint(page, args, adapter, base, source):
+    """Copy the original prefix into the isolated DB; optionally construct a
+    separate sufficient-budget scenario with hypothetical earlier dispatches."""
+    from app.core.database import create_database_engine
+    from app.models.course_generation_job import CourseGenerationJob
+    from playwright.sync_api import expect
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    page.goto(base)
+    page.wait_for_load_state("networkidle")
+    owner = UUID(page.evaluate("""async () => {
+        const r = await fetch('/api/auth/session');
+        if (!r.ok) throw Error('missing session');
+        return (await r.json()).user.id;
+    }"""))
+    csrf = page.evaluate("async () => (await (await fetch('/api/auth/session')).json()).csrf_token")
+    progress = deepcopy(source["progress"])
+    prefix = deepcopy(progress["scenes"])
+    completed = len(prefix)
+    minimum_calls = 2 * (len(progress["plan"]["outlines"]) - completed)
+    if args.checkpoint_mode == "sufficient":
+        # This is a fresh hypothetical ledger for the copied prefix, with one
+        # constructed failed content/actions pair. It is never a replay of the
+        # original billing history or a change to its cap.
+        progress["calls_used"] = 1 + 2 * completed + 2
+        for key in ("input_tokens", "output_tokens", "usage_reported_calls", "resume_keys",
+                    "repair_code", "repair_diagnostic", "diagnostic"):
+            progress.pop(key, None)
+        progress["request_pending"] = False
+
+    async def seed():
+        engine = create_database_engine()
+        try:
+            async with async_sessionmaker(engine, expire_on_commit=False).begin() as db:
+                db.add(CourseGenerationJob(
+                    id=UUID(source["id"]), course_id=UUID(source["course_id"]), user_id=owner,
+                    idempotency_key="fixed-checkpoint-copy", goal=source["goal"],
+                    state="failed", stage=source["stage"], failure_code=source["failure_code"],
+                    progress=progress,
+                ))
+        finally:
+            await engine.dispose()
+
+    with ThreadPoolExecutor(1) as pool:
+        pool.submit(lambda: asyncio.run(seed())).result()
+
+    course_id = source["course_id"]
+    path = f"/api/om-course-jobs/{course_id}"
+    classroom = f"{base}/courses/{course_id}/classroom"
+    page.goto(classroom)
+
+    def read(suffix=""):
+        return page.evaluate("async path => (await (await fetch(path)).json())", path + suffix)
+
+    initial = read("/classroom")
+    budget = initial["job"]["budget"]
+    assert budget["classroom_minimum_calls"] == minimum_calls
+    assert budget["classroom_calls"] == progress["calls_used"]
+    assert budget["handout_calls"] == progress["handout"]["calls"]
+    assert budget["remaining_calls"] == (
+        budget["call_limit"] - budget["classroom_calls"] - budget["handout_calls"]
+    )
+    assert initial["classroom"]["scenes"] == prefix
+    original_handout = read("/handout")
+    expect(page.locator(".generation-budget")).to_contain_text(f"剩余 {budget['remaining_calls']} 次")
+    expect(page.locator(".generation-budget")).to_contain_text(f"课堂至少需 {minimum_calls} 次")
+    expect(page.locator(".generation-budget")).to_contain_text("讲义另需 1 次")
+    expect(page.locator(".generation-notice")).to_contain_text("原因未知")
+    resume = page.get_by_role("button", name="继续生成", exact=True)
+    frame = page.frame_locator("iframe.course-classroom-player")
+    page.get_by_role("button", name="场景", exact=True).click()
+    directory = page.get_by_role("navigation", name="场景目录")
+    expect(directory.get_by_role("button")).to_have_count(len(progress["plan"]["outlines"]))
+    # Inspect a saved table (if any) and compare every displayed cell to its
+    # original admitted artifact before attempting continuation.
+    for i, scene in enumerate(prefix):
+        if scene["type"] != "slide":
+            continue
+        tables = [item for item in scene["content"]["canvas"]["elements"] if item["type"] == "table"]
+        if not tables:
+            continue
+        directory.get_by_role("button").nth(i).click()
+        elements = frame.locator(".base-element-table table")
+        expect(elements).to_have_count(len(tables))
+        expected = [[[cell["text"] for cell in row] for row in table["data"]] for table in tables]
+        assert elements.evaluate_all("ts=>ts.map(t=>Array.from(t.rows,r=>Array.from(r.cells,c=>c.innerText)))") == expected
+        page.screenshot(path=args.output / "saved-table.png")
+    if not directory.is_visible():
+        page.get_by_role("button", name="场景", exact=True).click()
+    directory.get_by_role("button").nth(completed - 1).click()
+    expect(frame.get_by_test_id("scene-title")).to_have_text(prefix[-1]["title"])
+    page.reload()
+    expect(frame.get_by_test_id("scene-title")).to_have_text(prefix[-1]["title"])
+    page.get_by_role("button", name="下一页", exact=True).click()
+    expect(page.locator(".preparing-scene")).to_contain_text("生成失败")
+    page.screenshot(path=args.output / "checkpoint-budget.png")
+    assert not adapter.calls
+    if args.checkpoint_mode == "historical":
+        assert not initial["job"]["resume_available"]
+        assert budget["remaining_calls"] < minimum_calls
+        expect(resume).to_be_disabled()
+        assert initial["job"]["resume_blocker"] == "CALL_BUDGET"
+        assert original_handout["retry_available"] is False
+        page.get_by_role("button", name="课程讲义").click()
+        expect(page.get_by_text("剩余共享请求额度", exact=False)).to_be_visible()
+        page.screenshot(path=args.output / "handout-budget.png")
+        for suffix in ("/resume", "/handout/retry"):
+            code = page.evaluate("""async ([path, csrf]) => (await fetch(path, {
+                method:'POST',headers:{'X-CSRF-Token':csrf,'Idempotency-Key':'blocked-test'}
+            })).status""", [path + suffix, csrf])
+            assert code == 409
+        assert read("/classroom") == initial and not adapter.calls
+        print("PASS original copied counters, readable prefix, insufficient budget and zero dispatch.", flush=True)
+        return
+
+    assert initial["job"]["resume_available"]
+    expect(resume).to_be_enabled()
+    with page.expect_response(lambda r: r.url.endswith("/resume") and r.request.method == "POST") as receipt:
+        resume.click()
+    assert receipt.value.status == 202
+    key = receipt.value.request.headers["idempotency-key"]
+    assert page.evaluate("""async ([path, csrf, key]) => (await fetch(path, {
+        method:'POST', headers:{'X-CSRF-Token':csrf,'Idempotency-Key':key}
+    })).status""", [path + "/resume", csrf, key]) == 200
+    expect(page.locator(".progressive-header")).to_contain_text("课堂已就绪")
+    final = read("/classroom")
+    assert final["job"]["course_id"] == course_id and final["job"]["job_id"] == source["id"]
+    assert final["classroom"]["scenes"][:completed] == prefix
+    assert final["classroom"]["outlines"] == progress["plan"]["outlines"]
+    assert final["job"]["budget"]["classroom_calls"] == progress["calls_used"] + minimum_calls
+    assert len(adapter.calls) == minimum_calls
+    assert read("/handout") == original_handout
+    page.get_by_role("button", name="下一页", exact=True).click()
+    expect(frame.get_by_test_id("quiz-question")).to_have_count(1)
+    frame.get_by_test_id("start-playback").click()
+    frame.locator("input[type=radio]").first.check()
+    frame.get_by_test_id("quiz-submit").click()
+    expect(frame.get_by_test_id("quiz-score")).to_contain_text("1 / 1")
+    page.screenshot(path=args.output / "last-scene.png")
+    page.reload()
+    expect(frame.get_by_test_id("scene-title")).to_have_text(progress["plan"]["outlines"][-1]["title"])
+    print("PASS sufficient synthetic checkpoint, exact suffix requests, same ID through last scene and refresh.", flush=True)
 
 
 def run(args):
@@ -42,7 +188,7 @@ def run(args):
     from test_generated_classrooms import matrix_elements
     from app.main import app
     from app.core import provider_factory
-    from app.services.provider_gateway import ProviderGateway
+    from app.services.provider_gateway import ProviderGateway, TextResult, TokenUsage
 
     first_line = "初始条件为进程模式。"
     teacher_line = "现在切换到线程，共享量为 64 KB，八个任务对应的示意总量为 2400 ns。"
@@ -151,7 +297,27 @@ def run(args):
                 ]))
             return answer
 
-    adapter = GatedAdapter()
+    source = json.loads(args.checkpoint_source.read_text()) if args.checkpoint_source else None
+
+    class CheckpointAdapter:
+        def __init__(self):
+            self.calls = []
+            self.responses = json.loads(args.checkpoint_suffix.read_text()) if args.checkpoint_suffix else []
+
+        async def generate_text(self, request):
+            item = self.responses[len(self.calls)]
+            system, user = request.messages
+            assert system.content.startswith(item["system_prefix"])
+            assert "Repair this scene" not in user.content
+            response = deepcopy(item["response"])
+            if item.get("target_first"):
+                target = re.search(r'- id: "([^"]+)", type: "table"', user.content)
+                assert target
+                response[0]["params"]["elementId"] = target.group(1)
+            self.calls.append(item["system_prefix"])
+            return TextResult(json.dumps(response, ensure_ascii=False), "fixed", TokenUsage(13, 7))
+
+    adapter = CheckpointAdapter() if source else GatedAdapter()
     provider_factory.build_default_provider_gateway = lambda: ProviderGateway(adapter)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=args.api_port, log_level="error"))
     thread = threading.Thread(target=server.run, daemon=True)
@@ -172,6 +338,9 @@ def run(args):
         with sync_playwright() as playwright, playwright.chromium.launch() as browser:
             page = browser.new_page(viewport={"width": 1440, "height": 940})
             page.set_default_timeout(10000)
+            if source:
+                replay_checkpoint(page, args, adapter, url, source)
+                return
             page.goto(url)
             page.get_by_label("这次学习的目标").fill(GOAL)
             with page.expect_response(lambda r: r.url.endswith("/api/om-course-jobs") and r.request.method == "POST") as created:
@@ -537,7 +706,7 @@ def run(args):
             assert len(adapter.calls) == 9
             print("PASS persisted rejection, manual retries and lossless handout.", flush=True)
     finally:
-        for gate in adapter.gates:
+        for gate in getattr(adapter, "gates", []):
             gate.set()
         server.should_exit = True
         thread.join(8)
@@ -547,6 +716,9 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--checkpoint-source", type=Path)
+    parser.add_argument("--checkpoint-suffix", type=Path)
+    parser.add_argument("--checkpoint-mode", choices=["historical", "sufficient"], default="historical")
     parser.add_argument("--element-compatibility", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--api-port", type=int, default=8430)

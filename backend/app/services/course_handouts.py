@@ -63,6 +63,7 @@ class Handout(Strict):
     error: str | None = None
     retry_available: bool = False
     calls_used: int = 0
+    retry_blocker: Literal["CALL_BUDGET", "INPUT_BUDGET", "BUDGET"] | None = None
     draft: Draft | None = None
 
 
@@ -112,7 +113,12 @@ def validate_draft(text: str, outlines: list[dict[str, Any]]) -> dict[str, Any]:
 def diagnose(job_id: UUID, attempt: str, failure: DraftError, usage: Any) -> str:
     logging.getLogger(__name__).warning(
         "Handout rejected job=%s attempt=%s code=%s reason=%s path=%s offset=%s output_tokens=%s",
-        job_id, attempt, failure.code, failure.reason, failure.path, failure.offset,
+        job_id,
+        attempt,
+        failure.code,
+        failure.reason,
+        failure.path,
+        failure.offset,
         getattr(usage, "output_tokens", None),
     )
     return failure.code
@@ -130,15 +136,26 @@ def view(job: Job, now: datetime) -> Handout:
     error = branch.get("error")
     if state == "running" and branch["deadline"] <= now.timestamp():
         state, error = "failed", "UNKNOWN_RESULT"
+    budget = jobs.shared_budget(job)
+    retry_blocker = None
+    if budget is not None and state == "failed":
+        if budget["remaining_calls"] < budget["classroom_minimum_calls"] + 1:
+            retry_blocker = "CALL_BUDGET"
+        elif budget["remaining_prompt_bytes"] == 0:
+            retry_blocker = "INPUT_BUDGET"
+        elif error == "BUDGET":
+            retry_blocker = "BUDGET"
     return Handout(
         course_id=job.course_id,
         status=state,
         error=error,
         draft=branch.get("draft"),
         calls_used=branch.get("calls", 0),
+        retry_blocker=retry_blocker,
         retry_available=state == "failed"
         and course_generation_enabled()
         and error != "BUDGET"
+        and retry_blocker is None
         and len(branch.get("keys", [])) < jobs.MAX_RESUME_KEYS,
     )
 
@@ -222,11 +239,7 @@ async def dispatch(sessions: Sessions) -> bool:
             save(job, {**branch, "status": "failed", "error": "TEMPLATE"})
             return True
         outlines = p["plan"]["outlines"]
-        remaining = 2 * (len(outlines) - p.get("scenes_completed", 0))
-        if job.state == "running" and job.stage in ("scene-content", "scene-actions"):
-            remaining -= int(job.stage == "scene-actions") + int(
-                p.get("dispatched_stage") == job.stage
-            )
+        remaining = jobs.remaining_scene_calls(job)
         size = len(prompt["system"].encode()) + len(prompt["user"].encode())
         calls, limit = jobs._effective_limits(p)
         if p["calls_used"] + max(0, remaining) + 1 > calls or p["prompt_bytes"] + size > limit:
@@ -261,7 +274,8 @@ async def dispatch(sessions: Sessions) -> bool:
     except ProviderError as exc:
         usage, error = exc.usage, exc.code.value
         if exc.output_failure_reason in (
-            OutputFailureReason.OUTPUT_TOKEN_LIMIT, OutputFailureReason.RESPONSE_INCOMPLETE
+            OutputFailureReason.OUTPUT_TOKEN_LIMIT,
+            OutputFailureReason.RESPONSE_INCOMPLETE,
         ):
             failure = DraftError("OUTPUT_TRUNCATED", exc.output_failure_reason.value)
             error = diagnose(job_id, attempt, failure, usage)

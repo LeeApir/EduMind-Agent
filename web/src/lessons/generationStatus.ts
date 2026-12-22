@@ -75,3 +75,15 @@ export function generationFailure(job: CourseGenerationJob): string {
   ].filter(Boolean).join(' · ');
   return position ? `${reason}（${position}）。` : reason + '。';
 }
+
+export const resumeBlockerMessages: Record<string, string> = {
+  CALL_BUDGET: '剩余请求数不足以完成剩余课堂，无法续做。',
+  INPUT_BUDGET: '输入字节额度已用尽，无法续做。',
+  UNKNOWN_RESULT: '任务中断或上次请求结果尚未确认，当前无法安全续做。',
+  GENERATION_DISABLED: '当前生成服务未开放。',
+  CHECKPOINT_MISSING: '缺少可续做的原始大纲。',
+  CHECKPOINT_INVALID: '保存的生成检查点不完整。',
+  UNSUPPORTED_OUTLINE: '大纲仍含当前播放器无法承接的能力。',
+  RESUME_LIMIT: '已达到手动续做次数上限。',
+  FAILURE_NOT_RESUMABLE: '当前失败状态无法安全续做。',
+};

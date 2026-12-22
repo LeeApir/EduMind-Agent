@@ -14,6 +14,20 @@ export interface PlaybackDiagnostic {
   action?: number | null;
 }
 
+export interface SharedGenerationBudget {
+  call_limit: number;
+  classroom_calls: number;
+  handout_calls: number;
+  remaining_calls: number;
+  classroom_minimum_calls: number;
+  handout_minimum_calls: number;
+  prompt_byte_limit: number;
+  classroom_prompt_bytes: number;
+  handout_prompt_bytes: number;
+  remaining_prompt_bytes: number;
+  last_denied_prompt_bytes: number;
+}
+
 export interface CourseGenerationJob {
   job_id: string;
   course_id: string;
@@ -23,6 +37,8 @@ export interface CourseGenerationJob {
   error_code: string | null;
   resume_available?: boolean;
   diagnostic?: PlaybackDiagnostic | null;
+  budget?: SharedGenerationBudget | null;
+  resume_blocker?: string | null;
   progress?: CourseGenerationProgress | null;
 }
 
@@ -52,6 +68,18 @@ function validProgress(progress: CourseGenerationProgress): boolean {
         && issue.order <= progress.scenes.length && typeof issue.capability === 'string'));
 }
 
+function validBudget(budget: SharedGenerationBudget): boolean {
+  const counts: (keyof SharedGenerationBudget)[] = [
+    'call_limit', 'classroom_calls', 'handout_calls', 'remaining_calls',
+    'classroom_minimum_calls', 'handout_minimum_calls', 'prompt_byte_limit',
+    'classroom_prompt_bytes', 'handout_prompt_bytes', 'remaining_prompt_bytes', 'last_denied_prompt_bytes',
+  ];
+  return counts.every(key => Number.isInteger(budget[key]) && budget[key] >= 0)
+    && budget.remaining_calls === Math.max(0, budget.call_limit - budget.classroom_calls - budget.handout_calls)
+    && budget.remaining_prompt_bytes === Math.max(0,
+      budget.prompt_byte_limit - budget.classroom_prompt_bytes - budget.handout_prompt_bytes);
+}
+
 async function requestJson(path: string, init: RequestInit) {
   const response = await fetch(`/api/om-course-jobs${path}`, {
     credentials: 'same-origin', cache: 'no-store', ...init,
@@ -70,7 +98,9 @@ function parseJob(value: CourseGenerationJob | null): CourseGenerationJob {
     || (value.stage !== null && !generationJobStages.includes(value.stage))
     || (value.error_code !== null && typeof value.error_code !== 'string')
     || (value.resume_available !== undefined && typeof value.resume_available !== 'boolean')
-    || (value.progress != null && !validProgress(value.progress))) {
+    || (value.progress != null && !validProgress(value.progress))
+    || (value.budget != null && !validBudget(value.budget))
+    || (value.resume_blocker != null && typeof value.resume_blocker !== 'string')) {
     throw new FreeCourseError(502, 'INVALID_RESPONSE');
   }
   return value;
@@ -150,6 +180,7 @@ export interface Handout {
   course_id: string;
   status: 'waiting' | 'queued' | 'running' | 'failed' | 'unavailable' | 'ready';
   retry_available: boolean;
+  retry_blocker?: "CALL_BUDGET" | "INPUT_BUDGET" | "BUDGET" | null;
   error: string | null;
   draft: HandoutDraft | null;
 }
