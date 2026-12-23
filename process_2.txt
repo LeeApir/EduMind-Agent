@@ -1067,3 +1067,9 @@ T139 P1 定向返工 | 三维仅在原消息通过校验后补 action/payload，
 
 [2026-12-23T13:08:49] [PHASE-2-T140] VERIFIED | executor=Codex
 复用渐进课堂及检查点入口，补第九幕真实拒绝的构造用例、混合操作课到末幕及回调核对，更新 om-compatibility.md | 银行家历史计数零派发，两种假设计数同 ID 至 10/10，原课只读不变。六类互动、旧课、讲义与额度提示通过，Node 33、PG 102、Vitest 317、构建、模板 39 份一致，见 /tmp/em140/ 与 task.json | 历史失败细项未知，固定响应，真实 Provider 0，未验实体 GPU 或 Docker | 交回 T141 独立验收，不启动真实整课或第二批。
+
+[2026-12-23T13:12:01] [PHASE-2-T141] START | executor=Codex | branch=codex/phase-2-t141-review
+接收 T140 交付 57e15da5，独立验收 T123–T140 | 核对前置提交及 PRD §9.1、ADR0069 | 待复验跨课程组合及旧课恢复 | 仅隔离库、固定响应，不续写原课，不调用真实 Provider。
+
+[2026-12-23T13:19:56] [PHASE-2-T141] VERIFIED | executor=Codex | reviewer=Codex
+T123–T140 第一批离线独立验收通过，首页生成气象站 4 幕、暗房 10 幕，实操至末幕并从讲义及首页原位重开 | 六类互动、旧课、10–14 幕预算、银行家隔离续做与原课不变通过。引擎 33、PG 102、前端 317，模板 39 份一致，见 /tmp/edumind-r141.x5bVTd/ | 无 P0/P1。P2 ProgressiveClassroom.vue:56、109、269 课堂完成后停止轮询，讲义已可读仍显示余 4、另需 1，返回课堂才同步为余 3、另需 0，后端正确。建议讲义终态刷新余额。见 mixed.log、extra-skills/handout-budget.png | 仅固定响应与 SwiftShader，真实 Provider 0。停止于第一批，真实整课、原课续做与第二批另行授权。

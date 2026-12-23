@@ -5161,7 +5161,7 @@
       "id": "PHASE-2-T141",
       "phase": "Phase 2",
       "title": "独立验收第一批跨课程生成与播放",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T140"
@@ -5179,7 +5179,31 @@
         "按提交范围独立检查并复跑代表性正反例，核对历史原课未写入、模型真实调用为零、账本依赖和已批准契约，记录结论。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T141",
-      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。"
+      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。",
+      "started_at": "2026-12-23T13:12:01",
+      "completed_at": "2026-12-23T13:19:56",
+      "verification_results": [
+        {
+          "command": "PYTHONPATH=web/tests/e2e backend/.venv/bin/python -u /tmp/edumind-r141.x5bVTd/run.py skills",
+          "result": "独立组合经真实 Vue、FastAPI、隔离 PG 与内置引擎。气象站温度记录 4 幕图解→Python→JavaScript→配对游戏，9+1。暗房冲洗准备 10 幕操作纠错、图解与末幕 Python，21+1。两课均从首页创建、实操到末幕、讲义往返、刷新及首页重开，课程与任务 ID 不变，无临时编辑串用或上传。首次自拟三幕操作大纲不合原版要求，页面正确提示 10–14 幕及首幕说明，仅一次大纲回调。P2 讲义已就绪时操作练习顶部仍显示旧余额 4，返回课堂同步为 3，服务端计数正确。",
+          "evidence": "/tmp/edumind-r141.x5bVTd/mixed.log、extra-skills/handout-budget.png、return-budget.png、short-outline.log"
+        },
+        {
+          "command": "backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --api-port 8651 --web-port 5551 --checkpoint-source /tmp/em123-126/bank.json --checkpoint-suffix /tmp/em123-126/bank-suffix.json --checkpoint-mode MODE --output /tmp/edumind-r141.x5bVTd/MODE（historical、repair、sufficient）；backend/.venv/bin/python /tmp/edumind-r127.AX9zYe/original.py；shasum -a 256 -c /tmp/em140/sha",
+          "result": "银行家原课前后只读相同，8/10，21+1/25，历史失败细项未知。原计数余 3 需 4，零派发。两种假设计数保留原 ID、大纲、前八幕与讲义至 10/10。构造缺列真实触发第九幕拒绝，刷新后手动续做，末幕测验 1/1。",
+          "evidence": "/tmp/edumind-r141.x5bVTd/original-before.log、original-after.log、historical.log、repair.log、sufficient.log、repair/last-scene.png"
+        },
+        {
+          "command": "backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py（默认、--widget-repair 用 8651/5551，--skills、--code-labs、--three、--games、--diagrams 用 8652/5552）；backend/.venv/bin/python -u web/tests/e2e/om_course_checkpoint.py --source \"$PWD/tmp/om-offline-verification/source\" --output /tmp/edumind-r141.x5bVTd/legacy --api-port 8653 --web-port 5553；backend/.venv/bin/python /tmp/edumind-r141.x5bVTd/history-run.py",
+          "result": "六类互动、教师动作诊断、播放中追加、讲义失败独立重试、参数与原句恢复、操作开关及 10–14 幕累计预算通过。实测 Worker 运行与切幕终止、C 运行拒绝、课件隔离及缺包提示。T069 隔离续做通过，旧头插、数据仿真和合成旧图解用固定接口回放。",
+          "evidence": "/tmp/edumind-r141.x5bVTd/ 各模式同名日志、normal.log、legacy.log、history.log"
+        },
+        {
+          "command": "pnpm --dir web build；pnpm --dir web exec vitest run；node --test backend/course-engine/engine.test.mjs；node backend/course-engine/prompt-check.mjs；node backend/course-engine/engine.mjs check --task-engine；python3 /tmp/edumind-r139-retest.CYDULO/compare.py；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；git log --fixed-strings --grep 各项完成标记；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "T123–T140 每项一个完成提交，依赖有效。构建通过，前端 317、引擎 33、PG 102 通过，39 份原版模板和片段与 959909c5 逐字节一致。包体及 Starlette 弃用警告。固定响应，真实 Provider 0，未验实体 GPU、镜像构建、真实模型成功率或教学质量。",
+          "evidence": "/tmp/edumind-r141.x5bVTd/build.log、front.log、node.log、templates.log、pg.log"
+        }
+      ]
     }
   ],
   "retired_tasks": [
