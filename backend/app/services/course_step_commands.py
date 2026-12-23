@@ -1,0 +1,122 @@
+"""Owner-scoped manual commands for finite step runs."""
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import AuthFailure
+from app.core.product_mode import procedural_skill_enabled
+from app.models.course_generation_job import CourseGenerationJob as Job
+from app.services import course_generation_jobs as jobs
+from app.services import course_handouts as handouts
+from app.services.course_protocol import Branch, check_step_command
+from app.services.course_step_store import document_digest, one, query
+
+
+async def queue_step_command(
+    db: AsyncSession, job: Job, branch: Branch, key: str, revision: int | None
+) -> bool:
+    """Queue one additional safe attempt under the owner-scoped job lock."""
+    if await check_step_command(db, job, branch, key, revision) == "replayed":
+        return False
+    is_classroom = branch == "classroom"
+    progress = job.progress
+    handout = progress.get("handout", {})
+    budget = jobs.shared_budget(job)
+    operation = "resume" if is_classroom else "handout_retry"
+    policy = job.class_policy if is_classroom else job.handout_policy
+    eligible = (
+        job.state == "failed"
+        and "resume_blocker" in progress
+        and progress["resume_blocker"] is None
+        and not progress.get("request_pending")
+        if is_classroom
+        else handout.get("status") == "failed"
+        and handout.get("retry_allowed") is True
+        and not handout.get("pending")
+    )
+    scope = {"owner": job.user_id, "job": job.id, "branch": branch}
+    attempt_required = not is_classroom or progress.get("remaining_step_calls", 1) > 0
+    blocked = (
+        not eligible
+        or policy != "limited"
+        or budget is None
+        or (progress.get("task_engine_mode") and not procedural_skill_enabled())
+    )
+    if not blocked and attempt_required and budget is not None:
+        minimum = budget["classroom_minimum_calls"] + int(not is_classroom)
+        blocked = budget["remaining_calls"] < minimum or budget["remaining_prompt_bytes"] == 0
+    branch_row = (
+        None
+        if blocked
+        else await one(
+            db,
+            """
+        SELECT b.grant_id FROM om_run_branches b JOIN om_run_grants g ON g.id=b.grant_id
+        WHERE b.owner_id=:owner AND b.job_id=:job AND b.branch=:branch AND b.state='paused'
+          AND NOT g.revoked AND g.expires_at > clock_timestamp()
+          AND NOT EXISTS (SELECT 1 FROM om_run_settlements r
+            WHERE r.grant_id=g.id AND r.dispatch_state='unknown' AND r.settled_at IS NULL)
+        FOR UPDATE OF b
+        """,
+            **scope,
+        )
+    )
+    if branch_row is None:
+        raise AuthFailure(409, "OM_RESUME_UNAVAILABLE", "Course generation cannot resume.")
+
+    if is_classroom:
+        job.state, job.failure_code = "queued", None
+        job.class_rev += 1
+        job.progress = {
+            **progress,
+            "repair_code": job.progress.get("last_failure_code"),
+            "repair_diagnostic": progress.get("diagnostic"),
+            "diagnostic": None,
+        }
+    else:
+        job.handout_rev += 1
+        handouts.save(job, {**handout, "status": "queued", "error": None, "retry_allowed": False})
+
+    await query(
+        db,
+        """
+        UPDATE om_run_branches SET state='queued', pause_reason=NULL, epoch=epoch+1
+        WHERE owner_id=:owner AND job_id=:job AND branch=:branch
+    """,
+        **scope,
+    )
+    await query(
+        db,
+        """
+        UPDATE om_run_steps SET state=CASE
+            WHEN kind='content' AND :replace_content THEN 'invalidated' ELSE 'ready' END
+        WHERE owner_id=:owner AND job_id=:job AND (kind='handout')=:handout AND state='paused'
+    """,
+        owner=job.user_id,
+        job=job.id,
+        handout=not is_classroom,
+        replace_content=is_classroom
+        and progress.get("last_failure_code")
+        not in {
+            "GENERATION_FAILED",
+            "GENERATION_TIMEOUT",
+            "INTERRUPTED",
+        },
+    )
+    await query(
+        db,
+        """
+        INSERT INTO om_run_commands
+          (owner_id,job_id,operation,key_digest,params_digest,request_revision,receipt)
+        VALUES (:owner,:job,:op,:key,:params,:before,
+                jsonb_build_object('revision', CAST(:after AS bigint)))
+    """,
+        owner=job.user_id,
+        job=job.id,
+        op=operation,
+        key=document_digest(key),
+        params=document_digest({"revision": revision}),
+        before=revision,
+        after=job.class_rev if is_classroom else job.handout_rev,
+    )
+    jobs.log_usage(db, job, operation, "accepted")
+    return True

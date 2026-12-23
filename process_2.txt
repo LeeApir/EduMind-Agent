@@ -1154,3 +1154,9 @@ ADR0070 r2 按 T146 三项 P1 和 P2 修订，T156 前移，定义共池隔离�
 
 [2026-12-23T16:59:40] [PHASE-2-T149] VERIFIED | executor=Codex
 隔离有限策略接 O/C/A/W/P 与独立 H。第九幕动作失败时保存原课件及元素 ID，只投影前八幕 | backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py，64 通过。ruff、mypy 与 diff 检查通过 | 只在显式隔离库注入固定响应。手动续做交 T150，真实模型调用 0，未改原课 | 进入 T150，接同 ID 幂等命令和发布故障恢复
+
+[2026-12-23T17:01:54] [PHASE-2-T150] START | executor=Codex | branch=codex/phase-2-step-scheduling
+领取同课程 ID 续做、幂等回执和发布恢复 | T149 完成提交 07e5f0a2 | 仅隔离库与固定响应，未知请求继续隔离 | 验证第九幕只补动作、大纲重试、本地恢复和并发命令
+
+[2026-12-23T17:23:07] [PHASE-2-T150] VERIFIED | executor=Codex
+同任务与课程 ID 按首缺续做。第九幕保留原课件只补动作，发布事务回滚时保留完整前缀且本地重交，讲义独立重试 | backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py，78 通过，日志 /tmp/edumind-t150-pg.log。Node 33、Vue 19、原版模板检查与前端构建通过 | 串行 v2 limited 由隔离库显式注入固定响应。真实模型调用 0，原课程未写。真实 Vue 已回放协议样例，v2 整课真实 Vue 联调交 T151 | 停止在 T151 独立评审。复验入口 backend/tests/test_course_generation_jobs.py 的 test_step_resume_rebuilds_only_ninth_action_and_keeps_course_identity 及 test_step_resume_restores_only_missing_work。按 T151 验收实际课堂刷新、操作练习和讲义往返，T152 未领取

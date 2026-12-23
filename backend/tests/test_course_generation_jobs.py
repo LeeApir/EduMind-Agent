@@ -1623,3 +1623,177 @@ def test_step_worker_publishes_all_scenes_or_isolates_unknown(setup, unknown):
                                  "scene-content", "scene-actions"]
         assert client.get(f"/api/free-courses/{course}").json()["course_id"] == course
         assert not run()
+
+
+def step_resume(client, course, session_headers, revision, action="resume"):
+    return client.post(f"{URL}/{course}/{action}", headers={
+        **session_headers, "X-Course-Protocol": "2", "X-Course-Revision": str(revision),
+    })
+
+
+def test_step_resume_rebuilds_only_ninth_action_and_keeps_course_identity(setup):
+    adapter, _ = setup
+    adapter.scene_types = ["slide"] * 10
+    adapter.fail_at, adapter.failure = 9, "invalid-action"
+    client = TestClient(app, base_url="https://testserver")
+    session = guest(client)
+    course, scope, _, run = prepare_step_fixture(client, session, adapter)
+    headers = {"X-Course-Protocol": "2"}
+    path = f"{URL}/{course}/classroom"
+    assert run()
+    assert run("handout")
+    before = client.get(path, headers=headers).json()
+    original_handout = client.get(f"{URL}/{course}/handout", headers=headers).json()
+    action_prompt = adapter.scene_prompts[-1][1]
+    ninth_target = re.search(r'- id: "([^"]+)"', action_prompt).group(1)
+
+    async def content_record(sessions):
+        from app.services.course_step_store import one
+
+        async with sessions() as db:
+            return await one(db, """
+                SELECT a.id, a.digest FROM om_run_steps s
+                JOIN om_run_artifacts a ON s.accepted_artifact=a.id
+                WHERE s.owner_id=:owner AND s.job_id=:job
+                  AND s.kind='content' AND s.scene_order=9
+            """, **scope.params())
+
+    saved_content = dbwork(content_record)
+    rev = before["job"]["revision"]
+    assert before["job"]["resume_available"]
+    assert client.post(f"{URL}/{course}/resume", headers=session).status_code == 409
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(step_resume, client, course, session, rev)
+        same = pool.submit(step_resume, client, course, session, rev)
+    assert {first.result().status_code, same.result().status_code} == {200, 202}
+    competing = step_resume(client, course, {**session, "Idempotency-Key": str(uuid4())}, rev)
+    assert competing.status_code == 409
+    assert competing.json()["code"] == "COURSE_REVISION_CONFLICT"
+    assert len(adapter.calls) == 19
+    adapter.failure = ""
+    adapter.call_offset = -1
+    assert run()
+    after = client.get(path, headers=headers).json()
+    assert after["job"]["status"] == "succeeded", after["job"]
+    assert after["job"]["job_id"] == before["job"]["job_id"]
+    assert after["job"]["course_id"] == course
+    assert after["classroom"]["scenes"][:8] == before["classroom"]["scenes"]
+    assert len(after["classroom"]["scenes"]) == 10
+    assert after["classroom"]["scenes"][8]["actions"][0]["elementId"] == ninth_target
+    assert dbwork(content_record) == saved_content
+    repaired = adapter.scene_prompts[19][1]
+    assert repaired.startswith(action_prompt) and "INVALID_ACTION_TARGET" in repaired
+    assert client.get(f"{URL}/{course}/handout", headers=headers).json() == original_handout
+    assert adapter.calls[19:] == ["scene-actions", "scene-content", "scene-actions"]
+    replay = step_resume(client, course, session, rev)
+    assert replay.status_code == 200 and replay.json()["status"] == "succeeded"
+    assert not run()
+
+
+@pytest.mark.parametrize("fault", ["outline", "publish", "after_assembly", "content"])
+def test_step_resume_restores_only_missing_work(setup, monkeypatch, fault):
+    from app.services import course_step_worker as worker
+
+    adapter, _ = setup
+    adapter.scene_types = ["slide", "quiz"]
+    client = TestClient(app, base_url="https://testserver")
+    session = guest(client)
+    calls = []
+    original_reply = adapter.generate_text
+    original_publish = worker.save_generated_classroom
+    original_commit = worker.LimitedStepWorker._commit
+
+    async def reply(request):
+        stage = request.messages[0].content.splitlines()[0]
+        calls.append(stage)
+        if len(calls) == 1 and fault == "outline":
+            return TextResult("{}", "fixed-response", TokenUsage(19, 9))
+        return await original_reply(request)
+
+    attempted_publish = 0
+
+    async def publish(*args, **kwargs):
+        nonlocal attempted_publish
+        await original_publish(*args, **kwargs)
+        attempted_publish += 1
+        if attempted_publish == 1 and fault == "publish":
+            raise RuntimeError("isolated failure before commit")
+
+    interrupted = False
+
+    async def commit(self, lease, job, work, artifact, apply=None):
+        nonlocal interrupted
+        if work.kind == "assemble" and not interrupted and fault == "after_assembly":
+            interrupted = True
+            raise RuntimeError("isolated failure after writing a private assembly candidate")
+        await original_commit(self, lease, job, work, artifact, apply)
+
+    if fault == "content":
+        adapter.fail_at, adapter.failure = 1, "engine"
+    monkeypatch.setattr(adapter, "generate_text", reply)
+    monkeypatch.setattr(worker, "save_generated_classroom", publish)
+    monkeypatch.setattr(worker.LimitedStepWorker, "_commit", commit)
+    course, scope, _, run = prepare_step_fixture(client, session, adapter)
+    assert run()
+    headers = {"X-Course-Protocol": "2"}
+    before = client.get(f"{URL}/{course}/classroom", headers=headers).json()
+    assert before["job"]["status"] == "failed", before["job"]
+    assert before["job"]["resume_available"], before["job"]
+    assert not client.get(f"/api/free-courses/{course}").is_success
+    rev = before["job"]["revision"]
+    if fault == "content":
+        other_key = {**session, "Idempotency-Key": str(uuid4())}
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(step_resume, client, course, session, rev)
+            distinct = pool.submit(step_resume, client, course, other_key, rev)
+        commands = [(session, first.result()), (other_key, distinct.result())]
+        assert {result.status_code for _, result in commands} == {202, 409}
+        assert next(result for _, result in commands if result.status_code == 409).json()[
+            "code"
+        ] == "COURSE_REVISION_CONFLICT"
+        session = next(key for key, result in commands if result.status_code == 202)
+    else:
+        queued = step_resume(client, course, session, rev)
+        assert queued.status_code == 202, queued.json()
+    adapter.failure = ""
+    if fault == "content":
+        adapter.call_offset = -1
+    assert run()
+    after = client.get(f"{URL}/{course}/classroom", headers=headers).json()
+    assert after["job"]["status"] == "succeeded", after["job"]
+    assert after["job"]["course_id"] == course and after["job"]["job_id"] == str(scope.job)
+    assert len(after["classroom"]["scenes"]) == 2
+    assert len(calls) == (6 if fault in {"content", "outline"} else 5)
+    assert calls.count("# Scene Outline Generator") == (2 if fault == "outline" else 1)
+    if fault == "publish":
+        assert attempted_publish == 2
+    if fault == "after_assembly":
+        assert interrupted
+    assert step_resume(client, course, session, rev).status_code == 200
+
+
+
+def test_step_handout_retry_does_not_change_classroom_revision(setup):
+    adapter, _ = setup
+    adapter.handout_failure = True
+    client = TestClient(app, base_url="https://testserver")
+    session = guest(client)
+    course, _, _, run = prepare_step_fixture(client, session, adapter)
+    assert run() and run("handout")
+    headers = {"X-Course-Protocol": "2"}
+    path = f"{URL}/{course}"
+    before = client.get(path + "/classroom", headers=headers).json()
+    handout = client.get(path + "/handout", headers=headers).json()
+    assert handout["status"] == "failed" and handout["retry_available"], handout
+    assert before["job"]["revision"] != handout["revision"]
+    command = step_resume(client, course, session, handout["revision"], "handout/retry")
+    assert command.status_code == 202, command.json()
+    adapter.handout_failure = False
+    assert run("handout")
+    replay = step_resume(client, course, session, handout["revision"], "handout/retry")
+    assert replay.status_code == 200 and replay.json()["status"] == "ready"
+    assert len(adapter.handout_calls) == 2 and len(adapter.calls) == 3
+    actual = client.get(path + "/classroom", headers=headers).json()
+    assert actual["job"]["revision"] == before["job"]["revision"]
+    assert actual["job"]["updated_at"] == before["job"]["updated_at"]
+    assert actual["classroom"] == before["classroom"]

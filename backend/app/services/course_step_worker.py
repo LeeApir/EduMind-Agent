@@ -358,8 +358,13 @@ class LimitedStepWorker:
             ]
         key = Work("actions", order, outline, {**frozen, "content": raw, "previousSpeeches": prior})
         actions = await self._step(lease, job, key)
-        await self._commit(lease, job, key, actions)
         work = Work("assemble", order, outline, {**assembly, **actions})
+        if not await self._accepted(key):
+            probe = await run_engine_step(
+                self._binding(lease, job, work, uuid4()), work.inputs, None
+            )
+            self._admit(job, item, probe)
+            await self._commit(lease, job, key, actions)
         candidate = await self._step(lease, job, work)
         scene, source = self._admit(job, item, candidate)
 
@@ -380,6 +385,8 @@ class LimitedStepWorker:
                 "scenes": prefix,
                 "code_lab_sources": sources,
                 "scenes_completed": order,
+                "repair_code": None,
+                "repair_diagnostic": None,
                 "scene_order": following,
             }
             row.stage = "scene-content" if following else "assembly"
@@ -471,7 +478,9 @@ class LimitedStepWorker:
         await self._commit(lease, job, work, draft, commit)
 
     @staticmethod
-    def _binding(lease: StepLease, job: Job, work: Work, attempt: UUID) -> EngineStep:
+    def _binding(
+        lease: StepLease, job: Job, work: Work, attempt: UUID, revision: int = 1
+    ) -> EngineStep:
         return EngineStep(
             job.id,
             job.course_id,
@@ -480,13 +489,28 @@ class LimitedStepWorker:
             work.order,
             work.outline,
             work.kind,
-            1,
+            revision,
             attempt,
         )
 
     @staticmethod
     async def _ensure_step(db: AsyncSession, lease: StepLease, work: Work) -> UUID:
         row, _ = await lock_lease(db, lease)
+        newest = await one(
+            db,
+            """
+            SELECT max(revision) AS version,
+                   max(revision) FILTER (WHERE state <> 'invalidated') AS active
+            FROM om_run_steps
+            WHERE owner_id=:owner AND job_id=:job AND plan_revision=:plan
+              AND kind=:kind AND scene_order=:order
+        """,
+            **lease.scope.params(),
+            plan=max(1, row["plan_revision"]),
+            kind=work.kind,
+            order=work.order,
+        )
+        assert newest is not None
         return await add_step(
             db,
             lease,
@@ -494,7 +518,7 @@ class LimitedStepWorker:
                 max(1, row["plan_revision"]),
                 work.kind,
                 work.order,
-                1,
+                newest["active"] or (newest["version"] or 0) + 1,
                 work.outline,
                 document_digest(work.inputs),
             ),
@@ -525,33 +549,61 @@ class LimitedStepWorker:
             row = await _locked_job(db, self.scope)
             await lock_lease(db, lease)
             step = await self._ensure_step(db, lease, work)
-            if lease.branch == "classroom" and row.stage != STAGES[work.kind]:
+            if (
+                lease.branch == "classroom"
+                and row.stage != STAGES[work.kind]
+                and (await read_accepted(db, lease.scope, step)) is None
+            ):
                 row.stage = STAGES[work.kind]
                 row.class_rev += 1
             return step
 
     async def _step(self, lease: StepLease, job: Job, work: Work) -> dict[str, Any]:
         step = await self._prepare(lease, work)
-        async with self.sessions() as db:
+        dependencies = document_digest(work.inputs)
+        attempt = uuid4()
+        async with self.sessions.begin() as db:
+            await lock_lease(db, lease)
             accepted = await read_accepted(db, self.scope, step)
             if accepted is not None:
                 return dict(accepted["body"])
             checkpoint = await one(
                 db,
                 """
-                SELECT a.body FROM om_run_artifacts a JOIN om_run_attempts t ON a.attempt_id=t.id
+                SELECT a.body, a.digest, t.epoch FROM om_run_artifacts a
+                JOIN om_run_attempts t ON a.attempt_id=t.id
                 WHERE a.owner_id=:owner AND a.job_id=:job AND a.step_id=:step
                   AND a.role='candidate' AND a.body IS NOT NULL
-                  AND t.state IN ('returned','local') AND t.epoch=:epoch
+                  AND a.dependency_digest=:digest
+                  AND ((t.epoch=:epoch AND t.state IN ('returned','local'))
+                     OR (t.epoch<:epoch AND t.state='failed'
+                       AND t.result_code IN ('GENERATION_FAILED','GENERATION_TIMEOUT',
+                                             'INTERRUPTED')))
+                ORDER BY t.attempt_no DESC LIMIT 1
             """,
                 **self.scope.params(),
                 step=step,
                 epoch=lease.epoch,
+                digest=dependencies,
             )
             if checkpoint is not None:
-                return dict(checkpoint["body"])
-        attempt = uuid4()
-        dependencies = document_digest(work.inputs)
+                body = dict(checkpoint["body"])
+                if document_digest(body) != checkpoint["digest"]:
+                    raise StepConflict("checkpoint digest mismatch")
+                if checkpoint["epoch"] < lease.epoch:
+                    await begin_attempt(
+                        db,
+                        lease,
+                        step,
+                        dependencies,
+                        attempt=attempt,
+                        input_digest=dependencies,
+                        seconds=30,
+                    )
+                    await save_candidate(db, lease, step, dependencies, attempt, body)
+                return body
+            version = await one(db, "SELECT revision FROM om_run_steps WHERE id=:step", step=step)
+            assert version is not None
         model_step = work.kind != "assemble"
 
         async def ask(stage: str, order: int | None, system: str, user: str) -> str:
@@ -570,7 +622,9 @@ class LimitedStepWorker:
                 )
         async with asyncio.timeout(Timeouts[work.kind]):
             artifact = await run_engine_step(
-                self._binding(lease, job, work, attempt), work.inputs, ask if model_step else None
+                self._binding(lease, job, work, attempt, version["revision"]),
+                work.inputs,
+                ask if model_step else None,
             )
         return await self._record_candidate(lease, work, step, attempt, artifact)
 
@@ -846,6 +900,8 @@ class LimitedStepWorker:
                 code = "DISPATCH_UNAVAILABLE"
             elif isinstance(error, TimeoutError):
                 code = "GENERATION_TIMEOUT"
+            elif isinstance(error, StepConflict):
+                code = "CHECKPOINT_INVALID"
             else:
                 code = "ARTIFACT_REJECTED"
             diagnostic = (
@@ -853,6 +909,39 @@ class LimitedStepWorker:
                 if isinstance(error, (CourseEngineError, PlaybackCheckError))
                 else None
             )
+            local_failure = code in {"GENERATION_FAILED", "GENERATION_TIMEOUT", "INTERRUPTED"}
+            active = await one(
+                db,
+                """
+                SELECT s.kind, t.state, EXISTS (
+                    SELECT 1 FROM om_run_artifacts a
+                    WHERE a.attempt_id=t.id AND a.role='candidate' AND a.body IS NOT NULL
+                ) AS has_candidate
+                FROM om_run_steps s JOIN om_run_attempts t ON t.step_id=s.id
+                WHERE s.owner_id=:owner AND s.job_id=:job AND (s.kind='handout')=:handout
+                  AND s.state='running' AND t.epoch=:epoch
+                  AND t.state IN ('local','returned','dispatching','reserved')
+            """,
+                **self.scope.params(),
+                handout=lease.branch == "handout",
+                epoch=lease.epoch,
+            )
+            retry = code in {
+                "ENGINE_REJECTED_OUTPUT",
+                "ARTIFACT_REJECTED",
+                "ENGINE_UNAVAILABLE",
+                "REQUIRED_TEMPLATE_UNAVAILABLE",
+                *SIMULATION_REPAIR_GUIDANCE,
+            } or isinstance(error, DraftError)
+            if local_failure:
+                # A returned request with a lost candidate cannot be silently replayed.
+                retry = (active is None and lease.branch == "classroom") or (
+                    active is not None
+                    and (active["state"] in {"local", "reserved"} or active["has_candidate"])
+                )
+                if not retry and active is not None and active["state"] == "returned":
+                    code = "RESULT_MISSING"
+            retry = retry and not unknown and not progress.get("plan", {}).get("issues")
             await query(
                 db,
                 """
@@ -898,14 +987,15 @@ class LimitedStepWorker:
             await self._branch_status(db, lease, "unknown" if unknown else "paused", code)
             if lease.branch == "handout":
                 handouts.save(
-                    row, {**handout, "status": "failed", "error": code, "retry_allowed": False}
+                    row, {**handout, "status": "failed", "error": code, "retry_allowed": retry}
                 )
                 row.handout_rev += 1
             else:
                 row.state, row.deadline_at, row.failure_code = "failed", None, code
                 row.progress = {
                     **progress,
-                    "resume_blocker": code,
+                    "resume_blocker": None if retry else code,
+                    "last_failure_code": code,
                     "diagnostic": diagnostic.model_dump(exclude_none=True) if diagnostic else None,
                 }
                 row.class_rev += 1

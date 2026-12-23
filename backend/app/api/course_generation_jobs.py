@@ -24,7 +24,8 @@ from app.services.course_generation_jobs import (
     resume_job,
     shared_budget,
 )
-from app.services.course_protocol import Branch, check_step_command, require_protocol
+from app.services.course_protocol import require_protocol
+from app.services.course_step_commands import queue_step_command
 from app.services.free_course_snapshots import SnapshotError
 from app.services.playback_diagnostics import PlaybackDiagnostic, safe_diagnostic
 
@@ -130,6 +131,7 @@ def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
     progress = job.progress
     version = job.scheduler_version
     policy = job.class_policy
+    budget = None if policy == "step" else shared_budget(job)
     if version == 2:
         blocker = progress.get("resume_blocker", "FAILURE_NOT_RESUMABLE")
         if job.state != "failed":
@@ -138,6 +140,13 @@ def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
             blocker = "UNKNOWN_RESULT"
         elif progress.get("task_engine_mode") and not procedural_skill_enabled():
             blocker = "SKILL_DISABLED"
+        elif blocker is None and policy == "limited" and progress.get("remaining_step_calls", 1):
+            if budget is None:
+                blocker = "CHECKPOINT_INVALID"
+            elif budget["remaining_calls"] < budget["classroom_minimum_calls"]:
+                blocker = "CALL_BUDGET"
+            elif budget["remaining_prompt_bytes"] == 0:
+                blocker = "INPUT_BUDGET"
     else:
         blocker = resume_blocker(job)
     if expired:
@@ -161,7 +170,7 @@ def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
             else None,
             "resume_available": blocker is None,
             "resume_blocker": blocker if expired or job.state == "failed" else None,
-            "budget": None if policy == "step" else shared_budget(job),
+            "budget": budget,
             "progress": {
                 "scenes": progress.get("plan", {}).get("outlines", []),
                 "completed": progress.get("scenes_completed", 0),
@@ -294,10 +303,9 @@ async def resume(
         job, now = await _locked_course(db, current.user.id, course_id)
         require_protocol(job.scheduler_version, protocol)
         if job.scheduler_version == 2:
-            await _replay_step_command(db, job, "classroom", key, revision)
-            response.status_code = 200
-            return _status(job, now)
-        job, queued = await resume_job(db, current.user.id, course_id, key)
+            queued = await queue_step_command(db, job, "classroom", key, revision)
+        else:
+            job, queued = await resume_job(db, current.user.id, course_id, key)
         if queued:
             await db.flush()
             await db.refresh(job, attribute_names=["updated_at"])
@@ -323,7 +331,11 @@ async def handout(
         return course_handouts.view(job, now)
 
 
-@router.post("/{course_id}/handout/retry", status_code=202)
+@router.post(
+    "/{course_id}/handout/retry",
+    status_code=202,
+    responses={200: {"model": course_handouts.Handout}},
+)
 async def retry_handout(
     course_id: UUID,
     response: Response,
@@ -341,8 +353,8 @@ async def retry_handout(
         job, now = await _locked_course(db, current.user.id, course_id)
         require_protocol(job.handout_scheduler_version, protocol)
         if job.handout_scheduler_version == 2:
-            await _replay_step_command(db, job, "handout", key, revision)
-            response.status_code = 200
+            accepted = await queue_step_command(db, job, "handout", key, revision)
+            response.status_code = 202 if accepted else 200
             return course_handouts.view(job, now)
         return await course_handouts.retry(db, current.user.id, course_id, key)
 
@@ -361,10 +373,3 @@ async def _locked_course(
     if job is None:
         raise SnapshotError("NOT_FOUND")
     return job, datetime.now(timezone.utc)
-
-
-async def _replay_step_command(
-    db: AsyncSession, job: CourseGenerationJob, branch: Branch, key: str, revision: int | None
-) -> None:
-    if await check_step_command(db, job, branch, key, revision) != "replayed":
-        raise AuthFailure(409, "OM_RESUME_UNAVAILABLE", "Course generation cannot resume.")

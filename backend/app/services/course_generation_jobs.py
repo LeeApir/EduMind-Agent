@@ -208,7 +208,9 @@ def remaining_scene_calls(job: CourseGenerationJob) -> int:
     if job.scheduler_version == 2 and "remaining_step_calls" in progress:
         return int(progress["remaining_step_calls"])
     remaining = 2 * max(
-        0, len(progress.get("plan", {}).get("outlines", [])) - progress.get("scenes_completed", 0)
+        0,
+        len(progress.get("plan", {}).get("outlines", []))
+        - int(progress.get("scenes_completed", 0)),
     )
     if job.state == "running" and job.stage in ("scene-content", "scene-actions"):
         remaining -= int(job.stage == "scene-actions") + int(
@@ -219,7 +221,10 @@ def remaining_scene_calls(job: CourseGenerationJob) -> int:
 
 def shared_budget(job: CourseGenerationJob) -> dict[str, int] | None:
     progress = job.progress
-    if "call_limit" not in progress or "prompt_byte_limit" not in progress:
+    if (
+        type(progress.get("call_limit")) is not int
+        or type(progress.get("prompt_byte_limit")) is not int
+    ):
         return None
     branch = progress.get("handout", {})
     calls, byte_limit = _effective_limits(progress)
