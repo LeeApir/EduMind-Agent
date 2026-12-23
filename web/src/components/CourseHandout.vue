@@ -17,6 +17,10 @@ const failureMessages: Record<string, string> = {
   CASE_MAPPING: '讲义案例与课堂演示没有正确对应。',
   OUTPUT_TRUNCATED: '讲义还没写完，生成就中断了。',
   INVALID_DRAFT: '这份讲义未通过检查。',
+  TRIAL_AUTHORIZATION_UNAVAILABLE: '本次试验的生成授权已失效。',
+  TRIAL_CALL_LIMIT: '本次试验的授权请求次数已用完。',
+  TRIAL_INPUT_LIMIT: '讲义请求超出本次试验授权的输入量。',
+  TRIAL_TOKEN_LIMIT: '讲义请求超出本次试验授权的模型用量。',
 };
 
 const props = defineProps<{ course: string; owner: string; title: string; artifact?: GeneratedClassroom | null; status?: string; linked?: string; positions?: ReturnType<typeof coursePositions> }>();
@@ -299,7 +303,7 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
         </button>
       </template>
       <template v-else>
-        当前无法重试讲义。{{ artifact?.scenes?.length ? '可返回课堂学习已完成的内容。' : '请返回课堂查看进度。' }}
+        {{ response.retry_blocker && response.retry_blocker !== response.error ? failureMessages[response.retry_blocker] ?? '' : '' }}当前无法重试讲义。{{ artifact?.scenes?.length ? '可返回课堂学习已完成的内容。' : '请返回课堂查看进度。' }}
       </template>
     </template>
     <template v-else-if="response?.status === 'unavailable'">

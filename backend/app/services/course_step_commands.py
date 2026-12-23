@@ -40,7 +40,7 @@ async def queue_step_command(
         not eligible
         or policy not in {"limited", "step"}
         or (policy == "limited" and budget is None)
-        or (not is_classroom and (policy != "limited" or job.class_policy == "step"))
+        or (not is_classroom and policy == "limited" and job.class_policy == "step")
         or (progress.get("task_engine_mode") and not procedural_skill_enabled())
     )
     if not blocked and policy == "limited" and budget is not None:
@@ -73,18 +73,21 @@ async def queue_step_command(
     if branch_row is None:
         raise AuthFailure(409, "OM_RESUME_UNAVAILABLE", "Course generation cannot resume.")
 
-    if policy == "step" and is_classroom:
+    if policy == "step":
         # Local candidate admission and publication remain possible at an
         # exactly consumed authorization. A fresh request must have a permit.
-        fresh_request = not progress.get("local_candidate_step") and await one(
+        branch_progress = progress if is_classroom else handout
+        fresh_request = not branch_progress.get("local_candidate_step") and await one(
             db,
             """
             SELECT 1 FROM om_run_steps WHERE owner_id=:owner AND job_id=:job
-              AND kind IN ('outline','content','actions') AND state IN ('ready','paused')
+              AND kind IN ('outline','content','actions','handout')
+              AND (kind='handout')=:handout AND state IN ('ready','paused')
             LIMIT 1
             """,
             owner=job.user_id,
             job=job.id,
+            handout=not is_classroom,
         )
         try:
             if fresh_request:
@@ -117,6 +120,7 @@ async def queue_step_command(
                 "status": "queued",
                 "error": None,
                 "retry_allowed": False,
+                "retry_blocker": None,
                 "manual_attempt": True,
             },
         )

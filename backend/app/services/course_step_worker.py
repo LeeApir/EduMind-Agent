@@ -132,6 +132,7 @@ async def provision_isolated_job(
     *,
     automatic_retries: bool = True,
     step_trial: StepTrialLimits | None = None,
+    step_handout: bool = False,
 ) -> IsolatedAuthorization:
     """Explicit fixture setup. No HTTP option, deployment switch or live Provider."""
     name = await db.scalar(select(func.current_database()))
@@ -142,6 +143,8 @@ async def provision_isolated_job(
         raise StepConflict("job is not a new isolated fixture")
     if job.progress.keys() - {"task_engine_mode"}:
         raise StepConflict("job already has generation progress")
+    if step_handout and step_trial is None:
+        raise ValueError("step handout requires an explicit trial grant")
     grant = uuid4()
     pools = (uuid4(), uuid4(), uuid4(), uuid4())
     if step_trial is None:
@@ -175,10 +178,11 @@ async def provision_isolated_job(
         await query(
             db,
             """
-            INSERT INTO om_run_pools(id, scope, capacity) VALUES (:id,:scope,1)
+            INSERT INTO om_run_pools(id, scope, capacity) VALUES (:id,:scope,:capacity)
         """,
             id=pool,
             scope=kind,
+            capacity=2 if step_handout else 1,
         )
     for branch in ("classroom", "handout"):
         await query(
@@ -191,19 +195,19 @@ async def provision_isolated_job(
             branch=branch,
             state="queued"
             if branch == "classroom"
-            else ("stopped" if step_trial is not None else "paused"),
+            else ("stopped" if step_trial is not None and not step_handout else "paused"),
             grant=grant,
         )
     job.scheduler_version = job.handout_scheduler_version = 2
     job.class_policy = "step" if step_trial is not None else "limited"
-    job.handout_policy = "limited"
+    job.handout_policy = "step" if step_handout else "limited"
     job.progress = {
         **job.progress,
         "calls_used": 0,
         "remaining_step_calls": 1,
         "automatic_retries": automatic_retries,
         **(
-            {"handout": {"status": "unavailable"}}
+            {"handout": {"status": "waiting" if step_handout else "unavailable"}}
             if step_trial is not None
             else {"call_limit": call_limit, "prompt_byte_limit": byte_limit}
         ),
@@ -388,13 +392,13 @@ class LimitedStepWorker:
             if not name or not name.startswith("edumind_catalog_p15_t020_"):
                 raise DispatchUnavailable("isolated test database required")
             job = await _locked_job(db, self.scope)
-            if (
-                job.scheduler_version != 2
-                or job.class_policy not in {"limited", "step"}
-                or job.handout_scheduler_version != 2
-                or job.handout_policy != "limited"
-                or (branch == "handout" and job.class_policy == "step")
-            ):
+            version = (
+                job.scheduler_version if branch == "classroom" else job.handout_scheduler_version
+            )
+            policy = job.class_policy if branch == "classroom" else job.handout_policy
+            if version != 2 or policy not in {"limited", "step"}:
+                return False
+            if branch == "handout" and policy == "limited" and job.class_policy == "step":
                 return False
             lease = await self._claim(db, job, branch)
         if lease is None:
@@ -448,7 +452,8 @@ class LimitedStepWorker:
                 job = await _locked_job(db, self.scope)
                 await lock_lease(db, lease)
                 delay = await remaining_wait(db, lease)
-            if job.class_policy == "step":
+            policy = job.class_policy if lease.branch == "classroom" else job.handout_policy
+            if policy == "step":
                 # Guard each fresh claim and each retry cycle, including local-only work.
                 async with self.sessions() as db:
                     grant = await one(
@@ -475,6 +480,26 @@ class LimitedStepWorker:
                     return
 
     async def _claim(self, db: AsyncSession, job: Job, branch: str) -> StepLease | None:
+        if (
+            branch == "handout"
+            and job.handout_policy == "step"
+            and job.state in ("queued", "running")
+            and job.prefix_count == 0
+        ):
+            # A queued handout gets its turn after the first classroom content
+            # request has been authorized, or after the classroom pauses.
+            first = await one(
+                db,
+                """
+                SELECT 1 FROM om_run_steps s JOIN om_run_attempts a ON a.step_id=s.id
+                JOIN om_run_settlements r ON r.attempt_id=a.settlement_ref
+                WHERE s.owner_id=:owner AND s.job_id=:job AND s.kind='content'
+                  AND s.scene_order=1 AND r.dispatched_at IS NOT NULL LIMIT 1
+            """,
+                **self.scope.params(),
+            )
+            if first is None:
+                return None
         holder = uuid4()
         row = await one(
             db,
@@ -558,7 +583,7 @@ class LimitedStepWorker:
                 "remaining_step_calls": len(plan["outlines"]) * 2,
             }
             if not plan["issues"]:
-                if row.class_policy == "limited":
+                if row.handout_policy == "step" or row.class_policy == "limited":
                     row.progress = {**row.progress, "handout": {"status": "queued"}}
                     row.handout_rev += 1
                     await query(
@@ -943,8 +968,7 @@ class LimitedStepWorker:
                     await save_candidate(db, lease, step, dependencies, attempt, body)
                 return body
             if job.progress.get("local_candidate_step") == str(step) or (
-                lease.branch == "handout"
-                and job.progress["handout"].get("local_candidate_step")
+                lease.branch == "handout" and job.progress["handout"].get("local_candidate_step")
             ):
                 raise StepConflict("expected local candidate unavailable")
             version = await one(db, "SELECT revision FROM om_run_steps WHERE id=:step", step=step)
@@ -1047,7 +1071,7 @@ class LimitedStepWorker:
         )
         async with self.sessions.begin() as db:
             await reserve_dispatch(db, reservation)
-            if lease.branch == "handout":
+            if lease.branch == "handout" and current.handout_policy == "limited":
                 # Hold capacity before locking the job. A classroom return releases
                 # its slot before admission decrements remaining_step_calls.
                 row = await _locked_job(db, self.scope)
@@ -1227,7 +1251,8 @@ class LimitedStepWorker:
             self._check_permission(bool(job.progress.get("task_engine_mode")))
             await enter_dispatch(db, lease, step, dependencies, reservation)
             row = await _locked_job(db, self.scope)
-            if row.class_policy == "limited":
+            policy = row.class_policy if lease.branch == "classroom" else row.handout_policy
+            if policy == "limited":
                 budget = jobs.shared_budget(row)
                 if budget is None or budget["remaining_calls"] <= 0:
                     raise CourseEngineError("MODEL_BUDGET_EXHAUSTED")
@@ -1238,7 +1263,7 @@ class LimitedStepWorker:
                     and budget["remaining_calls"] <= budget["classroom_minimum_calls"]
                 ):
                     raise CourseEngineError("MODEL_BUDGET_EXHAUSTED")
-            elif row.class_policy != "step" or lease.branch != "classroom":
+            elif policy != "step":
                 raise StepConflict("branch policy mismatch")
             if lease.branch == "handout":
                 handout = row.progress["handout"]
@@ -1380,11 +1405,12 @@ class LimitedStepWorker:
                 if lease.branch == "handout"
                 else progress.get("request_pending")
             )
+            policy = row.class_policy if lease.branch == "classroom" else row.handout_policy
             if unknown:
                 code = "UNKNOWN_RESULT"
             elif isinstance(error, (CourseEngineError, DraftError)):
                 code = error.code
-            elif isinstance(error, GrantUnavailable) and row.class_policy == "step":
+            elif isinstance(error, GrantUnavailable) and policy == "step":
                 code = error.code
             elif isinstance(error, DispatchUnavailable):
                 code = "DISPATCH_UNAVAILABLE"
@@ -1470,8 +1496,7 @@ class LimitedStepWorker:
             retry = retry and not unknown and not progress.get("plan", {}).get("issues")
             trial_blocker = None
             if (
-                row.class_policy == "step"
-                and lease.branch == "classroom"
+                policy == "step"
                 and retry
                 and active is not None
                 and active["state"] == "returned"
@@ -1567,6 +1592,7 @@ class LimitedStepWorker:
                         "status": "failed",
                         "error": code,
                         "retry_allowed": retry,
+                        "retry_blocker": trial_blocker,
                         "local_candidate_step": (
                             str(active["id"]) if reusable and active is not None else None
                         ),

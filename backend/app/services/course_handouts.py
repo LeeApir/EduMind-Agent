@@ -57,6 +57,17 @@ class Draft(Strict):
     reading: list[dict[str, str]]
 
 
+HandoutBlocker = Literal[
+    "CALL_BUDGET",
+    "INPUT_BUDGET",
+    "BUDGET",
+    "TRIAL_AUTHORIZATION_UNAVAILABLE",
+    "TRIAL_CALL_LIMIT",
+    "TRIAL_INPUT_LIMIT",
+    "TRIAL_TOKEN_LIMIT",
+]
+
+
 class Handout(Strict):
     scheduler_version: Literal[1, 2] = 1
     policy: Literal["limited", "step"] | None = None
@@ -66,7 +77,7 @@ class Handout(Strict):
     error: str | None = None
     retry_available: bool = False
     calls_used: int = 0
-    retry_blocker: Literal["CALL_BUDGET", "INPUT_BUDGET", "BUDGET"] | None = None
+    retry_blocker: HandoutBlocker | None = None
     draft: Draft | None = None
 
 
@@ -140,7 +151,9 @@ def view(job: Job, now: datetime) -> Handout:
     if state == "running" and branch["deadline"] <= now.timestamp():
         state, error = "failed", "UNKNOWN_RESULT"
     budget = None if job.handout_policy == "step" else jobs.shared_budget(job)
-    retry_blocker: Literal["CALL_BUDGET", "INPUT_BUDGET", "BUDGET"] | None = None
+    retry_blocker: HandoutBlocker | None = (
+        branch.get("retry_blocker") if job.handout_policy == "step" else None
+    )
     local = job.handout_scheduler_version == 2 and branch.get("local_candidate_step")
     if budget is not None and state == "failed" and not local:
         if budget["remaining_calls"] < budget["classroom_minimum_calls"] + 1:
@@ -163,13 +176,15 @@ def view(job: Job, now: datetime) -> Handout:
             retry_available=state == "failed"
             and course_generation_enabled()
             and branch.get("retry_after", 0) <= now.timestamp()
-            and error != "BUDGET"
+            and (job.handout_policy == "step" or error != "BUDGET")
             and (
                 job.handout_scheduler_version == 1
                 or (error != "UNKNOWN_RESULT" and branch.get("retry_allowed") is True)
             )
             and retry_blocker is None
-            and len(branch.get("keys", [])) < jobs.MAX_RESUME_KEYS,
+            and (
+                job.handout_policy == "step" or len(branch.get("keys", [])) < jobs.MAX_RESUME_KEYS
+            ),
         )
     )
 

@@ -5959,7 +5959,7 @@
       "id": "PHASE-2-T158",
       "phase": "Phase 2",
       "title": "讲义独立调度并解除课堂次数预留",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T157"
@@ -5976,7 +5976,15 @@
         "隔离验证 12、14 幕操作课及普通课，在课堂中、课堂后完成讲义并注入失败。对照重试派发、两端状态、Vue 阅读与服务端日志。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T158",
-      "execution_gate": "开发对话按授权串行领取，交接 T160 前停止。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话按授权串行领取，交接 T160 前停止。仅隔离验证，不调用真实模型、不写原课。",
+      "started_at": "2026-12-23T22:06:16",
+      "completed_at": "2026-12-23T22:20:05",
+      "verification_results": [
+        "step 双分支独立计次、失败重试。首个课堂课件优先，讲义不预留剩余课堂次数，共享授权按实际请求锁定",
+        "隔离 PG 全套相关回归274通过，日志 /tmp/edumind-t158-pg.log。12、14、20幕课堂及讲义分别25+1、29+1、41+2次；并发最后一份授权只发一次。真实 Vue、Chromium、FastAPI 与隔离 PG，20幕普通课讲义失败后独立重试及课堂续做、14幕有效操作课阅读刷新往返保留位置通过，/tmp/edumind-t158-ui/ui.log PASS standard、skill.log PASS skill。Vitest320与构建、Ruff及mypy通过",
+        "仅固定响应，真实调用0、原课未写、默认仍v1。浏览器交接复用 T151 脚本，技能的无效控件固定反例按已有硬停止规则暂停，有效样例另验通过",
+        "进入T159，接正式建课策略开关与历史兼容"
+      ]
     },
     {
       "id": "PHASE-2-T159",

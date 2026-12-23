@@ -1265,3 +1265,9 @@ T155 结算和业务返回事务返工 | 基线 8a36edfb | 固定响应隔离 PG
 
 [2026-12-23T21:56:07] [PHASE-2-T157] VERIFIED | executor=Codex
 隔离新 step 课堂取消产品固定次数、累计输入与预估剩余幕数拦截。显式 StepTrialLimits 逐次锁定授权，旧配置及旧课程策略保留。讲义关闭派发 | 隔离 PG backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py tests/test_deepseek_responses.py tests/test_provider_gateway.py，270 passed，见 /tmp/edumind-t157-pg.log。长课最终定向 3 通过，20 幕 41 次/845181 字节、14 幕含长合法教学上下文 29 次/876507 字节。第20幕动作失败后只补A20，42次完成；命令最终定向6通过。Vitest 320、Node33、模板、构建、Ruff、mypy通过。Chromium 契约样例 /tmp/edumind-t157-browser.log 验证第20幕暂停、授权不足保留前19幕及可续做入口 | 仅隔离固定响应，授权计次、输入及 token 拒绝、撤销、零调用本地恢复已验；无生产策略切换，真实模型调用0，未写原课。浏览器使用固定协议样例，整课联调交T160 | T157完成后停止，本轮未领取T158；下一步讲义独立调度与解除预留，随后T159再切默认策略
+
+[2026-12-23T22:06:16] [PHASE-2-T158] START | executor=Codex | branch=codex/phase-2-t158-t159
+领取 step 策略讲义独立调度 | T157 已完成，6372997d | 仅隔离 PG 与固定响应；保持旧策略 | 覆盖两分支先后、失败重试、共享授权及真实 Vue 阅读
+
+[2026-12-23T22:20:05] [PHASE-2-T158] VERIFIED | executor=Codex
+step 双分支独立计次、失败重试。首个课堂课件优先，讲义不预留剩余课堂次数，共享授权按实际请求锁定 | 隔离 PG 全套相关回归274通过，日志 /tmp/edumind-t158-pg.log。12、14、20幕课堂及讲义分别25+1、29+1、41+2次；并发最后一份授权只发一次。真实 Vue、Chromium、FastAPI 与隔离 PG，20幕普通课讲义失败后独立重试及课堂续做、14幕有效操作课阅读刷新往返保留位置通过，/tmp/edumind-t158-ui/ui.log PASS standard、skill.log PASS skill。Vitest320与构建、Ruff及mypy通过 | 仅固定响应，真实调用0、原课未写、默认仍v1。浏览器交接复用 T151 脚本，技能的无效控件固定反例按已有硬停止规则暂停，有效样例另验通过 | 进入T159，接正式建课策略开关与历史兼容

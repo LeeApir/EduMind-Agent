@@ -1516,7 +1516,7 @@ def test_skill_mode_requires_both_gates(setup, monkeypatch, enabled, selected):
 
 
 def prepare_step_fixture(client, headers, adapter, *, automatic=True,
-                         step_trial=None, goal=GOAL, task_engine_mode=False):
+                         step_trial=None, goal=GOAL, task_engine_mode=False, step_handout=False):
     from app.services.course_step_store import JobScope
     from app.services.course_step_worker import LimitedStepWorker, provision_isolated_job
 
@@ -1533,6 +1533,7 @@ def prepare_step_fixture(client, headers, adapter, *, automatic=True,
         async with sessions.begin() as db:
             return await provision_isolated_job(
                 db, scope, automatic_retries=automatic, step_trial=step_trial,
+                step_handout=step_handout,
             )
 
     auth = dbwork(provision)
@@ -3065,3 +3066,128 @@ def test_step_trial_exact_grant_preserves_original_rejection(setup):
     assert job["resume_blocker"] == "TRIAL_CALL_LIMIT" and not job["resume_available"]
     assert step_resume(client, course, headers, job["revision"]).status_code == 409
     assert step_trial_totals(scope, auth)["used_calls"] == len(adapter.calls) == 3
+
+
+@pytest.mark.parametrize(("mode", "length"), [("early", 12), ("late", 14), ("retry", 20)])
+def test_step_handout_independent_of_classroom_size(setup, monkeypatch, mode, length):
+    from pathlib import Path
+
+    from app.services.course_step_worker import LimitedStepWorker, StepTrialLimits
+
+    adapter, builds = setup
+    skill = mode != "retry"
+    if skill:
+        monkeypatch.setenv("EDUMIND_OM_ENABLE_PROCEDURAL_SKILL", "1")
+        monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "web/tests/e2e"))
+        from native_skills import EXAMPLES, SkillAdapter
+
+        adapter = SkillAdapter()
+        adapter.length = length
+        goal = EXAMPLES[0][0]
+    else:
+        adapter.scene_types = ["slide"] * length
+        adapter.handout_failure = True
+        goal = GOAL
+
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "1")
+    monkeypatch.setenv("EDUMIND_OM_MAX_PROMPT_BYTES", "1")
+    client = TestClient(app, base_url="https://testserver")
+    headers = guest(client)
+    classroom_calls = 1 + 2 * length
+    handout_calls = 2 if mode == "retry" else 1
+    course, scope, auth, _ = prepare_step_fixture(
+        client, headers, adapter, step_trial=StepTrialLimits(
+            classroom_calls + handout_calls, 2 * 1024 * 1024, 3 * 1024 * 1024,
+        ), step_handout=True, goal=goal, task_engine_mode=skill,
+    )
+    protocol = {"X-Course-Protocol": "2"}
+    path = f"{URL}/{course}"
+    sent = {"classroom": [], "handout": []}
+
+    async def exercise(sessions):
+        async def reply(request):
+            branch = ("handout" if "edumind.course-handout.v1" in request.messages[0].content
+                      else "classroom")
+            sent[branch].append(sum(len(message.content.encode()) for message in request.messages))
+            if branch == "classroom" and len(sent[branch]) == 2 and mode == "early":
+                # A classroom request already occupies a slot when the handout is claimed.
+                before = client.get(path + "/classroom", headers=protocol).json()
+                assert await runner.run("handout")
+                handout = client.get(path + "/handout", headers=protocol).json()
+                assert handout["status"] == "ready" and handout["calls_used"] == 1
+                assert client.get(path + "/classroom", headers=protocol).json() == before
+            return await adapter.generate_text(request)
+
+        runner = LimitedStepWorker(sessions, auth, reply)
+        assert not await runner.run("handout")
+        assert await runner.run()
+        final = client.get(path + "/classroom", headers=protocol).json()
+        assert final["job"]["status"] == "succeeded", final["job"]
+        assert final["job"]["progress"]["completed"] == length
+        assert final["job"]["progress"]["calls_used"] == classroom_calls
+        assert final["job"]["budget"] is None
+        if mode != "early":
+            assert await runner.run("handout")
+        handout = client.get(path + "/handout", headers=protocol).json()
+        if mode == "retry":
+            assert handout["status"] == "failed" and handout["retry_available"]
+            revision = handout["revision"]
+            first = step_resume(client, course, headers, revision, "handout/retry")
+            replay = step_resume(client, course, headers, revision, "handout/retry")
+            assert first.status_code == 202 and replay.status_code == 200
+            adapter.handout_failure = False
+            assert await runner.run("handout")
+            handout = client.get(path + "/handout", headers=protocol).json()
+        assert handout["status"] == "ready", handout
+        assert handout["policy"] == "step" and handout["calls_used"] == handout_calls
+        assert client.get(path + "/classroom", headers=protocol).json() == final
+        assert not await runner.run() and not await runner.run("handout")
+        assert len(sent["classroom"]) == classroom_calls and len(sent["handout"]) == handout_calls
+        async with sessions() as db:
+            grant = (await db.execute(text("""
+                SELECT used_calls,used_bytes,reserved_calls FROM om_run_grants WHERE id=:grant
+            """), {"grant": auth.grant})).one()
+            assert grant == (classroom_calls + handout_calls, sum(map(sum, sent.values())), 0)
+            job = await db.get(CourseGenerationJob, scope.job)
+            assert job.progress["prompt_bytes"] == sum(sent["classroom"])
+            assert job.progress["handout"]["bytes"] == sum(sent["handout"])
+        print(f"dual step: {length} scenes, C={classroom_calls}, H={handout_calls}")
+
+    dbwork(exercise)
+    assert not builds
+
+
+def test_step_handout_can_use_actual_last_grant_without_preallocating_classroom(setup):
+    from app.services.course_step_worker import LimitedStepWorker, StepTrialLimits
+
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    course, scope, auth, _ = prepare_step_fixture(
+        client, guest(client), adapter,
+        step_trial=StepTrialLimits(3, 1024 * 1024, 2 * 1024 * 1024), step_handout=True,
+    )
+
+    async def exercise(sessions):
+        async def reply(request):
+            if request.messages[0].content.startswith("# Slide Content Generator"):
+                assert await runner.run("handout")
+            return await adapter.generate_text(request)
+
+        runner = LimitedStepWorker(sessions, auth, reply)
+        assert await runner.run()
+        assert not await runner.run("handout")
+        async with sessions() as db:
+            grant = (await db.execute(text("""
+                SELECT used_calls,reserved_calls FROM om_run_grants WHERE id=:grant
+            """), {"grant": auth.grant})).one()
+            assert grant == (3, 0)
+            job = await db.get(CourseGenerationJob, scope.job)
+            assert job.failure_code == "TRIAL_CALL_LIMIT"
+            assert job.progress["handout"]["status"] == "ready"
+            assert job.progress["calls_used"] == 2 and job.progress["handout"]["calls"] == 1
+
+    dbwork(exercise)
+    assert len(adapter.calls) == 2 and len(adapter.handout_calls) == 1
+    assert client.get(f"{URL}/{course}/handout", headers={"X-Course-Protocol": "2"}).json()[
+        "status"
+    ] == "ready"
