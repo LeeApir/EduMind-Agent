@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { FreeCourseError, readStored, writeStored, type GeneratedClassroom } from '../api/freeCourses';
 import { readClassroomProgress, resumeCourseGenerationJob, type ClassroomProgress } from '../api/courseGenerationJobs';
-import { generationFailure, generationLabels, generationPhases, resumeBlockerMessages } from '../lessons/generationStatus';
+import { generationFailure, generationLabels, generationPhases, canContinue, continuationHint } from '../lessons/generationStatus';
 import CourseClassroomPlayer from './CourseClassroomPlayer.vue';
 import CourseHandout from './CourseHandout.vue';
 import WorkspaceState from './WorkspaceState.vue';
@@ -38,12 +38,14 @@ const autoPlay = ref(false);
 const readError = ref('');
 const forbidden = ref(false);
 const resuming = ref(false);
-const resumeError = ref('');
+const feedback = ref('');
+const refreshing = ref(false);
+const needsConfirmation = ref(false);
+let pendingRead: Promise<void> | undefined;
 const resumeSlot = `edumind:classroom:resume:${props.owner}:${initialJob.job_id}`;
 let resumeKey = readStored<string>(resumeSlot) ?? '';
 const abort = new AbortController();
 let timer: ReturnType<typeof setTimeout> | undefined;
-let refreshing = false;
 
 const job = computed(() => current.value.job);
 const artifact = computed(() => current.value.classroom);
@@ -146,53 +148,86 @@ async function toggleFullscreen() {
 }
 
 function acceptProgress(latest: ClassroomProgress) {
-  if (latest.job.job_id !== job.value.job_id
+  if (latest.job.course_id !== job.value.course_id || latest.job.job_id !== job.value.job_id
     || (artifact.value && JSON.stringify(latest.classroom?.outlines) !== JSON.stringify(artifact.value.outlines))
     || ready.value.some((scene, i) => JSON.stringify(latest.classroom?.scenes?.[i]) !== JSON.stringify(scene))) {
     throw new FreeCourseError(502, 'INVALID_RESPONSE');
   }
   current.value = latest;
 }
-async function refresh() {
-  if (refreshing || resuming.value || abort.signal.aborted) return;
+function requestSignal() {
+  return AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]);
+}
+function refresh(manual = false) {
+  if (resuming.value || abort.signal.aborted || forbidden.value) return;
+  if (pendingRead) return pendingRead;
+  pendingRead = loadProgress(manual).finally(() => { pendingRead = undefined; });
+  return pendingRead;
+}
+async function loadProgress(manual: boolean) {
   clearTimeout(timer);
-  refreshing = true;
+  refreshing.value = true;
+  feedback.value = '';
   readError.value = '';
   try {
-    const latest = await readClassroomProgress(job.value.course_id, abort.signal);
+    const latest = await readClassroomProgress(job.value.course_id, requestSignal());
     if (abort.signal.aborted) return;
     acceptProgress(latest);
+    needsConfirmation.value = false;
+    if (manual && !resuming.value) feedback.value = '已读取最新进度。';
   } catch (error) {
     if (abort.signal.aborted) return;
+    needsConfirmation.value = true;
     forbidden.value = error instanceof FreeCourseError && [401, 403, 404].includes(error.status);
     readError.value = forbidden.value ? '课程不存在，或当前身份无权访问。' : '暂时无法刷新生成进度。';
   } finally {
-    refreshing = false;
-    if (!abort.signal.aborted && !resuming.value && active.value && !forbidden.value) timer = setTimeout(refresh, readError.value ? 3000 : 1000);
+    refreshing.value = false;
+    if (!abort.signal.aborted && !resuming.value && active.value && !forbidden.value) timer = setTimeout(() => refresh(), readError.value ? 3000 : 1000);
   }
 }
 async function resume() {
-  if (resuming.value || refreshing || !job.value.resume_available) return;
+  if (resuming.value || needsConfirmation.value || !canContinue(job.value)) return;
   resuming.value = true;
-  resumeError.value = '';
+  feedback.value = '';
   clearTimeout(timer);
+  // Recheck permission after an overlapping read before posting the saved key.
+  if (pendingRead) await pendingRead;
+  if (abort.signal.aborted || readError.value || !canContinue(job.value)) {
+    resuming.value = false;
+    feedback.value = '进度已变化或无法确认，本次没有提交。';
+    if (active.value && !forbidden.value && !abort.signal.aborted) timer = setTimeout(() => refresh(), 1000);
+    return;
+  }
   try {
     const identity = await ensureCatalogSession();
     if (abort.signal.aborted) return;
     if (identity.owner !== props.owner) throw new FreeCourseError(403, 'IDENTITY_CHANGED');
     resumeKey ||= crypto.randomUUID();
     writeStored(resumeSlot, resumeKey);
-    const latest = await resumeCourseGenerationJob(job.value.course_id, identity.csrf, resumeKey, abort.signal);
+    const latest = await resumeCourseGenerationJob(job.value.course_id, identity.csrf, resumeKey, requestSignal());
     if (abort.signal.aborted) return;
     if (latest.job_id !== job.value.job_id) throw new FreeCourseError(502, 'INVALID_RESPONSE');
+    needsConfirmation.value = true;
     resumeKey = '';
     try { sessionStorage.removeItem(resumeSlot); } catch { /* Optional browser storage. */ }
   } catch (error) {
-    if (!abort.signal.aborted) resumeError.value = '未能确认续做请求，请重新读取或重试。';
+    if (abort.signal.aborted) return;
+    if (error instanceof FreeCourseError && [401, 403, 404].includes(error.status)) {
+      forbidden.value = true;
+      readError.value = '课程不存在，或当前身份无权访问。';
+      return;
+    }
+    needsConfirmation.value = true;
+    readError.value = error instanceof FreeCourseError && error.status === 409
+      ? '当前未能继续生成，请重新读取进度。'
+      : '无法确认是否已提交，请检查连接并重新读取进度。';
+    return;
   } finally {
     resuming.value = false;
-    if (!abort.signal.aborted) await refresh();
   }
+  await refresh();
+  if (readError.value) feedback.value = '续做已提交，进度尚未确认。';
+  else if (job.value.status === 'failed') feedback.value = '已读取续做后的进度。';
 }
 function reconnect() { if (!resuming.value && !forbidden.value) void refresh(); }
 function closeDirectoryOutside(event: PointerEvent) {
@@ -215,7 +250,7 @@ onMounted(() => {
   window.addEventListener('blur', closeDirectoryOnFrameFocus);
   document.addEventListener('fullscreenchange', syncFullscreen);
   document.addEventListener('pointerdown', closeDirectoryOutside, true);
-  if (active.value) timer = setTimeout(refresh, 1000);
+  if (active.value) timer = setTimeout(() => refresh(), 1000);
 });
 onBeforeUnmount(() => {
   clearTimeout(timer);
@@ -266,14 +301,6 @@ onBeforeUnmount(() => {
           {{ reading ? '返回课堂' : '课程讲义' }}
         </button>
       </header>
-      <div v-if="job.task_engine_mode && job.budget && job.progress?.scenes.length && job.status !== 'failed'"
-        class="generation-notice" role="status">
-        操作练习 · 剩余 {{ job.budget.remaining_calls }} 次请求，课堂至少需
-        {{ job.budget.classroom_minimum_calls }} 次，讲义另需 {{ job.budget.handout_minimum_calls }} 次。
-        <template v-if="job.budget.remaining_calls < job.budget.classroom_minimum_calls + job.budget.handout_minimum_calls">
-          课堂与讲义合计额度不足 {{ job.budget.classroom_minimum_calls + job.budget.handout_minimum_calls - job.budget.remaining_calls }} 次。
-        </template>
-      </div>
       <CourseHandout
         v-if="reading"
         :course="job.course_id"
@@ -301,62 +328,55 @@ onBeforeUnmount(() => {
             <template v-else-if="issue.capability === 'procedural-skill-outline-shape'">
               操作练习大纲需要 10–14 幕，并以任务说明幻灯片开始。
             </template>
-            <template v-else>第 {{ issue.order }} 幕「{{ outlines[issue.order - 1]?.title }}」暂不支持 {{ issue.capability }}</template>
+            <template v-else>
+              第 {{ issue.order }} 幕「{{ outlines[issue.order - 1]?.title }}」暂不支持这类互动内容。
+            </template>
           </li>
         </ul>
-        <div
-          v-if="job.budget"
-          class="generation-budget"
-        >
-          <p>
-            共享请求额度 {{ job.budget.call_limit }} 次 · 课堂已用 {{ job.budget.classroom_calls }} 次 · 讲义已用 {{ job.budget.handout_calls }} 次 · 剩余 {{ job.budget.remaining_calls }} 次
-          </p>
-          <p>
-            课堂至少需 {{ job.budget.classroom_minimum_calls }} 次<template v-if="job.budget.handout_minimum_calls">
-              ，讲义另需 {{ job.budget.handout_minimum_calls }} 次
-            </template>。
-            输入额度剩余 {{ job.budget.remaining_prompt_bytes.toLocaleString() }} 字节。
-            <template v-if="job.budget.remaining_calls < job.budget.classroom_minimum_calls + job.budget.handout_minimum_calls">
-              课堂与讲义合计额度不足 {{ job.budget.classroom_minimum_calls + job.budget.handout_minimum_calls - job.budget.remaining_calls }} 次。
-            </template>
-          </p>
-          <p v-if="job.error_code === 'MODEL_INPUT_BUDGET_EXHAUSTED' && job.budget.last_denied_prompt_bytes">
-            上次请求需要 {{ job.budget.last_denied_prompt_bytes.toLocaleString() }} 字节，后续请求仍逐次检查额度。
-          </p>
-        </div>
-        <p v-if="job.resume_blocker">
-          {{ resumeBlockerMessages[job.resume_blocker] ?? '当前无法续做。' }} 已完成的场景仍可学习。
+        <p v-if="!resuming && !readError && !refreshing">
+          {{ continuationHint(job, ready.length) }}
         </p>
         <button
-          v-if="job.progress?.scenes.length || job.resume_available"
+          v-if="canContinue(job) && !needsConfirmation"
           type="button"
           class="primary"
-          :disabled="resuming || !job.resume_available"
+          :disabled="resuming"
           @click="resume"
         >
-          {{ resuming ? '正在继续生成' : '继续生成' }}
+          {{ resuming ? '正在继续生成…' : '继续生成' }}
         </button>
         <button
           type="button"
           class="secondary"
-          :disabled="resuming"
-          @click="refresh"
+          :disabled="resuming || refreshing"
+          @click="refresh(true)"
         >
-          重新读取进度
+          {{ refreshing ? '正在读取进度…' : '重新读取进度' }}
         </button>
-        <p v-if="resumeError">
-          {{ resumeError }}
+        <p
+          v-if="readError"
+          role="status"
+        >
+          {{ readError }}
+          <span v-if="ready.length">可以先学习已完成的前 {{ ready.length }} 幕。</span>
         </p>
       </div>
+      <p
+        v-if="feedback && !reading"
+        role="status"
+        class="generation-feedback"
+      >
+        {{ feedback }}
+      </p>
       <div
-        v-if="readError"
+        v-if="readError && (reading || job.status !== 'failed')"
         role="alert"
         class="generation-notice"
       >
         {{ readError }} <button
           type="button"
           class="secondary"
-          @click="refresh"
+          @click="refresh(true)"
         >
           重新读取
         </button>
@@ -412,7 +432,7 @@ onBeforeUnmount(() => {
             class="preparing-scene"
             role="status"
           >
-            <h2>{{ selected?.title ?? '正在规划课程大纲' }}</h2>
+            <h2>{{ selected?.title ?? (active ? '正在规划课程大纲' : '课堂尚未完成') }}</h2>
             <p>{{ selected ? stateAt(selected.order) : generationLabels[job.status] }}</p>
             <p v-if="active && job.stage">
               {{ generationPhases[job.stage] }}
@@ -572,6 +592,7 @@ onBeforeUnmount(() => {
 .course-title p { margin: 2px 0 0; color: #64748b; font-size: 13px; }
 .progressive-player { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: white; }
 .progressive-classroom:fullscreen .progressive-player { border: 0; border-radius: 0; }
+.generation-feedback { margin: 4px 16px; font-size: 14px; }
 .progressive-stage { position: relative; isolation: isolate; flex: 1; min-height: 0; display: flex; }
 .progressive-stage :deep(.course-classroom-player) { flex: 1; min-height: 0; height: 100%; border: 0; border-radius: 0; }
 .preparing-scene { display: grid; align-content: center; justify-items: center; text-align: center; width: 100%; padding: 24px; background: white; border: 1px solid var(--line); border-radius: 10px; }
@@ -582,7 +603,7 @@ onBeforeUnmount(() => {
 .progressive-directory button { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; padding: 10px; background: white; border: 0; border-radius: 6px; color: #334155; cursor: pointer; }
 .progressive-directory button[aria-current] { background: var(--accent-soft, #e0e7ff); color: var(--accent-dark, #3730a3); }
 .progressive-directory small { color: #64748b; }
-.generation-budget p { margin: 4px 0; font-size: 13px; }
+
 .generation-notice { flex-shrink: 0; max-height: 30vh; overflow: auto; padding: 8px 12px; margin: 0; background: #fff7ed; color: #9a3412; }
 .progressive-navigation { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 56px; padding: 0 12px; border-top: 1px solid var(--line); background: white; flex-shrink: 0; }
 .navigation-group { display: flex; align-items: center; gap: 4px; min-width: 0; }

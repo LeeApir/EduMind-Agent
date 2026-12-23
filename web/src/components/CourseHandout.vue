@@ -8,8 +8,8 @@ import { caseFor } from '../lessons/handoutCases';
 import { readStored, writeStored, type GeneratedClassroom } from '../api/freeCourses';
 
 const failureMessages: Record<string, string> = {
-  BUDGET: '本课剩余额度不足，无法生成讲义。',
-  UNKNOWN_RESULT: '讲义请求中断，结果未知。',
+  BUDGET: '本次未能完成讲义。',
+  UNKNOWN_RESULT: '讲义生成中断，结果尚未确认。',
   JSON_PARSE: '没有识别出可读取的讲义。',
   JSON_REPAIR: '讲义格式有误，无法自动修复。',
   DRAFT_STRUCTURE: '讲义内容缺失或格式不符合要求。',
@@ -26,7 +26,7 @@ const examples = computed(() => draft.value?.cases.map(item => ({
   ...item, evidence: caseFor(props.course, props.artifact, item.outlineId),
 })));
 const busy = ref(false);
-const problem = ref(false);
+const problem = ref('');
 const abort = new AbortController();
 let timer: ReturnType<typeof setTimeout>;
 const slot = 'edumind:handout:retry:' + props.owner + ':' + props.course;
@@ -82,7 +82,7 @@ async function load(retry = false) {
   if (busy.value) return;
   clearTimeout(timer);
   busy.value = true;
-  problem.value = false;
+  problem.value = '';
   try {
     let command;
     if (retry) {
@@ -101,7 +101,7 @@ async function load(retry = false) {
     }
     if (['waiting', 'queued', 'running'].includes(latest.status)) timer = setTimeout(load, 1200);
   } catch {
-    problem.value = true;
+    problem.value = retry ? '未能确认讲义重试结果，请重新读取讲义。' : '无法读取讲义，请检查连接或登录身份。';
   } finally {
     busy.value = false;
   }
@@ -200,7 +200,7 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
             </template>
           </template>
           <p v-else-if="status === 'failed'">
-            课堂已中断，续做后再查看本例。
+            本例对应的课堂内容尚未完成，可先阅读其他章节。
           </p>
           <p v-else-if="status === 'succeeded'">
             本幕缺少可核对的材料。
@@ -270,7 +270,7 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
     role="status"
   >
     <template v-if="problem">
-      无法读取讲义，请检查连接或登录身份。
+      {{ problem }}
       <button
         class="secondary"
         @click="load()"
@@ -278,34 +278,30 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
         重新读取
       </button>
     </template>
+    <template v-else-if="busy && !response">
+      正在读取讲义…
+    </template>
     <template v-else-if="response?.status === 'failed'">
       {{ failureMessages[response.error ?? ''] ?? '讲义生成失败。' }}课堂进度已保留。
-      <template v-if="response.retry_available">
-        重试只生成讲义，会占用一次请求额度。
+      <template v-if="response.retry_available === true && !response.retry_blocker">
+        重试只生成讲义。
+        <button
+          class="secondary"
+          :disabled="busy"
+          @click="load(true)"
+        >
+          {{ busy ? '正在重试讲义…' : '重试讲义' }}
+        </button>
       </template>
-      <template v-else-if="response.retry_blocker === 'CALL_BUDGET'">
-        剩余共享请求额度需保留给课堂或已经用完，无法再提交讲义请求。
+      <template v-else>
+        当前无法重试讲义。{{ artifact?.scenes?.length ? '可返回课堂学习已完成的内容。' : '请返回课堂查看进度。' }}
       </template>
-      <template v-else-if="response.retry_blocker === 'INPUT_BUDGET'">
-        本课剩余输入额度不足，无法重试讲义。
-      </template>
-      <template v-else-if="response.retry_blocker">
-        本课剩余共享额度不足，无法重试讲义。
-      </template>
-      <button
-        v-if="response.retry_available"
-        class="secondary"
-        :disabled="busy"
-        @click="load(true)"
-      >
-        重试讲义
-      </button>
     </template>
     <template v-else-if="response?.status === 'unavailable'">
       本课暂无讲义。
     </template>
     <template v-else>
-      正在准备讲义，你可以先回课堂学习。
+      正在准备讲义。{{ artifact?.scenes?.length ? '你可以先回课堂学习。' : '' }}
     </template>
   </section>
 </template>

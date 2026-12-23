@@ -83,9 +83,11 @@ def replay_checkpoint(page, args, adapter, base, source):
     )
     assert initial["classroom"]["scenes"] == prefix
     original_handout = read("/handout")
-    expect(page.locator(".generation-budget")).to_contain_text(f"剩余 {budget['remaining_calls']} 次")
-    expect(page.locator(".generation-budget")).to_contain_text(f"课堂至少需 {minimum_calls} 次")
-    expect(page.locator(".generation-budget")).to_contain_text("讲义另需 1 次")
+    notice = page.locator(".generation-notice")
+    expect(notice).to_contain_text(f"可以先学习已完成的前 {completed} 幕")
+    expect(notice).not_to_contain_text(re.compile("额度|字节|次请求|共享请求|CALL_BUDGET|ARTIFACT_REJECTED"))
+    reread = page.get_by_role("button", name="重新读取进度", exact=True)
+    progress_url = "**" + path + "/classroom"
     expect(page.locator(".generation-notice")).to_contain_text("原因未知")
     resume = page.get_by_role("button", name="继续生成", exact=True)
     frame = page.frame_locator("iframe.course-classroom-player")
@@ -122,11 +124,25 @@ def replay_checkpoint(page, args, adapter, base, source):
     if args.checkpoint_mode == "historical":
         assert not initial["job"]["resume_available"]
         assert budget["remaining_calls"] < minimum_calls
-        expect(resume).to_be_disabled()
+        expect(resume).to_have_count(0)
+        expect(notice).to_contain_text("当前无法续做")
+        legacy = deepcopy(initial)
+        for field in ("budget", "resume_blocker"):
+            del legacy["job"][field]
+        page.route(progress_url, lambda route: route.fulfill(json=legacy))
+        page.reload()
+        expect(notice).to_contain_text("当前无法续做")
+        expect(notice).to_contain_text(f"已完成的前 {completed} 幕")
+        expect(resume).to_have_count(0)
+        reread.click()
+        expect(page.get_by_text("已读取最新进度。")).to_be_visible()
+        expect(resume).to_have_count(0)
+        page.screenshot(path=args.output / "legacy.png")
+        page.unroute(progress_url)
         assert initial["job"]["resume_blocker"] == "CALL_BUDGET"
         assert original_handout["retry_available"] is False
         page.get_by_role("button", name="课程讲义").click()
-        expect(page.get_by_text("剩余共享请求额度", exact=False)).to_be_visible()
+        expect(page.get_by_text("当前无法重试讲义", exact=False)).to_be_visible()
         page.screenshot(path=args.output / "handout-budget.png")
         for suffix in ("/resume", "/handout/retry"):
             code = page.evaluate("""async ([path, csrf]) => (await fetch(path, {
@@ -153,8 +169,51 @@ def replay_checkpoint(page, args, adapter, base, source):
 
     assert initial["job"]["resume_available"]
     expect(resume).to_be_enabled()
-    with page.expect_response(lambda r: r.url.endswith("/resume") and r.request.method == "POST") as receipt:
+    posts = []
+    if not inject_failure:
+        for reject, message in [(True, "当前未能继续生成"), (False, "无法确认是否已提交")]:
+            page.route("**" + path + "/resume", lambda route: (
+                route.fulfill(status=409, json={"code": "OM_RESUME_UNAVAILABLE"})
+                if reject else route.abort()
+            ), times=1)
+            resume.click()
+            expect(notice).to_contain_text(message)
+            expect(resume).to_have_count(0)
+            reread.click()
+            expect(page.get_by_text("已读取最新进度。")).to_be_visible()
+            expect(resume).to_be_enabled()
+            assert not adapter.calls and read("/classroom") == initial
+        page.on("request", lambda req: posts.append(req) if req.url.endswith("/resume") else None)
+        stale = deepcopy(initial)
+        del stale["job"]["resume_available"]
+        held = []
+        page.route(progress_url, lambda route: held.append(route), times=1)
+        with page.expect_request(progress_url):
+            reread.click()
         resume.click()
+        expect(page.get_by_role("button", name="正在继续生成…")).to_be_disabled()
+        held.pop().fulfill(json=stale)
+        expect(page.get_by_text("进度已变化或无法确认，本次没有提交。")).to_be_visible()
+        expect(resume).to_have_count(0)
+        assert not posts and not adapter.calls
+        reread.click()
+        expect(resume).to_be_enabled()
+        page.route(progress_url, lambda route: held.append(route), times=1)
+        with page.expect_request("**" + path + "/classroom"):
+            reread.click()
+        expect(page.get_by_role("button", name="正在读取进度…")).to_be_disabled()
+        resume.click()
+        busy = page.get_by_role("button", name="正在继续生成…")
+        expect(busy).to_be_disabled()
+        busy.evaluate("button => button.click()")
+        assert not posts and not adapter.calls
+    with page.expect_response(lambda r: r.url.endswith("/resume") and r.request.method == "POST") as receipt:
+        if inject_failure:
+            resume.click()
+        else:
+            held[0].continue_()
+    if not inject_failure:
+        assert len(posts) == 1
     assert receipt.value.status == 202
     key = receipt.value.request.headers["idempotency-key"]
     assert page.evaluate("""async ([path, csrf, key]) => (await fetch(path, {
@@ -206,21 +265,23 @@ def replay_widget_repair(page, args, adapter, url):
         expect(table.locator("img, script")).to_have_count(0)
 
     alert = page.get_by_role("alert").filter(has_text="第 2 幕")
-    expect(alert).to_contain_text("教师动作目标")
-    expect(alert).to_contain_text("动作 1")
-    expect(alert).to_contain_text("widget_highlight")
-    expect(alert).to_contain_text("字段 target")
+    expect(alert).to_contain_text("教师演示找不到对应的画面内容")
+    expect(alert).not_to_contain_text(re.compile("widget_highlight|字段|target|INVALID_ACTION"))
     initial = read()
+    diagnostic = initial["job"]["diagnostic"]
+    assert (diagnostic["action"], diagnostic["action_type"], diagnostic["field"]) == (
+        1, "widget_highlight", "target"
+    )
     check_table()
     page.screenshot(path=args.output / "target-failure.png")
     page.reload()
-    expect(alert).to_contain_text("教师动作目标")
+    expect(alert).to_contain_text("教师演示找不到对应的画面内容")
     check_table()
     page.get_by_role("button", name="返回我的学习").click()
-    expect(page.get_by_role("region", name="课程生成记录").get_by_text("教师动作目标", exact=False)).to_be_visible()
+    expect(page.get_by_role("region", name="课程生成记录").get_by_text("教师演示找不到对应的画面内容", exact=False)).to_be_visible()
     page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
     expect(page).to_have_url(classroom)
-    expect(alert).to_contain_text("教师动作目标")
+    expect(alert).to_contain_text("教师演示找不到对应的画面内容")
     assert len(adapter.calls) == 5
 
     for next_failure, reason in [("widget-state", "INVALID_ACTION_TARGET"), ("", "INVALID_ACTION_STATE")]:
@@ -228,12 +289,14 @@ def replay_widget_repair(page, args, adapter, url):
         adapter.failure, adapter.call_offset = next_failure, 3 - count
         page.get_by_role("button", name="继续生成", exact=True).click()
         if next_failure:
-            expect(alert).to_contain_text("教师动作的变量或状态值无效")
-            expect(alert).to_contain_text("动作 2")
-            expect(alert).to_contain_text("widget_setState")
-            expect(alert).to_contain_text("字段 state")
+            expect(alert).to_contain_text("教师演示无法切换到指定状态")
+            expect(alert).not_to_contain_text(re.compile("widget_setState|字段|state|INVALID_ACTION"))
+            diagnostic = read()["job"]["diagnostic"]
+            assert (diagnostic["action"], diagnostic["action_type"], diagnostic["field"]) == (
+                2, "widget_setState", "state"
+            )
             page.reload()
-            expect(alert).to_contain_text("教师动作的变量或状态值无效")
+            expect(alert).to_contain_text("教师演示无法切换到指定状态")
             page.screenshot(path=args.output / "state-failure.png")
         else:
             expect(page.locator(".progressive-header")).to_contain_text("课堂已就绪")
@@ -804,7 +867,9 @@ def run(args):
             page.reload()
             expect(page.locator(".preparing-scene")).to_contain_text("第 2 幕")
             page.get_by_role("button", name="返回我的学习").click()
-            expect(page.get_by_role("region", name="课程生成记录").get_by_text("表格行缺少单元格", exact=False)).to_be_visible()
+            records = page.get_by_role("region", name="课程生成记录")
+            expect(records.get_by_text("表格行缺少单元格", exact=False)).to_be_visible()
+            expect(records).not_to_contain_text(re.compile("额度|字节|ARTIFACT_REJECTED|TABLE_MISSING_COLUMNS"))
             page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
             expect(page).to_have_url(failed_url)
             expect(page.locator(".preparing-scene")).to_contain_text("第 2 幕")
@@ -864,6 +929,7 @@ def run(args):
                 expect(page.locator(".handout article")).to_have_count(0)
                 saved = saved_handout()
                 assert saved["status"] == "failed" and saved["error"] == code
+                expect(page.locator("body")).not_to_contain_text(re.compile(f"额度|字节|{code}"))
                 assert saved["draft"] is None
                 assert saved["calls_used"] == adapter.replay_attempt == count
                 page.screenshot(path=args.output / f"{code}.png")

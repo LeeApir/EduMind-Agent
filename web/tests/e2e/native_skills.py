@@ -120,6 +120,7 @@ class SkillAdapter:
     def __init__(self):
         self.index = 0
         self.length = 11
+        self.fail_handout = False
         self.invalid = False
         self.unsuitable = False
         self.calls = []
@@ -148,6 +149,8 @@ class SkillAdapter:
                 ],
                 reflection=dict(question="如何操作？", hint="核对反馈", analysis="纠正后再完成"),
             )
+            if self.fail_handout:
+                value = {}
         elif system.startswith(("# Task Engine Outline Generator", "# Scene Outline Generator")):
             practice = system.startswith("# Task Engine Outline Generator") and not self.unsuitable
             count = self.length if practice else 1
@@ -322,7 +325,7 @@ def replay(page, args, adapter, base):
             expect(page.get_by_role("button", name="二、详细案例")).to_be_visible(timeout=15000)
             assert read(cid)["job"]["budget"]["handout_calls"] == 1
         else:
-            expect(page.get_by_text("额度", exact=False).last).to_be_visible(timeout=15000)
+            expect(page.get_by_text("当前无法重试讲义", exact=False).last).to_be_visible(timeout=15000)
             assert read(cid)["job"]["budget"]["handout_calls"] == 0
         snapshot = read(cid)
         finish_course(cid, snapshot)
@@ -337,8 +340,11 @@ def replay(page, args, adapter, base):
 
     for count in (13, 14):
         adapter.length = count
-        cid = create(f"额度验证 {count}幕")
-        expect(page.locator(".generation-notice")).to_contain_text("额度不足", timeout=15000)
+        cid = create(f"操作练习验证 {count}幕")
+        expect(page.locator(".generation-notice")).to_contain_text("本次生成无法完成整份大纲", timeout=15000)
+        expect(page.locator(".generation-notice")).to_contain_text("目前还没有可学习的课堂内容")
+        expect(button("继续生成")).to_have_count(0)
+        expect(page.locator("body")).not_to_contain_text("额度")
         result = read(cid)
         budget = result["job"]["budget"]
         assert len(result["classroom"]["outlines"]) == count
@@ -353,7 +359,7 @@ def replay(page, args, adapter, base):
         )
 
     adapter.length = 10
-    adapter.invalid = True
+    adapter.invalid = adapter.fail_handout = True
     cid = create("排障失败续做")
     expect(page.locator(".generation-notice")).to_contain_text("互动课件配置无效")
     failed = read(cid)
@@ -368,8 +374,17 @@ def replay(page, args, adapter, base):
     button("下一页").click()
     expect(widget.locator("#progress-display")).to_have_text("0/2")
     button("课程讲义").click()
+    expect(button("重试讲义")).to_be_visible(timeout=15000)
+    expect(page.locator("body")).not_to_contain_text("额度")
+    assert read(cid)["job"]["budget"]["handout_calls"] == 1
+    adapter.fail_handout = False
+    button("重试讲义").click()
     expect(page.get_by_role("button", name="二、详细案例")).to_be_visible(timeout=15000)
-    finish_course(cid, read(cid))
+    retried = read(cid)
+    assert retried["job"]["budget"]["handout_calls"] == 2
+    assert retried["job"]["budget"]["classroom_calls"] == 22
+    assert retried["classroom"] == complete["classroom"]
+    finish_course(cid, retried)
     adapter.unsuitable = True
     cid = create("只讲概念")
     expect(page.locator(".generation-notice")).to_contain_text("未生成操作练习幕")

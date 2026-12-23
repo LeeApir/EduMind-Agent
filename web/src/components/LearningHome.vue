@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ensureCatalogSession } from '../api/catalog';
 import { listCourses, readCourse, readScene, FreeCourseError, readStored, writeStored, type CourseSummary } from '../api/freeCourses';
 import { listUnfinishedGenerationJobs, readCourseGenerationJob, submitCourseGenerationJob, type CourseGenerationJob } from '../api/courseGenerationJobs';
-import { generationFailure } from '../lessons/generationStatus';
+import { continuationHint, generationFailure } from '../lessons/generationStatus';
 import { bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
 import { bindClassroom, planFor } from '../lessons/registry';
 import { illustrationFor, illustrationOrder, normalizeCourseSearch } from '../lessons/courseCards';
@@ -213,8 +213,15 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
           :readonly="busy"
           placeholder="例如：我懂 C 的基础语法，想看明白链表头插法的指针变化"
         />
-        <label v-if="generationEnabled" class="skill-mode">
-          <input v-model="taskEngineMode" type="checkbox" :disabled="busy || !proceduralSkillAvailable">
+        <label
+          v-if="generationEnabled"
+          class="skill-mode"
+        >
+          <input
+            v-model="taskEngineMode"
+            type="checkbox"
+            :disabled="busy || !proceduralSkillAvailable"
+          >
           操作练习
           <small v-if="!proceduralSkillAvailable">当前服务未开放</small>
         </label>
@@ -325,7 +332,9 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
               </template>
             </p>
             <p v-if="job.status === 'failed'">
-              <template v-if="job.progress?.scene_order">第 {{ job.progress.scene_order }} 幕 · </template>{{ generationFailure(job) }}
+              <template v-if="job.progress?.scene_order">
+                第 {{ job.progress.scene_order }} 幕 ·
+              </template>{{ generationFailure(job) }}{{ continuationHint(job, job.progress?.completed ?? 0) }}
             </p>
           </div>
           <button

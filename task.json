@@ -5247,7 +5247,7 @@
       "id": "PHASE-2-T143",
       "phase": "Phase 2",
       "title": "学生端隐藏请求次数并消除无反馈的续做入口",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T142"
@@ -5266,7 +5266,26 @@
         "复用 progressive_classroom.py 与 native_skills.py，验证银行家旧响应缺 budget 和 resume_blocker、原计数不足、可续及并发刷新。普通课和操作练习覆盖讲义成功、失败与重试，运行前端测试和构建。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T143",
-      "execution_gate": "由开发对话按授权串行领取，T143 后交接 T144。仅固定响应和隔离副本，不写原课、不扩额、不调用真实模型。"
+      "execution_gate": "由开发对话按授权串行领取，T143 后交接 T144。仅固定响应和隔离副本，不写原课、不扩额、不调用真实模型。",
+      "started_at": "2026-12-23T14:25:57",
+      "completed_at": "2026-12-23T14:37:53",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web build && pnpm --dir web exec vitest run && pnpm --dir web exec eslint src/components/{ProgressiveClassroom,LearningHome,CourseHandout}.vue src/lessons/generationStatus.ts tests/course-handout.spec.ts",
+          "result": "构建和 ESLint 通过，49 文件 317 测试通过，Vite 提示大分块",
+          "evidence": "/tmp/em143/build.log；/tmp/em143/vitest.log"
+        },
+        {
+          "command": "backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --api-port 8641 --web-port 5541 --checkpoint-source /tmp/em123-126/bank.json --checkpoint-suffix /tmp/em123-126/bank-suffix.json --checkpoint-mode <historical/sufficient/repair> --output /tmp/em143/<mode>",
+          "result": "三组隔离副本通过。旧响应、后端拒绝零派发、网络与并发拒绝模拟、读取期间点击后许可变化、单次提交、同 ID 追加与缺格修复，已核对日志",
+          "evidence": "/tmp/em143/{historical,sufficient,repair}.log；/tmp/em143/historical/legacy.png"
+        },
+        {
+          "command": "backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --api-port 8642 --web-port 5542 [无参数或 --skills 或 --code-labs] --output /tmp/em143/<mode>；--widget-repair 使用 8641/5541",
+          "result": "普通课、操作练习、代码课和互动修复通过，讲义独立失败重试、身份隔离与后台用量一致",
+          "evidence": "/tmp/em143/{normal,skills,code-labs,widget-repair}.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T144",

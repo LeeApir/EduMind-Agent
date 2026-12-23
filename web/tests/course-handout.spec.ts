@@ -127,7 +127,8 @@ test.each([
   await flushPromises();
   expect(wrapper.text()).toContain(message);
   expect(wrapper.text()).toContain('重试讲义');
-  expect(wrapper.text()).toContain('一次请求额度');
+  expect(wrapper.text()).toContain('重试只生成讲义');
+  expect(wrapper.text()).not.toMatch(/额度|字节|次请求/);
   expect(wrapper.text()).not.toContain(error);
   expect(fetch).toHaveBeenCalledTimes(1);
   wrapper.unmount();

@@ -206,7 +206,10 @@ def replay(page, args, adapter, base):
         classroom = f"{base}/courses/{cid}/classroom"
         expect(page).to_have_url(classroom)
         if language == "c":
-            expect(page.locator(".generation-notice")).to_contain_text("interactive/code/c")
+            expect(page.locator(".generation-notice")).to_contain_text("暂不支持这类互动内容")
+            expect(page.locator(".generation-notice")).not_to_contain_text("interactive/code/c")
+            job = page.evaluate("async id => (await fetch('/api/om-course-jobs/'+id)).json()", cid)
+            assert job["progress"]["issues"][0]["capability"] == "interactive/code/c"
             expect(runtime).to_have_count(0)
             break
 
