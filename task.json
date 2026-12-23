@@ -5240,6 +5240,11 @@
           "command": "cd backend && .venv/bin/ruff check app/services/course_{generation_jobs,handouts}.py tests/test_course_generation_jobs.py",
           "result": "通过",
           "evidence": "本任务改动文件"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py",
+          "result": "T144 P2 返工，103 passed。关闭生成时两条命令各记一条所有者拒绝事件，跨身份与缺 CSRF 不记，计数不变，零新增出站。",
+          "evidence": "backend/tests/test_course_generation_jobs.py::test_disabled_commands_log_only_owned_usage；/tmp/em145/pg.log"
         }
       ]
     },

@@ -15,6 +15,7 @@ from app.models.course_generation_job import CourseGenerationJob
 from app.services import course_handouts
 from app.services.course_generation_jobs import (
     list_unfinished_jobs,
+    log_usage,
     read_job,
     read_job_classroom,
     reserve_job,
@@ -22,6 +23,7 @@ from app.services.course_generation_jobs import (
     resume_job,
     shared_budget,
 )
+from app.services.free_course_snapshots import SnapshotError
 from app.services.playback_diagnostics import PlaybackDiagnostic, safe_diagnostic
 
 router = APIRouter(prefix="/api/om-course-jobs", tags=["Private Classroom Jobs"])
@@ -205,11 +207,28 @@ async def read_classroom(
     return payload
 
 
+async def _log_disabled(
+    sessions: async_sessionmaker[AsyncSession],
+    owner: UUID,
+    course_id: UUID,
+    action: Literal["resume", "handout_retry"],
+) -> None:
+    async with sessions() as db:
+        try:
+            job, now = await read_job(db, owner, course_id)
+        except SnapshotError:
+            # Keep the same 409 for unknown and foreign courses without logging their IDs.
+            return
+        original = job.failure_code if action == "resume" else course_handouts.view(job, now).error
+        log_usage(db, job, action, "rejected", "GENERATION_DISABLED", original=original)
+
+
 @router.post("/{course_id}/resume", status_code=202, responses={200: {"model": OmJobStatus}})
 async def resume(
     course_id: UUID, response: Response, current: Owner, sessions: Sessions, key: Key
 ) -> OmJobStatus:
     if not course_generation_enabled():
+        await _log_disabled(sessions, current.user.id, course_id, "resume")
         raise AuthFailure(
             409, "OM_GENERATION_DISABLED", "Private classroom generation is unavailable."
         )
@@ -241,6 +260,7 @@ async def retry_handout(
 ) -> course_handouts.Handout:
     response.headers["Cache-Control"] = "no-store"
     if not course_generation_enabled():
+        await _log_disabled(sessions, current.user.id, course_id, "handout_retry")
         raise AuthFailure(409, "OM_GENERATION_DISABLED", "Private generation is unavailable.")
     async with sessions.begin() as db:
         return await course_handouts.retry(db, current.user.id, course_id, key)

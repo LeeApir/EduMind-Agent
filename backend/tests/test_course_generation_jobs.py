@@ -435,6 +435,38 @@ def usage_events(caplog, action):
     return [event for event in events if event["action"] == action]
 
 
+def test_disabled_commands_log_only_owned_usage(setup, monkeypatch, caplog):
+    adapter, builds = setup
+    adapter.failure = "missing-columns"
+    adapter.handout_failure = True
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = guest(client)
+        path = submit(client, headers).headers["Location"]
+        wait_for(client, path, lambda job: job["status"] == "failed")
+        handout = wait_for(client, path + "/handout", lambda h: h["status"] == "failed")
+        monkeypatch.delenv("EDUMIND_OM_GENERATION_DEV")
+        before = client.get(path).json()
+        counts = len(builds), len(adapter.calls), len(adapter.handout_calls)
+        caplog.clear()
+        with TestClient(app, base_url="https://testserver") as other:
+            foreign = guest(other)
+            for suffix, action, original in (
+                ("/resume", "resume", before["error_code"]),
+                ("/handout/retry", "handout_retry", handout["error"]),
+            ):
+                assert client.post(path + suffix).status_code == 403
+                assert other.post(path + suffix, headers=foreign).status_code == 409
+                assert not usage_events(caplog, action)
+                reply = client.post(path + suffix, headers=headers)
+                assert reply.status_code == 409 and reply.json()["code"] == "OM_GENERATION_DISABLED"
+                event, = usage_events(caplog, action)
+                assert event["outcome"] == "rejected" and event["reason"] == "GENERATION_DISABLED"
+                assert event["original_failure"] == original and event["job_id"] == before["job_id"]
+                assert all(event[k] == v for k, v in before["budget"].items())
+        assert client.get(path).json() == before
+        assert (len(builds), len(adapter.calls), len(adapter.handout_calls)) == counts
+
+
 def test_input_budget_stops_before_any_provider_dispatch(setup, monkeypatch, caplog):
     adapter, _ = setup
     monkeypatch.setenv("EDUMIND_OM_MAX_PROMPT_BYTES", "1")
