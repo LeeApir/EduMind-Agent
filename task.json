@@ -5585,7 +5585,7 @@
       "id": "PHASE-2-T151",
       "phase": "Phase 2",
       "title": "独立复验串行分步恢复与整课发布",
-      "status": "blocked",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T147",
@@ -5654,9 +5654,34 @@
           "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edumind-r151b.6QX56r/race.py；backend/.venv/bin/python -u /tmp/edumind-r151b.6QX56r/overlap.py",
           "result": "P1 T149/T150。额外隔离时序 2 失败、3 对照通过。默认限额 11 幕 C1 首次明确失败，续做时 H 碰到满槽退回队列，C1 已结算、候选已存但接受前再次领取 H。course_step_worker.py:789–791 使用的课堂剩余数到 :852–859 才递减，余 22 误算需 22，实际需 21。:948–954、1014–1017 把未发 H 写成不可重试。真实 Vue 课堂 11/11，讲义显示当前无法重试，H 调用 0、尚余 1。API 重试 409。相同数据在 C1 提交后领取 H 正常。单幕限 4 同样复现。建议临时处于校验窗口时让未发 H 等待课堂提交或失败后再核算，保留实际限额、未知结果隔离与课堂优先，覆盖课件和动作两处窗口及不重复计费。",
           "evidence": "/tmp/edumind-r151b.6QX56r/race.log:58–74、overlap.log、overlap.png"
+        },
+        {
+          "command": "backend/.venv/bin/python -u /tmp/edumind-r151c.miWuA3/ui.py",
+          "result": "独立复验 3b729714。真实 Vue、Chromium、FastAPI、隔离 PG、固定响应。11 幕课堂首次课件失败后续做，讲义分别在课件和动作占槽及接受前被领取，页面均显示准备中。测试驱动下一次领取后正文自动出现，刷新和返回课堂正常。课堂 24 次、讲义仅 1 次，重放与重复领取无新增派发。普通课第 9 幕重启仅补 A9、C10、A10，操作练习同 ID 续做、身份隔离、分支版本、末幕刷新通过，12 幕本地补发布维持 25 次。",
+          "evidence": "/tmp/edumind-r151c.miWuA3/ui.log、overlap-waiting.png、overlap-ready.png、actions-ready.png、standard.png、skill.png、last-after.png"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py /tmp/edumind-r151.SGlVW9/exact.py /tmp/edumind-r151.SGlVW9/limits.py /tmp/edumind-r151.SGlVW9/additional.py /tmp/edumind-r151.SGlVW9/receipts.py /tmp/edumind-r151b.6QX56r/race.py",
+          "result": "159 passed。上轮 race.py 五项全过，包含原失败的单幕与 11 幕时序。课件或动作待接受时讲义预留回滚且无派发，动作被拒后最后一次留给课堂。旧任务、课件与发布恢复、私有原件、删除与回执竞争通过。",
+          "evidence": "/tmp/edumind-r151c.miWuA3/pg.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py /tmp/edumind-r151c.miWuA3/combined.py",
+          "result": "追加 4 项通过。分别在课件与动作待接受时连续三次领取讲义，注入本地中断，课堂或讲义分别先恢复。相同命令 202→200，讲义一次，课堂三次，四条测试结算均已完成，无重复记账。",
+          "evidence": "/tmp/edumind-r151c.miWuA3/combined.py、combined.log"
+        },
+        {
+          "command": "backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --api-port 8752 --web-port 5652 --output /tmp/edumind-r151c.miWuA3/legacy --checkpoint-source /tmp/em123-126/bank.json --checkpoint-suffix /tmp/em123-126/bank-suffix.json --checkpoint-mode historical",
+          "result": "真实 Vue 旧课隔离副本可读，保留历史计数，余额不足拒绝且零派发。",
+          "evidence": "/tmp/edumind-r151c.miWuA3/legacy.log、legacy/"
+        },
+        {
+          "command": "pnpm --dir web build && pnpm --dir web exec vitest run && node --test backend/course-engine/engine.test.mjs && node backend/course-engine/prompt-check.mjs；cd backend && .venv/bin/ruff check app/services/course_step_worker.py；git diff --check 56d581e1..3b729714；python3 scripts/check_catalog_workflow.py",
+          "result": "构建、319 项前端、33 项引擎、模板、Ruff、差异和账本检查通过。T151 P1 已解除。仅放行隔离 v2 limited 串行分步，未验证生产调度或真实模型，未修改原课。T152 待开发对话。",
+          "evidence": "/tmp/edumind-r151c.miWuA3/build.log、vitest.log、node.log、prompt.log"
         }
       ],
-      "blocked_reason": "原两项 P1 的直接复现已通过，组合时序仍有一项 P1。讲义在课堂已结算、课件尚未提交时重新领取，误判额度不足且无法重试。交回 T149/T150 定向修复并复验，暂停 T152。"
+      "completed_at": "2026-12-23T18:52:48"
     },
     {
       "id": "PHASE-2-T152",
