@@ -5,12 +5,12 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Response
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticated_session
 from app.core.database import database_session_factory
-from app.core.product_mode import course_generation_enabled
+from app.core.product_mode import course_generation_enabled, procedural_skill_enabled
 from app.models.course_generation_job import CourseGenerationJob
 from app.services import course_handouts
 from app.services.course_generation_jobs import (
@@ -36,6 +36,7 @@ Key = Annotated[
 class OmCourseRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    task_engine_mode: Annotated[bool, Field(strict=True)] = False
 
 
 class OmSceneProgress(BaseModel):
@@ -84,6 +85,7 @@ class OmJobStatus(BaseModel):
     job_id: UUID
     course_id: UUID
     goal: str
+    task_engine_mode: bool = False
     status: Literal["queued", "running", "succeeded", "failed"]
     stage: Literal["outline", "scene-content", "scene-actions", "assembly"] | None
     error_code: str | None
@@ -112,6 +114,7 @@ def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
             "job_id": job.id,
             "course_id": job.course_id,
             "goal": job.goal,
+            "task_engine_mode": bool(progress.get("task_engine_mode")),
             "status": "failed" if expired else job.state,
             "stage": job.stage,
             "error_code": "INTERRUPTED" if expired else job.failure_code,
@@ -132,7 +135,7 @@ def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
                 "usage_reported_calls": progress.get("usage_reported_calls", 0),
                 "issues": progress.get("plan", {}).get("issues", []),
             }
-            if progress
+            if "call_limit" in progress
             else None,
             "created_at": job.created_at,
             "updated_at": job.deadline_at if expired else job.updated_at,
@@ -152,8 +155,10 @@ async def create(
         raise AuthFailure(
             409, "OM_GENERATION_DISABLED", "Private classroom generation is unavailable."
         )
+    if body.task_engine_mode and not procedural_skill_enabled():
+        raise AuthFailure(409, "SKILL_DISABLED", "Procedural practice is unavailable.")
     async with sessions.begin() as db:
-        job, created = await reserve_job(db, current.user.id, key, body.goal)
+        job, created = await reserve_job(db, current.user.id, key, body.goal, body.task_engine_mode)
         payload = _status(job, datetime.now(timezone.utc))
     response.status_code = 202 if created else 200
     response.headers["Cache-Control"] = "no-store"

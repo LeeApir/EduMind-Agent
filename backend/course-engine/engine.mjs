@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline';
 import { validateScene } from '@openmaic/dsl';
 import { loadGeneration } from './prompt-loader.mjs';
 
+import { skillContract, skillActionContract, nativeSkill } from './native-skill.mjs';
 import { threeAssetSet, threeContract, threeActionContract, nativeThree } from './native-three.mjs';
 import { gameContentContract, gameActionContract, nativeGame } from './native-game.mjs';
 import { codeLabContract, codeLabProfile, readCodeLab } from './code-lab.mjs';
@@ -14,6 +15,7 @@ import { checkWidgetActions, checkWidgetItems, diagramContract, nativeDiagram, d
 
 const {
   buildCompleteScene,
+  buildPrompt,
   generateSceneActions,
   generateSceneContent,
   generateSceneOutlinesFromRequirements,
@@ -25,7 +27,7 @@ const {
 const diagramActionContract = '\nOnly use listed #IDs. widget_setState maps up to eight node IDs to boolean visibility.';
 const templateRevision = '959909c5e20f22c85b759312b29d53135a0c59c6';
 
-function checkInstallation() {
+function checkInstallation(skillMode = false) {
   const packageUrl = new URL('../package.json', import.meta.resolve('@openmaic/generation'));
   const { name, version } = JSON.parse(readFileSync(packageUrl, 'utf8'));
   const templates = [
@@ -33,6 +35,7 @@ function checkInstallation() {
     'code-content', 'simulation-content', 'diagram-content', 'game-content', 'visualization3d-content', 'interactive-actions',
   ];
 
+  if (skillMode) templates.push('task-engine-outlines', 'procedural-skill-content');
   for (const id of templates) {
     const prompt = loadPrompt(id);
     if (!prompt?.systemPrompt || !prompt.userPromptTemplate) {
@@ -87,13 +90,24 @@ async function generate() {
     }
 
     stage = 'outline';
-    checkInstallation();
     const checkpoint = request.checkpoint;
+    const skillMode = request.taskEngineMode === true;
+    if (checkpoint && Boolean(checkpoint.skillProfile) !== skillMode) throw new Error('Skill mode mismatch');
+    try { checkInstallation(skillMode); } catch {
+      failure = 'required_template_unavailable';
+      throw new Error('Required template unavailable');
+    }
+    const vocational = skillMode && !checkpoint ? buildPrompt('task-engine-outlines', {
+      requirement: request.goal, userProfile: '', pdfContent: 'None', availableImages: 'No images available',
+      researchContext: 'None', teacherContext: '',
+    }) : null;
     const result = checkpoint ? null : await generateSceneOutlinesFromRequirements(
       { requirement: request.goal },
       undefined,
       undefined,
-      (system, user, images) => askModel(system, user + planningContext, images),
+      (system, user, images) => vocational
+        ? askModel(vocational.system, vocational.user + planningContext.replace('No procedural-skill,', 'Procedural-skill is enabled for operational practice. No'), images)
+        : askModel(system, user + planningContext, images),
     );
     if (!checkpoint && (!result.success || !result.data)) throw new Error('Outline generation failed');
     const { outlines, languageDirective, courseTitle } = checkpoint ?? result.data;
@@ -127,7 +141,17 @@ async function generate() {
         loadPrompt('visualization3d-content'), loadPrompt('interactive-actions'),
       ])).digest('hex') : undefined;
     if (checkpoint && checkpoint.threeProfile !== threeProfile) throw new Error('3D profile unavailable');
-    const issues = preflight(outlines, request.goal, Boolean(checkpoint && !codeProfile), gameProfile, threeProfile);
+    const skillProfile = skillMode ? createHash('sha256').update(JSON.stringify([
+      templateRevision, 'skill-v1', skillContract, skillActionContract,
+      loadPrompt('task-engine-outlines'), loadPrompt('procedural-skill-content'), loadPrompt('interactive-actions'),
+    ])).digest('hex') : undefined;
+    if (checkpoint && checkpoint.skillProfile !== skillProfile) throw new Error('Skill profile unavailable');
+    const issues = preflight(outlines, request.goal, Boolean(checkpoint && !codeProfile), gameProfile, threeProfile, skillProfile);
+    if (skillMode && !outlines.some(o => o.type === 'interactive' && o.widgetType === 'procedural-skill')) {
+      issues.push({ order: 1, capability: 'procedural-skill-required' });
+    } else if (skillMode && (outlines.length < 10 || outlines.length > 14 || outlines[0].type !== 'slide')) {
+      issues.push({ order: 1, capability: 'procedural-skill-outline-shape' });
+    }
     // A missing profile on an old checkpoint denotes the data-only renderer.
     const diagramProfile = outlines.some(o => o.widgetType === 'diagram')
       && (!checkpoint || checkpoint.diagramProfile)
@@ -143,7 +167,7 @@ async function generate() {
       courseTitle: courseTitle ?? allTitles[0].trim().slice(0, 120),
       languageDirective,
       outlines: outlines.map(outline => summarizeOutline(outline, gameProfile, threeProfile)),
-      generationOutlines: outlines, diagramProfile, codeProfile, gameProfile, threeProfile,
+      generationOutlines: outlines, diagramProfile, codeProfile, gameProfile, threeProfile, skillProfile,
       issues,
     });
     if (issues.length) {
@@ -163,7 +187,8 @@ async function generate() {
       const codeScene = codeProfile && outline.type === 'interactive' && outline.widgetType === 'code';
       const gameScene = gameProfile && outline.type === 'interactive' && outline.widgetType === 'game';
       const threeScene = threeProfile && outline.widgetType === 'visualization3d' && outline.type === 'interactive';
-      const nativeContract = threeScene ? threeContract : gameScene
+      const skillScene = skillProfile && outline.type === 'interactive' && outline.widgetType === 'procedural-skill';
+      const nativeContract = skillScene ? skillContract : threeScene ? threeContract : gameScene
         ? gameContentContract + '\nPlanned player challenge: ' + outline.widgetOutline.challenge
         : codeScene ? codeLabContract
         : diagramScene ? diagramContract : simulationScene ? simulationContract : null;
@@ -171,12 +196,13 @@ async function generate() {
         const response = await askModel(system, user + nativeContract, images);
         try {
           if (codeScene) ({ data: native, source: codeSource } = readCodeLab(response, outline));
+          else if (skillScene) native = nativeSkill(response, outline);
           else if (threeScene) native = nativeThree(response, outline);
           else if (gameScene) native = nativeGame(response, outline);
           else native = diagramScene ? nativeDiagram(response, outline) : readSimulationResponse(response);
         } catch (error) {
           if (codeScene) diagnostic = { reason: 'INVALID_WIDGET', field: 'content' };
-          else if (diagramScene || gameScene || threeScene) diagnostic = {
+          else if (diagramScene || gameScene || threeScene || skillScene) diagnostic = {
             reason: 'INVALID_WIDGET', field: error.field ?? 'html',
           };
           else if (error instanceof SimulationOutputError) failure = error.code;
@@ -196,7 +222,7 @@ async function generate() {
           if (error instanceof TableResponseError) diagnostic = error.diagnostic;
           throw error;
         }
-      }, { languageDirective });
+      }, { languageDirective, allowProceduralSkill: skillMode });
       if (diagnostic) throw new Error('Rejected scene content');
       // The upstream normalizer can drop a malformed element or replace its
       // type. Refuse partial slides rather than silently losing teaching data.
@@ -228,7 +254,7 @@ async function generate() {
       let rawWidgetActions;
       let parsedWidgetActions;
       const actions = await generateSceneActions(outline, content, async (system, user) => {
-        const text = await askModel(system, threeScene ? user + threeActionContract : gameScene ? user + gameActionContract : codeScene
+        const text = await askModel(system, skillScene ? user + skillActionContract : threeScene ? user + threeActionContract : gameScene ? user + gameActionContract : codeScene
           ? user + '\nUse only widget_highlight and widget_annotation with the listed #IDs. No execution, state changes or reveal actions.'
           : diagramScene
           ? user + diagramActionContract
@@ -292,7 +318,7 @@ async function generate() {
 try {
   switch (process.argv[2]) {
     case 'check':
-      send(checkInstallation());
+      send(checkInstallation(process.argv.includes("--task-engine")));
       break;
     case 'generate':
       await generate();

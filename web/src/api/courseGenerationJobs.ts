@@ -33,6 +33,7 @@ export interface CourseGenerationJob {
   job_id: string;
   course_id: string;
   goal: string;
+  task_engine_mode?: boolean;
   status: typeof states[number];
   stage: Stage | null;
   error_code: string | null;
@@ -99,6 +100,7 @@ function parseJob(value: CourseGenerationJob | null): CourseGenerationJob {
     || (value.stage !== null && !generationJobStages.includes(value.stage))
     || (value.error_code !== null && typeof value.error_code !== 'string')
     || (value.resume_available !== undefined && typeof value.resume_available !== 'boolean')
+    || (value.task_engine_mode !== undefined && typeof value.task_engine_mode !== 'boolean')
     || (value.progress != null && !validProgress(value.progress))
     || (value.budget != null && !validBudget(value.budget))
     || (value.resume_blocker != null && typeof value.resume_blocker !== 'string')) {
@@ -117,9 +119,9 @@ export async function listUnfinishedGenerationJobs(signal?: AbortSignal): Promis
   return value.map(parseJob);
 }
 
-export async function submitCourseGenerationJob(goal: string, csrf: string, key: string) {
-  const job = await request('', command(csrf, key, { goal }));
-  if (job.goal !== goal) throw new FreeCourseError(502, 'INVALID_RESPONSE');
+export async function submitCourseGenerationJob(goal: string, csrf: string, key: string, taskEngineMode = false) {
+  const job = await request('', command(csrf, key, { goal, ...(taskEngineMode ? { task_engine_mode: true } : {}) }));
+  if (job.goal !== goal || Boolean(job.task_engine_mode) !== taskEngineMode) throw new FreeCourseError(502, 'INVALID_RESPONSE');
   return job;
 }
 

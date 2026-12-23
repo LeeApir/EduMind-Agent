@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 import pytest
 import test_free_course_api
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, text, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 from test_free_course_api import dbwork
 
@@ -1390,3 +1390,36 @@ def test_table_precision_diagnostic_is_saved_before_action_dispatch(setup, monke
         assert final["scenes"][:1] == initial["scenes"]
         assert "TABLE_NUMBER_PRECISION" in adapter.scene_prompts[4][1]
         assert all("Repair this scene" not in user for _, user in adapter.scene_prompts[5:])
+
+
+@pytest.mark.parametrize("enabled, selected", [(False, False), (False, True), (True, False), (True, True)])
+def test_skill_mode_requires_both_gates(setup, monkeypatch, enabled, selected):
+    adapter, builds = setup
+    monkeypatch.setenv("EDUMIND_OM_ENABLE_PROCEDURAL_SKILL", "1" if enabled else "0")
+    # Keep this test at the actual HTTP reservation boundary.
+    async def no_claim(db):
+        return None
+
+    monkeypatch.setattr(course_generation_jobs, "_claim", no_claim)
+    with TestClient(app, base_url="https://testserver") as client:
+        assert bool(client.get("/api/runtime").json().get("procedural_skill_available")) == enabled
+        headers = guest(client)
+        result = client.post(URL, headers=headers, json={"goal": GOAL, "task_engine_mode": selected})
+        if selected and not enabled:
+            assert result.status_code == 409
+            assert result.json()["code"] == "SKILL_DISABLED"
+        else:
+            assert result.status_code == 202
+            assert result.json()["task_engine_mode"] is selected
+            repeated = client.post(URL, headers=headers, json={"goal": GOAL, "task_engine_mode": selected})
+            assert repeated.status_code == 200
+            if enabled:
+                conflict = client.post(URL, headers=headers, json={"goal": GOAL, "task_engine_mode": not selected})
+                assert conflict.status_code == 409
+            async def cleanup(sessions):
+                async with sessions.begin() as db:
+                    await db.execute(delete(CourseGenerationJob).where(
+                        CourseGenerationJob.id == UUID(result.json()["job_id"])
+                    ))
+            dbwork(cleanup)
+    assert not builds and not adapter.calls

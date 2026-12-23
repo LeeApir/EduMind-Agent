@@ -8,6 +8,9 @@ export const generationPhases = {
 };
 export const generationLabels = { queued: '排队中', running: '生成中', succeeded: '课堂已就绪', failed: '生成失败' };
 export const generationFailureMessages: Record<string, string> = {
+  SKILL_DISABLED: '操作练习服务未开放，保存的课程仍可学习。',
+  REQUIRED_TEMPLATE_UNAVAILABLE: '当前所需的大纲或课件模板缺失，请恢复本地引擎模板。',
+
   INTERRUPTED: '生成过程中断，已就绪场景仍可学习。',
   GENERATION_TIMEOUT: '生成超时，已就绪场景仍可学习。',
   PROVIDER_RATE_LIMITED: '模型服务请求过多，请稍后重试。',
@@ -67,6 +70,10 @@ const playbackReasons: Record<string, string> = {
 };
 
 export function generationFailure(job: CourseGenerationJob): string {
+  if (job.task_engine_mode && job.error_code === 'MODEL_BUDGET_EXHAUSTED' && job.budget
+    && job.budget.remaining_calls < job.budget.classroom_minimum_calls) {
+    return '剩余模型请求额度不足以完成整份课堂大纲。';
+  }
   const issue = job.diagnostic;
   const reason = issue && Object.hasOwn(playbackReasons, issue.reason) && playbackReasons[issue.reason];
   if (!issue || !reason) return generationFailureMessages[job.error_code ?? ''] ?? '课程生成未能完成。';
@@ -82,6 +89,7 @@ export function generationFailure(job: CourseGenerationJob): string {
 }
 
 export const resumeBlockerMessages: Record<string, string> = {
+  SKILL_DISABLED: "操作练习服务未开放。",
   CALL_BUDGET: '剩余请求数不足以完成剩余课堂，无法续做。',
   INPUT_BUDGET: '输入字节额度已用尽，无法续做。',
   UNKNOWN_RESULT: '任务中断或上次请求结果尚未确认，当前无法安全续做。',

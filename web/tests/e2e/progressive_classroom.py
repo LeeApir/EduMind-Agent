@@ -261,6 +261,8 @@ def run(args):
         EDUMIND_PRODUCT_MODE="dynamic",
         EDUMIND_OM_GENERATION_DEV="1",
     )
+    if args.skills:
+        os.environ["EDUMIND_OM_ENABLE_PROCEDURAL_SKILL"] = "1"
     os.chdir(ROOT / "backend")
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True)
     import uvicorn
@@ -398,7 +400,10 @@ def run(args):
             self.calls.append(item["system_prefix"])
             return TextResult(json.dumps(response, ensure_ascii=False), "fixed", TokenUsage(13, 7))
 
-    if args.three:
+    if args.skills:
+        import native_skills
+        adapter = native_skills.SkillAdapter()
+    elif args.three:
         import native_three
         adapter = native_three.ThreeAdapter()
     elif args.games:
@@ -435,6 +440,9 @@ def run(args):
         with sync_playwright() as playwright, playwright.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if args.three else []) as browser:
             page = browser.new_page(viewport={"width": 1440, "height": 940})
             page.set_default_timeout(10000)
+            if args.skills:
+                native_skills.replay(page, args, adapter, url)
+                return
             if args.three:
                 native_three.replay(page, args, adapter, url)
                 return
@@ -857,6 +865,7 @@ if __name__ == "__main__":
     parser.add_argument("--checkpoint-suffix", type=Path)
     parser.add_argument("--checkpoint-mode", choices=["historical", "sufficient"], default="historical")
     parser.add_argument("--element-compatibility", action="store_true")
+    parser.add_argument("--skills", action="store_true")
     parser.add_argument("--three", action="store_true")
     parser.add_argument("--games", action="store_true")
     parser.add_argument("--code-labs", action="store_true")

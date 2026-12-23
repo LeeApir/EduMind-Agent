@@ -94,7 +94,7 @@ class Manifest(HTMLParser):
 
 def check_native_widget(data: dict[str, Any]) -> None:
     source = data["html"]
-    game = data["messageProfile"] in ("game-v1", "three-v1")
+    game = data["messageProfile"] in ("game-v1", "three-v1", "skill-v1")
     manifest = Manifest(game=game)
     try:
         manifest.feed(source.replace("\r\n", "\n").replace("\r", "\n"))
@@ -106,6 +106,20 @@ def check_native_widget(data: dict[str, Any]) -> None:
             if not manifest.messages or not manifest.targets:
                 raise ValueError
             _check_game_config(config)
+            if data["messageProfile"] == "skill-v1":
+                steps = config["steps"]
+                if (
+                    len({step["id"] for step in steps}) != len(steps)
+                    or not {
+                        "feedback-panel",
+                        "state-panel",
+                        "progress-display",
+                        "success-criteria",
+                        "reset-btn",
+                    }.issubset(manifest.targets)
+                    or any(step["id"] + "-control" not in manifest.targets for step in steps)
+                ):
+                    raise ValueError
             if data["messageProfile"] == "three-v1" and len(
                 {item["id"] for item in config["objects"]}
             ) != len(config["objects"]):

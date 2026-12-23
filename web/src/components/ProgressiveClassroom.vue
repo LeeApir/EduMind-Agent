@@ -57,9 +57,9 @@ const active = computed(() => ['queued', 'running'].includes(job.value.status));
 const title = computed(() => artifact.value?.title ?? job.value.goal);
 const failure = computed(() => generationFailure(job.value));
 const displayed = shallowRef<GeneratedClassroom>();
-const showingGame = computed(() => {
+const remountOnReading = computed(() => {
   const scene = displayed.value?.scenes?.[0];
-  return scene?.type === 'interactive' && ['game', 'visualization3d'].includes(scene.content.widgetType);
+  return scene?.type === 'interactive' && ['game', 'visualization3d', 'procedural-skill'].includes(scene.content.widgetType);
 });
 function showScene() {
   const scene = ready.value[index.value];
@@ -114,7 +114,7 @@ watch(() => props.reading, reading => {
   if (reading) {
     directory.value = false;
     player.value?.command('edumind:pause');
-    if (showingGame.value) autoPlay.value = false;
+    if (remountOnReading.value) autoPlay.value = false;
   }
 });
 function navigateScene(direction: 'previous' | 'next') {
@@ -266,6 +266,14 @@ onBeforeUnmount(() => {
           {{ reading ? '返回课堂' : '课程讲义' }}
         </button>
       </header>
+      <div v-if="job.task_engine_mode && job.budget && job.progress?.scenes.length && job.status !== 'failed'"
+        class="generation-notice" role="status">
+        操作练习 · 剩余 {{ job.budget.remaining_calls }} 次请求，课堂至少需
+        {{ job.budget.classroom_minimum_calls }} 次，讲义另需 {{ job.budget.handout_minimum_calls }} 次。
+        <template v-if="job.budget.remaining_calls < job.budget.classroom_minimum_calls + job.budget.handout_minimum_calls">
+          课堂与讲义合计额度不足 {{ job.budget.classroom_minimum_calls + job.budget.handout_minimum_calls - job.budget.remaining_calls }} 次。
+        </template>
+      </div>
       <CourseHandout
         v-if="reading"
         :course="job.course_id"
@@ -287,7 +295,13 @@ onBeforeUnmount(() => {
             v-for="issue in job.progress.issues"
             :key="issue.order + issue.capability"
           >
-            第 {{ issue.order }} 幕「{{ outlines[issue.order - 1]?.title }}」暂不支持 {{ issue.capability }}
+            <template v-if="issue.capability === 'procedural-skill-required'">
+              当前目标未生成操作练习幕，请明确需要练习的操作任务。
+            </template>
+            <template v-else-if="issue.capability === 'procedural-skill-outline-shape'">
+              操作练习大纲需要 10–14 幕，并以任务说明幻灯片开始。
+            </template>
+            <template v-else>第 {{ issue.order }} 幕「{{ outlines[issue.order - 1]?.title }}」暂不支持 {{ issue.capability }}</template>
           </li>
         </ul>
         <div
@@ -302,6 +316,9 @@ onBeforeUnmount(() => {
               ，讲义另需 {{ job.budget.handout_minimum_calls }} 次
             </template>。
             输入额度剩余 {{ job.budget.remaining_prompt_bytes.toLocaleString() }} 字节。
+            <template v-if="job.budget.remaining_calls < job.budget.classroom_minimum_calls + job.budget.handout_minimum_calls">
+              课堂与讲义合计额度不足 {{ job.budget.classroom_minimum_calls + job.budget.handout_minimum_calls - job.budget.remaining_calls }} 次。
+            </template>
           </p>
           <p v-if="job.error_code === 'MODEL_INPUT_BUDGET_EXHAUSTED' && job.budget.last_denied_prompt_bytes">
             上次请求需要 {{ job.budget.last_denied_prompt_bytes.toLocaleString() }} 字节，后续请求仍逐次检查额度。
@@ -374,7 +391,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <CourseClassroomPlayer
-            v-else-if="displayed && (!reading || !showingGame)"
+            v-else-if="displayed && (!reading || !remountOnReading)"
             ref="player"
             :key="displayed.scenes?.[0]?.id"
             :artifact="displayed"

@@ -389,6 +389,7 @@ def _admit_widget(content: dict[str, Any]) -> None:
             ("diagram", "diagram-v1"),
             ("game", "game-v1"),
             ("visualization3d", "three-v1"),
+            ("procedural-skill", "skill-v1"),
         ):
             raise SnapshotError("INVALID_OM_CLASSROOM")
         check_native_widget(data)

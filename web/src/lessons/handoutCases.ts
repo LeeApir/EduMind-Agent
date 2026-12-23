@@ -63,6 +63,11 @@ function material(scene: ClassroomScene): Block[] {
       { source: 'data.config.description', text: data.config.description },
       { source: 'data.config.gameConfig.successCondition', text: data.config.gameConfig.successCondition },
     ];
+    if (data.kind === 'widget_html' && data.messageProfile === 'skill-v1') return [
+      { source: 'data.config.task', text: data.config.task },
+      ...data.config.steps.map(step => ({ source: step.id, text: step.description })),
+      { source: 'data.config.successCriteria', text: data.config.successCriteria.join('；') },
+    ];
     if (data.kind === 'widget_html' && data.messageProfile === 'three-v1') return [
       { source: 'data.config.description', text: data.config.description },
     ];

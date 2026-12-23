@@ -13,7 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import provider_factory
-from app.core.product_mode import course_generation_enabled
+from app.core.product_mode import course_generation_enabled, procedural_skill_enabled
 from app.models.course_generation_job import CourseGenerationJob
 from app.models.free_course import FreeCourse
 from app.services.course_engine import (
@@ -61,6 +61,8 @@ RESUMABLE_FAILURES = frozenset(
         "ENGINE_REJECTED_OUTPUT",
         "ARTIFACT_REJECTED",
         "ENGINE_UNAVAILABLE",
+        "SKILL_DISABLED",
+        "REQUIRED_TEMPLATE_UNAVAILABLE",
         "PROVIDER_CONFIGURATION_MISSING",
         "PROVIDER_INVALID_TARGET",
         "PROVIDER_AUTHENTICATION_FAILED",
@@ -94,10 +96,18 @@ async def reserve_job(
     owner_id: UUID,
     key: str,
     goal: str,
+    task_engine_mode: bool = False,
 ) -> tuple[CourseGenerationJob, bool]:
     created = await db.scalar(
         insert(CourseGenerationJob)
-        .values(id=uuid4(), user_id=owner_id, course_id=uuid4(), idempotency_key=key, goal=goal)
+        .values(
+            id=uuid4(),
+            user_id=owner_id,
+            course_id=uuid4(),
+            idempotency_key=key,
+            goal=goal,
+            progress={"task_engine_mode": True} if task_engine_mode else {},
+        )
         .on_conflict_do_nothing(
             index_elements=[CourseGenerationJob.user_id, CourseGenerationJob.idempotency_key]
         )
@@ -110,7 +120,11 @@ async def reserve_job(
             CourseGenerationJob.user_id == owner_id, CourseGenerationJob.idempotency_key == key
         )
     )
-    if existing is None or existing.goal != goal:
+    if (
+        existing is None
+        or existing.goal != goal
+        or bool(existing.progress.get("task_engine_mode")) != task_engine_mode
+    ):
         raise SnapshotError("IDEMPOTENCY_CONFLICT")
     return existing, False
 
@@ -234,6 +248,8 @@ def resume_blocker(job: CourseGenerationJob) -> str | None:
     )
     if job.state != "failed":
         return "NOT_FAILED"
+    if progress.get("task_engine_mode") and not procedural_skill_enabled():
+        return "SKILL_DISABLED"
     if job.failure_code not in RESUMABLE_FAILURES and not known_interruption:
         if job.failure_code == "INTERRUPTED" or (
             progress.get("request_pending") is True and job.failure_code != "PROVIDER_RATE_LIMITED"
@@ -281,6 +297,8 @@ def _widget_field(raw: dict[str, Any], field: str) -> Any:
 def _checkpoint(progress: dict[str, Any], course_id: UUID) -> dict[str, Any]:
     plan, scenes = progress["plan"], progress.get("scenes", [])
     validate("OmCoursePlan", plan)
+    if bool(plan.get("skill_profile")) != bool(progress.get("task_engine_mode")):
+        raise SnapshotError("OM_CHECKPOINT_INVALID")
     outlines = plan["outlines"]
     original = plan["generation_outlines"]
     ordered_fields = ("id", "order", "type", "title")
@@ -319,6 +337,7 @@ def _checkpoint(progress: dict[str, Any], course_id: UUID) -> dict[str, Any]:
     return {
         "outlines": original,
         **({"diagramProfile": plan["diagram_profile"]} if "diagram_profile" in plan else {}),
+        **({"skillProfile": plan["skill_profile"]} if "skill_profile" in plan else {}),
         **({"threeProfile": plan["three_profile"]} if "three_profile" in plan else {}),
         **({"gameProfile": plan["game_profile"]} if "game_profile" in plan else {}),
         **({"codeProfile": plan["code_profile"]} if "code_profile" in plan else {}),
@@ -402,6 +421,7 @@ async def _claim(db: AsyncSession) -> CourseGenerationJob | None:
         if not job.progress.get("resume_keys"):
             job.stage = "outline"
             job.progress = {
+                **job.progress,
                 "call_limit": _budget_limit("EDUMIND_OM_MAX_MODEL_CALLS", MAX_MODEL_CALLS),
                 "prompt_byte_limit": _budget_limit("EDUMIND_OM_MAX_PROMPT_BYTES", MAX_PROMPT_BYTES),
             }
@@ -466,6 +486,9 @@ async def _fail(
 
 async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenerationJob) -> None:
     try:
+        skill_mode = bool((job.progress or {}).get("task_engine_mode"))
+        if skill_mode and not procedural_skill_enabled():
+            raise CourseEngineError("SKILL_DISABLED", "outline")
         checkpoint = (
             _checkpoint(job.progress, job.course_id)
             if (job.progress or {}).get("resume_keys")
@@ -594,6 +617,15 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                     "dispatched_stage": None,
                     "scene_order": None if blocked else start_order,
                 }
+                budget = shared_budget(current)
+                insufficient = (
+                    skill_mode
+                    and not blocked
+                    and budget is not None
+                    and budget["remaining_calls"] < budget["classroom_minimum_calls"]
+                )
+            if insufficient:
+                raise CourseEngineError("MODEL_BUDGET_EXHAUSTED", "scene-content")
 
         async def record_scene(raw: dict[str, Any]) -> None:
             scene = admit_generated_scene(
@@ -636,7 +668,13 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
         async with asyncio.timeout(RUN_SECONDS):
             if not publish_only:
                 await run_engine(
-                    job.goal, job.course_id, ask, record_plan, record_scene, checkpoint=checkpoint
+                    job.goal,
+                    job.course_id,
+                    ask,
+                    record_plan,
+                    record_scene,
+                    checkpoint=checkpoint,
+                    **({"task_engine_mode": True} if skill_mode else {}),
                 )
             async with sessions.begin() as db:
                 current = await _running(db, job)

@@ -1,4 +1,5 @@
 import { gameTypes, supportsGame } from './native-game.mjs';
+import { supportsSkill } from './native-skill.mjs';
 import { supportsThree } from './native-three.mjs';
 import { supportsWidget } from './widgets.mjs';
 
@@ -17,14 +18,15 @@ export function summarizeOutline(outline, gameProfile, threeProfile) {
   return summary;
 }
 
-export function preflight(outlines, goal, legacyCode, gameProfile, threeProfile) {
+export function preflight(outlines, goal, legacyCode, gameProfile, threeProfile, skillProfile) {
   const issues = [];
   for (const outline of outlines) {
     const { order, type, widgetType, widgetOutline } = outline;
     const missing = new Set();
     const supportedWidget = type === 'interactive' && (widgetType === 'game'
       ? gameProfile && supportsGame(outline) : widgetType === 'visualization3d'
-        ? threeProfile && supportsThree(outline) : supportsWidget(outline, goal, legacyCode));
+        ? threeProfile && supportsThree(outline) : widgetType === 'procedural-skill'
+          ? skillProfile && supportsSkill(outline) : supportsWidget(outline, goal, legacyCode));
     if (!sceneTypes.has(type) && !supportedWidget) {
       missing.add([type, widgetType, widgetOutline?.language].filter(Boolean).join('/'));
     }

@@ -2679,6 +2679,7 @@
             }
           },
           "code_profile": {"const": "code_lab/v1"},
+          "skill_profile": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
           "three_profile": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
           "game_profile": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
           "diagram_profile": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
@@ -2789,7 +2790,7 @@
             "additionalProperties": false,
             "properties": {
               "type": {"const": "interactive"},
-              "widgetType": {"enum": ["code", "simulation", "diagram", "game", "visualization3d"]},
+              "widgetType": {"enum": ["code", "simulation", "diagram", "game", "visualization3d", "procedural-skill"]},
               "data": {
                 "oneOf": [
                   {"$ref": "#/components/schemas/OmHeadInsertion"},
@@ -2799,6 +2800,7 @@
                   {"$ref": "#/components/schemas/OmWidgetHtml"},
                   {"$ref": "#/components/schemas/OmGameWidgetHtml"},
                   {"$ref": "#/components/schemas/OmThreeWidgetHtml"},
+                  {"$ref": "#/components/schemas/OmSkillWidgetHtml"},
                   {"$ref": "#/components/schemas/OmDiagram"}
                 ]
               }
@@ -2926,6 +2928,46 @@
                 "state": {"type": "object"}}, "required": ["name", "state"]}}
         },
         "required": ["type", "visualizationType", "description", "objects", "interactions"]
+      },
+      "OmSkillWidgetHtml": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "kind": {"const": "widget_html"}, "version": {"const": 1},
+          "html": {"$ref": "#/components/schemas/OmWidgetHtml/properties/html"},
+          "sha256": {"$ref": "#/components/schemas/OmWidgetHtml/properties/sha256"},
+          "assetSet": {"const": "inline-v1"}, "messageProfile": {"const": "skill-v1"},
+          "targets": {"$ref": "#/components/schemas/OmSimulationHtml/properties/targets"},
+          "eventHashes": {"$ref": "#/components/schemas/OmSimulationHtml/properties/eventHashes"},
+          "config": {"$ref": "#/components/schemas/OmSkillConfig"}
+        },
+        "required": ["kind", "version", "html", "sha256", "assetSet", "messageProfile", "config", "targets", "eventHashes"]
+      },
+      "OmSkillConfig": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "type": {"const": "procedural-skill"},
+          "task": {"type": "string", "minLength": 1, "maxLength": 1000},
+          "description": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "tools": {"$ref": "#/components/schemas/OmSkillTextList"},
+          "successCriteria": {"$ref": "#/components/schemas/OmSkillTextList", "minItems": 1},
+          "errorConsequences": {"$ref": "#/components/schemas/OmSkillTextList", "minItems": 1},
+          "steps": {
+            "type": "array", "minItems": 1, "maxItems": 24,
+            "items": {"type": "object", "additionalProperties": false,
+              "properties": {
+                "id": {"$ref": "#/components/schemas/OmWidgetIdentifier"},
+                "title": {"type": "string", "minLength": 1, "maxLength": 1000},
+                "description": {"type": "string", "minLength": 1, "maxLength": 1000},
+                "tools": {"$ref": "#/components/schemas/OmSkillTextList"},
+                "successCriteria": {"$ref": "#/components/schemas/OmSkillTextList", "minItems": 1}
+              }, "required": ["id", "title", "description", "tools", "successCriteria"]}
+          }
+        },
+        "required": ["type", "task", "description", "tools", "successCriteria", "errorConsequences", "steps"]
+      },
+      "OmSkillTextList": {
+        "type": "array", "maxItems": 24, "uniqueItems": true,
+        "items": {"type": "string", "minLength": 1, "maxLength": 1000}
       },
       "OmGameWidgetHtml": {
         "type": "object", "additionalProperties": false,

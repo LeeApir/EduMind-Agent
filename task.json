@@ -4990,7 +4990,7 @@
       "id": "PHASE-2-T138",
       "phase": "Phase 2",
       "title": "接入通用操作技能练习基础版",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T137"
@@ -5010,7 +5010,36 @@
         "复用渐进课堂入口，在隔离库和断网浏览器中回放订单复核、打印机排障两门混合课。验证漏核对、选错工具、纠正完成、复位、切幕、重开和失败续做，核查请求、原件及旧图解兼容。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T138",
-      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。",
+      "started_at": "2026-12-23T12:01:13",
+      "completed_at": "2026-12-23T12:20:34",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --skills --output /tmp/em137-138/skills --api-port 8618 --web-port 5518",
+          "result": "隔离固定响应真实 Vue，订单复核和打印机排障的漏核对、工具错误、纠正、达成、复位、切幕销毁和同 ID 刷新通过。11幕24次共享、12幕25次课堂且讲义被额度拦截；13/14幕保留完整大纲只派发大纲一次。坏第2幕保留前缀同ID续做；不适用目标和普通模式均通过。",
+          "evidence": "/tmp/em137-138/live138-final.log"
+        },
+        {
+          "command": "backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --diagrams --output /tmp/em137-138/diagrams --api-port 8619 --web-port 5519",
+          "result": "旧图解及错误重载、离线重开通过。",
+          "evidence": "/tmp/em137-138/diagrams138.log"
+        },
+        {
+          "command": "node --test backend/course-engine/engine.test.mjs; node backend/course-engine/prompt-check.mjs; node backend/course-engine/engine.mjs check --task-engine",
+          "result": "32 引擎测试通过；职业大纲 system/user 标记真实请求，缺模板零回调、普通课可用；39 份模板及片段与固定上游一致，新原件摘要见引擎 README。",
+          "evidence": "/tmp/em137-138/node138-final.log、prompts138.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py",
+          "result": "102 通过，包括双开关四组合、幂等绑定和旧课回归。",
+          "evidence": "/tmp/em137-138/pg138-final.log"
+        },
+        {
+          "command": "pnpm --dir web build && pnpm --dir web exec vitest run; python3 scripts/check_catalog_workflow.py",
+          "result": "构建及前端317通过，账本依赖有效。",
+          "evidence": "/tmp/em137-138/build138.log、vit138-final.log、workflow138.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T139",

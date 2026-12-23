@@ -15,6 +15,10 @@ def course_generation_enabled() -> bool:
     return not catalog_only() and getenv("EDUMIND_OM_GENERATION_DEV") == "1"
 
 
+def procedural_skill_enabled() -> bool:
+    return course_generation_enabled() and getenv("EDUMIND_OM_ENABLE_PROCEDURAL_SKILL") == "1"
+
+
 async def require_dynamic_mode(
     current: AuthenticatedSession = Depends(require_authenticated_session),
 ) -> None:

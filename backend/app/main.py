@@ -34,7 +34,12 @@ from app.api.provider_probe import router as provider_probe_router
 from app.api.quiz import router as quiz_router
 from app.core.auth import AuthFailure
 from app.core.database import DatabaseRuntime, database_lifespan
-from app.core.product_mode import catalog_only, course_generation_enabled, require_dynamic_mode
+from app.core.product_mode import (
+    catalog_only,
+    course_generation_enabled,
+    procedural_skill_enabled,
+    require_dynamic_mode,
+)
 from app.services.course_generation_jobs import course_generation_worker
 from app.services.course_handouts import worker as handout_worker
 from app.services.free_course_contract import public_openapi
@@ -48,9 +53,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, DatabaseRuntime]]:
         workers = []
         if course_generation_enabled():
             sessions = state["database_runtime"].session_factory()
-            workers = [asyncio.create_task(run(sessions)) for run in (
-                course_generation_worker, handout_worker
-            )]
+            workers = [
+                asyncio.create_task(run(sessions))
+                for run in (course_generation_worker, handout_worker)
+            ]
         try:
             yield state
         finally:
@@ -139,6 +145,8 @@ async def runtime_scope(request: Request) -> dict[str, str | bool]:
     scope: dict[str, str | bool] = {"mode": "catalog_only" if catalog_only() else "dynamic"}
     if course_generation_enabled():
         scope["om_generation_available"] = True
+    if procedural_skill_enabled():
+        scope["procedural_skill_available"] = True
     if getattr(request.app.state, "test_course_catalog", False):
         scope["test_course_catalog"] = True
     return scope

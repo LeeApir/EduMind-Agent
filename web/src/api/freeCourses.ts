@@ -48,6 +48,12 @@ export type NativeWidget = Pick<SimulationHtml, 'html' | 'targets' | 'eventHashe
     achievements?: { id: string; name: string; description: string; icon?: string }[];
   };
 } | {
+  assetSet: 'inline-v1'; messageProfile: 'skill-v1'; config: {
+    type: 'procedural-skill'; task: string; description: string; tools: string[];
+    successCriteria: string[]; errorConsequences: string[];
+    steps: { id: string; title: string; description: string; tools: string[]; successCriteria: string[] }[];
+  };
+} | {
   assetSet: 'three-0.160.0-inline-v1'; messageProfile: 'three-v1';
   config: { type: 'visualization3d'; visualizationType: string; description: string;
     objects: { id: string; type: string }[]; interactions: { type: string }[]; presets?: unknown[] };
@@ -73,7 +79,7 @@ type Diagram = {
 };
 interface ClassroomInteractive extends ClassroomSceneMetadata {
   type: 'interactive';
-  content: { type: 'interactive'; widgetType: 'code' | 'simulation' | 'diagram' | 'game' | 'visualization3d'; data: ClassroomWidgetData };
+  content: { type: 'interactive'; widgetType: 'code' | 'simulation' | 'diagram' | 'game' | 'visualization3d' | 'procedural-skill'; data: ClassroomWidgetData };
 }
 function validWidget(scene: ClassroomInteractive, planned: PlannedClassroomScene): boolean {
   const content = scene.content;
@@ -92,6 +98,14 @@ function validWidget(scene: ClassroomInteractive, planned: PlannedClassroomScene
         && Array.isArray(config.interactions) && config.interactions.length > 0;
     }
     if (data.assetSet !== 'inline-v1') return false;
+    if (data.messageProfile === 'skill-v1') {
+      const config = data.config;
+      return content.widgetType === 'procedural-skill' && config?.type === 'procedural-skill'
+        && typeof config.task === 'string' && typeof config.description === 'string'
+        && Array.isArray(config.tools) && Array.isArray(config.successCriteria) && Array.isArray(config.errorConsequences)
+        && Array.isArray(config.steps) && config.steps.length > 0
+        && config.steps.every(step => typeof step.id === 'string' && data.targets.includes(step.id + '-control'));
+    }
     if (data.messageProfile === 'game-v1') {
       const config = data.config;
       return content.widgetType === 'game' && config?.type === 'game'

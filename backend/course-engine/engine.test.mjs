@@ -653,3 +653,80 @@ test('native three pins the original modules and rejects other dependencies', as
     assert.equal(rejected.messages.at(-1).stage, 'scene-content');
   }
 });
+
+test('procedural mode selects the vocational outline and rejects no practice or disabled skill', async context => {
+  const fallback = outline.slice(0, 1);
+  const absent = await replay(context, fallback, request => {
+    assert.match(request.system, /^# Task Engine Outline Generator/);
+    return fixedResponse(request, fallback);
+  }, goal, undefined, [], undefined, true);
+  assert.equal(absent.exitCode, 1);
+  assert.equal(absent.calls.length, 1);
+  assert.deepEqual(absent.messages[1].issues, [{ order: 1, capability: 'procedural-skill-required' }]);
+  const task = { procedureType: 'inspection', task: '复核数量', tools: ['订单'],
+    steps: ['比对数量'], successCriteria: ['数量相符'], errorConsequences: ['漏核对会发错货'] };
+  const planned = [{ ...outline[0], type: 'interactive', widgetType: 'procedural-skill', widgetOutline: task }];
+  const disabled = await replay(context, planned);
+  assert.equal(disabled.exitCode, 1);
+  assert.equal(disabled.calls.length, 1);
+  assert.deepEqual(disabled.messages[1].issues, [{ order: 1, capability: 'interactive/procedural-skill' }]);
+});
+
+test('missing vocational template fails before any model callback', async context => {
+  const { sandbox } = await import('./prompt-check.mjs');
+  const { rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const dir = sandbox();
+  context.after(() => rmSync(dir, { recursive: true, force: true }));
+  rmSync(join(dir, 'prompts/templates/task-engine-outlines/system.md'));
+  const result = await replay(context, outline, request => fixedResponse(request, outline),
+    goal, join(dir, 'engine.mjs'), [], undefined, true);
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.calls.length, 0);
+  assert.equal(result.messages.at(-1).code, 'required_template_unavailable');
+  const ordinary = await replay(context, outline.slice(0, 1), request => fixedResponse(request, outline.slice(0, 1)),
+    goal, join(dir, 'engine.mjs'));
+  assert.equal(ordinary.exitCode, 0);
+});
+
+test('vocational prompt markers reach the actual outline request', async context => {
+  const { sandbox, mark } = await import('./prompt-check.mjs');
+  const { rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const dir = sandbox();
+  context.after(() => rmSync(dir, { recursive: true, force: true }));
+  mark(dir);
+  const result = await replay(context, outline.slice(0, 1), request => {
+    assert.match(request.system, /PROBE-task-engine-outlines/);
+    assert.match(request.user, /USER-task-engine-outlines/);
+    return fixedResponse(request, outline.slice(0, 1));
+  }, goal, join(dir, 'engine.mjs'), [], undefined, true);
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.calls.length, 1);
+});
+
+test('procedural practice rejects a checklist and accepts actual decision controls', async () => {
+  const { nativeSkill } = await import('./native-skill.mjs');
+  const task = { procedureType: 'inspection', task: '复核', tools: ['单据'], steps: ['核对数量'],
+    successCriteria: ['数量相符'], errorConsequences: ['错误需重新检查'] };
+  const config = { type: 'procedural-skill', task: task.task, description: '核对', tools: task.tools,
+    steps: [{ id: 'step-1', title: '核对数量', description: '核对数量', tools: ['单据'], successCriteria: task.successCriteria }],
+    successCriteria: task.successCriteria, errorConsequences: task.errorConsequences };
+  const source = choice => `<html><body>${choice}
+    <button id="step-1-control">核对</button><button id="reset-btn">复位</button>
+    <p id="feedback-panel"></p><p id="state-panel">数量不符</p>
+    <p id="progress-display">0</p><p id="success-criteria">待完成</p>
+    <script type="application/json" id="widget-config">${JSON.stringify(config)}</script>
+    <script>document.getElementById('step-1-control').onclick=()=>{
+      const decision = document.getElementById('decision');
+      const matched = decision?.value === '匹配';
+      document.getElementById('feedback-panel').textContent = matched ? '核对完成' : '重新检查';
+      document.getElementById('progress-display').textContent = matched ? '1' : '0';
+    };
+    document.getElementById('reset-btn').onclick=()=>document.getElementById('progress-display').textContent='0';
+    window.addEventListener('message', event=>{});</script></body></html>`;
+  const planned = { widgetOutline: task };
+  assert.throws(() => nativeSkill(source('<input id="check" type="checkbox">'), planned), { field: 'html' });
+  const valid = source('<select id="decision"><option>匹配</option><option>不匹配</option></select>');
+  assert.equal(nativeSkill(valid, planned).html, valid);
+});

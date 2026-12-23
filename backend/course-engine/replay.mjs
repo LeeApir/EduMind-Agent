@@ -74,7 +74,7 @@ function fixedResponse(request, planned, firstAction = 'spotlight') {
   ];
 }
 
-async function replay(context, planned, reply = (request) => fixedResponse(request, planned), inputGoal = goal, entry = engine, flags = [], checkpoint) {
+async function replay(context, planned, reply = (request) => fixedResponse(request, planned), inputGoal = goal, entry = engine, flags = [], checkpoint, taskEngineMode = false) {
   const child = spawn(process.execPath, [...flags, entry, 'generate'], { stdio: ['pipe', 'pipe', 'inherit'] });
   context.after(() => child.kill());
   const closed = once(child, 'close');
@@ -82,7 +82,7 @@ async function replay(context, planned, reply = (request) => fixedResponse(reque
   const write = (message) => child.stdin.write(`${JSON.stringify(message)}\n`);
   const messages = [];
 
-  write({ type: 'generate', goal: inputGoal, stageId, checkpoint });
+  write({ type: 'generate', goal: inputGoal, stageId, checkpoint, taskEngineMode });
   for await (const line of output) {
     const message = JSON.parse(line);
     messages.push(message);

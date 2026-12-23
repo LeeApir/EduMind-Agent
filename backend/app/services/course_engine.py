@@ -81,6 +81,7 @@ async def run_engine(
     record_scene: Record,
     *,
     checkpoint: dict[str, Any] | None = None,
+    task_engine_mode: bool = False,
 ) -> None:
     node = which("node")
     if not node:
@@ -129,6 +130,11 @@ async def run_engine(
                 or message.get("sceneOrder") != order
             ):
                 raise CourseEngineError("ENGINE_PROTOCOL_ERROR", stage)
+            if (
+                failure_stage == "outline"
+                and message.get("code") == "required_template_unavailable"
+            ):
+                raise CourseEngineError("REQUIRED_TEMPLATE_UNAVAILABLE", failure_stage)
             if failure_stage == "scene-content" and message.get("code") == "unsupported_scene_type":
                 raise CourseEngineError("UNSUPPORTED_SCENE_TYPE", failure_stage)
             code = message.get("code")
@@ -166,6 +172,7 @@ async def run_engine(
                 "goal": goal,
                 "stageId": str(course_id),
                 "checkpoint": checkpoint,
+                "taskEngineMode": task_engine_mode,
             }
         )
         if checkpoint is None:
@@ -181,6 +188,7 @@ async def run_engine(
                 if "diagramProfile" in message
                 else {}
             ),
+            **({"skill_profile": message["skillProfile"]} if "skillProfile" in message else {}),
             **({"three_profile": message["threeProfile"]} if "threeProfile" in message else {}),
             **({"game_profile": message["gameProfile"]} if "gameProfile" in message else {}),
             **({"code_profile": message["codeProfile"]} if "codeProfile" in message else {}),
