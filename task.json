@@ -5778,7 +5778,7 @@
       "id": "PHASE-2-T155",
       "phase": "Phase 2",
       "title": "独立复验重试边界与长课执行",
-      "status": "todo",
+      "status": "blocked",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T152",
@@ -5798,7 +5798,46 @@
         "在隔离任务中独立复跑故障序列与时间边界，通过 Vue 检查暂停和可续状态，核对后台日志、敏感字段与实际派发。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T155",
-      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。",
+      "started_at": "2026-12-23T20:04:44",
+      "blocked_reason": "三项 P1。已完成但正文为空的响应被误判失联，满池期间未派发的独立课程在名额释放后仍不可续，本地事务短暂失败未重试且讲义不可恢复。交回 T152、T153 定向返工，T155 复验前暂停 T157。",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python -u /tmp/edumind-r155.Q4IFoV/ui.py",
+          "result": "b40e2961..1f7e6c5e，隔离 PG、固定 ProviderGateway、真实 FastAPI、Vue 和 Chromium。第 2 幕遇明确限流耗尽自动次数、断线、350 秒冷却、余额不足，均保留可读首幕，刷新不显示技术计数。可续时同键 202→200，课堂与讲义分别手动恢复，在途不明或冷却时无续做按钮。由测试驱动新进程领取，未调用真实模型、未写原课。",
+          "evidence": "/tmp/edumind-r155.Q4IFoV/ui.log、busy.png、lost.png、cool.png、balance.png、handout.png"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py tests/test_deepseek_responses.py tests/test_provider_gateway.py；另运行 /tmp/edumind-r155.Q4IFoV/timing.py",
+          "result": "仓库 231 passed，含 PG 模拟 960 秒长课、退避、执行权丢失及共池回执。独立追加讲义挂起、关机、失租迟到及退避中断后换执行者 4 passed，旧执行者不推进，讲义重启后累计仅两次，已发布课堂保留。",
+          "evidence": "/tmp/edumind-r155.Q4IFoV/pg.log、timing.py、timing.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edumind-r155.Q4IFoV/check.py",
+          "result": "独立注入 15 项，8 通过、7 失败，归为下列三项 P1。限流间隔与次数、认证、余额、未知、无效动作、截断、无分类 429 及空白字符串对照通过。核对 dispatch 尝试 ID 与持久记录，日志未见测试凭据、目标或私有错误正文。初版 faults.py 的无效动作用例未校正重试幕次，已更正并改用 PostgreSQL 40001 复验，最终以 check.py 为准。",
+          "evidence": "/tmp/edumind-r155.Q4IFoV/check.py、check.log:58–74"
+        },
+        {
+          "command": "check.py::test_http_final_usage，MockTransport 经适配器、Gateway 和 worker",
+          "result": "P1 T152。backend/app/services/deepseek_responses.py:272–278 在读取用量前抛出无细项 INVALID_OUTPUT，course_step_worker.py:206–213 无法识别终态。HTTP 200、completed、空正文、用量 8+9 被记 unknown，槽未释放、用量丢失。单空格对照可结算。保留可信终态和已报用量，按内容不合格处理。真正未确认的调用继续隔离。",
+          "evidence": "/tmp/edumind-r155.Q4IFoV/check.log:73–74"
+        },
+        {
+          "command": "check.py::test_full_pool_release，共用容量 2，跨会话重新创建执行者",
+          "result": "P1 T152。course_step_settlement.py:97–101 与 course_step_worker.py:357–388、1172–1173。两个用户失联后第三个独立任务零派发即不可恢复。删除甲后迟到有效回执释放 1 槽，重放不重复释放，第四任务成功，第三任务仍 DISPATCH_UNAVAILABLE，手动 409。未派发且仅因满池停下的任务应能在可用容量恢复后重新核验领取，禁止重发原未知尝试。",
+          "evidence": "/tmp/edumind-r155.Q4IFoV/check.log:70–72、check.py:85–117"
+        },
+        {
+          "command": "check.py::test_local_txn，接受候选时由隔离 PG 首次抛出 SQLSTATE 40001",
+          "result": "P1 T153，ADR0070:106。course_step_worker.py:386–388、659–685、1058–1117。课件、动作、组装、发布、讲义均只尝试一次本地事务，前四者需手动续做。讲义草稿与接受同事务回滚，已返回一次却落入 RESULT_MISSING 且无重试。对确认回滚的临时错误先查回执，保留可用结果，同输入本地重试最多两次，禁止再次发模型请求。补持续回滚及提交结果不明的对照。",
+          "evidence": "/tmp/edumind-r155.Q4IFoV/check.log:65–69、check.py:67–84"
+        },
+        {
+          "command": "pnpm --dir web build && pnpm --dir web exec vitest run && node --test backend/course-engine/engine.test.mjs；git diff --check b40e2961..1f7e6c5e；python3 scripts/check_catalog_workflow.py",
+          "result": "构建通过，前端 319、引擎 33 通过，差异及账本检查通过。未接生产调度。",
+          "evidence": "/tmp/edumind-r155.Q4IFoV/build.log、vitest.log、node.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T156",
