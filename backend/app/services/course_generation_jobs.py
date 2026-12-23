@@ -226,7 +226,8 @@ def remaining_scene_calls(job: CourseGenerationJob) -> int:
 def shared_budget(job: CourseGenerationJob) -> dict[str, int] | None:
     progress = job.progress
     if (
-        type(progress.get("call_limit")) is not int
+        job.class_policy == "step"
+        or type(progress.get("call_limit")) is not int
         or type(progress.get("prompt_byte_limit")) is not int
     ):
         return None

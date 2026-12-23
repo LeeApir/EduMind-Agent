@@ -27,6 +27,10 @@ const failureMessages: Record<string, string> = {
   UNSUPPORTED_SCENE_TYPE: '课堂暂不支持这类内容。',
   MODEL_BUDGET_EXHAUSTED: '本次生成无法完成整份大纲。',
   MODEL_INPUT_BUDGET_EXHAUSTED: '下一步需要处理的内容过长。',
+  TRIAL_AUTHORIZATION_UNAVAILABLE: '本次试验的生成授权已失效。',
+  TRIAL_CALL_LIMIT: '本次试验的授权请求次数已用完。',
+  TRIAL_INPUT_LIMIT: '下一步超出本次试验授权的输入量。',
+  TRIAL_TOKEN_LIMIT: '下一步超出本次试验授权的模型用量。',
 };
 
 const playbackReasons: Record<string, string> = {
@@ -73,6 +77,8 @@ export function continuationHint(job: CourseGenerationJob, completed: number): s
   if (canContinue(job)) return '可从中断处继续生成。' + range;
   const reason = job.resume_blocker === 'UNKNOWN_RESULT' ? '上次生成结果尚未确认。'
     : job.resume_blocker === 'CHECKPOINT_INVALID' || job.resume_blocker === 'CHECKPOINT_MISSING'
-      ? '保存的进度不完整。' : '';
+      ? '保存的进度不完整。'
+      : job.resume_blocker?.startsWith('TRIAL_') && job.resume_blocker !== job.error_code
+        ? failureMessages[job.resume_blocker] ?? '' : '';
   return reason + '课堂尚未完成，当前无法续做。' + range;
 }

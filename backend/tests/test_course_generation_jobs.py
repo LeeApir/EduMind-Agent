@@ -1515,19 +1515,25 @@ def test_skill_mode_requires_both_gates(setup, monkeypatch, enabled, selected):
     assert not builds and not adapter.calls
 
 
-def prepare_step_fixture(client, headers, adapter, *, automatic=True):
+def prepare_step_fixture(client, headers, adapter, *, automatic=True,
+                         step_trial=None, goal=GOAL, task_engine_mode=False):
     from app.services.course_step_store import JobScope
     from app.services.course_step_worker import LimitedStepWorker, provision_isolated_job
 
-    created = submit(client, {**headers, "X-Course-Protocol": "2"})
+    created = client.post(URL, headers={**headers, "X-Course-Protocol": "2"}, json={
+        "goal": goal, "task_engine_mode": task_engine_mode,
+    })
     assert created.status_code == 202, created.json()
+    assert created.json()["scheduler_version"] == 1
     course = created.json()["course_id"]
     owner = client.get("/api/auth/session").json()["user"]["id"]
     scope = JobScope(UUID(owner), UUID(created.json()["job_id"]))
 
     async def provision(sessions):
         async with sessions.begin() as db:
-            return await provision_isolated_job(db, scope, automatic_retries=automatic)
+            return await provision_isolated_job(
+                db, scope, automatic_retries=automatic, step_trial=step_trial,
+            )
 
     auth = dbwork(provision)
 
@@ -1873,6 +1879,7 @@ def test_step_busy_branch_stays_queued_until_slot_released(setup, monkeypatch, f
     )
 
 
+@pytest.mark.parametrize("policy", ["limited", "step"])
 @pytest.mark.parametrize(
     ("kind", "scenes", "remaining"),
     [
@@ -1883,7 +1890,9 @@ def test_step_busy_branch_stays_queued_until_slot_released(setup, monkeypatch, f
         ("publish", 1, 0),
     ],
 )
-def test_step_resume_at_exact_limit_reuses_local_work(setup, monkeypatch, kind, scenes, remaining):
+def test_step_resume_at_exact_limit_reuses_local_work(
+    setup, monkeypatch, kind, scenes, remaining, policy,
+):
     from app.services import course_step_worker as worker
 
     adapter, _ = setup
@@ -1892,7 +1901,10 @@ def test_step_resume_at_exact_limit_reuses_local_work(setup, monkeypatch, kind, 
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", str(limit))
     client = TestClient(app, base_url="https://testserver")
     session = guest(client)
-    course, scope, _, run = prepare_step_fixture(client, session, adapter)
+    trial = worker.StepTrialLimits(limit, 2 * 1024 * 1024, 3 * 1024 * 1024)
+    course, scope, auth, run = prepare_step_fixture(
+        client, session, adapter, step_trial=trial if policy == "step" else None,
+    )
     original = worker.LimitedStepWorker._commit
     publish = worker.save_generated_classroom
     interrupted = False
@@ -1920,20 +1932,37 @@ def test_step_resume_at_exact_limit_reuses_local_work(setup, monkeypatch, kind, 
     job = before["job"]
     assert job["status"] == "failed" and job["resume_available"]
     assert job["progress"]["completed"] == scenes - int(kind != "publish")
-    assert job["budget"]["remaining_calls"] == job["budget"]["classroom_minimum_calls"] == remaining
+    if policy == "limited":
+        assert job["budget"]["remaining_calls"] == remaining
+        assert job["budget"]["classroom_minimum_calls"] == remaining
+    else:
+        assert job["budget"] is None and job["progress"]["call_limit"] is None
     assert len(adapter.calls) == limit - remaining
     if not remaining:
-        monkeypatch.setenv(
-            "EDUMIND_OM_MAX_PROMPT_BYTES", str(job["budget"]["classroom_prompt_bytes"])
-        )
-        job = client.get(path, headers=headers).json()
-        assert job["budget"]["remaining_prompt_bytes"] == 0 and job["resume_available"]
+        if policy == "limited":
+            monkeypatch.setenv(
+                "EDUMIND_OM_MAX_PROMPT_BYTES", str(job["budget"]["classroom_prompt_bytes"])
+            )
+            job = client.get(path, headers=headers).json()
+            assert job["budget"]["remaining_prompt_bytes"] == 0 and job["resume_available"]
+        else:
+            async def exhaust(sessions):
+                async with sessions.begin() as db:
+                    await db.execute(text("""
+                        UPDATE om_run_grants SET byte_limit=used_bytes WHERE id=:id
+                    """), {"id": auth.grant})
+            dbwork(exhaust)
     assert step_resume(client, course, session, job["revision"]).status_code == 202
     assert run()
     final = client.get(path + "/classroom", headers=headers).json()
     assert final["job"]["job_id"] == str(scope.job) and final["job"]["status"] == "succeeded"
-    assert final["job"]["budget"]["classroom_minimum_calls"] == 0
-    assert final["job"]["budget"]["classroom_calls"] == len(adapter.calls) == limit
+    if policy == "limited":
+        assert final["job"]["budget"]["classroom_minimum_calls"] == 0
+        assert final["job"]["budget"]["classroom_calls"] == limit
+    else:
+        assert final["job"]["budget"] is None
+        assert step_trial_totals(scope, auth)["used_calls"] == limit
+    assert final["job"]["progress"]["calls_used"] == len(adapter.calls) == limit
     assert adapter.calls == ["outline"] + ["scene-content", "scene-actions"] * scenes
     assert (
         final["classroom"]["scenes"][: job["progress"]["completed"]]
@@ -2762,3 +2791,277 @@ def test_return_rollback_preserves_refused_pool_pause(setup, monkeypatch):
                                             "WHERE attempt_id=:id"), {"id": attempts[0]})
 
     dbwork(verify)
+
+
+def step_trial_totals(scope, auth):
+    async def read(sessions):
+        async with sessions() as db:
+            grant = (await db.execute(text("""
+                SELECT used_calls, used_bytes, used_tokens, reserved_calls,
+                  reserved_bytes, reserved_tokens
+                FROM om_run_grants WHERE id=:grant
+            """), {"grant": auth.grant})).mappings().one()
+            job = await db.get(CourseGenerationJob, scope.job)
+            count = await db.scalar(text("""
+                SELECT count(*) FROM om_run_settlements WHERE grant_id=:grant
+                  AND dispatch_state='returned' AND settled_at IS NOT NULL
+            """), {"grant": auth.grant})
+            slots = await db.scalar(text("""
+                SELECT count(*) FROM om_run_slots WHERE pool_id=:pool
+            """), {"pool": auth.pools[0]})
+            assert not slots
+            assert all(grant[f"reserved_{key}"] == 0 for key in ("calls", "bytes", "tokens"))
+            assert count == grant["used_calls"] == job.progress.get("calls_used", 0)
+            assert grant["used_bytes"] == job.progress.get("prompt_bytes", 0)
+            assert "call_limit" not in job.progress and "prompt_byte_limit" not in job.progress
+            return dict(grant)
+
+    return dbwork(read)
+
+
+@pytest.mark.parametrize("skill", [False, True])
+def test_step_trial_long_course_uses_actual_dispatches(setup, monkeypatch, skill):
+    from pathlib import Path
+
+    from app.services.course_step_worker import StepTrialLimits
+
+    adapter, builds = setup
+    # The old configuration remains restricted even though this fixture uses
+    # an independently specified trial grant.
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "1")
+    monkeypatch.setenv("EDUMIND_OM_MAX_PROMPT_BYTES", "1000")
+    length = 14 if skill else 20
+    if skill:
+        monkeypatch.setenv("EDUMIND_OM_ENABLE_PROCEDURAL_SKILL", "1")
+        monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "web/tests/e2e"))
+        from native_skills import EXAMPLES, SkillAdapter
+
+        adapter = SkillAdapter()
+        adapter.length = length
+        goal = EXAMPLES[0][0]
+    else:
+        adapter.scene_types = ["slide"] * length
+        goal = GOAL
+
+    sent = []
+    reply = adapter.generate_text
+
+    async def record(request):
+        assert request.max_output_tokens == 4096 and not request.images
+        result = await reply(request)
+        if skill and request.messages[0].content.startswith("# Task Engine Outline Generator"):
+            # Large but contract-valid teaching context returned with the outline.
+            # The worker renders the unchanged OM templates for all later requests.
+            from dataclasses import replace
+
+            plan = json.loads(result.text)
+            topics = [
+                "辨认单据", "核对订单号", "确认货品名称", "确认订单数量",
+                "识别标签", "核对包装数量", "分析不一致", "记录异常",
+                "选择复核工具", "复核输入", "检查反馈", "纠正遗漏",
+                "确认放行条件", "总结操作",
+            ]
+            guidance = [
+                f"第{i}幕围绕{topic}展开。教师首先说明这一环节的操作目标，明确指出学生在画面上需要观察的对象，"
+                "然后解释相关字段的中文含义和单位，保留界面中原始的编号、文字和数字。"
+                "对于学生需要做出的选择，使用准确的动词描述实际动作和先后顺序，"
+                "讲解可能出现的错误以及如何依据现场反馈判断错误是否已被纠正。"
+                "说明当前环节和前一环节记录之间的关系，强调尚未确认的信息需要经过检查才能进入后续环节。"
+                "如果课件提供互动控件，教师讲解须使用课件中真实存在的控件名称，"
+                "把操作结果和教学解释对应起来，使用学生能够理解的中文完整叙述。"
+                for i, topic in enumerate(topics, 1)
+            ]
+            plan["languageDirective"] = "全部使用简体中文。\n" + "\n".join(guidance)
+            assert len(plan["languageDirective"]) <= 4000
+            result = replace(result, text=json.dumps(plan, ensure_ascii=False))
+        sent.append(sum(len(message.content.encode()) for message in request.messages))
+        return result
+
+    monkeypatch.setattr(adapter, "generate_text", record)
+    client = TestClient(app, base_url="https://testserver")
+    headers = guest(client)
+    limits = StepTrialLimits(2 * length + 1, 2 * 1024 * 1024, 3 * 1024 * 1024)
+    course, scope, auth, run = prepare_step_fixture(
+        client, headers, adapter, step_trial=limits, goal=goal, task_engine_mode=skill,
+    )
+    protocol = {"X-Course-Protocol": "2"}
+    path = f"{URL}/{course}"
+    initial = client.get(path + "/classroom", headers=protocol).json()
+    assert initial["job"]["policy"] == "step" and initial["job"]["budget"] is None
+    assert initial["job"]["progress"]["call_limit"] is None and initial["classroom"] is None
+    assert client.get(path).status_code == 409
+    assert not run("handout")
+    assert run() and not run() and not run("handout")
+    result = client.get(path + "/classroom", headers=protocol).json()
+    assert result["job"]["status"] == "succeeded", result["job"]
+    assert result["job"]["progress"]["completed"] == length
+    assert result["job"]["progress"]["calls_used"] == len(sent) == 2 * length + 1 > 25
+    assert result["job"]["progress"]["call_limit"] is None and result["job"]["budget"] is None
+    assert [scene["order"] for scene in result["classroom"]["scenes"]] == list(range(1, length + 1))
+    classroom = result["classroom"]
+    if skill:
+        assert result["job"]["task_engine_mode"]
+        assert classroom["scenes"][0]["type"] == "slide"
+        assert sum(scene["content"].get("widgetType") == "procedural-skill"
+                   for scene in classroom["scenes"]) == 5
+    assert classroom["scenes"][-1]["outlineId"] == classroom["outlines"][-1]["id"]
+    assert classroom == client.get(path + "/classroom", headers=protocol).json()["classroom"]
+    assert client.get(f"/api/free-courses/{course}").json()["course_id"] == course
+    assert client.get(path + "/handout", headers=protocol).json()["status"] == "unavailable"
+    assert not builds
+    totals = step_trial_totals(scope, auth)
+    assert totals["used_bytes"] == sum(sent)
+    assert totals["used_tokens"] == (19 if skill else 20) * len(sent)
+    assert totals["used_bytes"] > course_generation_jobs.MAX_PROMPT_BYTES
+    print(f"step trial: scenes={length}, calls={len(sent)}, prompt_bytes={sum(sent)}")
+
+
+@pytest.mark.parametrize(("limits", "failure", "calls"), [
+    ((1, 2 * 1024 * 1024, 3 * 1024 * 1024), "TRIAL_CALL_LIMIT", 1),
+    ((40, 1, 3 * 1024 * 1024), "TRIAL_INPUT_LIMIT", 0),
+    ((40, 2 * 1024 * 1024, 1), "TRIAL_TOKEN_LIMIT", 0),
+])
+def test_step_trial_refuses_actual_unapproved_dispatch(setup, limits, failure, calls):
+    from app.services.course_step_worker import StepTrialLimits
+
+    adapter, _ = setup
+    adapter.scene_types = ["slide"] * 20
+    client = TestClient(app, base_url="https://testserver")
+    headers = guest(client)
+    course, scope, auth, run = prepare_step_fixture(
+        client, headers, adapter, step_trial=StepTrialLimits(*limits),
+    )
+    assert run() and not run()
+    job = client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()
+    assert job["status"] == "failed" and job["error_code"] == failure, job
+    assert job["resume_blocker"] == failure and not job["resume_available"]
+    assert job["budget"] is None and job["progress"]["call_limit"] is None
+    assert job["progress"]["calls_used"] == calls == len(adapter.calls)
+    assert step_resume(client, course, headers, job["revision"]).status_code == 409
+    assert step_trial_totals(scope, auth)["used_calls"] == calls
+
+
+def test_step_trial_resumes_after_product_ceiling_without_replanning(setup, monkeypatch):
+    from app.services.course_step_worker import StepTrialLimits
+
+    adapter, _ = setup
+    adapter.scene_types = ["slide"] * 20
+    adapter.fail_at, adapter.failure = 20, "invalid-action"
+    client = TestClient(app, base_url="https://testserver")
+    headers = guest(client)
+    course, scope, auth, run = prepare_step_fixture(
+        client, headers, adapter, automatic=False,
+        step_trial=StepTrialLimits(42, 2 * 1024 * 1024, 3 * 1024 * 1024),
+    )
+    protocol = {"X-Course-Protocol": "2"}
+    path = f"{URL}/{course}/classroom"
+    assert run()
+    before = client.get(path, headers=protocol).json()
+    assert before["job"]["status"] == "failed" and before["job"]["resume_available"]
+    assert before["job"]["progress"]["completed"] == 19
+    assert before["job"]["progress"]["calls_used"] == len(adapter.calls) == 41
+    assert step_trial_totals(scope, auth)["used_bytes"] > course_generation_jobs.MAX_PROMPT_BYTES
+    # Legacy settings changed while paused, but the stored step policy and
+    # explicit trial authorization govern the next actual dispatch.
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "0")
+    monkeypatch.setenv("EDUMIND_OM_MAX_PROMPT_BYTES", "0")
+    revision = before["job"]["revision"]
+    assert step_resume(client, course, headers, revision).status_code == 202
+    assert step_resume(client, course, headers, revision).status_code == 200
+    adapter.failure = ""
+    adapter.call_offset = -1
+    assert run()
+    after = client.get(path, headers=protocol).json()
+    assert after["job"]["status"] == "succeeded", after["job"]
+    assert after["job"]["progress"]["calls_used"] == len(adapter.calls) == 42
+    assert adapter.calls[41:] == ["scene-actions"]
+    assert after["classroom"]["outlines"] == before["classroom"]["outlines"]
+    assert after["classroom"]["scenes"][:19] == before["classroom"]["scenes"]
+    assert len(after["classroom"]["scenes"]) == 20
+    assert step_trial_totals(scope, auth)["used_bytes"] > course_generation_jobs.MAX_PROMPT_BYTES
+
+
+@pytest.mark.parametrize("when", ["before_claim", "before_intent", "while_paused"])
+def test_step_trial_rechecks_revoked_authorization(setup, monkeypatch, when):
+    from app.services.course_step_worker import LimitedStepWorker, StepTrialLimits
+
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    headers = guest(client)
+    course, scope, auth, run = prepare_step_fixture(
+        client, headers, adapter, automatic=False,
+        step_trial=StepTrialLimits(40, 2 * 1024 * 1024, 3 * 1024 * 1024),
+    )
+
+    async def revoke(sessions):
+        async with sessions.begin() as db:
+            await db.execute(text("UPDATE om_run_grants SET revoked=true WHERE id=:id"),
+                             {"id": auth.grant})
+
+    if when == "before_claim":
+        dbwork(revoke)
+    elif when == "before_intent":
+        intent = LimitedStepWorker._dispatch_intent
+
+        async def revoked_intent(self, *args, **kwargs):
+            await revoke(self.sessions)
+            await intent(self, *args, **kwargs)
+
+        monkeypatch.setattr(LimitedStepWorker, "_dispatch_intent", revoked_intent)
+    else:
+        adapter.failure = "invalid-action"
+        assert run()
+        dbwork(revoke)
+
+    if when != "while_paused":
+        assert run()
+    job = client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()
+    assert job["status"] == "failed", job
+    if when != "while_paused":
+        assert job["error_code"] == "TRIAL_AUTHORIZATION_UNAVAILABLE"
+        assert not job["resume_available"]
+    assert step_resume(client, course, headers, job["revision"]).status_code == 409
+    assert not run()
+    assert step_trial_totals(scope, auth)["used_calls"] == len(adapter.calls) == (
+        3 if when == "while_paused" else 0
+    )
+
+
+def test_step_trial_does_not_change_the_limited_policy(setup, monkeypatch):
+    from app.services.course_step_worker import StepTrialLimits
+
+    adapter, _ = setup
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "1")
+    client = TestClient(app, base_url="https://testserver")
+    headers = guest(client)
+    request = client.post(URL, headers={**headers, "X-Course-Protocol": "2"}, json={
+        "goal": GOAL, "scheduler_version": 2, "policy": "step",
+    })
+    assert request.status_code == 422
+    course, _, _, run = prepare_step_fixture(client, headers, adapter)
+    assert run()
+    job = client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()
+    assert job["status"] == "failed" and job["policy"] == "limited"
+    assert job["progress"]["calls_used"] == 1 and job["progress"]["call_limit"] == 1
+    assert job["budget"]["remaining_calls"] == 0 and not job["resume_available"]
+    for limit in (0, -1, True):
+        with pytest.raises(ValueError):
+            StepTrialLimits(limit, 100, 100)
+
+
+def test_step_trial_exact_grant_preserves_original_rejection(setup):
+    from app.services.course_step_worker import StepTrialLimits
+
+    adapter, _ = setup
+    adapter.failure = "invalid-action"
+    client = TestClient(app, base_url="https://testserver")
+    headers = guest(client)
+    course, scope, auth, run = prepare_step_fixture(
+        client, headers, adapter, step_trial=StepTrialLimits(3, 2 * 1024 * 1024, 3 * 1024 * 1024),
+    )
+    assert run() and not run()
+    job = client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()
+    assert job["error_code"] == "ENGINE_REJECTED_OUTPUT"
+    assert job["resume_blocker"] == "TRIAL_CALL_LIMIT" and not job["resume_available"]
+    assert step_resume(client, course, headers, job["revision"]).status_code == 409
+    assert step_trial_totals(scope, auth)["used_calls"] == len(adapter.calls) == 3

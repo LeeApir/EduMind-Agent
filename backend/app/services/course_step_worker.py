@@ -1,4 +1,4 @@
-"""Serial, finite-budget execution for explicitly provisioned isolated jobs."""
+"""Serial step execution for explicitly provisioned isolated jobs."""
 
 import asyncio
 import logging
@@ -28,8 +28,10 @@ from app.services.course_step_retry import HARD_STOP, remaining_wait, schedule_r
 from app.services.course_step_settlement import (
     CapacityBusy,
     DispatchUnavailable,
+    GrantUnavailable,
     Reservation,
     TerminalReceipt,
+    check_grant,
     enter_dispatch,
     record_return,
     release_ended,
@@ -108,8 +110,28 @@ class IsolatedAuthorization:
     pools: tuple[UUID, UUID, UUID, UUID]
 
 
+@dataclass(frozen=True)
+class StepTrialLimits:
+    """Explicit authorization for fixed responses, independent of product limits."""
+
+    calls: int
+    prompt_bytes: int
+    tokens: int
+
+    def __post_init__(self) -> None:
+        if any(
+            type(value) is not int or value <= 0
+            for value in (self.calls, self.prompt_bytes, self.tokens)
+        ):
+            raise ValueError("positive explicit trial limits required")
+
+
 async def provision_isolated_job(
-    db: AsyncSession, scope: JobScope, *, automatic_retries: bool = True
+    db: AsyncSession,
+    scope: JobScope,
+    *,
+    automatic_retries: bool = True,
+    step_trial: StepTrialLimits | None = None,
 ) -> IsolatedAuthorization:
     """Explicit fixture setup. No HTTP option, deployment switch or live Provider."""
     name = await db.scalar(select(func.current_database()))
@@ -122,10 +144,22 @@ async def provision_isolated_job(
         raise StepConflict("job already has generation progress")
     grant = uuid4()
     pools = (uuid4(), uuid4(), uuid4(), uuid4())
-    call_limit = jobs._budget_limit("EDUMIND_OM_MAX_MODEL_CALLS", jobs.MAX_MODEL_CALLS)
-    byte_limit = jobs._budget_limit("EDUMIND_OM_MAX_PROMPT_BYTES", jobs.MAX_PROMPT_BYTES)
-    if call_limit == 0 or byte_limit == 0:
-        raise DispatchUnavailable("isolated grant disabled")
+    if step_trial is None:
+        call_limit = jobs._budget_limit("EDUMIND_OM_MAX_MODEL_CALLS", jobs.MAX_MODEL_CALLS)
+        byte_limit = jobs._budget_limit("EDUMIND_OM_MAX_PROMPT_BYTES", jobs.MAX_PROMPT_BYTES)
+        token_limit = call_limit * P0_DEFAULT_MAX_OUTPUT_TOKENS + byte_limit
+        if call_limit == 0 or byte_limit == 0:
+            raise DispatchUnavailable("isolated grant disabled")
+    else:
+        if not course_generation_enabled() or (
+            job.progress.get("task_engine_mode") and not procedural_skill_enabled()
+        ):
+            raise DispatchUnavailable("isolated generation disabled")
+        call_limit, byte_limit, token_limit = (
+            step_trial.calls,
+            step_trial.prompt_bytes,
+            step_trial.tokens,
+        )
     await query(
         db,
         """
@@ -135,7 +169,7 @@ async def provision_isolated_job(
         grant=grant,
         calls=call_limit,
         bytes=byte_limit,
-        tokens=call_limit * P0_DEFAULT_MAX_OUTPUT_TOKENS + byte_limit,
+        tokens=token_limit,
     )
     for pool, kind in zip(pools, ("deployment", "provider", "owner", "course"), strict=True):
         await query(
@@ -155,18 +189,24 @@ async def provision_isolated_job(
         """,
             **scope.params(),
             branch=branch,
-            state="queued" if branch == "classroom" else "paused",
+            state="queued"
+            if branch == "classroom"
+            else ("stopped" if step_trial is not None else "paused"),
             grant=grant,
         )
     job.scheduler_version = job.handout_scheduler_version = 2
-    job.class_policy = job.handout_policy = "limited"
+    job.class_policy = "step" if step_trial is not None else "limited"
+    job.handout_policy = "limited"
     job.progress = {
         **job.progress,
         "calls_used": 0,
-        "call_limit": call_limit,
-        "prompt_byte_limit": byte_limit,
         "remaining_step_calls": 1,
         "automatic_retries": automatic_retries,
+        **(
+            {"handout": {"status": "unavailable"}}
+            if step_trial is not None
+            else {"call_limit": call_limit, "prompt_byte_limit": byte_limit}
+        ),
     }
     return IsolatedAuthorization(scope, grant, pools)
 
@@ -348,7 +388,13 @@ class LimitedStepWorker:
             if not name or not name.startswith("edumind_catalog_p15_t020_"):
                 raise DispatchUnavailable("isolated test database required")
             job = await _locked_job(db, self.scope)
-            if job.class_policy != "limited" or job.handout_policy != "limited":
+            if (
+                job.scheduler_version != 2
+                or job.class_policy not in {"limited", "step"}
+                or job.handout_scheduler_version != 2
+                or job.handout_policy != "limited"
+                or (branch == "handout" and job.class_policy == "step")
+            ):
                 return False
             lease = await self._claim(db, job, branch)
         if lease is None:
@@ -402,6 +448,18 @@ class LimitedStepWorker:
                 job = await _locked_job(db, self.scope)
                 await lock_lease(db, lease)
                 delay = await remaining_wait(db, lease)
+            if job.class_policy == "step":
+                # Guard each fresh claim and each retry cycle, including local-only work.
+                async with self.sessions() as db:
+                    grant = await one(
+                        db,
+                        """
+                        SELECT *, expires_at > clock_timestamp() AS current
+                        FROM om_run_grants WHERE id=:grant
+                    """,
+                        grant=self.authorization.grant,
+                    )
+                    check_grant(grant)
             if delay:
                 await asyncio.sleep(min(delay, RENEW_SECONDS))
                 continue
@@ -500,16 +558,17 @@ class LimitedStepWorker:
                 "remaining_step_calls": len(plan["outlines"]) * 2,
             }
             if not plan["issues"]:
-                row.progress = {**row.progress, "handout": {"status": "queued"}}
-                row.handout_rev += 1
-                await query(
-                    db,
-                    """
-                    UPDATE om_run_branches SET state='queued'
-                    WHERE owner_id=:owner AND job_id=:job AND branch='handout'
-                """,
-                    **self.scope.params(),
-                )
+                if row.class_policy == "limited":
+                    row.progress = {**row.progress, "handout": {"status": "queued"}}
+                    row.handout_rev += 1
+                    await query(
+                        db,
+                        """
+                        UPDATE om_run_branches SET state='queued'
+                        WHERE owner_id=:owner AND job_id=:job AND branch='handout'
+                        """,
+                        **self.scope.params(),
+                    )
                 row.plan_revision = 1
                 row.stage = "scene-content"
 
@@ -517,7 +576,7 @@ class LimitedStepWorker:
             await self._save_rejected(lease, job, work, artifact, commit)
             raise CourseEngineError("UNSUPPORTED_SCENE_TYPE", "outline")
         await self._commit(lease, job, work, artifact, commit)
-        if job.progress.get("task_engine_mode"):
+        if job.class_policy == "limited" and job.progress.get("task_engine_mode"):
             async with self.sessions() as db:
                 row = await _locked_job(db, self.scope)
                 budget = jobs.shared_budget(row)
@@ -1168,14 +1227,20 @@ class LimitedStepWorker:
             self._check_permission(bool(job.progress.get("task_engine_mode")))
             await enter_dispatch(db, lease, step, dependencies, reservation)
             row = await _locked_job(db, self.scope)
-            budget = jobs.shared_budget(row)
-            if budget is None or budget["remaining_calls"] <= 0:
-                raise CourseEngineError("MODEL_BUDGET_EXHAUSTED")
-            if budget["remaining_prompt_bytes"] < size:
-                raise CourseEngineError("MODEL_INPUT_BUDGET_EXHAUSTED")
-            if lease.branch == "handout":
-                if budget["remaining_calls"] <= budget["classroom_minimum_calls"]:
+            if row.class_policy == "limited":
+                budget = jobs.shared_budget(row)
+                if budget is None or budget["remaining_calls"] <= 0:
                     raise CourseEngineError("MODEL_BUDGET_EXHAUSTED")
+                if budget["remaining_prompt_bytes"] < size:
+                    raise CourseEngineError("MODEL_INPUT_BUDGET_EXHAUSTED")
+                if (
+                    lease.branch == "handout"
+                    and budget["remaining_calls"] <= budget["classroom_minimum_calls"]
+                ):
+                    raise CourseEngineError("MODEL_BUDGET_EXHAUSTED")
+            elif row.class_policy != "step" or lease.branch != "classroom":
+                raise StepConflict("branch policy mismatch")
+            if lease.branch == "handout":
                 handout = row.progress["handout"]
                 handouts.save(
                     row,
@@ -1250,13 +1315,13 @@ class LimitedStepWorker:
                         row.progress = {
                             **row.progress,
                             "manual_attempt": False,
+                            "local_candidate_step": None,
                             "repair_code": None,
                             "repair_diagnostic": None,
                         }
                     if work.kind in {"content", "actions"}:
                         row.progress = {
                             **row.progress,
-                            "local_candidate_step": None,
                             "remaining_step_calls": max(
                                 0, row.progress["remaining_step_calls"] - 1
                             ),
@@ -1318,6 +1383,8 @@ class LimitedStepWorker:
             if unknown:
                 code = "UNKNOWN_RESULT"
             elif isinstance(error, (CourseEngineError, DraftError)):
+                code = error.code
+            elif isinstance(error, GrantUnavailable) and row.class_policy == "step":
                 code = error.code
             elif isinstance(error, DispatchUnavailable):
                 code = "DISPATCH_UNAVAILABLE"
@@ -1401,6 +1468,31 @@ class LimitedStepWorker:
                     row.class_rev += 1
                 return False
             retry = retry and not unknown and not progress.get("plan", {}).get("issues")
+            trial_blocker = None
+            if (
+                row.class_policy == "step"
+                and lease.branch == "classroom"
+                and retry
+                and active is not None
+                and active["state"] == "returned"
+                and not reusable
+            ):
+                # A rejected response needs another actual call. Check only the
+                # minimum reservation for that call, never the remaining outline.
+                grant = await one(
+                    db,
+                    """
+                    SELECT *, expires_at > clock_timestamp() AS current
+                    FROM om_run_grants WHERE id=:grant
+                """,
+                    grant=self.authorization.grant,
+                )
+                try:
+                    check_grant(
+                        grant, calls=1, prompt_bytes=1, tokens=P0_DEFAULT_MAX_OUTPUT_TOKENS + 1
+                    )
+                except GrantUnavailable as denied:
+                    retry, trial_blocker = False, denied.code
             automatic, due = False, 0.0
             if retry and active is not None and active["state"] == "returned":
                 automatic, due = await schedule_retry(
@@ -1492,10 +1584,13 @@ class LimitedStepWorker:
                         if retry
                         and reusable
                         and active is not None
-                        and active["kind"] in {"content", "actions"}
+                        and (
+                            active["kind"] in {"content", "actions"}
+                            or (row.class_policy == "step" and active["kind"] == "outline")
+                        )
                         else None
                     ),
-                    "resume_blocker": None if retry else code,
+                    "resume_blocker": trial_blocker or (None if retry else code),
                     "last_failure_code": code,
                     "retry_after": due,
                     "diagnostic": diagnostic.model_dump(exclude_none=True) if diagnostic else None,

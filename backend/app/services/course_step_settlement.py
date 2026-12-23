@@ -21,6 +21,32 @@ class DispatchUnavailable(StepConflict):
     """A grant or capacity pool cannot authorize a request."""
 
 
+class GrantUnavailable(DispatchUnavailable):
+    """An explicit authorization cannot cover the proposed dispatch."""
+
+    def __init__(self, code: str):
+        super().__init__("grant unavailable")
+        self.code = code
+
+
+def check_grant(
+    grant: RowMapping | None,
+    *,
+    calls: int = 0,
+    prompt_bytes: int = 0,
+    tokens: int = 0,
+) -> None:
+    if grant is None or not grant["current"] or grant["revoked"]:
+        raise GrantUnavailable("TRIAL_AUTHORIZATION_UNAVAILABLE")
+    for counter, limit, increment, code in (
+        ("calls", grant["call_limit"], calls, "TRIAL_CALL_LIMIT"),
+        ("bytes", grant["byte_limit"], prompt_bytes, "TRIAL_INPUT_LIMIT"),
+        ("tokens", grant["token_limit"], tokens, "TRIAL_TOKEN_LIMIT"),
+    ):
+        if grant[f"used_{counter}"] + grant[f"reserved_{counter}"] + increment > limit:
+            raise GrantUnavailable(code)
+
+
 class CapacityBusy(DispatchUnavailable):
     """Live attempts occupy the slots. No reservation has been made."""
 
@@ -46,7 +72,7 @@ async def _lock_capacity(
         grant=grant,
     )
     if authorization is None:
-        raise DispatchUnavailable("missing grant")
+        raise GrantUnavailable("TRIAL_AUTHORIZATION_UNAVAILABLE")
     locked = (
         (
             await query(
@@ -68,16 +94,7 @@ async def _lock_capacity(
 async def reserve_dispatch(db: AsyncSession, reservation: Reservation) -> None:
     """Run before writing the business attempt in the same transaction."""
     grant, pools = await _lock_capacity(db, reservation.grant, reservation.pools)
-    if (
-        not grant["current"]
-        or grant["revoked"]
-        or grant["used_calls"] + grant["reserved_calls"] + 1 > grant["call_limit"]
-        or grant["used_bytes"] + grant["reserved_bytes"] + reservation.input_bytes
-        > grant["byte_limit"]
-        or grant["used_tokens"] + grant["reserved_tokens"] + reservation.max_tokens
-        > grant["token_limit"]
-    ):
-        raise DispatchUnavailable("grant unavailable")
+    check_grant(grant, calls=1, prompt_bytes=reservation.input_bytes, tokens=reservation.max_tokens)
     if len(pools) != 4 or reservation.input_bytes <= 0 or reservation.max_tokens <= 0:
         raise DispatchUnavailable("invalid reservation")
     busy = False
@@ -138,7 +155,10 @@ async def enter_dispatch(
     reservation: Reservation,
 ) -> None:
     grant, pools = await _lock_capacity(db, reservation.grant, reservation.pools)
-    if not grant["current"] or grant["revoked"] or any(pool["paused"] for pool in pools):
+    # The reservation already contributes its usage. Recheck current explicit
+    # authorization before converting it to the unique dispatch intent.
+    check_grant(grant)
+    if any(pool["paused"] for pool in pools):
         raise DispatchUnavailable("dispatch disabled")
     _, branch, record, attempt = await lock_attempt(
         db, lease, step, dependencies, reservation.attempt

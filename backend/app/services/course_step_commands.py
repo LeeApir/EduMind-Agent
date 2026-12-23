@@ -1,4 +1,4 @@
-"""Owner-scoped manual commands for finite step runs."""
+"""Owner-scoped manual commands for step runs."""
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,7 +8,9 @@ from app.models.course_generation_job import CourseGenerationJob as Job
 from app.services import course_generation_jobs as jobs
 from app.services import course_handouts as handouts
 from app.services.course_protocol import Branch, check_step_command
+from app.services.course_step_settlement import GrantUnavailable, check_grant
 from app.services.course_step_store import document_digest, one, query
+from app.services.provider_gateway import P0_DEFAULT_MAX_OUTPUT_TOKENS
 
 
 async def queue_step_command(
@@ -36,11 +38,12 @@ async def queue_step_command(
     scope = {"owner": job.user_id, "job": job.id, "branch": branch}
     blocked = (
         not eligible
-        or policy != "limited"
-        or budget is None
+        or policy not in {"limited", "step"}
+        or (policy == "limited" and budget is None)
+        or (not is_classroom and (policy != "limited" or job.class_policy == "step"))
         or (progress.get("task_engine_mode") and not procedural_skill_enabled())
     )
-    if not blocked and budget is not None:
+    if not blocked and policy == "limited" and budget is not None:
         minimum = budget["classroom_minimum_calls"] + int(not is_classroom)
         if not is_classroom and handout.get("local_candidate_step"):
             minimum = 0
@@ -53,7 +56,8 @@ async def queue_step_command(
         else await one(
             db,
             """
-        SELECT b.grant_id FROM om_run_branches b JOIN om_run_grants g ON g.id=b.grant_id
+        SELECT b.grant_id, g.*, g.expires_at > clock_timestamp() AS current
+        FROM om_run_branches b JOIN om_run_grants g ON g.id=b.grant_id
         WHERE b.owner_id=:owner AND b.job_id=:job AND b.branch=:branch AND b.state='paused'
           AND NOT EXISTS (SELECT 1 FROM om_run_steps s WHERE s.owner_id=b.owner_id
             AND s.job_id=b.job_id AND (s.kind='handout')=(b.branch='handout')
@@ -68,6 +72,31 @@ async def queue_step_command(
     )
     if branch_row is None:
         raise AuthFailure(409, "OM_RESUME_UNAVAILABLE", "Course generation cannot resume.")
+
+    if policy == "step" and is_classroom:
+        # Local candidate admission and publication remain possible at an
+        # exactly consumed authorization. A fresh request must have a permit.
+        fresh_request = not progress.get("local_candidate_step") and await one(
+            db,
+            """
+            SELECT 1 FROM om_run_steps WHERE owner_id=:owner AND job_id=:job
+              AND kind IN ('outline','content','actions') AND state IN ('ready','paused')
+            LIMIT 1
+            """,
+            owner=job.user_id,
+            job=job.id,
+        )
+        try:
+            if fresh_request:
+                check_grant(
+                    branch_row, calls=1, prompt_bytes=1, tokens=P0_DEFAULT_MAX_OUTPUT_TOKENS + 1
+                )
+            else:
+                check_grant(branch_row)
+        except GrantUnavailable as denied:
+            raise AuthFailure(
+                409, denied.code, "The trial authorization cannot cover this step."
+            ) from None
 
     if is_classroom:
         job.state, job.failure_code = "queued", None

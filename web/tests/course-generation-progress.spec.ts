@@ -109,3 +109,16 @@ it('uses each branch revision and repeats a command with the original revision',
   })).toEqual([['2', '44', 'class-key'], ['2', '7', 'handout-key'],
     ['2', '44', 'class-key'], ['2', '7', 'handout-key']]);
 });
+
+it('describes an explicit trial limit without hiding the original playback failure', async () => {
+  const { generationFailure, continuationHint, canContinue } = await import('../src/lessons/generationStatus');
+  const job = { ...running, status: 'failed' as const, stage: 'scene-actions' as const,
+    error_code: 'ENGINE_REJECTED_OUTPUT', diagnostic: { reason: 'INVALID_ACTION_TARGET' },
+    scheduler_version: 2 as const, policy: 'step' as const, revision: 44,
+    resume_available: false, resume_blocker: 'TRIAL_CALL_LIMIT', budget: null,
+    progress: undefined };
+  expect(generationFailure(job)).toBe('教师演示找不到对应的画面内容。');
+  expect(continuationHint(job, 19)).toContain('本次试验的授权请求次数已用完。');
+  expect(continuationHint(job, 19)).toContain('前 19 幕');
+  expect(canContinue(job)).toBe(false);
+});
