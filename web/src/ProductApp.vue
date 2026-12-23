@@ -86,7 +86,7 @@ const sharedClassroom = computed(() => access.value && 'sharedClassroom' in acce
 const generatedClassroom = computed(() => owned.value?.om_classroom ?? sharedClassroom.value?.om_classroom);
 const shared = computed(() => access.value && 'demo' in access.value ? access.value.demo : undefined);
 const generation = computed(() => access.value && 'generation' in access.value ? access.value.generation : undefined);
-const failure = ref<'error' | 'forbidden' | ''>('');
+const failure = ref<'error' | 'forbidden' | 'upgrade' | ''>('');
 const retry = ref(0);
 
 function enter(id: string, view?: 'outline' | LessonView, intent: Omit<Entry, 'id'> = {}) {
@@ -173,7 +173,11 @@ watch([courseId, mode, retry, outlinePage], async ([id, runtime, , outline], [ol
       access.value = { sharedClassroom: result.sharedClassroom };
     }
   } catch (cause) {
-    if (!signal.aborted) failure.value = cause instanceof FreeCourseError && [401,403,404,422].includes(cause.status) ? 'forbidden' : 'error';
+    if (!signal.aborted) {
+      failure.value = cause instanceof FreeCourseError && cause.code === 'CLIENT_UPGRADE_REQUIRED'
+        ? 'upgrade' : cause instanceof FreeCourseError && [401,403,404,422].includes(cause.status)
+          ? 'forbidden' : 'error';
+    }
   }
 }, { immediate: true });
 
@@ -243,8 +247,9 @@ watch([access, page, lessonView], () => {
       <template v-if="courseId">
         <WorkspaceState
           v-if="failure"
-          :kind="failure"
-          :detail="failure === 'forbidden' ? '课程不存在，或当前身份无权访问。' : '暂时无法读取此课程，请重试。'"
+          :kind="failure === 'upgrade' ? 'error' : failure"
+          :detail="failure === 'upgrade' ? '请重新打开页面以更新课堂。'
+            : failure === 'forbidden' ? '课程不存在，或当前身份无权访问。' : '暂时无法读取此课程，请重试。'"
           :retry="failure === 'error'"
           @retry="retry++"
         />

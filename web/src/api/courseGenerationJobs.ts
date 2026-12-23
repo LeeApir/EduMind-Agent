@@ -29,7 +29,36 @@ export interface SharedGenerationBudget {
   last_denied_prompt_bytes: number;
 }
 
-export interface CourseGenerationJob {
+interface CourseBranchProtocol {
+  scheduler_version?: 1 | 2;
+  policy?: 'limited' | 'step' | null;
+  revision?: number | null;
+}
+
+export interface CourseCommand {
+  key: string;
+  revision?: number;
+}
+
+const count = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+function validBranch(value: CourseBranchProtocol) {
+  if (value.scheduler_version === 2) {
+    return ['limited', 'step'].includes(value.policy ?? '') && count(value.revision);
+  }
+  return (value.scheduler_version === undefined || value.scheduler_version === 1)
+    && value.policy == null && value.revision == null;
+}
+
+export function savedCourseCommand(value: unknown): CourseCommand | undefined {
+  if (typeof value === 'string' && value) return { key: value };
+  if (!value || typeof value !== 'object' || !('key' in value) || typeof value.key !== 'string'
+    || !value.key || ('revision' in value && !count(value.revision))) return undefined;
+  return { key: value.key, ...('revision' in value ? { revision: value.revision as number } : {}) };
+}
+
+export interface CourseGenerationJob extends CourseBranchProtocol {
   job_id: string;
   course_id: string;
   goal: string;
@@ -49,22 +78,23 @@ interface CourseGenerationProgress {
   completed: number;
   scene_order: number | null;
   calls_used: number;
-  call_limit: number;
+  call_limit: number | null;
   input_tokens: number | null;
   output_tokens: number | null;
   usage_reported_calls: number;
   issues?: { order: number; capability: string }[];
 }
 
-function validProgress(progress: CourseGenerationProgress): boolean {
-  const count = (value: number) => Number.isInteger(value) && value >= 0;
+function validProgress(progress: CourseGenerationProgress, unlimited: boolean): boolean {
   return Array.isArray(progress.scenes) && progress.scenes.every((scene, index) =>
     scene && scene.order === index + 1 && typeof scene.id === 'string'
     && typeof scene.title === 'string' && typeof scene.type === 'string')
+    && new Set(progress.scenes.map(scene => scene.id)).size === progress.scenes.length
     && count(progress.completed) && progress.completed <= progress.scenes.length
     && (progress.scene_order === null || progress.scene_order === progress.completed + 1
       && progress.scene_order <= progress.scenes.length)
-    && count(progress.calls_used) && count(progress.call_limit) && progress.calls_used <= progress.call_limit
+    && count(progress.calls_used) && (unlimited ? progress.call_limit === null
+      : count(progress.call_limit) && progress.calls_used <= progress.call_limit)
     && (progress.issues === undefined || Array.isArray(progress.issues)
       && progress.issues.every(issue => issue && count(issue.order) && issue.order > 0
         && issue.order <= progress.scenes.length && typeof issue.capability === 'string'));
@@ -83,8 +113,10 @@ function validBudget(budget: SharedGenerationBudget): boolean {
 }
 
 async function requestJson(path: string, init: RequestInit) {
+  const headers = new Headers(init.headers);
+  headers.set('X-Course-Protocol', '2');
   const response = await fetch(`/api/om-course-jobs${path}`, {
-    credentials: 'same-origin', cache: 'no-store', ...init,
+    credentials: 'same-origin', cache: 'no-store', ...init, headers,
   });
   const value = await response.json().catch(() => null);
   if (!response.ok) {
@@ -94,17 +126,28 @@ async function requestJson(path: string, init: RequestInit) {
 }
 
 function parseJob(value: CourseGenerationJob | null): CourseGenerationJob {
-  if (!value || typeof value.job_id !== 'string' || !uuid.test(value.job_id)
+  const v2 = value?.scheduler_version === 2;
+  const unlimited = v2 && value.policy === 'step';
+  if (!value || !validBranch(value) || typeof value.job_id !== 'string' || !uuid.test(value.job_id)
     || typeof value.course_id !== 'string' || !uuid.test(value.course_id)
     || typeof value.goal !== 'string' || !value.goal.trim() || !states.includes(value.status)
     || (value.stage !== null && !generationJobStages.includes(value.stage))
     || (value.error_code !== null && typeof value.error_code !== 'string')
     || (value.resume_available !== undefined && typeof value.resume_available !== 'boolean')
     || (value.task_engine_mode !== undefined && typeof value.task_engine_mode !== 'boolean')
-    || (value.progress != null && !validProgress(value.progress))
+    || (v2 && (!value.progress || typeof value.resume_available !== 'boolean'
+      || (unlimited ? value.budget !== null : value.budget == null
+        || value.budget.call_limit !== value.progress.call_limit
+        || value.budget.classroom_calls !== value.progress.calls_used)
+      || (value.status === 'succeeded' && (value.progress.completed === 0
+        || value.progress.completed !== value.progress.scenes?.length))))
+    || (value.progress != null && !validProgress(value.progress, unlimited))
     || (value.budget != null && !validBudget(value.budget))
     || (value.resume_blocker != null && typeof value.resume_blocker !== 'string')) {
     throw new FreeCourseError(502, 'INVALID_RESPONSE');
+  }
+  if (!v2 && value.resume_available && (value.budget === undefined || value.resume_blocker === undefined)) {
+    return { ...value, resume_available: false };
   }
   return value;
 }
@@ -131,9 +174,10 @@ export async function readCourseGenerationJob(courseId: string, signal?: AbortSi
   return job;
 }
 
-export async function resumeCourseGenerationJob(courseId: string, csrf: string, key: string, signal?: AbortSignal) {
+export async function resumeCourseGenerationJob(courseId: string, csrf: string, key: string, signal?: AbortSignal, revision?: number) {
   const job = await request(`/${encodeURIComponent(courseId)}/resume`, {
-    method: 'POST', headers: { 'X-CSRF-Token': csrf, 'Idempotency-Key': key }, signal,
+    method: 'POST', headers: { 'X-CSRF-Token': csrf, 'Idempotency-Key': key,
+      ...(revision === undefined ? {} : { 'X-Course-Revision': String(revision) }) }, signal,
   });
   if (job.course_id !== courseId) throw new FreeCourseError(502, 'INVALID_RESPONSE');
   return job;
@@ -151,7 +195,7 @@ export async function readClassroomProgress(courseId: string, signal?: AbortSign
   const progress = job.progress;
   // Older published jobs predate persisted plans. Their artifact remains the
   // source of truth and is played through the complete-course entry.
-  if (job.course_id === courseId && job.status === 'succeeded'
+  if (job.scheduler_version !== 2 && job.course_id === courseId && job.status === 'succeeded'
     && classroom && validGeneratedClassroom(classroom, courseId)
     && (!progress?.scenes.length || classroom.scene)) {
     return { job, classroom };
@@ -179,7 +223,8 @@ export interface HandoutDraft {
   reflection: { question: string; hint: string; analysis: string };
   reading: { title: string; location: string; extension: string }[];
 }
-export interface Handout {
+export interface Handout extends CourseBranchProtocol {
+  calls_used?: number;
   course_id: string;
   status: 'waiting' | 'queued' | 'running' | 'failed' | 'unavailable' | 'ready';
   retry_available: boolean;
@@ -188,13 +233,16 @@ export interface Handout {
   draft: HandoutDraft | null;
 }
 
-export async function requestHandout(course: string, signal: AbortSignal, retry?: { csrf: string; key: string }): Promise<Handout> {
+export async function requestHandout(course: string, signal: AbortSignal, retry?: { csrf: string } & CourseCommand): Promise<Handout> {
   const path = '/' + encodeURIComponent(course) + '/handout';
   const result: Handout = await requestJson(path + (retry ? '/retry' : ''), retry ? {
-    signal, method: 'POST', headers: { 'X-CSRF-Token': retry.csrf, 'Idempotency-Key': retry.key },
+    signal, method: 'POST', headers: { 'X-CSRF-Token': retry.csrf, 'Idempotency-Key': retry.key,
+      ...(retry.revision === undefined ? {} : { 'X-Course-Revision': String(retry.revision) }) },
   } : { signal });
   const draft = result?.draft;
-  if (result?.course_id !== course || !['waiting', 'queued', 'running', 'failed', 'unavailable', 'ready'].includes(result.status)
+  if (result?.course_id !== course || !validBranch(result)
+    || (result.scheduler_version === 2 && (!count(result.calls_used) || typeof result.retry_available !== 'boolean'))
+    || !['waiting', 'queued', 'running', 'failed', 'unavailable', 'ready'].includes(result.status)
     || (result.status === 'ready' ? !draft || draft.version !== 'edumind.course-handout.v1'
       || !Array.isArray(draft.core) || !draft.core.length || !Array.isArray(draft.cases)
       || !draft.reflection || !Array.isArray(draft.reading) : draft !== null)) {

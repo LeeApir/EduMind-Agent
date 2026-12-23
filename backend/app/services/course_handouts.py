@@ -58,6 +58,9 @@ class Draft(Strict):
 
 
 class Handout(Strict):
+    scheduler_version: Literal[1, 2] = 1
+    policy: Literal["limited", "step"] | None = None
+    revision: int | None = None
     course_id: UUID
     status: Literal["waiting", "queued", "running", "ready", "failed", "unavailable"]
     error: str | None = None
@@ -136,8 +139,8 @@ def view(job: Job, now: datetime) -> Handout:
     error = branch.get("error")
     if state == "running" and branch["deadline"] <= now.timestamp():
         state, error = "failed", "UNKNOWN_RESULT"
-    budget = jobs.shared_budget(job)
-    retry_blocker = None
+    budget = None if job.handout_policy == "step" else jobs.shared_budget(job)
+    retry_blocker: Literal["CALL_BUDGET", "INPUT_BUDGET", "BUDGET"] | None = None
     if budget is not None and state == "failed":
         if budget["remaining_calls"] < budget["classroom_minimum_calls"] + 1:
             retry_blocker = "CALL_BUDGET"
@@ -145,18 +148,27 @@ def view(job: Job, now: datetime) -> Handout:
             retry_blocker = "INPUT_BUDGET"
         elif error == "BUDGET":
             retry_blocker = "BUDGET"
-    return Handout(
-        course_id=job.course_id,
-        status=state,
-        error=error,
-        draft=branch.get("draft"),
-        calls_used=branch.get("calls", 0),
-        retry_blocker=retry_blocker,
-        retry_available=state == "failed"
-        and course_generation_enabled()
-        and error != "BUDGET"
-        and retry_blocker is None
-        and len(branch.get("keys", [])) < jobs.MAX_RESUME_KEYS,
+    return Handout.model_validate(
+        dict(
+            scheduler_version=job.handout_scheduler_version,
+            policy=job.handout_policy,
+            revision=job.handout_rev if job.handout_scheduler_version == 2 else None,
+            course_id=job.course_id,
+            status=state,
+            error=error,
+            draft=branch.get("draft"),
+            calls_used=branch.get("calls", 0),
+            retry_blocker=retry_blocker,
+            retry_available=state == "failed"
+            and course_generation_enabled()
+            and error != "BUDGET"
+            and (
+                job.handout_scheduler_version == 1
+                or (error != "UNKNOWN_RESULT" and branch.get("retry_allowed") is True)
+            )
+            and retry_blocker is None
+            and len(branch.get("keys", [])) < jobs.MAX_RESUME_KEYS,
+        )
     )
 
 

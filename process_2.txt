@@ -1142,3 +1142,9 @@ ADR0070 r2 按 T146 三项 P1 和 P2 修订，T156 前移，定义共池隔离�
 
 [2026-12-23T16:26:55] [PHASE-2-T148] VERIFIED | executor=Codex
 保留旧生成入口与原模板，新增绑定独立的 O/C/A/W 子进程及固定组装 ID | node --test backend/course-engine/engine.test.mjs 33 通过，node backend/course-engine/prompt-check.mjs 通过，pytest -q tests/test_course_engine_steps.py 8 通过，ruff、mypy、diff 检查通过 | 仅固定响应。协议以 UTF-8 JSON 字符串序列化输入并在两端校验其 SHA-256，未写原课，真实模型调用 0 | 继续 T156，接课堂和讲义双读
+
+[2026-12-23T16:27:23] [PHASE-2-T156] START | executor=Codex | branch=codex/phase-2-step-scheduling
+领取课堂和讲义独立版本双读 | T148 完成提交 71263b90 | 新任务写入仍沿用 v1，v2 使用契约样例 | 实现 API、Vue 和协议回归
+
+[2026-12-23T16:44:16] [PHASE-2-T156] VERIFIED | executor=Codex
+课堂和讲义独立版本、修订与回执双读。含 v2 的列表要求协议 2，旧课堂独立 URL 可读 | 隔离 PG 协议及旧任务 55 通过，Vitest 19 通过，pnpm --dir web build 通过，真实 Vue 四种契约回放通过 /tmp/edumind-t156-browser.log | 新建默认 v1，v2 命令仅验证已有回执，真实接受交 T150。样例 28 次是契约回放，真实模型调用 0，未写原课 | 进入 T149，隔离串行分步

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, watch, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import { requestHandout, type Handout } from '../api/courseGenerationJobs';
+import { requestHandout, savedCourseCommand, type Handout } from '../api/courseGenerationJobs';
 import { ensureCatalogSession } from '../api/catalog';
 import CourseClassroomPlayer from './CourseClassroomPlayer.vue';
 import type { coursePositions } from '../lessons/bookmark';
 import { caseFor } from '../lessons/handoutCases';
-import { readStored, writeStored, type GeneratedClassroom } from '../api/freeCourses';
+import { FreeCourseError, readStored, writeStored, type GeneratedClassroom } from '../api/freeCourses';
 
 const failureMessages: Record<string, string> = {
   BUDGET: '本次未能完成讲义。',
@@ -30,7 +30,7 @@ const problem = ref('');
 const abort = new AbortController();
 let timer: ReturnType<typeof setTimeout>;
 const slot = 'edumind:handout:retry:' + props.owner + ':' + props.course;
-let key = readStored<string>(slot) ?? '';
+let pendingCommand = savedCourseCommand(readStored(slot));
 const chapters = computed(() => ['一、核心知识', '二、详细案例', '三、小结与思考',
   ...(draft.value?.reading.length ? ['拓展阅读'] : [])]);
 const active = ref(0);
@@ -88,20 +88,25 @@ async function load(retry = false) {
     if (retry) {
       const identity = await ensureCatalogSession();
       if (identity.owner !== props.owner || abort.signal.aborted) throw new Error('Session changed');
-      key ||= crypto.randomUUID();
-      writeStored(slot, key);
-      command = { csrf: identity.csrf, key };
+      pendingCommand ??= { key: crypto.randomUUID(), revision: response.value?.revision ?? undefined };
+      writeStored(slot, pendingCommand);
+      command = { csrf: identity.csrf, ...pendingCommand };
     }
     const latest = await requestHandout(props.course, abort.signal, command);
     if (abort.signal.aborted) return;
     response.value = latest;
     if (retry || latest.status !== 'failed') {
-      key = '';
+      pendingCommand = undefined;
       writeStored(slot, null);
     }
     if (['waiting', 'queued', 'running'].includes(latest.status)) timer = setTimeout(load, 1200);
-  } catch {
-    problem.value = retry ? '未能确认讲义重试结果，请重新读取讲义。' : '无法读取讲义，请检查连接或登录身份。';
+  } catch (error) {
+    if (error instanceof FreeCourseError && error.code === 'COURSE_REVISION_CONFLICT') {
+      pendingCommand = undefined;
+      writeStored(slot, null);
+    }
+    problem.value = error instanceof FreeCourseError && error.code === 'CLIENT_UPGRADE_REQUIRED'
+      ? '请重新打开页面以更新讲义。' : retry ? '未能确认讲义重试结果，请重新读取讲义。' : '无法读取讲义，请检查连接或登录身份。';
   } finally {
     busy.value = false;
   }

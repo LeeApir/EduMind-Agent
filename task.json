@@ -5690,7 +5690,7 @@
       "id": "PHASE-2-T156",
       "phase": "Phase 2",
       "title": "兼容有上限和无固定上限的进度响应",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T148"
@@ -5709,7 +5709,15 @@
         "用新旧响应契约样例运行 API、Vue 测试和构建。真实页面回放旧字段缺失、无上限、进度损坏、不可续和可续。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T156",
-      "execution_gate": "开发对话按授权串行领取，交接 T151 前停止。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话按授权串行领取，交接 T151 前停止。仅隔离验证，不调用真实模型、不写原课。",
+      "started_at": "2026-12-23T16:27:23",
+      "completed_at": "2026-12-23T16:44:16",
+      "verification_results": [
+        "课堂和讲义独立版本、修订与回执双读。含 v2 的列表要求协议 2，旧课堂独立 URL 可读",
+        "隔离 PG 协议及旧任务 55 通过，Vitest 19 通过，pnpm --dir web build 通过，真实 Vue 四种契约回放通过 /tmp/edumind-t156-browser.log",
+        "新建默认 v1，v2 命令仅验证已有回执，真实接受交 T150。样例 28 次是契约回放，真实模型调用 0，未写原课",
+        "进入 T149，隔离串行分步"
+      ]
     },
     {
       "id": "PHASE-2-T157",

@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticated_session
@@ -23,15 +24,31 @@ from app.services.course_generation_jobs import (
     resume_job,
     shared_budget,
 )
+from app.services.course_protocol import Branch, check_step_command, require_protocol
 from app.services.free_course_snapshots import SnapshotError
 from app.services.playback_diagnostics import PlaybackDiagnostic, safe_diagnostic
 
-router = APIRouter(prefix="/api/om-course-jobs", tags=["Private Classroom Jobs"])
+router = APIRouter(
+    prefix="/api/om-course-jobs",
+    tags=["Private Classroom Jobs"],
+    responses={
+        409: {
+            "description": (
+                "CLIENT_UPGRADE_REQUIRED when X-Course-Protocol does not support this branch. "
+                "Commands can also return IDEMPOTENCY_CONFLICT, COURSE_REVISION_CONFLICT, "
+                "or OM_RESUME_UNAVAILABLE. Course responses use no-store and vary by protocol."
+            )
+        }
+    },
+)
 Owner = Annotated[AuthenticatedSession, Depends(require_authenticated_session)]
 Sessions = Annotated[async_sessionmaker[AsyncSession], Depends(database_session_factory)]
 Key = Annotated[
     str, Header(alias="Idempotency-Key", min_length=1, max_length=128, pattern=r"^[ -~]+$")
 ]
+
+Protocol = Annotated[str | None, Header(alias="X-Course-Protocol")]
+Revision = Annotated[int | None, Header(alias="X-Course-Revision", ge=0, le=9007199254740991)]
 
 
 # Keep existing OpenAPI component names for the public job interface.
@@ -62,7 +79,7 @@ class OmGenerationProgress(BaseModel):
     completed: int
     scene_order: int | None
     calls_used: int
-    call_limit: int
+    call_limit: int | None
     input_tokens: int | None
     output_tokens: int | None
     usage_reported_calls: int
@@ -84,6 +101,9 @@ class OmSharedBudget(BaseModel):
 
 
 class OmJobStatus(BaseModel):
+    scheduler_version: Literal[1, 2] = 1
+    policy: Literal["limited", "step"] | None = None
+    revision: Annotated[int, Field(ge=0)] | None = None
     job_id: UUID
     course_id: UUID
     goal: str
@@ -108,11 +128,27 @@ class CourseClassroomProgress(BaseModel):
 def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
     expired = job.deadline_at is not None and job.deadline_at <= now
     progress = job.progress
-    blocker = "UNKNOWN_RESULT" if expired else resume_blocker(job)
+    version = job.scheduler_version
+    policy = job.class_policy
+    if version == 2:
+        blocker = progress.get("resume_blocker", "FAILURE_NOT_RESUMABLE")
+        if job.state != "failed":
+            blocker = "NOT_FAILED"
+        elif progress.get("request_pending"):
+            blocker = "UNKNOWN_RESULT"
+        elif progress.get("task_engine_mode") and not procedural_skill_enabled():
+            blocker = "SKILL_DISABLED"
+    else:
+        blocker = resume_blocker(job)
+    if expired:
+        blocker = "UNKNOWN_RESULT"
     if blocker is None and not course_generation_enabled():
         blocker = "GENERATION_DISABLED"
     return OmJobStatus.model_validate(
         {
+            "scheduler_version": version,
+            "policy": policy,
+            "revision": job.class_rev if version == 2 else None,
             "job_id": job.id,
             "course_id": job.course_id,
             "goal": job.goal,
@@ -125,19 +161,19 @@ def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
             else None,
             "resume_available": blocker is None,
             "resume_blocker": blocker if expired or job.state == "failed" else None,
-            "budget": shared_budget(job),
+            "budget": None if policy == "step" else shared_budget(job),
             "progress": {
                 "scenes": progress.get("plan", {}).get("outlines", []),
                 "completed": progress.get("scenes_completed", 0),
                 "scene_order": progress.get("scene_order"),
                 "calls_used": progress.get("calls_used", 0),
-                "call_limit": progress["call_limit"],
+                "call_limit": None if policy == "step" else progress["call_limit"],
                 "input_tokens": progress.get("input_tokens"),
                 "output_tokens": progress.get("output_tokens"),
                 "usage_reported_calls": progress.get("usage_reported_calls", 0),
                 "issues": progress.get("plan", {}).get("issues", []),
             }
-            if "call_limit" in progress
+            if version == 2 or "call_limit" in progress
             else None,
             "created_at": job.created_at,
             "updated_at": job.deadline_at if expired else job.updated_at,
@@ -152,6 +188,7 @@ async def create(
     current: Owner,
     sessions: Sessions,
     key: Key,
+    protocol: Protocol = None,
 ) -> OmJobStatus:
     if not course_generation_enabled():
         raise AuthFailure(
@@ -159,8 +196,10 @@ async def create(
         )
     if body.task_engine_mode and not procedural_skill_enabled():
         raise AuthFailure(409, "SKILL_DISABLED", "Procedural practice is unavailable.")
+    require_protocol(1, protocol)
     async with sessions.begin() as db:
         job, created = await reserve_job(db, current.user.id, key, body.goal, body.task_engine_mode)
+        require_protocol(job.scheduler_version, protocol)
         payload = _status(job, datetime.now(timezone.utc))
     response.status_code = 202 if created else 200
     response.headers["Cache-Control"] = "no-store"
@@ -170,11 +209,14 @@ async def create(
 
 @router.get("")
 async def list_unfinished(
-    response: Response, current: Owner, sessions: Sessions
+    response: Response, current: Owner, sessions: Sessions, protocol: Protocol = None
 ) -> list[OmJobStatus]:
     """Return the current learner's recent tasks that have no playable classroom yet."""
     async with sessions() as db:
         jobs = await list_unfinished_jobs(db, current.user.id)
+        require_protocol(1, protocol)
+        for job, _ in jobs:
+            require_protocol(job.scheduler_version, protocol)
         payload = [_status(job, now) for job, now in jobs]
     response.headers["Cache-Control"] = "no-store"
     return payload
@@ -182,10 +224,15 @@ async def list_unfinished(
 
 @router.get("/{course_id}", name="read_om_course_job")
 async def read(
-    course_id: UUID, response: Response, current: Owner, sessions: Sessions
+    course_id: UUID,
+    response: Response,
+    current: Owner,
+    sessions: Sessions,
+    protocol: Protocol = None,
 ) -> OmJobStatus:
     async with sessions() as db:
         job, now = await read_job(db, current.user.id, course_id)
+        require_protocol(job.scheduler_version, protocol)
         payload = _status(job, now)
     response.headers["Cache-Control"] = "no-store"
     return payload
@@ -193,7 +240,11 @@ async def read(
 
 @router.get("/{course_id}/classroom")
 async def read_classroom(
-    course_id: UUID, response: Response, current: Owner, sessions: Sessions
+    course_id: UUID,
+    response: Response,
+    current: Owner,
+    sessions: Sessions,
+    protocol: Protocol = None,
 ) -> CourseClassroomProgress:
     """Read the job and its admitted prefix from the same stored state.
 
@@ -202,6 +253,7 @@ async def read_classroom(
     """
     async with sessions() as db:
         job, now, classroom = await read_job_classroom(db, current.user.id, course_id)
+        require_protocol(job.scheduler_version, protocol)
         payload = CourseClassroomProgress(job=_status(job, now), classroom=classroom)
     response.headers["Cache-Control"] = "no-store"
     return payload
@@ -225,7 +277,13 @@ async def _log_disabled(
 
 @router.post("/{course_id}/resume", status_code=202, responses={200: {"model": OmJobStatus}})
 async def resume(
-    course_id: UUID, response: Response, current: Owner, sessions: Sessions, key: Key
+    course_id: UUID,
+    response: Response,
+    current: Owner,
+    sessions: Sessions,
+    key: Key,
+    protocol: Protocol = None,
+    revision: Revision = None,
 ) -> OmJobStatus:
     if not course_generation_enabled():
         await _log_disabled(sessions, current.user.id, course_id, "resume")
@@ -233,6 +291,12 @@ async def resume(
             409, "OM_GENERATION_DISABLED", "Private classroom generation is unavailable."
         )
     async with sessions.begin() as db:
+        job, now = await _locked_course(db, current.user.id, course_id)
+        require_protocol(job.scheduler_version, protocol)
+        if job.scheduler_version == 2:
+            await _replay_step_command(db, job, "classroom", key, revision)
+            response.status_code = 200
+            return _status(job, now)
         job, queued = await resume_job(db, current.user.id, course_id, key)
         if queued:
             await db.flush()
@@ -246,21 +310,61 @@ async def resume(
 
 @router.get("/{course_id}/handout")
 async def handout(
-    course_id: UUID, response: Response, current: Owner, sessions: Sessions
+    course_id: UUID,
+    response: Response,
+    current: Owner,
+    sessions: Sessions,
+    protocol: Protocol = None,
 ) -> course_handouts.Handout:
     response.headers["Cache-Control"] = "no-store"
     async with sessions() as db:
         job, now = await read_job(db, current.user.id, course_id)
+        require_protocol(job.handout_scheduler_version, protocol)
         return course_handouts.view(job, now)
 
 
 @router.post("/{course_id}/handout/retry", status_code=202)
 async def retry_handout(
-    course_id: UUID, response: Response, current: Owner, sessions: Sessions, key: Key
+    course_id: UUID,
+    response: Response,
+    current: Owner,
+    sessions: Sessions,
+    key: Key,
+    protocol: Protocol = None,
+    revision: Revision = None,
 ) -> course_handouts.Handout:
     response.headers["Cache-Control"] = "no-store"
     if not course_generation_enabled():
         await _log_disabled(sessions, current.user.id, course_id, "handout_retry")
         raise AuthFailure(409, "OM_GENERATION_DISABLED", "Private generation is unavailable.")
     async with sessions.begin() as db:
+        job, now = await _locked_course(db, current.user.id, course_id)
+        require_protocol(job.handout_scheduler_version, protocol)
+        if job.handout_scheduler_version == 2:
+            await _replay_step_command(db, job, "handout", key, revision)
+            response.status_code = 200
+            return course_handouts.view(job, now)
         return await course_handouts.retry(db, current.user.id, course_id, key)
+
+
+async def _locked_course(
+    db: AsyncSession, owner: UUID, course: UUID
+) -> tuple[CourseGenerationJob, datetime]:
+    job = await db.scalar(
+        select(CourseGenerationJob)
+        .where(
+            CourseGenerationJob.user_id == owner,
+            CourseGenerationJob.course_id == course,
+        )
+        .with_for_update()
+    )
+    if job is None:
+        raise SnapshotError("NOT_FOUND")
+    return job, datetime.now(timezone.utc)
+
+
+async def _replay_step_command(
+    db: AsyncSession, job: CourseGenerationJob, branch: Branch, key: str, revision: int | None
+) -> None:
+    if await check_step_command(db, job, branch, key, revision) != "replayed":
+        raise AuthFailure(409, "OM_RESUME_UNAVAILABLE", "Course generation cannot resume.")

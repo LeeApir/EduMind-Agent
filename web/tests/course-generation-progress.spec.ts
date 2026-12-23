@@ -73,3 +73,39 @@ it('separates playback action offsets and handout anchors by identity, course an
     expect(other.reading()).toBeUndefined();
   }
 });
+
+it('negotiates protocol 2 and reads progress beyond the legacy call ceiling', async () => {
+  const future = { ...running, scheduler_version: 2, revision: 44, policy: 'step',
+    budget: null, resume_available: false, progress: { ...running.progress, calls_used: 28, call_limit: null } };
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json({ job: future, classroom: artifact }))
+    .mockResolvedValueOnce(Response.json({ job: { ...future, scheduler_version: 1 }, classroom: artifact }))
+    .mockResolvedValueOnce(Response.json({
+      job: { ...future, progress: { ...future.progress, scene_order: 1 } }, classroom: artifact,
+    }))
+    .mockResolvedValueOnce(Response.json({ code: 'CLIENT_UPGRADE_REQUIRED' }, { status: 409 }));
+  vi.stubGlobal('fetch', fetch);
+  expect((await readClassroomProgress(course)).job.progress?.calls_used).toBe(28);
+  expect((fetch.mock.calls[0][1].headers as Headers).get('X-Course-Protocol')).toBe('2');
+  await expect(readClassroomProgress(course)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+  await expect(readClassroomProgress(course)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+  await expect(readClassroomProgress(course)).rejects.toMatchObject({ code: 'CLIENT_UPGRADE_REQUIRED' });
+});
+
+it('uses each branch revision and repeats a command with the original revision', async () => {
+  const { resumeCourseGenerationJob, requestHandout } = await import('../src/api/courseGenerationJobs');
+  const future = { ...running, scheduler_version: 2, revision: 45, policy: 'step',
+    budget: null, resume_available: false, progress: { ...running.progress, calls_used: 28, call_limit: null } };
+  const fetch = vi.fn().mockImplementation(async (path: string, _init: RequestInit) => Response.json(path.endsWith('/resume')
+    ? future : { course_id: course, scheduler_version: 2, policy: 'step', revision: 9, status: 'running',
+      calls_used: 2, retry_available: false, draft: null }));
+  vi.stubGlobal('fetch', fetch);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await resumeCourseGenerationJob(course, 'csrf', 'class-key', undefined, 44);
+    await requestHandout(course, new AbortController().signal, { csrf: 'csrf', key: 'handout-key', revision: 7 });
+  }
+  expect(fetch.mock.calls.map(call => {
+    const headers = (call[1] as RequestInit).headers as Headers;
+    return [headers.get('X-Course-Protocol'), headers.get('X-Course-Revision'), headers.get('Idempotency-Key')];
+  })).toEqual([['2', '44', 'class-key'], ['2', '7', 'handout-key'],
+    ['2', '44', 'class-key'], ['2', '7', 'handout-key']]);
+});

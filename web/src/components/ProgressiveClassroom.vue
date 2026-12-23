@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { FreeCourseError, readStored, writeStored, type GeneratedClassroom } from '../api/freeCourses';
-import { readClassroomProgress, resumeCourseGenerationJob, type ClassroomProgress } from '../api/courseGenerationJobs';
+import { readClassroomProgress, resumeCourseGenerationJob, savedCourseCommand, type ClassroomProgress } from '../api/courseGenerationJobs';
 import { generationFailure, generationLabels, generationPhases, canContinue, continuationHint } from '../lessons/generationStatus';
 import CourseClassroomPlayer from './CourseClassroomPlayer.vue';
 import CourseHandout from './CourseHandout.vue';
@@ -43,7 +43,7 @@ const refreshing = ref(false);
 const needsConfirmation = ref(false);
 let pendingRead: Promise<void> | undefined;
 const resumeSlot = `edumind:classroom:resume:${props.owner}:${initialJob.job_id}`;
-let resumeKey = readStored<string>(resumeSlot) ?? '';
+let pendingCommand = savedCourseCommand(readStored(resumeSlot));
 const abort = new AbortController();
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -179,7 +179,8 @@ async function loadProgress(manual: boolean) {
     if (abort.signal.aborted) return;
     needsConfirmation.value = true;
     forbidden.value = error instanceof FreeCourseError && [401, 403, 404].includes(error.status);
-    readError.value = forbidden.value ? '课程不存在，或当前身份无权访问。' : '暂时无法刷新生成进度。';
+    readError.value = error instanceof FreeCourseError && error.code === 'CLIENT_UPGRADE_REQUIRED'
+      ? '请重新打开页面以更新课堂。' : forbidden.value ? '课程不存在，或当前身份无权访问。' : '暂时无法刷新生成进度。';
   } finally {
     refreshing.value = false;
     if (!abort.signal.aborted && !resuming.value && active.value && !forbidden.value) timer = setTimeout(() => refresh(), readError.value ? 3000 : 1000);
@@ -202,16 +203,22 @@ async function resume() {
     const identity = await ensureCatalogSession();
     if (abort.signal.aborted) return;
     if (identity.owner !== props.owner) throw new FreeCourseError(403, 'IDENTITY_CHANGED');
-    resumeKey ||= crypto.randomUUID();
-    writeStored(resumeSlot, resumeKey);
-    const latest = await resumeCourseGenerationJob(job.value.course_id, identity.csrf, resumeKey, requestSignal());
+    pendingCommand ??= { key: crypto.randomUUID(), revision: job.value.revision ?? undefined };
+    writeStored(resumeSlot, pendingCommand);
+    const latest = await resumeCourseGenerationJob(
+      job.value.course_id, identity.csrf, pendingCommand.key, requestSignal(), pendingCommand.revision,
+    );
     if (abort.signal.aborted) return;
     if (latest.job_id !== job.value.job_id) throw new FreeCourseError(502, 'INVALID_RESPONSE');
     needsConfirmation.value = true;
-    resumeKey = '';
+    pendingCommand = undefined;
     try { sessionStorage.removeItem(resumeSlot); } catch { /* Optional browser storage. */ }
   } catch (error) {
     if (abort.signal.aborted) return;
+    if (error instanceof FreeCourseError && error.code === 'COURSE_REVISION_CONFLICT') {
+      pendingCommand = undefined;
+      writeStored(resumeSlot, null);
+    }
     if (error instanceof FreeCourseError && [401, 403, 404].includes(error.status)) {
       forbidden.value = true;
       readError.value = '课程不存在，或当前身份无权访问。';

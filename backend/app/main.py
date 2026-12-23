@@ -9,6 +9,8 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
+from starlette.middleware.base import RequestResponseEndpoint
+from starlette.responses import Response
 
 from app.api.animation_events import router as animation_events_router
 from app.api.animation_generation import router as animation_generation_router
@@ -90,6 +92,15 @@ app.include_router(provider_probe_router)
 app.include_router(paths_router)
 app.include_router(quiz_router)
 app.include_router(free_courses_router)
+
+
+@app.middleware("http")
+async def course_protocol_cache(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    response = await call_next(request)
+    if request.url.path.split("/")[1:3] == ["api", "om-course-jobs"]:
+        response.headers["Cache-Control"] = "no-store"
+        response.headers.add_vary_header("X-Course-Protocol")
+    return response
 
 
 @app.exception_handler(KnowledgeGraphValidationError)
