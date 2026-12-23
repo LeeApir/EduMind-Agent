@@ -590,6 +590,7 @@ class LimitedStepWorker:
                 WHERE a.owner_id=:owner AND a.job_id=:job AND a.step_id=:step
                   AND a.role='candidate' AND a.body IS NOT NULL
                   AND a.dependency_digest=:digest
+                  AND t.attempt_no=(SELECT max(attempt_no) FROM om_run_attempts WHERE step_id=:step)
                   AND ((t.epoch=:epoch AND t.state IN ('returned','local'))
                      OR (t.epoch<:epoch AND t.state='failed'
                        AND t.result_code IN ('GENERATION_FAILED','GENERATION_TIMEOUT',
@@ -617,6 +618,8 @@ class LimitedStepWorker:
                     )
                     await save_candidate(db, lease, step, dependencies, attempt, body)
                 return body
+            if job.progress.get("local_candidate_step") == str(step):
+                raise StepConflict("expected local candidate unavailable")
             version = await one(db, "SELECT revision FROM om_run_steps WHERE id=:step", step=step)
             assert version is not None
         model_step = work.kind != "assemble"
@@ -849,6 +852,7 @@ class LimitedStepWorker:
                     if work.kind in {"content", "actions"}:
                         row.progress = {
                             **row.progress,
+                            "local_candidate_step": None,
                             "remaining_step_calls": max(
                                 0, row.progress["remaining_step_calls"] - 1
                             ),
@@ -928,11 +932,11 @@ class LimitedStepWorker:
             active = await one(
                 db,
                 """
-                SELECT s.kind, t.state, EXISTS (
-                    SELECT 1 FROM om_run_artifacts a
-                    WHERE a.attempt_id=t.id AND a.role='candidate' AND a.body IS NOT NULL
-                ) AS has_candidate
+                SELECT s.id, s.kind, t.state, a.body, a.digest
                 FROM om_run_steps s JOIN om_run_attempts t ON t.step_id=s.id
+                LEFT JOIN om_run_artifacts a ON a.attempt_id=t.id AND a.step_id=s.id
+                  AND a.owner_id=s.owner_id AND a.job_id=s.job_id AND a.role='candidate'
+                  AND a.dependency_digest=s.dependency_digest
                 WHERE s.owner_id=:owner AND s.job_id=:job AND (s.kind='handout')=:handout
                   AND s.state='running' AND t.epoch=:epoch
                   AND t.state IN ('local','returned','dispatching','reserved')
@@ -948,11 +952,18 @@ class LimitedStepWorker:
                 "REQUIRED_TEMPLATE_UNAVAILABLE",
                 *SIMULATION_REPAIR_GUIDANCE,
             } or isinstance(error, DraftError)
+            reusable = (
+                local_failure
+                and active is not None
+                and active["state"] in {"local", "returned"}
+                and active["body"] is not None
+                and document_digest(active["body"]) == active["digest"]
+            )
             if local_failure:
                 # A returned request with a lost candidate cannot be silently replayed.
                 retry = (active is None and lease.branch == "classroom") or (
                     active is not None
-                    and (active["state"] in {"local", "reserved"} or active["has_candidate"])
+                    and (active["state"] in {"local", "reserved"} or reusable)
                 )
                 if not retry and active is not None and active["state"] == "returned":
                     code = "RESULT_MISSING"
@@ -1009,6 +1020,15 @@ class LimitedStepWorker:
                 row.state, row.deadline_at, row.failure_code = "failed", None, code
                 row.progress = {
                     **progress,
+                    # Serial execution has at most one candidate awaiting local admission.
+                    "local_candidate_step": (
+                        str(active["id"])
+                        if retry
+                        and reusable
+                        and active is not None
+                        and active["kind"] in {"content", "actions"}
+                        else None
+                    ),
                     "resume_blocker": None if retry else code,
                     "last_failure_code": code,
                     "diagnostic": diagnostic.model_dump(exclude_none=True) if diagnostic else None,

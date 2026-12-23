@@ -34,16 +34,17 @@ async def queue_step_command(
         and not handout.get("pending")
     )
     scope = {"owner": job.user_id, "job": job.id, "branch": branch}
-    attempt_required = not is_classroom or progress.get("remaining_step_calls", 1) > 0
     blocked = (
         not eligible
         or policy != "limited"
         or budget is None
         or (progress.get("task_engine_mode") and not procedural_skill_enabled())
     )
-    if not blocked and attempt_required and budget is not None:
+    if not blocked and budget is not None:
         minimum = budget["classroom_minimum_calls"] + int(not is_classroom)
-        blocked = budget["remaining_calls"] < minimum or budget["remaining_prompt_bytes"] == 0
+        blocked = budget["remaining_calls"] < minimum or (
+            minimum > 0 and budget["remaining_prompt_bytes"] == 0
+        )
     branch_row = (
         None
         if blocked

@@ -1868,3 +1868,88 @@ def test_step_busy_branch_stays_queued_until_slot_released(setup, monkeypatch, f
     assert dbwork(totals) == (
         4, budget["classroom_prompt_bytes"] + budget["handout_prompt_bytes"], 4
     )
+
+
+@pytest.mark.parametrize(
+    ("kind", "scenes", "remaining"),
+    [
+        ("content", 1, 1),
+        ("actions", 1, 0),
+        ("actions", 12, 0),
+        ("assemble", 1, 0),
+        ("publish", 1, 0),
+    ],
+)
+def test_step_resume_at_exact_limit_reuses_local_work(setup, monkeypatch, kind, scenes, remaining):
+    from app.services import course_step_worker as worker
+
+    adapter, _ = setup
+    adapter.scene_types = ["slide"] * scenes
+    limit = 1 + 2 * scenes
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", str(limit))
+    client = TestClient(app, base_url="https://testserver")
+    session = guest(client)
+    course, scope, _, run = prepare_step_fixture(client, session, adapter)
+    original = worker.LimitedStepWorker._commit
+    publish = worker.save_generated_classroom
+    interrupted = False
+
+    async def interrupt(self, lease, job, work, artifact, apply=None):
+        nonlocal interrupted
+        if work.kind == kind and work.order == scenes and not interrupted:
+            interrupted = True
+            raise RuntimeError("interrupted after saving candidate")
+        await original(self, lease, job, work, artifact, apply)
+
+    async def rollback(*args, **kwargs):
+        nonlocal interrupted
+        await publish(*args, **kwargs)
+        if kind == "publish" and not interrupted:
+            interrupted = True
+            raise RuntimeError("interrupted during publication")
+
+    monkeypatch.setattr(worker.LimitedStepWorker, "_commit", interrupt)
+    monkeypatch.setattr(worker, "save_generated_classroom", rollback)
+    assert run() and interrupted
+    path = f"{URL}/{course}"
+    headers = {"X-Course-Protocol": "2"}
+    before = client.get(path + "/classroom", headers=headers).json()
+    job = before["job"]
+    assert job["status"] == "failed" and job["resume_available"]
+    assert job["progress"]["completed"] == scenes - int(kind != "publish")
+    assert job["budget"]["remaining_calls"] == job["budget"]["classroom_minimum_calls"] == remaining
+    assert len(adapter.calls) == limit - remaining
+    if not remaining:
+        monkeypatch.setenv(
+            "EDUMIND_OM_MAX_PROMPT_BYTES", str(job["budget"]["classroom_prompt_bytes"])
+        )
+        job = client.get(path, headers=headers).json()
+        assert job["budget"]["remaining_prompt_bytes"] == 0 and job["resume_available"]
+    assert step_resume(client, course, session, job["revision"]).status_code == 202
+    assert run()
+    final = client.get(path + "/classroom", headers=headers).json()
+    assert final["job"]["job_id"] == str(scope.job) and final["job"]["status"] == "succeeded"
+    assert final["job"]["budget"]["classroom_minimum_calls"] == 0
+    assert final["job"]["budget"]["classroom_calls"] == len(adapter.calls) == limit
+    assert adapter.calls == ["outline"] + ["scene-content", "scene-actions"] * scenes
+    assert (
+        final["classroom"]["scenes"][: job["progress"]["completed"]]
+        == before["classroom"]["scenes"]
+    )
+    assert not run()
+
+
+def test_step_rejected_actions_still_require_dispatch(setup, monkeypatch):
+    adapter, _ = setup
+    adapter.failure = "invalid-action"
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "3")
+    client = TestClient(app, base_url="https://testserver")
+    session = guest(client)
+    course, _, _, run = prepare_step_fixture(client, session, adapter)
+    assert run()
+    job = client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()
+    assert job["diagnostic"]["reason"] == "INVALID_ACTION_TARGET"
+    assert job["budget"]["classroom_minimum_calls"] == 1
+    assert job["resume_blocker"] == "CALL_BUDGET" and not job["resume_available"]
+    assert step_resume(client, course, session, job["revision"]).status_code == 409
+    assert not run() and len(adapter.calls) == 3

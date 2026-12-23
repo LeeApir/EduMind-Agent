@@ -5573,7 +5573,9 @@
         "同任务与课程 ID 按首缺续做。第九幕保留原课件只补动作，发布事务回滚时保留完整前缀且本地重交，讲义独立重试",
         "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py，78 通过，日志 /tmp/edumind-t150-pg.log。Node 33、Vue 19、原版模板检查与前端构建通过",
         "串行 v2 limited 由隔离库显式注入固定响应。真实模型调用 0，原课程未写。真实 Vue 已回放协议样例，v2 整课真实 Vue 联调交 T151",
-        "停止在 T151 独立评审。复验入口 backend/tests/test_course_generation_jobs.py 的 test_step_resume_rebuilds_only_ninth_action_and_keeps_course_identity 及 test_step_resume_restores_only_missing_work。按 T151 验收实际课堂刷新、操作练习和讲义往返，T152 未领取"
+        "停止在 T151 独立评审。复验入口 backend/tests/test_course_generation_jobs.py 的 test_step_resume_rebuilds_only_ninth_action_and_keeps_course_identity 及 test_step_resume_restores_only_missing_work。按 T151 验收实际课堂刷新、操作练习和讲义往返，T152 未领取",
+        "T151 返工：backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py，135 passed，/tmp/em151fix/final.log。1 幕 3 次、12 幕 25 次，课件、动作、组装和发布本地恢复，校验未通过仍需真实余量。",
+        "backend/.venv/bin/python /tmp/em120/pg.py /tmp/edumind-r151.SGlVW9/exact.py /tmp/edumind-r151.SGlVW9/limits.py /tmp/edumind-r151.SGlVW9/additional.py::test_classroom_waiting，10 passed，/tmp/em151fix/review.log。仅固定响应。"
       ]
     },
     {

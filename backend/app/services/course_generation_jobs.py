@@ -203,10 +203,13 @@ def _effective_limits(progress: dict[str, Any]) -> tuple[int, int]:
 
 
 def remaining_scene_calls(job: CourseGenerationJob) -> int:
-    """The minimum number of new calls, including a full replay of a failed scene."""
+    """Count new calls only. Serial v2 can finish a persisted candidate locally."""
     progress = job.progress
     if job.scheduler_version == 2 and "remaining_step_calls" in progress:
-        return int(progress["remaining_step_calls"])
+        return max(
+            0,
+            int(progress["remaining_step_calls"]) - int(bool(progress.get("local_candidate_step"))),
+        )
     remaining = 2 * max(
         0,
         len(progress.get("plan", {}).get("outlines", []))
