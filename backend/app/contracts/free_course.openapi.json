@@ -2678,6 +2678,7 @@
               "$ref": "#/components/schemas/OmOutlineItem"
             }
           },
+          "code_profile": {"const": "code_lab/v1"},
           "diagram_profile": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
           "generation_outlines": {
             "type": "array",
@@ -2788,6 +2789,7 @@
               "data": {
                 "oneOf": [
                   {"$ref": "#/components/schemas/OmHeadInsertion"},
+                  {"$ref": "#/components/schemas/OmCodeLab"},
                   {"$ref": "#/components/schemas/OmSimulation"},
                   {"$ref": "#/components/schemas/OmSimulationHtml"},
                   {"$ref": "#/components/schemas/OmWidgetHtml"},
@@ -2811,6 +2813,36 @@
           }
         },
         "required": ["id", "stageId", "outlineId", "type", "order", "title", "content", "actions"]
+      },
+      "OmCodeLab": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {"const": "code_lab"}, "version": {"const": 1},
+          "language": {"enum": ["python", "javascript"]},
+          "runtimeId": {"enum": ["pyodide-0.27.7", "browser-js-v1"]},
+          "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "starterCode": {"type": "string", "minLength": 1, "maxLength": 16384},
+          "description": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "hints": {
+            "type": "array", "maxItems": 8,
+            "items": {"type": "string", "minLength": 1, "maxLength": 1000}
+          },
+          "tests": {
+            "type": "array", "minItems": 1, "maxItems": 12,
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "properties": {
+                "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"},
+                "input": {"type": "string", "maxLength": 4096, "pattern": "^[^\\r\\n]*$"},
+                "expected": {"type": "string", "maxLength": 4096},
+                "description": {"type": "string", "minLength": 1, "maxLength": 200}
+              },
+              "required": ["id", "input", "expected", "description"]
+            }
+          }
+        },
+        "required": ["kind", "version", "language", "runtimeId", "sha256", "starterCode", "description", "hints", "tests"]
       },
       "OmHeadInsertion": {
         "type": "object",

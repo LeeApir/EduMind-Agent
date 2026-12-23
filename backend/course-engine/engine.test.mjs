@@ -99,7 +99,12 @@ test('stops on malformed content and does not replace missing narration with a d
   }
 });
 
-test('uses the original code and interactive action templates and sends only C pointer data', async (context) => {
+function legacyCodeCheckpoint(planned) {
+  return { outlines: planned.map((item, i) => ({ ...item, order: i + 1 })),
+    languageDirective, courseTitle: title, startOrder: 1 };
+}
+
+test('resumes a legacy C checkpoint with the original prompts and pointer data', async (context) => {
   const planned = [{
     ...outline[0], type: 'interactive', widgetType: 'code', widgetOutline: { language: 'c' },
   }];
@@ -108,9 +113,9 @@ test('uses the original code and interactive action templates and sends only C p
     if (request.stage === 'scene-content') return '<!doctype html><html><body>widget</body></html>';
     assert.ok(request.user.includes('assign-next'));
     return [{ type: 'text', content: firstSpeech }];
-  }, '用 C 语言教单链表头插法。从空链表依次插入 4 和 ７。');
+  }, '用 C 语言教单链表头插法。从空链表依次插入 4 和 ７。', undefined, [], legacyCodeCheckpoint(planned));
   assert.equal(result.exitCode, 0, JSON.stringify(result.messages.at(-1)));
-  assert.equal(result.calls.length, 3);
+  assert.equal(result.calls.length, 2);
   assert.deepEqual(result.scenes[0].content, {
     type: 'interactive', widgetType: 'code', data: { kind: 'head_insertion', values: [4, 7] },
   });
@@ -188,7 +193,7 @@ test('requires known interactive targets and state without auto-run', async (con
       if (request.stage === 'outline') return fixedResponse(request, planned);
       if (request.stage === 'scene-content') return '<!doctype html><html><body>widget</body></html>';
       return [{ type: 'action', name, params }, { type: 'text', content: firstSpeech }];
-    }, goal);
+    }, goal, undefined, [], legacyCodeCheckpoint(planned));
     assert.equal(result.exitCode, exit);
     if (exit === 0) assert.equal(result.scenes[0].actions[0].type, name);
     else assert.equal(result.messages.at(-1).stage, 'assembly');
@@ -200,10 +205,11 @@ test('preflight never truncates an ambiguous head-insertion sequence', async (co
     ...outline[0], type: 'interactive', widgetType: 'code', widgetOutline: { language: 'c' },
   }];
   for (const suffix of ['插入 4 和 7，插入 8。', '插入 4 和 7.5。', '插入 4 到 7。', '插入 4 和 x。', '插入 4 和 0x7。']) {
-    const result = await replay(context, planned, request => fixedResponse(request, planned), '用 C 教头插法。' + suffix);
+    const result = await replay(context, planned, request => fixedResponse(request, planned), '用 C 教头插法。' + suffix,
+      undefined, [], legacyCodeCheckpoint(planned));
     assert.equal(result.exitCode, 1);
-    assert.equal(result.calls.length, 1);
-    assert.deepEqual(result.messages[1].issues, [{ order: 1, capability: 'interactive/code/c' }]);
+    assert.equal(result.calls.length, 0);
+    assert.deepEqual(result.messages[0].issues, [{ order: 1, capability: 'interactive/code/c' }]);
   }
 });
 
@@ -382,15 +388,15 @@ test('simulation teacher failures preserve only the action position, type and fi
 test('planning advertises installed limits and rejects disabled activities before content', async context => {
   const planned = [outline[0], ...['procedural-skill', 'code'].map((widgetType, index) => ({
     ...outline[index + 1], type: 'interactive', widgetType,
-    widgetOutline: widgetType === 'code' ? { language: 'python' } : {},
+    widgetOutline: widgetType === 'code' ? { language: 'java' } : {},
   }))];
   const result = await replay(context, planned);
   assert.equal(result.calls.length, 1);
   assert.ok(result.calls[0].user.includes(goal));
-  assert.match(result.calls[0].user, /No student code execution/);
+  assert.match(result.calls[0].user, /Code widgets support Python or JavaScript/);
   assert.deepEqual(result.messages[1].issues, [
     { order: 2, capability: 'interactive/procedural-skill' },
-    { order: 3, capability: 'interactive/code/python' },
+    { order: 3, capability: 'interactive/code/java' },
   ]);
 });
 
@@ -469,4 +475,50 @@ test('diagram admission distinguishes local bindings from restricted globals', (
     'location.href="/"', 'window.location="/"', 'new Worker("/")', 'new WebSocket("/")',
     'new XMLHttpRequest()', 'import("/lib")', 'eval("1")', 'Function("return 1")',
   ]) assert.throws(() => check(code), { field: 'src' }, code);
+});
+
+test('projects a code lab without delivering original HTML or the solution to actions', async context => {
+  const planned = [{ ...outline[0], type: 'interactive', widgetType: 'code',
+    widgetOutline: { language: 'javascript' } }];
+  const config = { type: 'code', language: 'javascript', description: '计算总和',
+    starterCode: 'function solution(s) { return ""; }',
+    testCases: [{ id: 'a', input: '2 -3 5', expected: '4', description: '含负数' }],
+    hints: ['保留符号'], solution: 'function solution(s) { return "PRIVATE_REFERENCE"; }' };
+  const markup = `<script type="application/json" id="widget-config">${JSON.stringify(config)}</script>`;
+  const html = '<html><body>PRIVATE_EDITOR' + markup + '</body></html>';
+  const reply = (request, response, action) => {
+    if (request.stage === 'outline') return fixedResponse(request, planned);
+    if (request.stage === 'scene-content') return response;
+    assert.match(request.user, /code-editor/);
+    assert.doesNotMatch(request.user, /PRIVATE_REFERENCE|PRIVATE_EDITOR/);
+    return [action, { type: 'text', content: '从代码区开始。' }];
+  };
+  const highlight = { type: 'action', name: 'widget_highlight', params: { target: '#code-editor' } };
+  const accepted = await replay(context, planned, request => reply(request, html, highlight));
+  assert.equal(accepted.exitCode, 0, JSON.stringify(accepted.messages.at(-1)));
+  assert.deepEqual(accepted.scenes[0].content.data.tests, config.testCases);
+  assert.equal(accepted.scenes[0].content.data.kind, 'code_lab');
+  assert.doesNotMatch(JSON.stringify(accepted.scenes), /PRIVATE_REFERENCE|PRIVATE_EDITOR/);
+  assert.deepEqual(accepted.messages.find(message => message.type === 'scene').codeSource,
+    { html, solution: config.solution });
+  for (const response of [html + markup, html.replace('solution(s)', 'solution(s, x)'),
+    html.replace('solution(s)', 'solution(...s)')]) {
+    const rejected = await replay(context, planned, request => reply(request, response, highlight));
+    assert.equal(rejected.exitCode, 1);
+    assert.equal(rejected.messages.at(-1).stage, 'scene-content');
+    assert.deepEqual(rejected.messages.at(-1).diagnostic, { reason: 'INVALID_WIDGET', field: 'content' });
+  }
+  const state = { type: 'action', name: 'widget_setState', params: { state: { run: true } } };
+  const rejected = await replay(context, planned, request => reply(request, html, state));
+  assert.equal(rejected.exitCode, 1);
+  assert.equal(rejected.messages.at(-1).stage, 'assembly');
+});
+
+test('new C code widgets fail at outline even for a valid old head-insertion goal', async context => {
+  const planned = [{ ...outline[0], type: 'interactive', widgetType: 'code', widgetOutline: { language: 'c' } }];
+  const result = await replay(context, planned, request => fixedResponse(request, planned),
+    '用 C 教单链表头插法，从空表插入 4 和 7。');
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.calls.length, 1);
+  assert.deepEqual(result.messages[1].issues, [{ order: 1, capability: 'interactive/code/c' }]);
 });

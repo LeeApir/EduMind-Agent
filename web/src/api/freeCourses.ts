@@ -1,3 +1,4 @@
+import type { CodeLanguage, PublicTest } from '../code-lab/localRunner';
 import type { FetchLike } from './catalog';
 export interface CourseSummary { course_id: string; original_goal: string; course_kind: 'ai_draft'; endorsement: 'unendorsed'; head_version: number | null; created_at: string; om_classroom_title?: string }
 export interface SceneBinding { scene_id: string; title: string; scene_version_id: string | null }
@@ -39,7 +40,12 @@ export type NativeWidget = Pick<SimulationHtml, 'html' | 'targets' | 'eventHashe
   assetSet: 'inline-v1'; messageProfile: 'diagram-v1';
   config: Omit<Diagram, 'kind'> & { type: 'diagram' };
 };
-export type ClassroomWidgetData = NativeWidget | Diagram | { kind: 'head_insertion'; values: number[] } | SimulationHtml | {
+export type CodeLab = {
+  kind: 'code_lab'; version: 1; language: CodeLanguage; runtimeId: 'pyodide-0.27.7' | 'browser-js-v1';
+  sha256: string; starterCode: string; description: string; tests: PublicTest[]; hints: string[];
+};
+export const codeLabTargets = ['#code-editor', '#code-input', '#code-tests', '#code-hints', '#code-output'];
+export type ClassroomWidgetData = CodeLab | NativeWidget | Diagram | { kind: 'head_insertion'; values: number[] } | SimulationHtml | {
   kind: 'simulation';
   concept: string;
   description: string;
@@ -82,6 +88,23 @@ function validWidget(scene: ClassroomInteractive, planned: PlannedClassroomScene
     }
     return data?.kind === 'simulation' && typeof data.concept === 'string'
       && typeof data.description === 'string' && Array.isArray(data.variables) && Array.isArray(data.presets);
+  }
+  if (data?.kind === 'code_lab') {
+    return content.widgetType === 'code' && data.version === 1
+      && (data.language === 'python' || data.language === 'javascript')
+      && data.language === planned.widget_language?.toLowerCase()
+      && data.runtimeId === (data.language === 'python' ? 'pyodide-0.27.7' : 'browser-js-v1')
+      && /^[a-f0-9]{64}$/.test(data.sha256)
+      && typeof data.starterCode === 'string' && data.starterCode.length > 0 && data.starterCode.length <= 16384
+      && typeof data.description === 'string' && data.description.length <= 2000
+      && Array.isArray(data.hints) && data.hints.length <= 8
+      && data.hints.every(hint => typeof hint === 'string' && hint.length <= 1000)
+      && Array.isArray(data.tests) && data.tests.length >= 1 && data.tests.length <= 12
+      && new Set(data.tests.map(test => test?.id)).size === data.tests.length
+      && data.tests.every(test => test && typeof test.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(test.id)
+        && typeof test.input === 'string' && test.input.length <= 4096 && !/[\r\n]/.test(test.input)
+        && typeof test.expected === 'string' && test.expected.length <= 4096
+        && typeof test.description === 'string' && test.description.length <= 200);
   }
   return content.widgetType === 'code' && data?.kind === 'head_insertion'
     && Array.isArray(data.values) && data.values.length >= 1 && data.values.length <= 8

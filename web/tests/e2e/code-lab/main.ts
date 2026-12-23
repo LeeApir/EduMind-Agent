@@ -4,8 +4,8 @@ import type { CodeLanguage } from '../../../src/code-lab/localRunner';
 
 const language = ref<CodeLanguage>('javascript');
 const starters = {
-  javascript: 'function solution(input) { return input.toUpperCase(); }',
-  python: 'def solution(input):\n    return input.upper()',
+  javascript: "let calls = 0;\nfunction solution(input) { return ++calls === 1 ? input.toUpperCase() : 'state leaked'; }",
+  python: "calls = 0\ndef solution(input):\n    global calls\n    calls += 1\n    return input.upper() if calls == 1 else 'state leaked'",
 };
 const tests = [
   { id: 'a', description: '普通输入', input: 'one', expected: 'ONE' },

@@ -372,6 +372,7 @@ onBeforeUnmount(() => {
             :key="displayed.scenes?.[0]?.id"
             :artifact="displayed"
             single-scene
+            :code-execution="!reading"
             :auto-play="autoPlay && !reading"
             :resume="selected && !autoPlay ? positions.speech(selected.id) : undefined"
             :captions="captions"

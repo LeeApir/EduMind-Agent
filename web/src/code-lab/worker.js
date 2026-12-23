@@ -91,8 +91,9 @@
     } catch (error) {
       if (overflow) return;
       const message = stringify(error);
-      send({ type: 'error', syntax: error instanceof SyntaxError || /\b(?:SyntaxError|IndentationError|TabError):/.test(message),
-        text: message.slice(0, MAX_OUTPUT), output: transcript });
+      const syntax = error instanceof SyntaxError || (language === 'python'
+        && ['SyntaxError', 'IndentationError', 'TabError'].includes(error?.type));
+      send({ type: 'error', syntax, text: message.slice(0, MAX_OUTPUT), output: transcript });
     }
   };
 })();

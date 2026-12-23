@@ -13,7 +13,7 @@ const widget = (widgetType, widgetOutline) => ({
 });
 const courses = [
   ['用 C 语言教单链表头插法。从空链表依次插入 4 和 7。',
-    [outline[0], outline[1], widget('code', { language: 'c' })]],
+    [outline[0], outline[1], widget('code', { language: 'python' })]],
   ['进程与线程的上下文切换', [
     widget('diagram', { nodes }), widget('simulation', { concept: '上下文切换' }),
   ].map(item => ({ ...item, title: '进程与线程', description: '比较切换', keyPoints: ['切换'] }))],
@@ -34,7 +34,11 @@ export async function capture(directory) {
         if (!item) return { ...fixedResponse(request, planned), courseTitle: goal };
         if (!item.widgetType) return fixedResponse(request, planned);
         if (stage === 'scene-actions') return [{ type: 'text', content: item.title }];
-        if (kind === 'code') return '<html><body>widget</body></html>';
+        if (kind === 'code') return '<html><body><script type="application/json" id="widget-config">'
+          + JSON.stringify({ type: 'code', language: 'python', description: '返回输入',
+            starterCode: 'def solution(x):\n    pass', solution: 'def solution(x):\n    return x',
+            testCases: [{ id: 't', input: 'x', expected: 'x', description: '一行输入' }], hints: [] })
+          + '</script></body></html>';
         const config = kind === 'diagram'
           ? { nodes, edges: [{ from: 'process', to: 'thread', label: '包含' }], revealOrder: ['process', 'thread'] }
           : { type: 'simulation', concept: '上下文切换', variables: [] };

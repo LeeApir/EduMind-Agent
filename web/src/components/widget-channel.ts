@@ -75,7 +75,10 @@ export function bindWidgetChannel(document: string) {
       :(0,_m.jsx)("iframe",{ref:i,onLoad:`],
     ['srcDoc:e,sandbox:uA', '"data-instance":mount,srcDoc:e.replace("__EDUMIND_WIDGET_INSTANCE__",mount),sandbox:uA'],
     ['this.frame=t;let a=sH', 'this.frame=t;this.sequence=0;let a=sH'],
-    ['post(t){this.frame?.contentWindow?.postMessage(t,"*")}', 'post(t){this.frame?.contentWindow?.postMessage({...t,instance:this.frame.dataset.instance,sequence:++this.sequence},"*")}'],
+    ['post(t){this.frame?.contentWindow?.postMessage(t,"*")}', `post(t){
+      if(typeof edumindCodeAction === 'function' && edumindCodeAction(t))return;
+      this.frame?.contentWindow?.postMessage({...t,instance:this.frame.dataset.instance,sequence:++this.sequence},"*")
+    }`],
   ] as const;
   for (const [before, after] of hooks) {
     if (!document.includes(before)) throw new Error('Missing OM widget channel hook');

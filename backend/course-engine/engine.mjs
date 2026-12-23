@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline';
 import { validateScene } from '@openmaic/dsl';
 import { loadGeneration } from './prompt-loader.mjs';
 
+import { codeLabContract, codeLabProfile, readCodeLab } from './code-lab.mjs';
 import { preflight, summarizeOutline, planningContext } from './capabilities.mjs';
 import { preserveTableResponse, TableResponseError } from './table-response.mjs';
 import { readSimulationResponse, simulationContract, SimulationOutputError } from './simulation.mjs';
@@ -106,7 +107,11 @@ async function generate() {
       throw new Error('Invalid course outline');
     }
     const allTitles = outlines.map(({ title }) => title);
-    const issues = preflight(outlines, request.goal);
+    const codeProfile = checkpoint ? checkpoint.codeProfile
+      : outlines.some(outline => outline.type === 'interactive' && outline.widgetType === 'code')
+      ? codeLabProfile : undefined;
+    if (codeProfile && codeProfile !== codeLabProfile) throw new Error('Code profile unavailable');
+    const issues = preflight(outlines, request.goal, Boolean(checkpoint && !codeProfile));
     // A missing profile on an old checkpoint denotes the data-only renderer.
     const diagramProfile = outlines.some(o => o.widgetType === 'diagram')
       && (!checkpoint || checkpoint.diagramProfile)
@@ -122,7 +127,7 @@ async function generate() {
       courseTitle: courseTitle ?? allTitles[0].trim().slice(0, 120),
       languageDirective,
       outlines: outlines.map(summarizeOutline),
-      generationOutlines: outlines, diagramProfile,
+      generationOutlines: outlines, diagramProfile, codeProfile,
       issues,
     });
     if (issues.length) {
@@ -135,15 +140,19 @@ async function generate() {
       sceneOrder = outline.order;
       stage = 'scene-content';
       let native;
+      let codeSource;
       let authoredElements;
       const simulationScene = outline.type === 'interactive' && outline.widgetType === 'simulation';
       const diagramScene = diagramProfile && outline.type === 'interactive' && outline.widgetType === 'diagram';
-      const generated = await generateSceneContent(outline, simulationScene || diagramScene ? async (system, user, images) => {
-        const response = await askModel(system, user + (diagramScene ? diagramContract : simulationContract), images);
+      const codeScene = codeProfile && outline.type === 'interactive' && outline.widgetType === 'code';
+      const generated = await generateSceneContent(outline, codeScene || simulationScene || diagramScene ? async (system, user, images) => {
+        const response = await askModel(system, user + (codeScene ? codeLabContract : diagramScene ? diagramContract : simulationContract), images);
         try {
-          native = diagramScene ? nativeDiagram(response, outline) : readSimulationResponse(response);
+          if (codeScene) ({ data: native, source: codeSource } = readCodeLab(response, outline));
+          else native = diagramScene ? nativeDiagram(response, outline) : readSimulationResponse(response);
         } catch (error) {
-          if (diagramScene) diagnostic = { reason: 'INVALID_WIDGET', field: error.field ?? 'html' };
+          if (codeScene) diagnostic = { reason: 'INVALID_WIDGET', field: 'content' };
+          else if (diagramScene) diagnostic = { reason: 'INVALID_WIDGET', field: error.field ?? 'html' };
           else if (error instanceof SimulationOutputError) failure = error.code;
           throw error;
         }
@@ -162,7 +171,7 @@ async function generate() {
           throw error;
         }
       }, { languageDirective });
-      if (diagnostic) throw new Error('Rejected table source');
+      if (diagnostic) throw new Error('Rejected scene content');
       // The upstream normalizer can drop a malformed element or replace its
       // type. Refuse partial slides rather than silently losing teaching data.
       if (Array.isArray(authoredElements) && generated?.elements) {
@@ -193,7 +202,9 @@ async function generate() {
       let rawWidgetActions;
       let parsedWidgetActions;
       const actions = await generateSceneActions(outline, content, async (system, user) => {
-        const text = await askModel(system, diagramScene
+        const text = await askModel(system, codeScene
+          ? user + '\nUse only widget_highlight and widget_annotation with the listed #IDs. No execution, state changes or reveal actions.'
+          : diagramScene
           ? user + diagramActionContract
           : simulationScene
           ? user + '\nFor widget targets use only actual #IDs. '
@@ -238,7 +249,8 @@ async function generate() {
         diagnostic = { reason: 'INVALID_FIELDS' };
         throw new Error('Invalid assembled scene');
       }
-      send({ type: 'scene', scene: data ? dataOnlyWidget(scene, data) : scene });
+      send({ type: 'scene', scene: data ? dataOnlyWidget(scene, data) : scene,
+        ...(codeSource ? { codeSource } : {}) });
       previousSpeeches = actions.filter(({ type }) => type === 'speech').map(({ text }) => text);
     }
     send({ type: 'result', sceneCount: outlines.length });

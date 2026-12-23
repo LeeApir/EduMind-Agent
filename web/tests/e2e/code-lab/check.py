@@ -107,5 +107,16 @@ def verify(page):
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
     verify(browser.new_page())
+    restricted = browser.new_page()
+
+    def serve_with_workers_disabled(route):
+        asset = ROOT / (urlsplit(route.request.url).path.lstrip("/") or "index.html")
+        route.fulfill(path=asset, headers={"Content-Security-Policy": "worker-src 'none'"})
+
+    restricted.route(ORIGIN + "/**", serve_with_workers_disabled)
+    restricted.goto(ORIGIN)
+    restricted.get_by_role("button", name="运行", exact=True).click()
+    expect(restricted.locator("#code-output")).to_contain_text("运行环境不可用")
+    expect(restricted.get_by_title("本地编程运行环境")).to_have_count(0)
     browser.close()
     print("Offline browser: Python and JavaScript execution, feedback, stop, reset, context removal and asset failure passed")

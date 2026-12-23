@@ -69,6 +69,10 @@ function material(scene: ClassroomScene): Block[] {
         return [{ source: id, text: [node.label, node.details, ...edges].filter(Boolean).join(' · ') }];
       });
     }
+    if (data.kind === 'code_lab') return [
+      { source: 'data.description', text: data.description },
+      { source: 'data.starterCode', text: data.starterCode, code: true },
+    ];
     return simulation(data, scene.actions);
   }
   if (scene.type !== 'slide') return [];

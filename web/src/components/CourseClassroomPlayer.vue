@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { bindWidgetChannel, restoreWidget, widgetGuard } from './widget-channel';
 import { plainText, completeCElement } from '../lessons/sceneText';
 import type { SpeechPosition } from '../lessons/bookmark';
 import speechBridge from './classroom-speech-position.js?raw';
 import classroom from '../assets/openmaic/head-insertion.html.txt?raw';
-import type { GeneratedClassroom, ClassroomWidgetData } from '../api/freeCourses';
+import { codeLabTargets, type GeneratedClassroom, type ClassroomWidgetData } from '../api/freeCourses';
 import toolbarStyles from './classroom-toolbar.css?inline';
 import directoryScript from './classroom-scene-directory.js?raw';
 import { expandedSlideBounds } from './classroom-slide-bounds';
@@ -15,7 +15,8 @@ import simulationTimeline from './classroom-simulation-timeline.js?raw';
 import { simulationDocument } from './classroom-simulation-document';
 import widgetStyle from './classroom-widgets.css?inline';
 
-const props = defineProps<{ resume?: SpeechPosition; artifact?: GeneratedClassroom; singleScene?: boolean; autoPlay?: boolean; captions?: boolean }>();
+const CodeLabEditor = defineAsyncComponent(() => import('./CodeLabEditor.vue'));
+const props = defineProps<{ resume?: SpeechPosition; artifact?: GeneratedClassroom; singleScene?: boolean; autoPlay?: boolean; captions?: boolean; codeExecution?: boolean }>();
 const emit = defineEmits<{
   speech: [position: SpeechPosition];
   finished: [];
@@ -36,6 +37,17 @@ const settings = restoreWidget(props.artifact?.scenes?.[0], actionIndex);
 const initialCaptions = props.captions !== false;
 const framePermission = computed(() => props.singleScene ? "fullscreen 'none'" : 'fullscreen');
 const frame = ref<HTMLIFrameElement>();
+const codeScene = computed(() => {
+  const scene = props.artifact?.scenes?.[0];
+  return scene?.type === 'interactive' && scene.content.data.kind === 'code_lab' ? scene : undefined;
+});
+const codeLab = computed(() => {
+  const data = codeScene.value?.content.data;
+  return data?.kind === 'code_lab' ? data : undefined;
+});
+const teacherTarget = ref('');
+const teacherNote = ref('');
+const narrationMode = ref('idle');
 const charts = ref('');
 const chartError = ref(false);
 const highlightedCode = ref<[string, string][] | null>(null);
@@ -111,7 +123,7 @@ watch(cSamples, async (samples, _previous, onCleanup) => {
   }
 }, { immediate: true });
 
-function widgetDocument(id: string, title: string, data: Exclude<ClassroomWidgetData, { kind: 'simulation_html' | 'widget_html' }>, nonce: string, guard: string) {
+function widgetDocument(id: string, title: string, data: Exclude<ClassroomWidgetData, { kind: 'simulation_html' | 'widget_html' | 'code_lab' }>, nonce: string, guard: string) {
   const simulation = data.kind === 'simulation' && Boolean(data.comparison);
   return `<!doctype html><html lang="zh-CN"${simulation ? ' data-classroom-simulation="comparison"' : ''}><meta charset="utf-8">
     <style>${widgetStyle}</style><main><h1 id="widget-title"></h1>
@@ -163,7 +175,8 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
         content: {
           type: 'interactive',
           widgetType,
-          html: data.kind === 'simulation_html' || data.kind === 'widget_html'
+          html: data.kind === 'code_lab' ? '<!doctype html><title>编程练习讲解</title>'
+            : data.kind === 'simulation_html' || data.kind === 'widget_html'
             ? simulationDocument(data.html, nonce, scene.id, guard)
             : widgetDocument(scene.id, scene.title, data, nonce, guard),
         },
@@ -257,9 +270,18 @@ const playerDocument = computed(() => {
   const nonce = props.artifact ? crypto.getRandomValues(new Uint32Array(4)).join('-') : '';
   const document = props.artifact ? privateDocument(props.artifact, nonce) : classroom;
   const singleSceneStyles = props.singleScene ? 'header:has(button[aria-expanded]), footer:has([data-testid="play-toggle"]) { display:none !important }' : '';
+  const codeSceneStyles = codeScene.value ? '[data-testid="start-overlay"] { display:none !important }' : '';
   const scriptTag = nonce ? `<script nonce="${nonce}">` : '<script>';
   const bridge = props.singleScene ? `
     const edumindNotify = (type, data = {}) => parent.postMessage({type, ...data, token: ${JSON.stringify(playbackToken)}}, '*');
+    function edumindCodeAction(action) {
+      const scene = ${jsonScript({ id: codeScene.value?.id ?? null })}.id;
+      if (!scene || action.widgetSceneId !== scene) return false;
+      edumindNotify('edumind:code-guidance', {
+        scene, action: action.type, target: action.target, content: action.content
+      });
+      return true;
+    }
     let edumindController;
     let edumindSettings = ${settings ? jsonScript(settings) : 'null'};
     let edumindResume = ${actionIndex >= 0 && restored ? jsonScript({ id: restored.id, elapsed: restored.elapsed, index: actionIndex }) : 'null'};
@@ -280,7 +302,8 @@ const playerDocument = computed(() => {
   ` : '';
   return document.replace('</head>', () =>
     `<style>${toolbarStyles}
-${singleSceneStyles}</style>${scriptTag}${directoryScript}\n${nonce ? slideViewScript : ''}\n${bridge}<\/script></head>`
+${singleSceneStyles}
+${codeSceneStyles}</style>${scriptTag}${directoryScript}\n${nonce ? slideViewScript : ''}\n${bridge}<\/script></head>`
   );
 });
 
@@ -291,6 +314,19 @@ function closePlayerDirectory(event: MouseEvent) {
 }
 function receivePlayback(event: MessageEvent) {
   if (!props.singleScene || event.source !== frame.value?.contentWindow || event.data?.token !== playbackToken) return;
+  if (event.data.type === 'edumind:code-guidance') {
+    const { scene, action, target, content } = event.data;
+    const type = action === 'HIGHLIGHT_ELEMENT' ? 'widget_highlight'
+      : action === 'ANNOTATE_ELEMENT' ? 'widget_annotation' : '';
+    if (type && codeScene.value?.id === scene && codeLabTargets.includes(target)
+      && codeScene.value?.actions.some(candidate => {
+        const saved = candidate as { type: string; target?: string; content?: string };
+        return saved.type === type && saved.target === target && saved.content === content;
+      })) {
+      teacherTarget.value = target;
+      teacherNote.value = typeof content === 'string' ? content : '';
+    }
+  }
   if (event.data.type === 'edumind:widget-error') emit('widgetError');
   if (event.data.type === 'edumind:speech' && typeof event.data.id === 'string'
     && Number.isFinite(event.data.elapsed) && event.data.elapsed >= 0) {
@@ -303,6 +339,7 @@ function receivePlayback(event: MessageEvent) {
   }
   if (event.data.type === 'edumind:scene-playback' && typeof event.data.mode === 'string'
     && typeof event.data.label === 'string' && typeof event.data.captions === 'boolean') {
+    narrationMode.value = event.data.mode;
     emit('playback', { mode: event.data.mode, label: event.data.label, captions: event.data.captions });
   }
 }
@@ -321,8 +358,34 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <div
+    v-if="codeLab && playerDocument"
+    class="code-lab-stage"
+  >
+    <CodeLabEditor
+      :key="codeScene?.id"
+      :language="codeLab.language"
+      :starter-code="codeLab.starterCode"
+      :description="codeLab.description"
+      :tests="codeLab.tests"
+      :hints="codeLab.hints"
+      :enabled="singleScene === true && codeExecution === true"
+      :teacher-target="teacherTarget"
+      :teacher-note="teacherNote"
+    />
+    <iframe
+      v-if="singleScene"
+      v-show="captions !== false && ['playing', 'paused'].includes(narrationMode)"
+      ref="frame"
+      class="code-lab-narration"
+      :title="`${artifact?.title} · 编程练习讲解`"
+      sandbox="allow-scripts"
+      referrerpolicy="no-referrer"
+      :srcdoc="playerDocument"
+    />
+  </div>
   <p
-    v-if="chartError && needsCharts"
+    v-else-if="chartError && needsCharts"
     role="alert"
   >
     图表组件未能读取，请刷新后重试。
@@ -346,6 +409,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.code-lab-stage { flex: 1; width: 100%; min-width: 0; min-height: 0; overflow: auto; }
+.code-lab-narration { display: block; width: 100%; height: 108px; border: 0; }
 .course-classroom-player {
   display: block;
   width: 100%;

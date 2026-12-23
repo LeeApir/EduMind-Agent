@@ -178,8 +178,10 @@ async def run_engine(
             "generation_outlines": message.get("generationOutlines"),
             **(
                 {"diagram_profile": message["diagramProfile"]}
-                if "diagramProfile" in message else {}
+                if "diagramProfile" in message
+                else {}
             ),
+            **({"code_profile": message["codeProfile"]} if "codeProfile" in message else {}),
             "issues": message.get("issues"),
         }
         try:
@@ -198,9 +200,12 @@ async def run_engine(
         for order in range(start_order, len(outlines) + 1):
             await exchange("scene-content", order)
             await exchange("scene-actions", order)
-            scene = (await receive("scene", "assembly", order)).get("scene")
+            message = await receive("scene", "assembly", order)
+            scene = message.get("scene")
             if not isinstance(scene, dict):
                 raise CourseEngineError("ENGINE_PROTOCOL_ERROR", "assembly")
+            if "codeSource" in message:
+                scene = {**scene, "_code_source": message["codeSource"]}
             await record_scene(scene)
         complete = await receive("result", "assembly", len(outlines))
         stdin.close()

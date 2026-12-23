@@ -27,6 +27,8 @@ from app.services.free_course_snapshots import SnapshotError
 from app.services.generated_classrooms import (
     admit_generated_scene,
     bind_generated_scene,
+    check_code_source,
+    check_generated_course_size,
     generated_classroom_prefix,
     save_generated_classroom,
 )
@@ -296,15 +298,18 @@ def _checkpoint(progress: dict[str, Any], course_id: UUID) -> dict[str, Any]:
     ):
         raise SnapshotError("OM_CHECKPOINT_INVALID")
     scene_ids = set()
+    sources = progress.get("code_lab_sources", {})
     for outline, scene in zip(outlines, scenes, strict=False):
         admitted = admit_generated_scene(course_id, scene, admitted_tables=True)
         bind_generated_scene(outline, admitted)
+        check_code_source(admitted, sources.get(admitted["id"]))
         if admitted["id"] in scene_ids:
             raise SnapshotError("OM_CHECKPOINT_INVALID")
         scene_ids.add(admitted["id"])
     return {
         "outlines": original,
         **({"diagramProfile": plan["diagram_profile"]} if "diagram_profile" in plan else {}),
+        **({"codeProfile": plan["code_profile"]} if "code_profile" in plan else {}),
         "languageDirective": plan["language_directive"],
         "courseTitle": plan["title"],
         "startOrder": len(scenes) + 1,
@@ -579,7 +584,11 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 }
 
         async def record_scene(raw: dict[str, Any]) -> None:
-            scene = admit_generated_scene(job.course_id, raw)
+            scene = admit_generated_scene(
+                job.course_id, {key: value for key, value in raw.items() if key != "_code_source"}
+            )
+            source = raw.get("_code_source")
+            check_code_source(scene, source)
             async with sessions.begin() as db:
                 current = await _running(db, job)
                 progress = current.progress
@@ -592,12 +601,19 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 if any(item["id"] == scene["id"] for item in saved):
                     raise PlaybackCheckError("COURSE_STRUCTURE", field="id")
                 updated_scenes = [*saved, scene]
-                generated_classroom_prefix(job.course_id, progress["plan"], updated_scenes)
+                artifact = generated_classroom_prefix(
+                    job.course_id, progress["plan"], updated_scenes
+                )
+                sources = {**progress.get("code_lab_sources", {})}
+                if source is not None:
+                    sources[scene["id"]] = source
+                check_generated_course_size(artifact, sources)
                 next_order = order + 1 if order < len(outlines) else None
                 current.stage = "scene-content" if next_order else "assembly"
                 current.progress = {
                     **progress,
                     "scenes": updated_scenes,
+                    **({"code_lab_sources": sources} if sources else {}),
                     "repair_code": None,
                     "repair_diagnostic": None,
                     "dispatched_stage": None,

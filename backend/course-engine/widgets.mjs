@@ -1,3 +1,4 @@
+import { codeLabTargets, codeLanguage } from './code-lab.mjs';
 import { analyze } from 'eslint-scope';
 import { createHash } from 'node:crypto';
 import { inspectWidget, readConfig, supportedSimulationValue } from './simulation.mjs';
@@ -29,8 +30,9 @@ const arrayOf = (value, low, high) => Array.isArray(value) && value.length >= lo
 const text = (value, low, high) => typeof value === 'string' && value.trim().length >= low && value.length <= high;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-export function supportsWidget(outline, goal) {
-  return (['simulation', 'diagram'].includes(outline.widgetType) && object(outline.widgetOutline)) || Boolean(headInsertion(outline, goal));
+export function supportsWidget(outline, goal, legacyCode) {
+  return (['simulation', 'diagram'].includes(outline.widgetType) && object(outline.widgetOutline)) || (outline.widgetType === 'code' && (legacyCode
+    ? Boolean(headInsertion(outline, goal)) : Boolean(codeLanguage(outline.widgetOutline?.language))));
 }
 
 function diagramData(config, outline) {
@@ -86,6 +88,7 @@ export function widgetData(outline, goal, content) {
 const targetedActions = new Set(['widget_highlight', 'widget_annotation', 'widget_reveal']);
 
 function targetIds(data) {
+  if (data.kind === 'code_lab') return codeLabTargets;
   if (['simulation_html', 'widget_html'].includes(data.kind)) return data.targets;
   if (data.kind === 'simulation') {
     const controls = data.variables.flatMap(({ name }) => [`variable-${name}`, `value-${name}`]);
@@ -105,6 +108,11 @@ function stateGuide(data) {
 }
 
 export function widgetActionInput(data, widgetType) {
+  if (data.kind === 'code_lab') {
+    const html = targetIds(data).map(id => `<div id="${id}">${id}</div>`).join('');
+    const { language, description, starterCode, hints } = data;
+    return { widgetType, html, widgetConfig: { type: 'code', language, description, starterCode, hints } };
+  }
   if (data.kind === 'widget_html') {
     return { widgetType, html: data.html, widgetConfig: data.config };
   }
@@ -115,6 +123,7 @@ export function widgetActionInput(data, widgetType) {
 
 function validState(data, state) {
   if (!object(state)) return false;
+  if (data.kind === 'code_lab') return false;
   const pairs = Object.entries(state);
   if (!pairs.length) return false;
   if (data.kind === 'widget_html') return pairs.length <= 8 && pairs.every(
@@ -142,6 +151,9 @@ function widgetAction(data, action, index) {
   const { id, type, content, target, state } = action;
   if (type === 'speech') return { id, type, text: action.text };
   const stateAction = type === 'widget_setState';
+  if (data.kind === 'code_lab' && !['widget_highlight', 'widget_annotation'].includes(type)) {
+    throw new WidgetActionError('INVALID_ACTION_FIELDS', 'type', index + 1, type);
+  }
   const fields = ['id', 'type', 'content', stateAction ? 'state' : 'target'];
   const position = index + 1;
   if (!stateAction && !targetedActions.has(type)) {

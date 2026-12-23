@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { LocalRunner, type CodeLanguage, type PublicTest, type RunResult } from '../code-lab/localRunner';
 
 const props = defineProps<{
@@ -48,7 +48,11 @@ function reset() {
   running.value = false;
 }
 watch(() => props.enabled, enabled => { if (!enabled) reset(); });
-onBeforeUnmount(reset);
+onMounted(() => window.addEventListener('pagehide', reset));
+onBeforeUnmount(() => {
+  window.removeEventListener('pagehide', reset);
+  reset();
+});
 </script>
 
 <template>
@@ -73,6 +77,8 @@ onBeforeUnmount(reset);
         rows="9"
         maxlength="65536"
         spellcheck="false"
+        autocomplete="off"
+        autocapitalize="off"
       />
     </label>
     <label

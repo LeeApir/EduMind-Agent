@@ -1,9 +1,11 @@
 """Admit a finished engine result to its private course record."""
 
+import ast
 import json
 import math
 import re
 from copy import deepcopy
+from hashlib import sha256
 from html import escape, unescape
 from typing import Any, get_args
 from uuid import UUID
@@ -23,6 +25,8 @@ from app.services.playback_diagnostics import FieldName, PlaybackCheckError
 
 MAX_RESULT_BYTES = 512 * 1024
 MAX_COURSE_BYTES = 8 * 1024 * 1024
+CODE_LAB_TARGETS = {"#code-editor", "#code-input", "#code-tests", "#code-hints", "#code-output"}
+CODE_RUNTIMES = {"python": "pyodide-0.27.7", "javascript": "browser-js-v1"}
 INLINE_IMAGE = re.compile(r"data:image/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}")
 CHART_TYPES = ("bar", "column", "line", "pie", "ring", "area", "radar", "scatter")
 CHART_COLOR = re.compile(r"#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})")
@@ -374,6 +378,9 @@ def _admit_chart(element: dict[str, Any]) -> dict[str, Any]:
 def _admit_widget(content: dict[str, Any]) -> None:
     data = content["data"]
     expected = {"code": "head_insertion"}.get(content["widgetType"], content["widgetType"])
+    if expected == "head_insertion" and data["kind"] == "code_lab":
+        _check_code_lab(data)
+        return
     if expected == "simulation" and data["kind"] == "simulation_html":
         _check_simulation(data)
         return
@@ -387,6 +394,62 @@ def _admit_widget(content: dict[str, Any]) -> None:
         _check_diagram(data)
     elif expected == "simulation":
         _check_simulation(data)
+
+
+def _check_code_lab(data: dict[str, Any]) -> None:
+    if (
+        data["runtimeId"] != CODE_RUNTIMES[data["language"]]
+        or len({test["id"] for test in data["tests"]}) != len(data["tests"])
+        or any("\r" in test["input"] or "\n" in test["input"] for test in data["tests"])
+    ):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    if data["language"] != "python":
+        return
+    try:
+        tree = ast.parse(data["starterCode"])
+    except (SyntaxError, ValueError, RecursionError):
+        raise SnapshotError("INVALID_OM_CLASSROOM") from None
+    definitions = [
+        node
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        and node.name == "solution"
+    ]
+    if len(definitions) != 1 or not isinstance(definitions[0], ast.FunctionDef):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+    function = definitions[0]
+    args = function.args
+    if (
+        len(args.posonlyargs) + len(args.args) != 1
+        or args.defaults
+        or args.vararg
+        or args.kwarg
+        or args.kwonlyargs
+        or function.decorator_list
+    ):
+        raise SnapshotError("INVALID_OM_CLASSROOM")
+
+
+def check_code_source(scene: dict[str, Any], source: object) -> None:
+    data = scene["content"].get("data", {})
+    if data.get("kind") != "code_lab":
+        if source is not None:
+            raise PlaybackCheckError("INVALID_WIDGET", field="content")
+        return
+    if (
+        not isinstance(source, dict)
+        or set(source) != {"html", "solution"}
+        or any(not isinstance(value, str) or not value.strip() for value in source.values())
+    ):
+        raise PlaybackCheckError("INVALID_WIDGET", field="content")
+    if sha256(source["html"].encode()).hexdigest() != data["sha256"]:
+        raise PlaybackCheckError("INVALID_WIDGET", field="content")
+    _check_size({"scene": scene, "source": source}, MAX_RESULT_BYTES)
+
+
+def check_generated_course_size(artifact: dict[str, Any], sources: dict[str, Any]) -> None:
+    if sources:
+        _check_size({"artifact": artifact, "sources": sources}, MAX_COURSE_BYTES)
 
 
 def _check_diagram(data: dict[str, Any]) -> None:
@@ -458,6 +521,13 @@ def _check_simulation(data: dict[str, Any]) -> None:
 def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
     kind = data["kind"]
     variables = {item["name"]: item for item in data.get("variables", [])}
+    if kind == "code_lab":
+        if (
+            action["type"] not in ("widget_highlight", "widget_annotation")
+            or action["target"] not in CODE_LAB_TARGETS
+        ):
+            raise SnapshotError("INVALID_OM_CLASSROOM")
+        return
     if kind in ("simulation_html", "widget_html"):
         targets = {f"#{target}" for target in data["targets"]}
     elif kind == "simulation":
@@ -570,6 +640,13 @@ def bind_generated_scene(outline: dict[str, Any], scene: dict[str, Any]) -> None
         and outline.get("widget_type") != scene["content"]["widgetType"]
     ):
         raise PlaybackCheckError("SCENE_BINDING", field="widgetType")
+    if scene["type"] == "interactive":
+        data = scene["content"]["data"]
+        if (
+            data["kind"] == "code_lab"
+            and data["language"] != str(outline.get("widget_language")).lower()
+        ):
+            raise PlaybackCheckError("SCENE_BINDING", field="language")
 
 
 def generated_classroom_prefix(

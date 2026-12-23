@@ -11,12 +11,12 @@ export function summarizeOutline(outline) {
   return summary;
 }
 
-export function preflight(outlines, goal) {
+export function preflight(outlines, goal, legacyCode) {
   const issues = [];
   for (const outline of outlines) {
     const { order, type, widgetType, widgetOutline } = outline;
     const missing = new Set();
-    const supportedWidget = type === 'interactive' && supportsWidget(outline, goal);
+    const supportedWidget = type === 'interactive' && supportsWidget(outline, goal, legacyCode);
     if (!sceneTypes.has(type) && !supportedWidget) {
       missing.add([type, widgetType, widgetOutline?.language].filter(Boolean).join('/'));
     }
@@ -42,7 +42,8 @@ export const planningContext = `
 EduMind playback capabilities:
 Plan slide, quiz and interactive scenes only. Interactive requires widgetType
 and widgetOutline. Available: self-contained simulation and diagram.
-The only code widget is a C head-insertion state demonstration with explicit
-integer inputs. No student code execution. Use slide text for code examples.
+Code widgets support Python or JavaScript with a single text input. Set
+widgetOutline.language to python or javascript. For C and other languages use
+slide code blocks or algorithm demonstrations without real execution.
 No game, visualization3d, procedural-skill, PBL or external media.
 Never present static examples as execution or silently substitute a requested activity.`;

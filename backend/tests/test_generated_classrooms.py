@@ -570,3 +570,34 @@ def test_native_widget_manifest_and_teacher_binding(api):
     actions[-1]["state"] = {"other": True}
     with pytest.raises(SnapshotError):
         admit_generated_classroom(cid, result)
+
+@pytest.mark.parametrize(
+    "starter, passes",
+    [
+        ("def solution(text, /):\n    return text", True),
+        ("def solution(text, *extra):\n    return text", False),
+        ("def solution(*, text):\n    return text", False),
+        ("def solution(text=''):\n    return text", False),
+        ("async def solution(text):\n    return text", False),
+    ],
+)
+def test_code_lab_admits_only_an_unambiguous_python_entry(starter, passes):
+    cid = uuid4()
+    data = {
+        "kind": "code_lab",
+        "version": 1,
+        "language": "python",
+        "runtimeId": "pyodide-0.27.7",
+        "sha256": "1" * 64,
+        "description": "处理文本",
+        "starterCode": starter,
+        "hints": [],
+        "tests": [{"id": "plain", "input": "", "expected": "", "description": "空输入"}],
+    }
+    result = widget_artifact(cid, "文本练习", "code", data)
+    result["outlines"][0]["widget_language"] = "python"
+    if passes:
+        assert admit_generated_classroom(cid, result)["scenes"][0]["content"]["data"] == data
+    else:
+        with pytest.raises(SnapshotError):
+            admit_generated_classroom(cid, result)

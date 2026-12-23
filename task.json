@@ -4800,7 +4800,7 @@
       "id": "PHASE-2-T134",
       "phase": "Phase 2",
       "title": "接通跨课程通用编程练习并保留旧课",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T133"
@@ -4819,7 +4819,36 @@
         "固定响应生成 Python 文本处理和 JavaScript 数组求和课，在真实 Vue 修改输入及程序，验证通过、失败、纠错、重测、切课和刷新。检查旧头插法、C 算法展示、未支持语言预检及学生改动无上传。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T134",
-      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。",
+      "started_at": "2026-12-23T09:59:00",
+      "completed_at": "2026-12-23T10:24:03",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --code-labs --output /tmp/em133-134/live --api-port 8464 --web-port 5374",
+          "result": "隔离 PostgreSQL 与固定响应通过。两种语言生成、不同输入、改错重测、教师提示、切幕和讲义清理、同 ID 重开、原件私有、C 预检及旧头插自环通过。",
+          "evidence": "/tmp/em133-134/live.log"
+        },
+        {
+          "command": "pnpm --dir web build && pnpm --dir web test --run",
+          "result": "构建通过，317 前端测试通过。",
+          "evidence": "/tmp/em133-134/vitest-final.log"
+        },
+        {
+          "command": "node --test backend/course-engine/engine.test.mjs && node backend/course-engine/prompt-check.mjs",
+          "result": "24 引擎测试及原版提示词链路检查通过。",
+          "evidence": "/tmp/em133-134/node.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py",
+          "result": "77 后端测试通过，隔离 PostgreSQL。",
+          "evidence": "/tmp/em133-134/backend.log"
+        },
+        {
+          "command": "pnpm --dir web exec vite build tests/e2e/code-lab --config tests/e2e/code-lab/vite.config.ts --outDir /tmp/edumind-code-lab-dist --emptyOutDir && backend/.venv/bin/python web/tests/e2e/code-lab/check.py /tmp/edumind-code-lab-dist",
+          "result": "最终离线构建验证逐例隔离、错误分类、停止、清理和两种语言的环境不可用提示。",
+          "evidence": "/tmp/em133-134/runner.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T135",

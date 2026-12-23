@@ -986,3 +986,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-23T09:58:19] [PHASE-2-T133] VERIFIED | executor=Codex
 改动摘要：提供 Python 与 JavaScript 浏览器本地运行和测试 | 验证结果：Chromium 离线验证两种语言真实执行、逐例隔离、错误、超时、停止、输出上限、清理与依赖缺失；浏览器无硬性 CPU/内存配额 | 遗留问题：固定响应，真实 Provider 0 | 下一步：领取 T134
+
+[2026-12-23T09:59:00] [PHASE-2-T134] START | executor=Codex | branch=codex/phase-2-t133-t134
+改动摘要：接通跨课程通用编程练习并保留旧课 | 验证结果：前置任务已提交 | 遗留问题：固定响应，真实 Provider 0 | 下一步：实现并验证
+
+[2026-12-23T10:24:03] [PHASE-2-T134] VERIFIED | executor=Codex
+编程幕接入 code_lab/v1，原件和参考解仅在私有任务记录，旧头插课维持指针演示 | 真实 Vue 固定响应两课、新 C 预检、旧头插自环和同 ID 重开通过，构建及后端 77、前端 317、引擎 24 通过，证据 /tmp/em133-134/ | Provider 0，原课程无写入，离线 Chromium 自测，浏览器无硬性 CPU 或内存配额 | 交回 T135 独立评审
