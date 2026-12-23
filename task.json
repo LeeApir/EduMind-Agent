@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119、T103、T105、T110、T122 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110/T122。真实讲义生成另行授权。T123–T141 为跨课程生成与播放第一批。T127/T129/T132/T135/T139/T141 仅限用户指定的独立评审对话领取。开发到各评审点停止交接，评审通过后才能按授权进入下一段。全批真实 Provider 调用为零，既有课程与预算不变。T127、T129、T132、T135 已放行。按 ADR0069 基础版及 E 修订推进。T137 完成后开发对话可按授权领取 T138，随后停止，交 T139 统一独立评审 T136–T138。 T139、T141 已离线放行。T142–T143 由开发对话完成后停止，T144 由用户指定的独立评审对话复验。全程仅隔离回放，不变更原课和上限，不触发真实调用。 T145–T168 为整课调度迁移，依赖 T144 放行。T146、T151、T155、T160、T164、T168 仅由用户指定的独立评审对话领取，开发到评审前停止交接。T146 须确认重大契约。T157–T159 规划取消产品固定总量限制，显式试验授权边界不变。仅隔离回放，不写原课，不调用真实模型。本次只规划，不自动实施。 T144 已通过独立离线复验。T145 仅设计，按用户授权领取。"
+    "phase_gate": "T066、T098、T119、T103、T105、T110、T122 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110/T122。真实讲义生成另行授权。T123–T141 为跨课程生成与播放第一批。T127/T129/T132/T135/T139/T141 仅限用户指定的独立评审对话领取。开发到各评审点停止交接，评审通过后才能按授权进入下一段。全批真实 Provider 调用为零，既有课程与预算不变。T127、T129、T132、T135 已放行。按 ADR0069 基础版及 E 修订推进。T137 完成后开发对话可按授权领取 T138，随后停止，交 T139 统一独立评审 T136–T138。 T139、T141 已离线放行。T142–T143 由开发对话完成后停止，T144 由用户指定的独立评审对话复验。全程仅隔离回放，不变更原课和上限，不触发真实调用。 T145–T168 为整课调度迁移，依赖 T144 放行。T146、T151、T155、T160、T164、T168 仅由用户指定的独立评审对话领取，开发到评审前停止交接。T146 已通过设计复验，用户确认 ADR0070 r2（41f26b5a）A–D。T147 待开发授权，T156 前移至 T148 后、T149 前。T157–T159 规划取消产品固定总量限制，显式试验授权边界不变。仅隔离回放，不写原课，不调用真实模型。本次只规划，不自动实施。 T144 已通过独立离线复验。T145 仅设计，按用户授权领取。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -5382,7 +5382,7 @@
       "id": "PHASE-2-T146",
       "phase": "Phase 2",
       "title": "独立评审调度设计与迁移边界",
-      "status": "blocked",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T145"
@@ -5401,7 +5401,6 @@
       "commit_lookup": "Task-Completed: PHASE-2-T146",
       "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。重大契约须用户确认后放行，规划确认不代替契约确认。仅隔离验证，不调用真实模型、不写原课。",
       "started_at": "2026-12-23T15:22:32",
-      "blocked_reason": "ADR0070 r1（63e18069）有三项 P1，T145 修订后复验。A–D 尚未按修订版本确认，暂停 T147。",
       "verification_results": [
         {
           "command": "PYTHONPATH=backend backend/.venv/bin/python /tmp/edumind-r146.doljJG/review.py；git -C ../GITHUB/OpenMAIC rev-parse HEAD；git diff --check 6e768208..63e18069",
@@ -5427,8 +5426,24 @@
           "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py::test_disabled_commands_log_only_owned_usage；python3 scripts/check_catalog_workflow.py；git diff --check",
           "result": "T144 P2 修复 6e768208 独立复测 1 passed，关闭生成后的两个拒绝仅记录所有者用量，无新增派发。仅隔离 PG 固定响应，未写原课、未真实生成。",
           "evidence": "backend/tests/test_course_generation_jobs.py:438"
+        },
+        {
+          "command": "PYTHONPATH=backend backend/.venv/bin/python /tmp/edumind-r146-r2.gOeFXi/review.py；node /tmp/edumind-r146-r2.gOeFXi/read.mjs；git diff --check df2fdadd..41f26b5a",
+          "result": "r2 复验。26 项、93 处引用、六时序及三类响应核对。历史副本仍为 8/10，原策略拒绝，摘要不变。现有 TS 仍拒绝无上限响应。依赖已调整为 T147 → T148 → T156 → T149 → T150 → T151，双读先于真实 Vue 验收。仅讲义切换有单独版本，重放不增加样例用量，旧键只读。协议 P1 与讲义 P2 在设计层关闭。",
+          "evidence": "docs/ADR/0070-course-step-scheduling.md §C、D；task.json T149、T151、T156、T157、T159、T160"
+        },
+        {
+          "command": "python3 /tmp/edumind-r146-r2.gOeFXi/cases.py；手工推演失联和删除并发；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "设计层关闭剩余两项 P1。v1/v2 共享容量，单次未知仅占一槽，满池暂停，凭证释放与费用结算分开。删除前隔离，独立结算记录存续，重复迟到回执不重建业务数据。用抽象状态推演核对，未执行新调度或实际数据库竞争。无遗留 P0/P1。",
+          "evidence": "ADR0070 r2 §A、B；T147、T149、T152、T155、T159、T161 后续实施验证"
+        },
+        {
+          "command": "git rev-parse 41f26b5a；git show 41f26b5a:docs/ADR/0070-course-step-scheduling.md | shasum -a 256",
+          "result": "用户明确确认 ADR0070 r2 A–D，放行 T146。仅设计，现行策略未变。未授权开发、真实调用、部署或原课切换。",
+          "evidence": "41f26b5aea8c974005be7898eabaa38e6f44be0e；原文 SHA-256 67104eade4d155a239cd36b3736776b059b8d3a2fd870076bad0277ea9010273"
         }
-      ]
+      ],
+      "completed_at": "2026-12-23T15:53:23"
     },
     {
       "id": "PHASE-2-T147",
