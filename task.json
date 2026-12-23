@@ -5606,7 +5606,6 @@
       "commit_lookup": "Task-Completed: PHASE-2-T151",
       "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。",
       "started_at": "2026-12-23T17:53:05",
-      "blocked_reason": "两项 P1。T149 暂时占槽导致另一分支永久失败。T149/T150 把已持久化、可本地校验的课件或动作仍算作必需出站，限额刚好够时无法续做。原任务定向返工后交回 T151，暂停 T152。",
       "verification_results": [
         {
           "command": "backend/.venv/bin/python /tmp/edumind-r151.SGlVW9/ui.py；另用 web/tests/e2e/progressive_classroom.py --checkpoint-mode historical 回放隔离旧课副本",
@@ -5632,8 +5631,29 @@
           "command": "backend/.venv/bin/python /tmp/em120/pg.py /tmp/edumind-r151.SGlVW9/exact.py；另运行 /tmp/edumind-r151.SGlVW9/limits.py",
           "result": "P1 T149/T150。course_step_worker.py:570–604 可复用候选，:834–840 只在接受后扣减待调用数。api/course_generation_jobs.py:142–149 与 course_step_commands.py:37–46 提前拦截。12 幕默认限额下 A12 候选已存，注入接受前本地异常，11/12 时余 0、误算需 1，CALL_BUDGET，续做 409。一幕限 3 时 C1 余 1 误算需 2，A1 余 0 误算需 1，组装和发布中断可恢复。限 4 对照均只用 3 次。统一读取和命令对可复用候选的判断，保留实际出站校验，补限额正好用尽的本地恢复回归。",
           "evidence": "/tmp/edumind-r151.SGlVW9/exact.log、limits.log test_local_resume"
+        },
+        {
+          "command": "backend/.venv/bin/python -u /tmp/edumind-r151b.6QX56r/ui.py",
+          "result": "独立复验 b29853d1、406d48db。真实 Vue、Chromium、隔离 PG 和固定响应。普通课 A9 失败重启仅补 A9、C10、A10，讲义独立重试。11 幕操作练习续做、错误反馈、同 ID 末幕刷新、异身份拒读、分支版本与同键重放通过。12 幕默认有限策略末幕动作候选保存后中断，刷新点继续生成后 11→12，调用数保持 25，前 11 幕未变，末幕重开通过。",
+          "evidence": "/tmp/edumind-r151b.6QX56r/ui.log、standard.png、skill.png、last-before.png、last-after.png"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py /tmp/edumind-r151.SGlVW9/exact.py /tmp/edumind-r151.SGlVW9/limits.py /tmp/edumind-r151.SGlVW9/additional.py /tmp/edumind-r151.SGlVW9/receipts.py",
+          "result": "149 passed，含仓库回归 135 和上轮独立用例 14。满槽两种顺序、课件及动作候选本地恢复、仅补发布、无效动作拒绝、旧数据、私有原件和删除与回执竞争通过。",
+          "evidence": "/tmp/edumind-r151b.6QX56r/pg.log"
+        },
+        {
+          "command": "pnpm --dir web build && pnpm --dir web exec vitest run && node --test backend/course-engine/engine.test.mjs && node backend/course-engine/prompt-check.mjs；git diff --check 09a88187..406d48db",
+          "result": "构建、Vitest 319 项、引擎 33 项、模板和返工差异检查通过。",
+          "evidence": "/tmp/edumind-r151b.6QX56r/build.log、vitest.log、node.log、prompt.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edumind-r151b.6QX56r/race.py；backend/.venv/bin/python -u /tmp/edumind-r151b.6QX56r/overlap.py",
+          "result": "P1 T149/T150。额外隔离时序 2 失败、3 对照通过。默认限额 11 幕 C1 首次明确失败，续做时 H 碰到满槽退回队列，C1 已结算、候选已存但接受前再次领取 H。course_step_worker.py:789–791 使用的课堂剩余数到 :852–859 才递减，余 22 误算需 22，实际需 21。:948–954、1014–1017 把未发 H 写成不可重试。真实 Vue 课堂 11/11，讲义显示当前无法重试，H 调用 0、尚余 1。API 重试 409。相同数据在 C1 提交后领取 H 正常。单幕限 4 同样复现。建议临时处于校验窗口时让未发 H 等待课堂提交或失败后再核算，保留实际限额、未知结果隔离与课堂优先，覆盖课件和动作两处窗口及不重复计费。",
+          "evidence": "/tmp/edumind-r151b.6QX56r/race.log:58–74、overlap.log、overlap.png"
         }
-      ]
+      ],
+      "blocked_reason": "原两项 P1 的直接复现已通过，组合时序仍有一项 P1。讲义在课堂已结算、课件尚未提交时重新领取，误判额度不足且无法重试。交回 T149/T150 定向修复并复验，暂停 T152。"
     },
     {
       "id": "PHASE-2-T152",
