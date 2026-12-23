@@ -1,3 +1,4 @@
+import { analyze } from 'eslint-scope';
 import { createHash } from 'node:crypto';
 import { inspectWidget, readConfig, supportedSimulationValue } from './simulation.mjs';
 
@@ -215,8 +216,43 @@ above (type "diagram", nodes, edges, revealOrder). Give every node a matching
 id="node-{id}" and use unique simple IDs. Handle teacher messages and clicks
 through the same display logic. Show annotation text using textContent.`;
 
+const restricted = new Set([
+  'location', 'open', 'fetch', 'XMLHttpRequest', 'WebSocket',
+  'Worker', 'SharedWorker', 'eval', 'Function',
+]);
+
+// Check executable references, including inline handlers. The sandbox and CSP
+// still enforce runtime permissions independently of this admission check.
+function checkDiagramScript(program) {
+  const reject = () => { throw Object.assign(new Error('Unsupported dependency'), { field: 'src' }); };
+  const scopes = analyze(program, { ecmaVersion: 2024, sourceType: program.sourceType });
+  for (const { identifier } of scopes.globalScope.through) {
+    if (restricted.has(identifier.name)) reject();
+  }
+  const globals = new Set(scopes.globalScope.through.map(ref => ref.identifier));
+  const pending = [[program, null]];
+  while (pending.length) {
+    const [node, parent] = pending.pop();
+    if (node.type === 'ImportExpression' || node.type === 'ImportDeclaration' ||
+        (node.type.startsWith('Export') && node.source)) reject();
+    if (node.type === 'MemberExpression') {
+      const key = node.computed ? node.property.value : node.property.name;
+      // Local UI state (e.g. state.open) is data. Keep rejecting calls
+      // through aliases, chained API access and global object properties.
+      const localProperty = key === 'open' && node.object.type === 'Identifier' && !globals.has(node.object)
+        && parent.callee !== node && parent.object !== node && parent.tag !== node;
+      if (restricted.has(key) && !localProperty) reject();
+    }
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) {
+        for (const child of value) if (child?.type) pending.push([child, node]);
+      } else if (value?.type) pending.push([value, node]);
+    }
+  }
+}
+
 export function nativeDiagram(response, outline) {
-  const { html, document, targets, eventHashes } = inspectWidget(response);
+  const { html, document, targets, eventHashes } = inspectWidget(response, checkDiagramScript);
   const invalid = field => { throw Object.assign(new Error('Invalid native diagram'), { field }); };
   const ids = new Set();
   const stack = [document];
@@ -240,7 +276,6 @@ export function nativeDiagram(response, outline) {
       if (attrs.has('nomodule') || !['', 'module', 'text/javascript', 'application/javascript']
         .includes(attrs.get('type') ?? '')) invalid('html');
       const code = node.childNodes.map(child => child.value).join('');
-      if (/\b(?:location|open|fetch|XMLHttpRequest|WebSocket|Worker|SharedWorker|import|eval|Function)\s*(?:[.(=\[]|\bnew\b)/.test(code)) invalid('src');
       if (/\.onclick\s*=|addEventListener\s*\(\s*['"]click['"]/.test(code)) click = true;
       if (/\bonmessage\s*=|addEventListener\s*\(\s*['"]message['"]/.test(code)) message = true;
     }

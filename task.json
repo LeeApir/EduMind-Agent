@@ -4677,6 +4677,11 @@
           "command": "cd backend/course-engine && node --test engine.test.mjs && node prompt-check.mjs；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --api-port 8582 --web-port 5482 --output /tmp/em130/diagrams5 --diagrams；backend/.venv/bin/ruff check web/tests/e2e/native_diagrams.py backend/app/services/course_engine.py backend/app/services/course_generation_jobs.py；python3 scripts/check_catalog_workflow.py",
           "result": "Node 21、模板、隔离 PG 91（Starlette 废弃警告 1）、Ruff 与账本通过。两门固定响应课保留原生横纵 SVG，验证错误连线原 ID 续做、四种教师动作、讲稿书签后刷新重建展示与状态、断网点击重置、测验切换及首页重开。旧检查点沿用数据图解，旧课浏览器证据复用 T130。见 node131、prompts131、pg131、diagrams5.log 和 diagrams5/。首句书签前暂停不保证恢复。",
           "evidence": "/tmp/em130/"
+        },
+        {
+          "command": "node /tmp/edumind-r132.dzNmDU/cases.mjs；cd backend/course-engine && node --test engine.test.mjs && node prompt-check.mjs；临时副本 npm ci --offline --ignore-scripts --no-fund --no-audit && node engine.mjs check；PYTHONPATH=web/tests/e2e backend/.venv/bin/python /tmp/repair132/review.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --api-port 8593 --web-port 5493 --output /tmp/repair132/final --diagrams",
+          "result": "T132 P1 返工。Acorn 与锁定的 eslint-scope 8.4.0 区分局部绑定和全局引用。Node 22 项、模板及干净安装通过。评审原 cases 三种命名通过，外部脚本仍拒绝。复用评审水循环固定响应，临时副本改为预期首轮 open 成功，5 次课堂请求，断网降水点击复位通过。两门图解及故障恢复再次通过。见 cases、water.log、review/water.png、final.log。",
+          "evidence": "/tmp/repair132/"
         }
       ]
     },

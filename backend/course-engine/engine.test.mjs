@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { nativeDiagram } from './widgets.mjs';
 import { goal, stageId, title, languageDirective, sceneContent, firstSpeech, secondSpeech, outline, quizSpeech, fixedResponse, replay } from './replay.mjs';
 
 for (const length of [1, 2, 4]) {
@@ -433,4 +434,22 @@ test('native diagrams retain exact source and reject unusable documents before a
       assert.equal(result.messages.at(-1).diagnostic.reason, 'INVALID_WIDGET');
     }
   }
+});
+
+test('diagram admission distinguishes local bindings from restricted globals', () => {
+  const check = code => nativeDiagram(`<html><body><svg><text id="node-a">A</text></svg>
+    <script id="widget-config" type="application/json">{"nodes":[{"id":"a","label":"A"}],"edges":[],"revealOrder":["a"]}</script>
+    <script>document.onclick=()=>{ ${code} };window.addEventListener("message",()=>{});</script>
+    </body></html>`, { widgetOutline: {} });
+  for (const name of ['open', 'openFlag', 'expanded']) {
+    assert.equal(check(`const ${name} = true; document.hidden === ${name};`).kind, 'widget_html');
+  }
+  assert.doesNotThrow(() => check('const state = {open:false}; state.open = !state.open;'));
+  assert.doesNotThrow(() => check('function open() {} open(); /* fetch() */ const label = "window.open()";'));
+  for (const code of [
+    'const w = window; w.open("/")', 'open("/")', 'window.open("/")', 'globalThis["open"]("/")', 'self.fetch("/")',
+    'const open = false; window.open("/")', '{ const open = false; } open("/")',
+    'location.href="/"', 'window.location="/"', 'new Worker("/")', 'new WebSocket("/")',
+    'new XMLHttpRequest()', 'import("/lib")', 'eval("1")', 'Function("return 1")',
+  ]) assert.throws(() => check(code), { field: 'src' }, code);
 });

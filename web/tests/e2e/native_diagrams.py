@@ -39,7 +39,10 @@ def document(example):
     const b=document.querySelector('#node-b'), edge=document.querySelector('line');
     function reveal(on){{b.style.visibility=edge.style.visibility=on?'visible':'hidden'}}
     reset.onclick=()=>{{reveal(false);info.textContent=''}};
-    next.onclick=()=>reveal(true);
+    next.onclick=()=>{{
+      const open = b.style.visibility==='hidden';
+      if(open) reveal(true);
+    }};
     b.onclick=()=>info.textContent='{first}{label}{second}';
     reset.click();
     window.addEventListener('message',({{data:d}})=>{{

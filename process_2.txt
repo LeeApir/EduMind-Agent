@@ -956,3 +956,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-23T09:07:01] [PHASE-2-T130] VERIFIED | executor=Codex
 改动摘要：T132 P1 定向返工 | 验证结果：本幕报错停播，仅传固定故障类型并校验来源和实例。Chromium 验证缺失 next-step 初始化异常、持续失败重载、切幕迟到消息、临时异常断网恢复讲稿和交互、仿真隔离。构建及 Vitest 317 通过。见 retry.log、retry/widget-failure.png、simulation.log。 | 遗留问题：固定响应，真实 Provider 0 | 下一步：修复 T131 误判
+
+[2026-12-23T09:07:26] [PHASE-2-T131] RESUME | executor=Codex | branch=codex/phase-2-t130-t131-rework
+改动摘要：按 T132 修复局部 open 误报 | 验证结果：核对 cases.log 和水循环反例 | 遗留问题：源码正则未区分变量和全局调用 | 下一步：语法树与作用域检查、成对回归
+
+[2026-12-23T09:12:28] [PHASE-2-T131] VERIFIED | executor=Codex
+改动摘要：T132 P1 定向返工 | 验证结果：Acorn 与锁定的 eslint-scope 8.4.0 区分局部绑定和全局引用。Node 22 项、模板及干净安装通过。评审原 cases 三种命名通过，外部脚本仍拒绝。复用评审水循环固定响应，临时副本改为预期首轮 open 成功，5 次课堂请求，断网降水点击复位通过。两门图解及故障恢复再次通过。见 cases、water.log、review/water.png、final.log。 | 遗留问题：固定响应，真实 Provider 0 | 下一步：交回 T132 独立复验，不进入 T133

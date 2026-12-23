@@ -114,7 +114,7 @@ function readSimulationConfig(document) {
   return [...variables.values()];
 }
 
-export function inspectWidget(response) {
+export function inspectWidget(response, checkScript) {
   const wrapped = !response.trimStart().startsWith('<')
     && response.match(/^[\t ]*```(?:html)?[\t ]*\r?\n([\s\S]*?)\r?\n[\t ]*```[\t ]*$/im);
   const html = wrapped ? wrapped[1] : response;
@@ -162,11 +162,12 @@ export function inspectWidget(response) {
   for (const [source, sourceType] of scripts) {
     let parsed;
     try {
-      parsed = parseJavaScript(source, { ecmaVersion: 'latest', sourceType });
+      parsed = parseJavaScript(source, { ecmaVersion: 'latest', sourceType, ranges: Boolean(checkScript) });
     } catch (error) {
       if (error instanceof SyntaxError) throw new SimulationOutputError('SIMULATION_JS_SYNTAX_ERROR');
       throw error;
     }
+    checkScript?.(parsed);
     if (sourceType === 'module' && parsed.body.some(statement => statement.source)) {
       throw new SimulationOutputError('SIMULATION_SCRIPT_IMPORT_UNSUPPORTED');
     }
