@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119、T103、T105、T110、T122 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110/T122。真实讲义生成另行授权。T123–T141 为跨课程生成与播放第一批。T127/T129/T132/T135/T139/T141 仅限用户指定的独立评审对话领取。开发到各评审点停止交接，评审通过后才能按授权进入下一段。全批真实 Provider 调用为零，既有课程与预算不变。T127、T129、T132、T135 已放行。按 ADR0069 基础版及 E 修订推进。T137 完成后开发对话可按授权领取 T138，随后停止，交 T139 统一独立评审 T136–T138。 T139、T141 已离线放行。T142–T143 由开发对话完成后停止，T144 由用户指定的独立评审对话复验。全程仅隔离回放，不变更原课和上限，不触发真实调用。 已采纳 OM 分步调度迁移方向，详见 docs/design/phase-2-learning/om-scheduling.md。T142–T144 与后续调度设计衔接，本次仅盘点，不启动开发。"
+    "phase_gate": "T066、T098、T119、T103、T105、T110、T122 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110/T122。真实讲义生成另行授权。T123–T141 为跨课程生成与播放第一批。T127/T129/T132/T135/T139/T141 仅限用户指定的独立评审对话领取。开发到各评审点停止交接，评审通过后才能按授权进入下一段。全批真实 Provider 调用为零，既有课程与预算不变。T127、T129、T132、T135 已放行。按 ADR0069 基础版及 E 修订推进。T137 完成后开发对话可按授权领取 T138，随后停止，交 T139 统一独立评审 T136–T138。 T139、T141 已离线放行。T142–T143 由开发对话完成后停止，T144 由用户指定的独立评审对话复验。全程仅隔离回放，不变更原课和上限，不触发真实调用。 T145–T168 为整课调度迁移，依赖 T144 放行。T146、T151、T155、T160、T164、T168 仅由用户指定的独立评审对话领取，开发到评审前停止交接。T146 须确认重大契约。T157–T159 规划取消产品固定总量限制，显式试验授权边界不变。仅隔离回放，不写原课，不调用真实模型。本次只规划，不自动实施。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -5276,6 +5276,585 @@
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T144",
       "execution_gate": "仅指定独立评审对话领取，P0/P1 阻止放行。仅固定响应和隔离副本，不写原课、不扩额、不调用真实模型。"
+    },
+    {
+      "id": "PHASE-2-T145",
+      "phase": "Phase 2",
+      "title": "设计整课分步调度与新旧任务兼容契约",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T144"
+      ],
+      "scope": [
+        "以 OM 959909c5 的服务器调度为对照，提交一份可评审的迁移设计及必要 ADR 提案，标明需用户决定的事项。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "将盘点的 26 项逐一映射到任务或延期理由。明确 Python 负责调度、Node 执行指定步骤，复用现有模板、引擎、Gateway 和部署。区分逻辑步骤、模型尝试与发布。",
+        "定义大纲、课件、讲稿与动作、校验写入、整课发布及独立讲义的依赖和状态。说明检查点、元素 ID、私有产物、失效、清理及回滚边界。",
+        "给出执行代次、租约、幂等、未知结果、重试与时间边界、并发上限、用量记录及授权约束。明确取消产品总量限制与保留显式测试限额如何共存。",
+        "给出旧成功课、旧中断课、新任务的存储与 API 样例、兼容读写顺序、进度重连、切换与回退。明确有缺口时的可学范围和历史任务采用新策略的条件。"
+      ],
+      "verification": [
+        "用大纲失败、第 9 幕动作失败、第 10 幕先返回、在途失联、讲义先完成和仅缺发布六条时序手工推演，列明可发请求、可见幕、恢复点与失败结果。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T145",
+      "execution_gate": "开发对话仅提交设计和样例，交 T146 独立评审，不实施。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T146",
+      "phase": "Phase 2",
+      "title": "独立评审调度设计与迁移边界",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T145"
+      ],
+      "scope": [
+        "审查 T145 的方案、样例和重大契约，核对设计能否覆盖本轮目标。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "逐项核对固定上游、现有 Python 与 Node 协议、Vue 读取和历史数据。明确本轮实现、沿用及延期项，避免重复引入 OM 服务或修改提示词。",
+        "独立推演重复派发、崩溃接管、旧客户端、身份隔离和回退，核对真实授权不会随策略切换扩大。记录用户对重大接口、数据和安全决策的确认与对应版本。"
+      ],
+      "verification": [
+        "独立复核 26 项覆盖表和正反例，将结论与待修项追加至 process_2.txt。实施范围变化先同步账本与必要文档。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T146",
+      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。重大契约须用户确认后放行，规划确认不代替契约确认。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T147",
+      "phase": "Phase 2",
+      "title": "持久保存步骤状态与尝试记录",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T146"
+      ],
+      "scope": [
+        "按已确认契约提供 PostgreSQL 检查点读写与必要的 Alembic 迁移。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "步骤按身份、任务、计划、幕次和阶段准确定位，区分尝试与已接受产物。相同回执不重复推进，依赖已失效或执行代次过期的写入被拒绝。",
+        "可恢复产物、步骤状态和进度按契约原子写入，保留历史失败与实际用量。临时产物按约定清理，私有代码、参考解和原始响应不进入公开投影。",
+        "旧数据可读，空库、存量库迁移及回退或拒绝回退符合设计。"
+      ],
+      "verification": [
+        "隔离 PG 验证迁移、重复回执、并发冲突、事务回滚、跨身份读取与清理。对比旧课迁移前后摘要。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T147",
+      "execution_gate": "开发对话按授权串行领取，交接 T151 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T148",
+      "phase": "Phase 2",
+      "title": "让内置引擎独立执行指定生成步骤",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T147"
+      ],
+      "scope": [
+        "扩展 course-engine 与 Python 子进程协议，按指定输入执行单步，保留迁移期兼容路径。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "可分别执行大纲、单幕课件、讲稿与动作。动作读取已接受课件及必要教学上下文，保留元素 ID、语言、前一幕讲稿和有效大纲。",
+        "请求和结果绑定步骤与尝试，拒绝错配、超界或不完整响应。不同执行不共享可变幕次或输入流，Node 不另起一层自动重试。",
+        "普通课与操作练习沿用原模板及能力预检，支持已有三类场景与六类互动，不新增按课程标题分支。"
+      ],
+      "verification": [
+        "用固定响应对照原调用输入与新单步输入，重启子进程后只生成动作。运行引擎测试、模板一致性检查和 Python 协议反例。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T148",
+      "execution_gate": "开发对话按授权串行领取，交接 T151 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T149",
+      "phase": "Phase 2",
+      "title": "接通串行逐步生成与可恢复课件",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T148"
+      ],
+      "scope": [
+        "由任务服务按已确认计划逐步执行，保持串行和当前产品限额，先验证产物复用。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "大纲通过后固化原顺序。课件通过即独立保存，讲稿和动作只引用对应课件。前一幕上下文正确且能力、场景及私有内容检查不削弱。",
+        "课件失败只重做必要课件并使依赖动作失效。动作明确失败后重开沿用原课件与目标 ID。校验及组装中断先用已保存产物。",
+        "仅连续合格的整幕进入播放器。首幕可学、后续追加、身份与课程 ID 保持，缺幕或未通过检查不能就绪。"
+      ],
+      "verification": [
+        "扩展 backend/tests/test_course_generation_jobs.py，在隔离 PG 与真实子进程固定响应下逐步中断，核对第 9 幕动作重做前后的课件摘要、提示词输入及派发顺序。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T149",
+      "execution_gate": "开发对话按授权串行领取，交接 T151 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T150",
+      "phase": "Phase 2",
+      "title": "按首个缺失步骤续做并幂等发布",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T149"
+      ],
+      "scope": [
+        "接通原任务的手动续做、重复命令处理和最终发布。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "从首个安全且未完成的步骤继续。无大纲的明确失败可按原目标重试，已有大纲不重排。仅缺最终写入时不调用模型。",
+        "原课程与任务 ID、已读内容、学习位置和讲义保持。命令幂等与重试次数分离，处理旧键、重复点击及并发续做。未知结果禁止自动重发。",
+        "所有计划幕通过才原子发布，重复回执不重复建课。发布事务失败后可再次提交。"
+      ],
+      "verification": [
+        "隔离 PG 注入大纲失败、动作失败、提交前后中断、并发同键及异键命令。对照任务、课程行数、派发次数与原课程读取。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T150",
+      "execution_gate": "开发对话按授权串行领取，交接 T151 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T151",
+      "phase": "Phase 2",
+      "title": "独立复验串行分步恢复与整课发布",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T147",
+        "PHASE-2-T148",
+        "PHASE-2-T149",
+        "PHASE-2-T150"
+      ],
+      "scope": [
+        "审查 T147–T150 的迁移、引擎协议和真实任务路径。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "独立重现第 9 幕课件已保存、动作失败后重启，只补该幕动作。另验课件失败与仅缺发布，两者重做范围正确。",
+        "普通课和操作练习均能同 ID 逐幕学习、刷新续做、末幕重开。旧课可读，私有原件和身份隔离不回退。"
+      ],
+      "verification": [
+        "独立运行引擎和隔离 PG 回归，使用真实 Vue 与固定响应检查课堂、讲义往返和发布结果。核对提交与出站记录，追加评审结论。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T151",
+      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T152",
+      "phase": "Phase 2",
+      "title": "区分可重试失败、明确拒绝与未知结果",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T151"
+      ],
+      "scope": [
+        "对课堂和讲义统一建模请求发出、返回、校验、提交与失败的实际状态。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "临时限流、明确余额不足、认证失败、格式或播放检查拒绝、传输中断和上游结果未知按证据区分。缺少历史证据时不虚构失败细项。",
+        "未知请求先对账，无可靠幂等或已确认结果时暂停，自动恢复和手动命令均不得绕过。明确拒绝不盲重试，不静默切换服务商。",
+        "沿用 T142 日志记录任务、步骤、尝试及可得用量，未报告的 token 记未知。未派发、重复回执和页面查询不重复计费或计次。"
+      ],
+      "verification": [
+        "以固定 Gateway 响应和隔离 PG 模拟相同 HTTP 状态不同原因、发出前中断、返回前未知、返回后中断及讲义重试，逐次对照脱敏日志与实际派发。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T152",
+      "execution_gate": "开发对话按授权串行领取，交接 T155 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T153",
+      "phase": "Phase 2",
+      "title": "对可恢复步骤执行有限重试",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T152"
+      ],
+      "scope": [
+        "将自动重试、退避和纠正统一交给任务调度器。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "按确认的错误类别与步骤策略限制尝试，遵守 Retry-After，退避有上限且可中断。持久保存尝试和下次执行时间，重启不重置。",
+        "课件和动作分别纠正，保留已有针对仿真、表格、动作和讲义的有效容错。相同错误持续无改善或重试耗尽时暂停，给出可执行反馈。",
+        "不得因底层重复重试放大调用。课堂和讲义独立恢复，明确的调用授权仍逐次校验。"
+      ],
+      "verification": [
+        "用可控时钟和固定响应核对临时失败后成功、连续失败、重启、取消、重复命令、限额耗尽与不可重试错误的准确派发序列。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T153",
+      "execution_gate": "开发对话按授权串行领取，交接 T155 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T154",
+      "phase": "Phase 2",
+      "title": "用步骤时限与续租保护长课执行",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T153"
+      ],
+      "scope": [
+        "分离单次传输、步骤超时和执行权期限，解除持续有进展的课堂受整轮 900 秒限制的问题。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "按已确认策略覆盖大纲、课件、动作与讲义的时限，诊断传输超时、输出截断和单步挂起，保留模型窗口与单次资源保护。",
+        "运行中的执行者定期续租，提交核验代次，丢失执行权后停止派发与推进。旧执行者迟到仅按契约对账，关机可安全停止。",
+        "持续推进的长课可跨越旧总时限，超时结果不明时不重发。自动接管留给 T165。"
+      ],
+      "verification": [
+        "隔离 PG 加可控时钟验证超过 900 秒仍完成、单步挂起、退避期间续租、丢租后迟到和关机中断。核对派发数与最终检查点。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T154",
+      "execution_gate": "开发对话按授权串行领取，交接 T155 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T155",
+      "phase": "Phase 2",
+      "title": "独立复验重试边界与长课执行",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T152",
+        "PHASE-2-T153",
+        "PHASE-2-T154"
+      ],
+      "scope": [
+        "审查 T152–T154 的错误处理、时限和实际用量。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "独立注入限流、余额不足、认证失败、输出不合格、未知结果与旧执行者回写，确认重试局限于正确步骤，所有尝试可对账。",
+        "核实超长正常任务、挂起步骤、重启后的重试上限与讲义独立失败。学生界面保留可学内容且不显示技术计数。"
+      ],
+      "verification": [
+        "在隔离任务中独立复跑故障序列与时间边界，通过 Vue 检查暂停和可续状态，核对后台日志、敏感字段与实际派发。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T155",
+      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T156",
+      "phase": "Phase 2",
+      "title": "兼容有上限和无固定上限的进度响应",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T155"
+      ],
+      "scope": [
+        "先改读取端与序列化，按已批准的契约同步 OpenAPI、后端投影和 Vue 客户端。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "进度不依赖 call_limit 字段是否存在。兼容旧响应缺少诊断和新响应没有总额度的情况，不设置虚假上限。保留身份、状态、顺序与完整性校验。",
+        "首页、课堂、操作练习和讲义可读取第 26 次之后的合法进度。学生仅见已完成幕、可学范围和有效操作，刷新不触发派发。",
+        "验证新旧读取顺序及不兼容版本的回退处理，写入策略暂不切换。"
+      ],
+      "verification": [
+        "用新旧响应契约样例运行 API、Vue 测试和构建。真实页面回放旧字段缺失、无上限、进度损坏、不可续和可续。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T156",
+      "execution_gate": "开发对话按授权串行领取，交接 T160 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T157",
+      "phase": "Phase 2",
+      "title": "解除普通课与操作练习的整课总量拦截",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T156"
+      ],
+      "scope": [
+        "在新策略路径移除课堂按固定请求总数、累计提示词字节和剩余幕数估算决定是否生成的逻辑。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "覆盖建课、领取、预检、出站、恢复、手动重试和状态投影。不得通过放大常量、调整环境变量或缩短大纲规避。切换前旧策略仍可按原语义读取。",
+        "保留用户明确授权的试验边界、服务商拒绝、能力与安全检查、单次资源和产物大小约束。实际消耗持续记录，失败原因准确。",
+        "合法的 14 幕操作课及 20 幕普通课可超过 25 次和累计 800 KiB 继续完成。"
+      ],
+      "verification": [
+        "用隔离 PG 和固定响应跨越原次数与字节边界，逐一测试新建、续做、配置差异及显式测试限制的拒绝路径，核对完整大纲与末幕。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T157",
+      "execution_gate": "开发对话按授权串行领取，交接 T160 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T158",
+      "phase": "Phase 2",
+      "title": "讲义独立调度并解除课堂次数预留",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T157"
+      ],
+      "scope": [
+        "在新策略下分离讲义派发、失败和重试，沿用大纲完成后可并行生成的产品体验。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "讲义不为剩余课堂预扣请求，不因旧预算错误永久阻塞。课堂优先，独立记录两端消耗，显式共享授权在并发派发时仍有效。",
+        "讲义先完成、晚完成、失败或单独重试均不影响课堂发布和已学位置。保持讲义结构、容错和来源校验，避免重复生成。"
+      ],
+      "verification": [
+        "隔离验证 12、14 幕操作课及普通课，在课堂中、课堂后完成讲义并注入失败。对照重试派发、两端状态、Vue 阅读与服务端日志。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T158",
+      "execution_gate": "开发对话按授权串行领取，交接 T160 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T159",
+      "phase": "Phase 2",
+      "title": "按策略切换新课并兼容历史续做",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T158"
+      ],
+      "scope": [
+        "按已确认的切换方案接通新建课程和符合条件的旧任务，保留授权及可回退路径。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "新建课程按新策略运行，旧成功课无须重生成。历史任务先核验来源、身份、大纲、能力版本、已保存前缀、在途记录与授权，不自动放宽旧试验边界。",
+        "银行家算法原始副本只读，旧策略重现剩余 3 次、最低 4 次被拒。另用允许切换的隔离样例从第 9 幕课件开始，沿用原 ID、前八幕、用量及历史诊断。",
+        "重复切换、拒绝切换和回退不重复建课、不重置计数、不虚构历史检查点。同步清理废弃配置说明并记录兼容部署顺序。"
+      ],
+      "verification": [
+        "隔离演练新建、旧成功课、旧失败课、无授权与已授权副本、切换中断及回退，对照原件摘要、持久化状态和模型派发。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T159",
+      "execution_gate": "开发对话按授权串行领取，交接 T160 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T160",
+      "phase": "Phase 2",
+      "title": "独立复验取消整课限额与历史课程兼容",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T156",
+        "PHASE-2-T157",
+        "PHASE-2-T158",
+        "PHASE-2-T159"
+      ],
+      "scope": [
+        "审查 T156–T159，沿真实建课与续做入口核对 API、Vue、课堂和讲义。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "12、14 幕操作课与 20 幕普通课跨越原限制，进度可刷新，全部计划幕与讲义分别完成。核实实际出站，禁止只改前端或伪造高额度。",
+        "独立对照银行家旧拒绝与允许切换样例、旧成功课和显式受限任务。原始资料不变，旧身份与安全限制有效，失败反馈可操作。"
+      ],
+      "verification": [
+        "以真实 Vue、隔离 PG 与固定响应复跑新旧策略，核对接口兼容、日志、派发与回退证据，记录未验证项。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T160",
+      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T161",
+      "phase": "Phase 2",
+      "title": "统一控制课堂与讲义的并发容量",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T160"
+      ],
+      "scope": [
+        "按确认的用户、任务与服务商并发边界调度在途工作，先保证首幕可学。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "首幕先完成，后续课件预取可关闭。课堂、讲义和重试共同遵守并发与限流约束，不将并发上限当作累计请求上限。",
+        "多用户、多进程同时领取不重复执行同一步。失败、退避、关机和丢租按契约释放或回收容量，长课不会持续挤占其他课程。"
+      ],
+      "verification": [
+        "隔离 PG 以多个执行者和阻塞式固定响应记录峰值、领取顺序、释放和重获容量，核对串行回退及身份隔离。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T161",
+      "execution_gate": "开发对话按授权串行领取，交接 T164 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T162",
+      "phase": "Phase 2",
+      "title": "在首幕后并行预生成独立课件",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T161"
+      ],
+      "scope": [
+        "按有界窗口提前准备后续课件，独立保存乱序返回的合格产物。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "仅调度依赖已满足的课件，讲稿、动作和最终发布不提前。步骤与输入准确关联，跨课或过期结果不能覆盖其他课件。",
+        "第 9 幕局部失败时可保存已返回的第 10 幕课件。补缺后复用，依赖变化时只失效受影响产物。全局拒绝或停止时不继续扩大发送。"
+      ],
+      "verification": [
+        "在真实引擎协议上控制返回顺序，验证第 10 幕先返回、局部失败、重复回执、全局拒绝、重启和串行模式下的产物摘要及请求数。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T162",
+      "execution_gate": "开发对话按授权串行领取，交接 T164 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T163",
+      "phase": "Phase 2",
+      "title": "按大纲衔接讲稿并连续追加可学场景",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T162"
+      ],
+      "scope": [
+        "将后台已保存的课件与学生能够连续学习的整幕分开处理。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "第 9 幕缺失时学生只能学到第 8 幕。第 10 幕讲稿等待第 9 幕有效讲稿，使用相邻教学上下文，缺口补齐后按序追加。",
+        "播放器目录、幕次、书签、讲义往返和就绪状态不受乱序影响。同一幕只发布一次，缺少必需场景不能显示整课完成。"
+      ],
+      "verification": [
+        "真实 Vue 回放乱序、补缺及刷新，核对前八幕画面、后续动作输入、目录顺序、原位续学与末幕。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T163",
+      "execution_gate": "开发对话按授权串行领取，交接 T164 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T164",
+      "phase": "Phase 2",
+      "title": "独立复验受控并行与连续学习",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T161",
+        "PHASE-2-T162",
+        "PHASE-2-T163"
+      ],
+      "scope": [
+        "审查 T161–T163，比较相同固定输入在串行与并行下的实际行为。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "并行路径有可观察的并发且峰值受控，串行可回退。多用户、讲义与课堂竞争时无越权、重复派发或容量泄漏。",
+        "独立制造早幕失败、晚幕先返回和缺口恢复，核对课件复用、相邻讲稿、同 ID 顺序、首幕可学与完整发布。"
+      ],
+      "verification": [
+        "独立复跑多执行者隔离测试及 Vue 断点续学，对照派发时序、课程摘要和学生可见结果。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T164",
+      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T165",
+      "phase": "Phase 2",
+      "title": "服务重启后安全接管未完成步骤",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T164"
+      ],
+      "scope": [
+        "在租约和检查点基础上恢复课堂及讲义任务，防止旧执行者和未知请求重复推进。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "按持久状态区分未发、已发未知、已返回、已校验、仅缺提交。接管只恢复安全可执行步骤，未知结果先对账或暂停。",
+        "竞争接管只允许一名执行者成功，执行代次保护写入，连续失败有界。主动停止、已删除、已完成或无授权任务不得被自动唤醒。"
+      ],
+      "verification": [
+        "隔离 PG 实际终止并重启执行进程，在派发前后、课件接受后、写入前后与讲义执行中分别验证接管，核对旧写拒绝、重复派发和最终状态。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T165",
+      "execution_gate": "开发对话按授权串行领取，交接 T168 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T166",
+      "phase": "Phase 2",
+      "title": "刷新与断线后恢复课堂和讲义进度",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T165"
+      ],
+      "scope": [
+        "按已确认的进度契约统一快照与增量更新，保留旧版本读取路径。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "首页、课堂、讲义分别显示最新可信状态。课堂完成后讲义仍可独立更新，过期消息不能覆盖新进度，跨课程切换清理旧订阅。",
+        "按契约验证断线补读、重复或缺失事件和快照回退。采用持久事件时遵循统一 SSE 协议。关闭页面不停止后台任务，重新连接不得创建或重试生成。",
+        "只有可续时提供有效按钮，操作即时反馈，恢复同一位置与可学范围，不显示请求技术信息。"
+      ],
+      "verification": [
+        "真实 Vue 在生成、暂停和发布时断网、回首页、刷新、重连及切课，检查讲义晚到、重复更新和后台零额外派发。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T166",
+      "execution_gate": "开发对话按授权串行领取，交接 T168 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T167",
+      "phase": "Phase 2",
+      "title": "跨课程回放调度迁移全流程",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T166"
+      ],
+      "scope": [
+        "复用现有测试入口完成集成回归，集中核对迁移后的真实学生操作与后台状态。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "从首页建课到首幕、逐幕学习、故障恢复、讲义往返、末幕和同 ID 重开。覆盖普通课、操作练习、三类场景与六类互动，包含不同学科，保留原教学和播放检查。",
+        "用 10 幕历史副本、12 和 14 幕操作练习、20 幕普通课覆盖原限额、并行补缺、进程中断和跨身份。核对大纲全量、发布顺序、实际用量与原课不变。",
+        "沿用已有脚本和配置，交接版本、可复跑入口、操作、结果、失败及未验项，明确固定响应与真实模型证据的区别。"
+      ],
+      "verification": [
+        "复用 web/tests/e2e/progressive_classroom.py、native_skills.py 和隔离后端测试，运行相关引擎、模板、前端类型检查与构建。记录实际命令及证据。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T167",
+      "execution_gate": "开发对话按授权串行领取，交接 T168 前停止。仅隔离验证，不调用真实模型、不写原课。"
+    },
+    {
+      "id": "PHASE-2-T168",
+      "phase": "Phase 2",
+      "title": "独立验收整课调度迁移与重启恢复",
+      "status": "todo",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T165",
+        "PHASE-2-T166",
+        "PHASE-2-T167"
+      ],
+      "scope": [
+        "审查 T165–T167 并对 T145–T167 全部迁移目标作最终独立复验。"
+      ],
+      "prd_source": "PRD §9.1 整课调度方向修订；ADR0069 E；docs/design/phase-2-learning/om-scheduling.md",
+      "acceptance_criteria": [
+        "逐项核销盘点与批准契约，确认新调度确实从建课入口启用。独立复现超旧限额、局部失败、乱序、丢租和断线重开，核对学生路径及后台记录。",
+        "所有必需幕通过才就绪，讲义独立可恢复，已发布内容连续、无跨身份读取或盲重发。原课及授权边界不变，旧成功课可读。",
+        "交代上线前未验项目。离线通过不代表真实模型质量、费用或吞吐达标，不授权生产切换、续写原课或真实调用。"
+      ],
+      "verification": [
+        "独立复跑代表性隔离 PG、真实子进程、Vue 学习流程和异常路径，核对每阶段的提交、评审及回归证据。结论与未验证项追加至 process_2.txt。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T168",
+      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅作隔离验收，结束后停止，不启动真实生成或部署。仅隔离验证，不调用真实模型、不写原课。"
     }
   ],
   "retired_tasks": [

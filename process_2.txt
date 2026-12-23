@@ -1079,3 +1079,6 @@ T123–T140 第一批离线独立验收通过，首页生成气象站 4 幕、�
 
 [2026-12-23T13:57:38] [PHASE-2-T142] PLAN | executor=Codex | branch=codex/phase-2-om-scheduling-audit
 盘点 OM 959909c5 与 EduMind bc918828 的整课调度，按用户决定更新 PRD §9.1、ADR0069 E 与待办 T142–T144，详见 docs/design/phase-2-learning/om-scheduling.md | 专用隔离 PG 和固定响应，OM 113、EduMind 53 项通过。10/12/14/20 幕步骤选择及银行家冻结副本 CALL_BUDGET 已核对。命令见盘点，临时日志 /tmp/edumind-om-scheduling.wfEtcC/ | 仅验证现状。真实 Provider 0，原课不变，未实施新调度 | 后续细化步骤持久化、重试及兼容契约，再拆实施与独立评审，未领取开发任务。
+
+[2026-12-23T14:11:46] [PHASE-2-T145] PLAN | executor=Codex | branch=codex/phase-2-scheduling-plan
+按用户确认把整课调度迁移拆为 T145–T168，含设计及五批实施、六次独立评审。同步 docs/design/phase-2-learning/om-scheduling.md | python3 scripts/check_catalog_workflow.py、git diff --check 通过。对照 3c2a69f4 核对 24 项均为 todo、六处评审依赖与下一批前置，原任务及授权不变 | 未领取、未实施、真实 Provider 0，原课未改。数据库、接口与旧课切换等重大契约待 T145 提案与 T146 确认 | 先由开发对话按授权完成 T142–T143，T144 独立复验后再进入调度设计。
