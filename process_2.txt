@@ -1160,3 +1160,9 @@ ADR0070 r2 按 T146 三项 P1 和 P2 修订，T156 前移，定义共池隔离�
 
 [2026-12-23T17:23:07] [PHASE-2-T150] VERIFIED | executor=Codex
 同任务与课程 ID 按首缺续做。第九幕保留原课件只补动作，发布事务回滚时保留完整前缀且本地重交，讲义独立重试 | backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py，78 通过，日志 /tmp/edumind-t150-pg.log。Node 33、Vue 19、原版模板检查与前端构建通过 | 串行 v2 limited 由隔离库显式注入固定响应。真实模型调用 0，原课程未写。真实 Vue 已回放协议样例，v2 整课真实 Vue 联调交 T151 | 停止在 T151 独立评审。复验入口 backend/tests/test_course_generation_jobs.py 的 test_step_resume_rebuilds_only_ninth_action_and_keeps_course_identity 及 test_step_resume_restores_only_missing_work。按 T151 验收实际课堂刷新、操作练习和讲义往返，T152 未领取
+
+[2026-12-23T17:53:05] [PHASE-2-T151] START | executor=Codex | branch=codex/phase-2-t151-review
+独立评审 T147、T148、T156、T149、T150，2e15e8f2..33eb7e18 | 完成标记、依赖和工作区已核对 | 仅隔离库与固定响应 | 复验分步续做、发布、删除及 Vue 路径。
+
+[2026-12-23T18:06:33] [PHASE-2-T151] BLOCKED | executor=Codex
+独立复验 2e15e8f2..33eb7e18，真实 Vue 与隔离固定响应 | 普通课 10 幕重启仅补 A9、C10、A10，操作练习 11 幕从 C2 续做。同 ID、讲义往返、旧课副本、私有原件、删除与结算通过。PG 回归 127、Vue 319、Node 33，追加复现见 task.json T151 与 /tmp/edumind-r151.SGlVW9/ | P1 T149 暂时满槽使后到分支持续 409。P1 T149/T150 已存可复用候选多算一次出站，12 幕课卡在 11/12 | 原任务定向返工并补回归后交回 T151。暂停 T152，零真实调用，未写原课。

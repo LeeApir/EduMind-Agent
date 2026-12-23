@@ -5579,7 +5579,7 @@
       "id": "PHASE-2-T151",
       "phase": "Phase 2",
       "title": "独立复验串行分步恢复与整课发布",
-      "status": "todo",
+      "status": "blocked",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T147",
@@ -5601,7 +5601,36 @@
         "独立运行引擎和隔离 PG 回归，使用真实 Vue 与固定响应检查课堂、讲义往返和发布结果。核对提交与出站记录，追加评审结论。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T151",
-      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。",
+      "started_at": "2026-12-23T17:53:05",
+      "blocked_reason": "两项 P1。T149 暂时占槽导致另一分支永久失败。T149/T150 把已持久化、可本地校验的课件或动作仍算作必需出站，限额刚好够时无法续做。原任务定向返工后交回 T151，暂停 T152。",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/edumind-r151.SGlVW9/ui.py；另用 web/tests/e2e/progressive_classroom.py --checkpoint-mode historical 回放隔离旧课副本",
+          "result": "真实 Vue、Chromium、FastAPI 和独立 PG，显式 provision_isolated_job 配合固定响应，工作进程重启。普通课 8/10 停在 A9，讲义重试 revision 5 未改变课堂 revision 84，课堂续做仅 A9、C10、A10。操作练习 1/11 课件失败后从 C2 续做，实测错误操作反馈。均同 ID 逐页学习、讲义往返、末幕刷新、异身份拒读。协议头与同键 202→200 通过。旧课副本可读，额度不足零派发。未写原课，真实调用 0。",
+          "evidence": "/tmp/edumind-r151.SGlVW9/ui.log、standard.png、skill.png、legacy.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；另运行 /tmp/edumind-r151.SGlVW9/receipts.py、additional.py",
+          "result": "仓库回归 127 通过，含发布事务中断后仅补发布、课件失败、前缀及回执。另验删除与回执相互等待的两个顺序，结算一次、槽位释放。Python 和 JavaScript 课件原件及参考答案标记在私有记录中，课堂、讲义及课程读取均无标记。分支竞争失败另列。",
+          "evidence": "/tmp/edumind-r151.SGlVW9/pg.log、receipts.log、extra.log"
+        },
+        {
+          "command": "pnpm --dir web build && pnpm --dir web exec vitest run && node --test backend/course-engine/engine.test.mjs && node backend/course-engine/prompt-check.mjs；git diff --check 2e15e8f2..33eb7e18",
+          "result": "构建通过，Vitest 319、Node 33 通过，模板校验与提交差异检查通过。核对 T147、T148、T156、T149、T150 完成提交。",
+          "evidence": "/tmp/edumind-r151.SGlVW9/build.log、vitest.log、node.log、prompt.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py /tmp/edumind-r151.SGlVW9/limits.py /tmp/edumind-r151.SGlVW9/additional.py（分库分别执行）",
+          "result": "P1 T149。course_step_settlement.py:83 和 course_step_worker.py:899–935 把短暂满槽与授权不可用统一当成不可重试。固定响应延迟 C1 或 H，另一分支尚未出站即 DISPATCH_UNAVAILABLE。槽位释放后分别余 22、23 次，讲义重试或课堂续做仍 409。应让仅因占满而未发的分支保留排队或安全恢复资格，分开处理禁用、授权失效及未知结果。补两种先后顺序与不重计回归。",
+          "evidence": "/tmp/edumind-r151.SGlVW9/limits.log test_branch_overlap、extra.log test_classroom_waiting"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py /tmp/edumind-r151.SGlVW9/exact.py；另运行 /tmp/edumind-r151.SGlVW9/limits.py",
+          "result": "P1 T149/T150。course_step_worker.py:570–604 可复用候选，:834–840 只在接受后扣减待调用数。api/course_generation_jobs.py:142–149 与 course_step_commands.py:37–46 提前拦截。12 幕默认限额下 A12 候选已存，注入接受前本地异常，11/12 时余 0、误算需 1，CALL_BUDGET，续做 409。一幕限 3 时 C1 余 1 误算需 2，A1 余 0 误算需 1，组装和发布中断可恢复。限 4 对照均只用 3 次。统一读取和命令对可复用候选的判断，保留实际出站校验，补限额正好用尽的本地恢复回归。",
+          "evidence": "/tmp/edumind-r151.SGlVW9/exact.log、limits.log test_local_resume"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T152",
