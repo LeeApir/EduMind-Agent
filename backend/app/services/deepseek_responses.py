@@ -381,7 +381,14 @@ class DeepSeekResponsesAdapter:
             },
         )
 
-    async def _response(self, body: dict[str, object]) -> TextResult:
+    async def _response(
+        self, body: dict[str, object], remaining: float | None = None
+    ) -> TextResult:
+        timeout = (
+            _TIMEOUT
+            if remaining is None
+            else httpx.Timeout(min(10.0, remaining), read=min(60.0, remaining))
+        )
         target, url, headers = self._target()
         body["model"] = self._settings.model
         headers["Accept"] = "application/json"
@@ -390,7 +397,7 @@ class DeepSeekResponsesAdapter:
                 transport=self._transport,
                 trust_env=False,
                 follow_redirects=False,
-                timeout=_TIMEOUT,
+                timeout=timeout,
             ) as client:
                 request = client.build_request("POST", url, headers=headers, json=body)
                 request.extensions["sni_hostname"] = target.hostname
@@ -435,7 +442,9 @@ class DeepSeekResponsesAdapter:
         return replace(_result(payload), transport_audit=audit)
 
     async def generate_text(self, request: TextRequest) -> TextResult:
-        return await self._response(_request_body(request, reasoning_effort=self._reasoning_effort))
+        return await self._response(
+            _request_body(request, reasoning_effort=self._reasoning_effort), request.step_timeout
+        )
 
     async def generate_structured(self, request: StructuredRequest) -> StructuredResult:
         try:

@@ -538,3 +538,18 @@ def test_rate_evidence_is_explicit(code, expected):
     assert caught.value.rejection == expected
     assert caught.value.retry_after_seconds == 9
     assert "PRIVATE" not in str(caught.value)
+
+
+@pytest.mark.parametrize("seconds", [3, 40, 90])
+def test_step_http_limits_stay_inside_remaining_time(seconds):
+    from dataclasses import replace
+
+    def success(request):
+        limits = request.extensions["timeout"]
+        assert limits["connect"] == min(10, seconds)
+        assert limits["read"] == min(60, seconds)
+        assert "step_timeout" not in json.loads(request.content)
+        return httpx.Response(200, json=response())
+
+    gateway = adapter(httpx.MockTransport(success))
+    asyncio.run(gateway.generate_text(replace(prompt(), step_timeout=seconds)))

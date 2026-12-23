@@ -5748,7 +5748,7 @@
       "id": "PHASE-2-T154",
       "phase": "Phase 2",
       "title": "用步骤时限与续租保护长课执行",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T153"
@@ -5766,7 +5766,13 @@
         "隔离 PG 加可控时钟验证超过 900 秒仍完成、单步挂起、退避期间续租、丢租后迟到和关机中断。核对派发数与最终检查点。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T154",
-      "execution_gate": "开发对话按授权串行领取，交接 T155 前停止。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话按授权串行领取，交接 T155 前停止。仅隔离验证，不调用真实模型、不写原课。",
+      "started_at": "2026-12-23T19:10:30",
+      "completed_at": "2026-12-23T19:20:20",
+      "verification_results": [
+        "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py tests/test_deepseek_responses.py tests/test_provider_gateway.py，229 passed，/tmp/em152/final.log。模拟 PG 推进960秒（含退避），10次固定派发，15次尝试中14项提交。关机、挂起和失租无重发，晚回仅结算。",
+        "补齐超界暂停后 backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_deepseek_responses.py -k \"step_output_size_limit or execution_fence or step_long_course or step_http_limits\" 10 passed，含此前8项，/tmp/em152/limits.log。backend 下 .venv/bin/ruff check 和 .venv/bin/mypy --follow-imports=silent 对变更模块通过。仅隔离 v2 limited，真实调用 0。"
+      ]
     },
     {
       "id": "PHASE-2-T155",

@@ -2327,3 +2327,151 @@ def test_step_retry_wait_bound_and_manual_command(setup, monkeypatch, mode):
     else:
         assert not job["resume_available"] and len(calls) == 1
         assert step_resume(client, course, session, job["revision"]).status_code == 409
+
+
+def test_step_long_course_renews_through_backoff_and_dispatch(setup, monkeypatch):
+    from sqlalchemy import event
+
+    from app.services import course_step_worker as worker
+
+    adapter, _ = setup
+    adapter.scene_types = ["slide"] * 4
+    client = TestClient(app, base_url="https://testserver")
+    course, scope, auth, _ = prepare_step_fixture(client, guest(client), adapter)
+    monkeypatch.setattr(worker, "RENEW_SECONDS", 0.025)
+    assert worker.Timeouts == {"outline": 300, "content": 300, "actions": 90,
+                               "assemble": 30, "publish": 30, "handout": 180}
+
+    async def exercise(sessions):
+        elapsed = 0
+        ticks = 0
+        calls = []
+        # Shift only this isolated engine's PG clock, by one heartbeat per tick.
+        @event.listens_for(sessions.kw["bind"].sync_engine, "before_cursor_execute", retval=True)
+        def clock(conn, cursor, statement, params, context, many):
+            return statement.replace(
+                "clock_timestamp()", f"(clock_timestamp()+interval '{elapsed} seconds')"
+            ), params
+
+        async def reply(request):
+            nonlocal ticks
+            calls.append(request.step_timeout)
+            assert request.max_output_tokens == 4096
+            if len(calls) == 1:
+                ticks = 6
+                raise temporary_refusal(55)
+            if request.step_timeout > 100:
+                ticks = 18
+                while ticks:
+                    await asyncio.sleep(0.01)
+            return await adapter.generate_text(request)
+
+        runner = worker.LimitedStepWorker(sessions, auth, reply)
+        renew = runner._renew
+
+        async def tick(lease):
+            nonlocal elapsed, ticks
+            if ticks:
+                elapsed += 10
+                ticks -= 1
+            await renew(lease)
+
+        monkeypatch.setattr(runner, "_renew", tick)
+        async with asyncio.timeout(25):
+            assert await runner.run()
+        assert elapsed == 960 and len(calls) == 10
+        assert all(0 < t <= limit for t, limit in zip(
+            calls, [300, 300] + [300, 90] * 4, strict=True))
+        async with sessions() as db:
+            assert (await db.execute(text("""
+                SELECT count(*),count(*) FILTER (WHERE state='committed')
+                FROM om_run_attempts WHERE job_id=:job
+            """), scope.params())).one() == (15, 14)
+
+    dbwork(exercise)
+    job = client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()
+    assert job["status"] == "succeeded" and job["progress"]["completed"] == 4
+
+
+@pytest.mark.parametrize("fault", ["shutdown", "lost", "hang", "late"])
+def test_step_execution_fence(setup, monkeypatch, fault, caplog):
+    from app.services import course_step_worker as worker
+
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    course, scope, auth, _ = prepare_step_fixture(client, guest(client), adapter)
+    monkeypatch.setattr(worker, "RENEW_SECONDS", 0.05)
+    if fault == "hang":
+        monkeypatch.setitem(worker.Timeouts, "outline", 2)
+
+    async def exercise(sessions):
+        sent = asyncio.Event()
+        calls = []
+
+        async def hold(request):
+            calls.append(request)
+            sent.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                if fault == "late":
+                    return await adapter.generate_text(request)
+                raise
+
+        runner = worker.LimitedStepWorker(sessions, auth, hold)
+        task = asyncio.create_task(runner.run())
+        await asyncio.wait_for(sent.wait(), 5)
+        if fault == "shutdown":
+            await runner.shutdown()
+            assert task.cancelled()
+        else:
+            if fault != "hang":
+                async with sessions.begin() as db:
+                    await db.execute(text("""
+                        UPDATE om_run_branches SET epoch=epoch+1, holder=:holder
+                        WHERE job_id=:job AND branch='classroom'
+                    """), {**scope.params(), "holder": uuid4()})
+            assert await asyncio.wait_for(task, 5)
+        assert not await runner.run() and len(calls) == 1
+        async with sessions() as db:
+            receipt = (await db.execute(text("""
+                SELECT settled_at,released_at FROM om_run_settlements WHERE grant_id=:grant
+            """), {"grant": auth.grant})).one()
+            assert (receipt.settled_at is not None) == (fault == "late")
+            assert (receipt.released_at is not None) == (fault == "late")
+            assert not await db.scalar(text("SELECT count(*) FROM om_run_artifacts "
+                                            "WHERE job_id=:job"), scope.params())
+
+    dbwork(exercise)
+    job = client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()
+    assert not job["resume_available"] and job["status"] != "succeeded"
+    if fault in {"shutdown", "hang"}:
+        assert job["error_code"] == "UNKNOWN_RESULT"
+    if fault == "hang":
+        assert "STEP_TIMEOUT" in caplog.text
+
+
+@pytest.mark.parametrize("handout", [False, True])
+def test_step_output_size_limit_never_retries(setup, handout):
+    from app.services.generated_classrooms import MAX_RESULT_BYTES
+    from app.services.handout_json import MAX_BYTES
+
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    course, _, _, run = prepare_step_fixture(client, guest(client), adapter)
+    if handout:
+        assert run()
+    calls = []
+
+    async def oversized(request):
+        calls.append(request)
+        limit = MAX_BYTES if handout else MAX_RESULT_BYTES
+        return TextResult("字" * (limit // 3 + 1), "fixed-response", TokenUsage(4, 7))
+
+    adapter.generate_text = oversized
+    branch = "handout" if handout else "classroom"
+    assert run(branch) and not run(branch) and len(calls) == 1
+    path = f"{URL}/{course}" + ("/handout" if handout else "")
+    job = client.get(path, headers={"X-Course-Protocol": "2"}).json()
+    assert job["error" if handout else "error_code"] == "OUTPUT_SIZE_LIMIT"
+    assert not job["retry_available" if handout else "resume_available"]

@@ -56,6 +56,7 @@ class TextRequest:
     temperature: float | None = None
     images: tuple[InlineImage, ...] = field(default=(), repr=False)
     image_consent: InlineImageConsent | None = field(default=None, repr=False)
+    step_timeout: float | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)

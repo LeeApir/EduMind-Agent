@@ -2,8 +2,10 @@
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, replace
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -49,6 +51,7 @@ from app.services.course_step_store import (
 )
 from app.services.free_course_snapshots import SnapshotError
 from app.services.generated_classrooms import (
+    MAX_RESULT_BYTES,
     admit_generated_scene,
     bind_generated_scene,
     check_code_source,
@@ -56,6 +59,7 @@ from app.services.generated_classrooms import (
     generated_classroom_prefix,
     save_generated_classroom,
 )
+from app.services.handout_json import MAX_BYTES as MAX_HANDOUT_BYTES
 from app.services.handout_json import DraftError
 from app.services.playback_diagnostics import (
     PlaybackCheckError,
@@ -234,6 +238,28 @@ class PendingAdmission(Exception):
     """A settled classroom step can still change the handout call allowance."""
 
 
+RENEW_SECONDS = 10
+_deadline: ContextVar[float] = ContextVar("course_step_deadline")
+
+
+def remaining_seconds() -> float:
+    left = _deadline.get() - asyncio.get_running_loop().time()
+    if left <= 0:
+        raise TimeoutError
+    return left
+
+
+@asynccontextmanager
+async def step_deadline(kind: str) -> AsyncIterator[None]:
+    end = asyncio.get_running_loop().time() + Timeouts[kind]
+    token = _deadline.set(end)
+    try:
+        async with asyncio.timeout_at(end):
+            yield
+    finally:
+        _deadline.reset(token)
+
+
 class LimitedStepWorker:
     def __init__(
         self, sessions: Sessions, authorization: IsolatedAuthorization, fixed_reply: FixedReply
@@ -242,9 +268,74 @@ class LimitedStepWorker:
         self.authorization = authorization
         self.scope = authorization.scope
         self.fixed_reply = fixed_reply
+        self._stopped = False
+        self._active: set[asyncio.Task[None]] = set()
+
+    async def shutdown(self) -> None:
+        self._stopped = True
+        tasks = tuple(self._active)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def _renew(self, lease: StepLease) -> None:
+        async with self.sessions.begin() as db:
+            row = await _locked_job(db, self.scope)
+            await lock_lease(db, lease)
+            updated = await one(
+                db,
+                """
+                UPDATE om_run_branches SET lease_until=clock_timestamp()+interval '45 seconds'
+                WHERE owner_id=:owner AND job_id=:job AND branch=:branch AND epoch=:epoch
+                  AND holder=:holder AND state='running' AND lease_until>clock_timestamp()
+                RETURNING lease_until
+            """,
+                **self.scope.params(),
+                branch=lease.branch,
+                epoch=lease.epoch,
+                holder=lease.holder,
+            )
+            if updated is None:
+                raise StepConflict("lease lost")
+            until = updated["lease_until"]
+            await query(
+                db,
+                """
+                UPDATE om_run_slots sl SET lease_until=:until FROM om_run_attempts t
+                JOIN om_run_steps s ON s.id=t.step_id
+                WHERE sl.attempt_id=t.id AND t.owner_id=:owner AND t.job_id=:job
+                  AND (s.kind='handout')=:handout AND t.epoch=:epoch
+                  AND t.state IN ('reserved','dispatching')
+            """,
+                **self.scope.params(),
+                handout=lease.branch == "handout",
+                epoch=lease.epoch,
+                until=until,
+            )
+            if lease.branch == "classroom":
+                row.deadline_at = until
+            else:
+                handouts.save(row, {**row.progress["handout"], "deadline": until.timestamp()})
+
+    async def _guard(self, lease: StepLease) -> None:
+        task = asyncio.create_task(self._drive(lease))
+        try:
+            while not task.done():
+                done, _ = await asyncio.wait({task}, timeout=RENEW_SECONDS)
+                if not done:
+                    await self._renew(lease)
+            await task
+        finally:
+            if not task.done():
+                task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
     async def run(self, branch: str = "classroom") -> bool:
-        if branch not in {"classroom", "handout"} or not course_generation_enabled():
+        if (
+            self._stopped
+            or branch not in {"classroom", "handout"}
+            or not course_generation_enabled()
+        ):
             return False
         async with self.sessions.begin() as db:
             name = await db.scalar(select(func.current_database()))
@@ -256,8 +347,13 @@ class LimitedStepWorker:
             lease = await self._claim(db, job, branch)
         if lease is None:
             return False
+        current = asyncio.current_task()
+        assert current is not None
+        self._active.add(current)
         try:
-            await self._drive(lease)
+            if self._stopped:
+                raise asyncio.CancelledError
+            await self._guard(lease)
         except (CapacityBusy, PendingAdmission):
             # Reservation rolled back before begin_attempt. Yield to the next queue poll.
             async with self.sessions.begin() as db:
@@ -290,6 +386,8 @@ class LimitedStepWorker:
         except Exception as error:
             logger.error("Isolated classroom step failed (%s)", type(error).__name__)
             await self._pause(lease, CourseEngineError("GENERATION_FAILED"))
+        finally:
+            self._active.discard(current)
         return True
 
     async def _drive(self, lease: StepLease) -> None:
@@ -299,11 +397,12 @@ class LimitedStepWorker:
                 await lock_lease(db, lease)
                 delay = await remaining_wait(db, lease)
             if delay:
-                await asyncio.sleep(delay)
+                await asyncio.sleep(min(delay, RENEW_SECONDS))
                 continue
             try:
                 if lease.branch == "handout":
-                    await self._handout(lease, job)
+                    async with step_deadline("handout"):
+                        await self._handout(lease, job)
                 else:
                     await self._classroom(lease, job)
                 return
@@ -352,15 +451,17 @@ class LimitedStepWorker:
         plan = job.progress.get("plan")
         if plan is None:
             outline = Work("outline", 0, None, base)
-            artifact = await self._step(lease, job, outline)
-            plan = validate_engine_plan(artifact)
-            await self._accept_outline(lease, job, outline, artifact, plan)
+            async with step_deadline("outline"):
+                artifact = await self._step(lease, job, outline)
+                plan = validate_engine_plan(artifact)
+                await self._accept_outline(lease, job, outline, artifact, plan)
         if plan["issues"]:
             raise CourseEngineError("UNSUPPORTED_SCENE_TYPE", "outline")
         plan_wire = self._wire_plan(plan)
         for item in plan["outlines"][job.prefix_count :]:
             await self._scene(lease, job, item, base, plan_wire)
-        await self._publish(lease)
+        async with step_deadline("publish"):
+            await self._publish(lease)
 
     @staticmethod
     def _check_permission(skill: bool) -> None:
@@ -428,20 +529,28 @@ class LimitedStepWorker:
         order, outline = item["order"], item["id"]
         frozen = {**base, "plan": plan}
         key = Work("content", order, outline, frozen)
-        raw = await self._step(lease, job, key)
-        assembly = {**frozen, "content": raw, "timestamp": int(job.created_at.timestamp() * 1000)}
-        if not await self._accepted(key):
-            provisional = Work(
-                "assemble",
-                order,
-                outline,
-                {**assembly, "actions": [{"id": "check", "type": "speech", "text": "课件校验"}]},
-            )
-            probe = await run_engine_step(
-                self._binding(lease, job, provisional, uuid4()), provisional.inputs, None
-            )
-            self._admit(job, item, probe)
-            await self._commit(lease, job, key, raw)
+        async with step_deadline("content"):
+            raw = await self._step(lease, job, key)
+            assembly = {
+                **frozen,
+                "content": raw,
+                "timestamp": int(job.created_at.timestamp() * 1000),
+            }
+            if not await self._accepted(key):
+                provisional = Work(
+                    "assemble",
+                    order,
+                    outline,
+                    {
+                        **assembly,
+                        "actions": [{"id": "check", "type": "speech", "text": "课件校验"}],
+                    },
+                )
+                probe = await run_engine_step(
+                    self._binding(lease, job, provisional, uuid4()), provisional.inputs, None
+                )
+                self._admit(job, item, probe)
+                await self._commit(lease, job, key, raw)
         async with self.sessions() as db:
             row = await _locked_job(db, self.scope)
             previous = row.progress.get("scenes", [])[-1:] if order > 1 else []
@@ -452,41 +561,43 @@ class LimitedStepWorker:
                 if action["type"] == "speech"
             ]
         key = Work("actions", order, outline, {**frozen, "content": raw, "previousSpeeches": prior})
-        actions = await self._step(lease, job, key)
-        work = Work("assemble", order, outline, {**assembly, **actions})
-        if not await self._accepted(key):
-            probe = await run_engine_step(
-                self._binding(lease, job, work, uuid4()), work.inputs, None
-            )
-            self._admit(job, item, probe)
-            await self._commit(lease, job, key, actions)
-        candidate = await self._step(lease, job, work)
-        scene, source = self._admit(job, item, candidate)
+        async with step_deadline("actions"):
+            actions = await self._step(lease, job, key)
+            work = Work("assemble", order, outline, {**assembly, **actions})
+            if not await self._accepted(key):
+                probe = await run_engine_step(
+                    self._binding(lease, job, work, uuid4()), work.inputs, None
+                )
+                self._admit(job, item, probe)
+                await self._commit(lease, job, key, actions)
+        async with step_deadline("assemble"):
+            candidate = await self._step(lease, job, work)
+            scene, source = self._admit(job, item, candidate)
 
-        async def append(db: AsyncSession, row: Job, _: dict[str, Any]) -> None:
-            progress = row.progress
-            if row.prefix_count != order - 1 or progress["scene_order"] != order:
-                raise StepConflict("noncontiguous scene commit")
-            prefix = [*progress.get("scenes", []), scene]
-            sources = dict(progress.get("code_lab_sources", {}))
-            if source is not None:
-                sources[scene["id"]] = source
-            artifact = generated_classroom_prefix(job.course_id, progress["plan"], prefix)
-            check_generated_course_size(artifact, sources)
-            following = order + 1 if order < len(plan["generationOutlines"]) else None
-            row.prefix_count = order
-            row.progress = {
-                **progress,
-                "scenes": prefix,
-                "code_lab_sources": sources,
-                "scenes_completed": order,
-                "repair_code": None,
-                "repair_diagnostic": None,
-                "scene_order": following,
-            }
-            row.stage = "scene-content" if following else "assembly"
+            async def append(db: AsyncSession, row: Job, _: dict[str, Any]) -> None:
+                progress = row.progress
+                if row.prefix_count != order - 1 or progress["scene_order"] != order:
+                    raise StepConflict("noncontiguous scene commit")
+                prefix = [*progress.get("scenes", []), scene]
+                sources = dict(progress.get("code_lab_sources", {}))
+                if source is not None:
+                    sources[scene["id"]] = source
+                artifact = generated_classroom_prefix(job.course_id, progress["plan"], prefix)
+                check_generated_course_size(artifact, sources)
+                following = order + 1 if order < len(plan["generationOutlines"]) else None
+                row.prefix_count = order
+                row.progress = {
+                    **progress,
+                    "scenes": prefix,
+                    "code_lab_sources": sources,
+                    "scenes_completed": order,
+                    "repair_code": None,
+                    "repair_diagnostic": None,
+                    "scene_order": following,
+                }
+                row.stage = "scene-content" if following else "assembly"
 
-        await self._commit(lease, job, work, candidate, append)
+            await self._commit(lease, job, work, candidate, append)
 
     @staticmethod
     def _admit(
@@ -519,7 +630,7 @@ class LimitedStepWorker:
                 dependencies,
                 attempt=attempt,
                 input_digest=dependencies,
-                seconds=30,
+                seconds=remaining_seconds(),
             )
             await save_generated_classroom(
                 db,
@@ -716,7 +827,7 @@ class LimitedStepWorker:
                     dependencies,
                     attempt=attempt,
                     input_digest=dependencies,
-                    seconds=Timeouts[work.kind],
+                    seconds=remaining_seconds(),
                 )
         async with asyncio.timeout(Timeouts[work.kind]):
             artifact = await run_engine_step(
@@ -813,10 +924,11 @@ class LimitedStepWorker:
                 dependencies,
                 attempt=attempt,
                 input_digest=document_digest([dependencies, system, user]),
-                seconds=Timeouts[work.kind],
+                seconds=remaining_seconds(),
                 reserved=True,
             )
         try:
+            remaining_seconds()
             await self._dispatch_intent(lease, job, step, dependencies, reservation)
         except (Exception, asyncio.CancelledError):
             # A committed intent cannot be cancelled by this path. The
@@ -839,7 +951,10 @@ class LimitedStepWorker:
 
         failure = None
         try:
-            answer = await self.fixed_reply(jobs.course_text_request(system, user))
+            request = replace(
+                jobs.course_text_request(system, user), step_timeout=remaining_seconds()
+            )
+            answer = await self.fixed_reply(request)
             usage = answer.usage
         except ProviderError as exc:
             failure = terminal_failure(exc)
@@ -897,6 +1012,9 @@ class LimitedStepWorker:
             )
         if failure:
             raise failure
+        limit = MAX_HANDOUT_BYTES if is_h else MAX_RESULT_BYTES
+        if len(answer.text.encode()) > limit:
+            raise CourseEngineError("OUTPUT_SIZE_LIMIT")
         return answer.text
 
     async def _dispatch_intent(
@@ -1233,7 +1351,9 @@ class LimitedStepWorker:
             if active is not None:
                 reason = code
                 if unknown:
-                    if isinstance(error, TimeoutError) or (
+                    if isinstance(error, TimeoutError):
+                        reason = "STEP_TIMEOUT"
+                    elif (
                         isinstance(error, ProviderError) and error.code == ProviderErrorCode.TIMEOUT
                     ):
                         reason = "TRANSPORT_TIMEOUT"

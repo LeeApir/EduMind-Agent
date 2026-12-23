@@ -189,7 +189,7 @@ async def begin_attempt(
     *,
     attempt: UUID,
     input_digest: str,
-    seconds: int,
+    seconds: float,
     reserved: bool = False,
 ) -> None:
     _, branch, step = await lock_step(db, lease, step_id, dependencies)
@@ -289,8 +289,8 @@ async def save_candidate(
         return UUID(str(previous["id"]))
     if step["state"] != "running" or attempt["state"] not in {"local", "returned"}:
         raise StepConflict("attempt cannot save a candidate")
-    if attempt["state"] == "local" and not attempt["within_deadline"]:
-        raise StepConflict("local attempt expired")
+    if not attempt["within_deadline"]:
+        raise StepConflict("attempt expired")
     artifact = uuid4()
     await query(
         db,
@@ -343,6 +343,7 @@ async def accept_candidate(
     )
     if (
         artifact is None
+        or not attempt["within_deadline"]
         or step["state"] != "running"
         or attempt["state"] not in {"local", "returned", "validated"}
     ):
