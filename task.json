@@ -5803,7 +5803,7 @@
       "commit_lookup": "Task-Completed: PHASE-2-T155",
       "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。",
       "started_at": "2026-12-23T20:04:44",
-      "blocked_reason": "三项 P1。已完成但正文为空的响应被误判失联，满池期间未派发的独立课程在名额释放后仍不可续，本地事务短暂失败未重试且讲义不可恢复。交回 T152、T153 定向返工，T155 复验前暂停 T157。",
+      "blocked_reason": "复验 846d8b61、bcd7aebb。上轮原用例均通过，T153 本地事务恢复仍有一项 P1。模型返回后的结算与业务回执两处遇一次回滚或提交确认丢失即停课，交回 T153 后复验，暂停 T157。",
       "verification_results": [
         {
           "command": "backend/.venv/bin/python -u /tmp/edumind-r155.Q4IFoV/ui.py",
@@ -5839,6 +5839,31 @@
           "command": "pnpm --dir web build && pnpm --dir web exec vitest run && node --test backend/course-engine/engine.test.mjs；git diff --check b40e2961..1f7e6c5e；python3 scripts/check_catalog_workflow.py",
           "result": "构建通过，前端 319、引擎 33 通过，差异及账本检查通过。未接生产调度。",
           "evidence": "/tmp/edumind-r155.Q4IFoV/build.log、vitest.log、node.log"
+        },
+        {
+          "command": "backend/.venv/bin/python -u /tmp/edu155-recheck.6xDDZK/ui.py",
+          "result": "隔离 Vue、Chromium、FastAPI、固定响应 4 项通过。第 2 幕暂停后刷新首幕可学，无技术计数。限流后课堂和讲义均能分别续做，重复键 202→200。结果未知、长冷却、余额不足时无误导续做入口。",
+          "evidence": "/tmp/edu155-recheck.6xDDZK/ui.log、busy.png、handout.png、lost.png、cool.png、balance.png"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu155-recheck.6xDDZK/check.py /tmp/edu155-recheck.6xDDZK/timing.py",
+          "result": "原独立故障与时限 19 项全过。空正文正确结算，迟到释放后独立排队课完成，五个接受事务一次 40001 后本地恢复，未多发。",
+          "evidence": "/tmp/edu155-recheck.6xDDZK/prior.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py tests/test_deepseek_responses.py tests/test_provider_gateway.py",
+          "result": "隔离库 243 passed。git diff --check 82ff6d59..bcd7aebb 与 python3 scripts/check_catalog_workflow.py 通过。",
+          "evidence": "/tmp/edu155-recheck.6xDDZK/repo.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu155-recheck.6xDDZK/edge.py",
+          "result": "独立补测 5 通过、4 失败。候选保存和接受可恢复，同课未知时未绕过。课堂大纲、讲义在 course_step_worker.py:1066–1106 的 settle_dispatch、record_return 任一事务单次 40001 均只尝试一次，UNKNOWN_RESULT 且不可续。",
+          "evidence": "/tmp/edu155-recheck.6xDDZK/edge.log:58–66、edge.py"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu155-recheck.6xDDZK/account.py",
+          "result": "同一 P1 的讲义对照 4 项均未恢复。分别在事务结束前注入 40001、真实提交后模拟确认丢失。结算回滚保留一份预留及四层占槽，其余三例结算已返回 26 tokens、槽已释放，业务仍未知或结果缺失。各例仅派发一次，重读无重复计账。按 ADR0070:106 对两处分别先查同尝试回执，确认回滚本地最多追加两次，确认已提交则复用，沿用内存响应和执行权校验，不明不重发。补持续失败、失租和计数不重复对照。",
+          "evidence": "/tmp/edu155-recheck.6xDDZK/account.log:58–61、account.py"
         }
       ]
     },
