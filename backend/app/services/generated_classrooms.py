@@ -384,9 +384,15 @@ def _admit_widget(content: dict[str, Any]) -> None:
     if expected == "simulation" and data["kind"] == "simulation_html":
         _check_simulation(data)
         return
-    if expected == "diagram" and data["kind"] == "widget_html":
+    if data["kind"] == "widget_html":
+        if (expected, data["messageProfile"]) not in (
+            ("diagram", "diagram-v1"),
+            ("game", "game-v1"),
+        ):
+            raise SnapshotError("INVALID_OM_CLASSROOM")
         check_native_widget(data)
-        _check_diagram(data["config"])
+        if expected == "diagram":
+            _check_diagram(data["config"])
         return
     if data["kind"] != expected:
         raise SnapshotError("INVALID_OM_CLASSROOM")
@@ -565,7 +571,7 @@ def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
             key in ("showHint", "reset") and type(value) is bool for key, value in state.items()
         )
     elif kind == "widget_html":
-        valid = all(
+        valid = data["messageProfile"] == "diagram-v1" and all(
             key in data["config"]["revealOrder"] and type(value) is bool
             for key, value in state.items()
         )
@@ -663,6 +669,12 @@ def bind_generated_scene(outline: dict[str, Any], scene: dict[str, Any]) -> None
             and data["language"] != str(outline.get("widget_language")).lower()
         ):
             raise PlaybackCheckError("SCENE_BINDING", field="language")
+        if (
+            data["kind"] == "widget_html"
+            and data["messageProfile"] == "game-v1"
+            and data["config"]["gameType"] != outline.get("game_type")
+        ):
+            raise PlaybackCheckError("SCENE_BINDING", field="widgetType")
 
 
 def generated_classroom_prefix(

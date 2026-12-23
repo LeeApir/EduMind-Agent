@@ -36,10 +36,18 @@ export type SimulationHtml = {
   variables: SimulationVariable[];
 };
 export type NativeWidget = Pick<SimulationHtml, 'html' | 'targets' | 'eventHashes'> & {
-  kind: 'widget_html'; version: 1; sha256: string;
-  assetSet: 'inline-v1'; messageProfile: 'diagram-v1';
-  config: Omit<Diagram, 'kind'> & { type: 'diagram' };
-};
+  kind: 'widget_html'; version: 1; sha256: string; assetSet: 'inline-v1';
+} & ({
+  messageProfile: 'diagram-v1'; config: Omit<Diagram, 'kind'> & { type: 'diagram' };
+} | {
+  messageProfile: 'game-v1'; config: {
+    type: 'game'; gameType: 'action' | 'puzzle' | 'strategy' | 'card'; description: string;
+    gameConfig: { controls: string[]; successCondition: string; targets?: unknown[];
+      initialConditions?: Record<string, unknown>; levels?: unknown[] };
+    scoring?: { completionPoints?: number; accuracyBonus?: string; timeBonus?: boolean };
+    achievements?: { id: string; name: string; description: string; icon?: string }[];
+  };
+});
 export type CodeLab = {
   kind: 'code_lab'; version: 1; language: CodeLanguage; runtimeId: 'pyodide-0.27.7' | 'browser-js-v1';
   sha256: string; starterCode: string; description: string; tests: PublicTest[]; hints: string[];
@@ -61,22 +69,37 @@ type Diagram = {
 };
 interface ClassroomInteractive extends ClassroomSceneMetadata {
   type: 'interactive';
-  content: { type: 'interactive'; widgetType: 'code' | 'simulation' | 'diagram'; data: ClassroomWidgetData };
+  content: { type: 'interactive'; widgetType: 'code' | 'simulation' | 'diagram' | 'game'; data: ClassroomWidgetData };
 }
 function validWidget(scene: ClassroomInteractive, planned: PlannedClassroomScene): boolean {
   const content = scene.content;
   const data = content?.data;
   if (content?.type !== 'interactive' || content.widgetType !== planned.widget_type) return false;
-  if (content.widgetType === 'diagram') {
-    if (data?.kind === 'widget_html') {
-      return data.version === 1 && data.assetSet === 'inline-v1' && data.messageProfile === 'diagram-v1'
-        && typeof data.html === 'string' && !!data.html && data.html.length <= 524288
-        && /^[a-f0-9]{64}$/.test(data.sha256) && data.config?.type === 'diagram'
-        && Array.isArray(data.targets) && Array.isArray(data.eventHashes)
-        && Array.isArray(data.config.nodes) && Array.isArray(data.config.edges)
-        && Array.isArray(data.config.revealOrder)
-        && data.config.nodes.every(node => data.targets.includes('node-' + node.id));
+  if (data?.kind === 'widget_html') {
+    if (data.version !== 1 || data.assetSet !== 'inline-v1'
+        || typeof data.html !== 'string' || !data.html || data.html.length > 524288
+        || !/^[a-f0-9]{64}$/.test(data.sha256) || !Array.isArray(data.targets)
+        || !Array.isArray(data.eventHashes)) return false;
+    if (data.messageProfile === 'game-v1') {
+      const config = data.config;
+      return content.widgetType === 'game' && config?.type === 'game'
+        && ['action', 'puzzle', 'strategy', 'card'].includes(config.gameType)
+        && config.gameType === planned.game_type
+        && typeof config.description === 'string' && config.description.length > 0
+        && typeof config.gameConfig?.successCondition === 'string'
+        && Array.isArray(config.gameConfig.controls) && config.gameConfig.controls.length > 0
+        && config.gameConfig.controls.every(control => typeof control === 'string')
+        && data.targets.length > 0 && data.targets.length <= 256
+        && data.targets.every(target => typeof target === 'string' && /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(target))
+        && data.eventHashes.length <= 128
+        && data.eventHashes.every(hash => typeof hash === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(hash));
     }
+    return content.widgetType === 'diagram' && data.messageProfile === 'diagram-v1' && data.config?.type === 'diagram'
+      && Array.isArray(data.config.nodes) && Array.isArray(data.config.edges)
+      && Array.isArray(data.config.revealOrder)
+      && data.config.nodes.every(node => data.targets.includes('node-' + node.id));
+  }
+  if (content.widgetType === 'diagram') {
     return data?.kind === 'diagram' && Array.isArray(data.nodes) && Array.isArray(data.edges)
       && Array.isArray(data.revealOrder);
   }
@@ -117,6 +140,7 @@ export interface PlannedClassroomScene {
   order: number;
   widget_type?: string | null;
   widget_language?: string | null;
+  game_type?: string | null;
 }
 export type ClassroomScene = (ClassroomSlide | ClassroomQuiz | ClassroomInteractive) & { outlineId: string };
 export type GeneratedClassroom = {

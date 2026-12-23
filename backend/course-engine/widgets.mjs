@@ -113,6 +113,10 @@ export function widgetActionInput(data, widgetType) {
     const { language, description, starterCode, hints } = data;
     return { widgetType, html, widgetConfig: { type: 'code', language, description, starterCode, hints } };
   }
+  if (data.kind === 'widget_html' && data.messageProfile === 'game-v1') {
+    const html = targetIds(data).map(id => `<div id="${id}">${id}</div>`).join('');
+    return { widgetType, html, widgetConfig: data.config };
+  }
   if (data.kind === 'widget_html') {
     return { widgetType, html: data.html, widgetConfig: data.config };
   }
@@ -126,7 +130,7 @@ function validState(data, state) {
   if (data.kind === 'code_lab') return false;
   const pairs = Object.entries(state);
   if (!pairs.length) return false;
-  if (data.kind === 'widget_html') return pairs.length <= 8 && pairs.every(
+  if (data.kind === 'widget_html') return data.messageProfile === 'diagram-v1' && pairs.length <= 8 && pairs.every(
     ([key, value]) => data.config.revealOrder.includes(key) && typeof value === 'boolean');
   if (data.kind === 'diagram') return pairs.length === 1 && data.revealOrder.includes(state.node);
   if (data.kind === 'head_insertion') return pairs.every(([key, value]) =>
@@ -293,11 +297,24 @@ function dataReceiver(scopes) {
 
 // Check executable references, including inline handlers. The sandbox and CSP
 // still enforce runtime permissions independently of this admission check.
-function checkDiagramScript(program) {
+const gameRestricted = new Set([...restricted,
+  'parent', 'top', 'opener', 'frames', 'frameElement', 'postMessage', 'defaultView',
+  'navigator', 'localStorage', 'sessionStorage', 'indexedDB', 'caches', 'BroadcastChannel',
+  'EventSource', 'WebTransport', 'RTCPeerConnection', 'webkitRTCPeerConnection',
+  'Audio', 'serviceWorker', 'history', 'navigation', 'cookie', 'innerHTML', 'outerHTML',
+  'insertAdjacentHTML', 'setHTML', 'setHTMLUnsafe', 'parseHTMLUnsafe', 'write', 'writeln',
+  'href', 'src', 'srcset', 'action', 'formAction', 'setAttributeNS',
+  'createContextualFragment', 'DOMParser',
+]);
+const passiveGameElements = /^(?:div|span|p|button|output|label|input|select|option|ul|ol|li|strong|em|section|article|h[1-6]|canvas|svg|path|g|line|circle|rect|text|polyline|polygon)$/i;
+const passiveGameAttributes = /^(?:aria-[a-z-]+|data-[a-z0-9_-]+|class|id|role|draggable|hidden|tabindex|title|type|value|min|max|step|x|y|width|height|cx|cy|r|d|fill|stroke|transform|viewBox)$/;
+
+export function checkNativeScript(program, game = false) {
   const reject = () => { throw Object.assign(new Error('Unsupported dependency'), { field: 'src' }); };
+  const denied = game ? gameRestricted : restricted;
   const scopes = analyze(program, { ecmaVersion: 2024, sourceType: program.sourceType });
   for (const { identifier } of scopes.globalScope.through) {
-    if (restricted.has(identifier.name)) reject();
+    if (denied.has(identifier.name)) reject();
   }
   const isData = dataReceiver(scopes);
   const pending = [[program, null]];
@@ -308,7 +325,17 @@ function checkDiagramScript(program) {
     if (node.type === 'MemberExpression') {
       const key = propertyKey(node);
       const invoked = parent.callee === node || parent.tag === node || parent.object === node;
-      if (restricted.has(key) && (invoked || !isData(node.object))) reject();
+      if (denied.has(key) && (invoked || !isData(node.object))) reject();
+      if (game && ['createElement', 'createElementNS', 'setAttribute'].includes(key)) {
+        if (parent.callee !== node) reject();
+        if (['createElement', 'createElementNS'].includes(key)) {
+          const name = parent.arguments[key === 'createElement' ? 0 : 1];
+          if (name?.type !== 'Literal' || typeof name.value !== 'string' || !passiveGameElements.test(name.value)) reject();
+        } else {
+          const name = parent.arguments[0];
+          if (name?.type !== 'Literal' || typeof name.value !== 'string' || !passiveGameAttributes.test(name.value)) reject();
+        }
+      }
     }
     for (const value of Object.values(node)) {
       if (Array.isArray(value)) {
@@ -319,7 +346,7 @@ function checkDiagramScript(program) {
 }
 
 export function nativeDiagram(response, outline) {
-  const { html, document, targets, eventHashes } = inspectWidget(response, checkDiagramScript);
+  const { html, document, targets, eventHashes } = inspectWidget(response, checkNativeScript);
   const invalid = field => { throw Object.assign(new Error('Invalid native diagram'), { field }); };
   const ids = new Set();
   const stack = [document];

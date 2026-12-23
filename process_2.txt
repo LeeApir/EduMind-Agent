@@ -1016,3 +1016,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-23T11:01:15] [PHASE-2-T135] VERIFIED | executor=Codex | reviewer=Codex
 独立复验 4bfdb022..ce9b20a5，T133 无换行输出误判与 T134 完整参考解泄漏均解除 | 真实 Vue 温差换算、标点统计通过，输出合计 16384 与 16385 边界正确，违规提示在动作前拒绝，修正后同 ID 续做。PG 97、引擎 26、Vitest 317 通过，证据 /tmp/edumind-retest135.tPfbvo/repeat.log、live.log | 固定响应，真实 Provider 0，完整文本比对不判定语义等价，浏览器无硬性 CPU 或内存配额 | T135 放行，T136 交开发对话，未领取。
+
+[2026-12-23T11:06:08] [PHASE-2-T136] START | executor=Codex | branch=codex/phase-2-t136
+接入原生 HTML 教学游戏 | T135 已放行，待固定响应隔离验收 | 真实 Provider 0 | 实现并验证排序与匹配
+
+[2026-12-23T11:26:51] [PHASE-2-T136] VERIFIED | executor=Codex
+按大纲使用 OM 原版游戏提示词，校验并保存原始 HTML 和 game-v1 清单，复用双层沙箱；教师可高亮、注释和展示，游戏状态由学生操作 | 固定响应排序、单位配对混合课的失败反馈、达成、重置、切幕和讲义清理、同 ID 重开均通过，缺资源保留前缀后原 ID 续做，旧图解回归通过；引擎 27、PG 98、前端 317 通过 /tmp/em136/ | 真实 Provider 0，Chromium 离线验收，浏览器无硬性 CPU/内存配额 | 在 T136 后停止，T137 待领取，T139 负责独立评审

@@ -55,6 +55,10 @@ const active = computed(() => ['queued', 'running'].includes(job.value.status));
 const title = computed(() => artifact.value?.title ?? job.value.goal);
 const failure = computed(() => generationFailure(job.value));
 const displayed = shallowRef<GeneratedClassroom>();
+const showingGame = computed(() => {
+  const scene = displayed.value?.scenes?.[0];
+  return scene?.type === 'interactive' && scene.content.widgetType === 'game';
+});
 function showScene() {
   const scene = ready.value[index.value];
   const plan = artifact.value;
@@ -108,6 +112,7 @@ watch(() => props.reading, reading => {
   if (reading) {
     directory.value = false;
     player.value?.command('edumind:pause');
+    if (showingGame.value) autoPlay.value = false;
   }
 });
 function navigateScene(direction: 'previous' | 'next') {
@@ -367,7 +372,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <CourseClassroomPlayer
-            v-else-if="displayed"
+            v-else-if="displayed && (!reading || !showingGame)"
             ref="player"
             :key="displayed.scenes?.[0]?.id"
             :artifact="displayed"

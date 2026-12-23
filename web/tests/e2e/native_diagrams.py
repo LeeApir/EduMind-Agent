@@ -175,6 +175,7 @@ def replay(page, args, adapter, url):
         adapter.index = index
         title, first, second, label, x, y = example
         page.goto(url)
+        page.wait_for_load_state("networkidle")
         page.get_by_label("这次学习的目标").fill("学习" + title)
 
         def button(name):

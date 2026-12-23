@@ -4,7 +4,7 @@ import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, sy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { fixedResponse, outline, replay } from './replay.mjs';
+import { fixedResponse, gameResponse, outline, replay } from './replay.mjs';
 
 const root = import.meta.dirname;
 const nodes = [{ id: 'process', label: '进程' }, { id: 'thread', label: '线程' }];
@@ -14,6 +14,7 @@ const widget = (widgetType, widgetOutline) => ({
 const courses = [
   ['用 C 语言教单链表头插法。从空链表依次插入 4 和 7。',
     [outline[0], outline[1], widget('code', { language: 'python' })]],
+  ['两数排序练习', [widget('game', { gameType: 'puzzle', challenge: '交换两个值' })]],
   ['进程与线程的上下文切换', [
     widget('diagram', { nodes }), widget('simulation', { concept: '上下文切换' }),
   ].map(item => ({ ...item, title: '进程与线程', description: '比较切换', keyPoints: ['切换'] }))],
@@ -34,6 +35,7 @@ export async function capture(directory) {
         if (!item) return { ...fixedResponse(request, planned), courseTitle: goal };
         if (!item.widgetType) return fixedResponse(request, planned);
         if (stage === 'scene-actions') return [{ type: 'text', content: item.title }];
+        if (kind === 'game') return gameResponse();
         if (kind === 'code') return '<html><body><script type="application/json" id="widget-config">'
           + JSON.stringify({ type: 'code', language: 'python', description: '返回输入',
             starterCode: 'def solution(x):\n    pass', solution: 'def solution(x):\n    return x',

@@ -273,9 +273,9 @@ def can_resume(job: CourseGenerationJob) -> bool:
     return resume_blocker(job) is None
 
 
-def _widget_language(raw: dict[str, Any]) -> Any:
+def _widget_field(raw: dict[str, Any], field: str) -> Any:
     outline = raw.get("widgetOutline")
-    return outline.get("language") if isinstance(outline, dict) else None
+    return outline.get(field) if isinstance(outline, dict) else None
 
 
 def _checkpoint(progress: dict[str, Any], course_id: UUID) -> dict[str, Any]:
@@ -292,7 +292,12 @@ def _checkpoint(progress: dict[str, Any], course_id: UUID) -> dict[str, Any]:
             outline["order"] != order
             or any(outline[field] != raw.get(field) for field in ordered_fields)
             or outline.get("widget_type") != raw.get("widgetType")
-            or outline.get("widget_language") != _widget_language(raw)
+            or outline.get("widget_language") != _widget_field(raw, "language")
+            or (
+                outline.get("widget_type") == "game"
+                and "game_profile" in plan
+                and outline.get("game_type") != _widget_field(raw, "gameType")
+            )
             for order, (outline, raw) in enumerate(zip(outlines, original, strict=True), 1)
         )
     ):
@@ -309,6 +314,7 @@ def _checkpoint(progress: dict[str, Any], course_id: UUID) -> dict[str, Any]:
     return {
         "outlines": original,
         **({"diagramProfile": plan["diagram_profile"]} if "diagram_profile" in plan else {}),
+        **({"gameProfile": plan["game_profile"]} if "game_profile" in plan else {}),
         **({"codeProfile": plan["code_profile"]} if "code_profile" in plan else {}),
         "languageDirective": plan["language_directive"],
         "courseTitle": plan["title"],

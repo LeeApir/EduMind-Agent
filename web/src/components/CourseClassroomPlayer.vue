@@ -177,7 +177,7 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
           widgetType,
           html: data.kind === 'code_lab' ? '<!doctype html><title>编程练习讲解</title>'
             : data.kind === 'simulation_html' || data.kind === 'widget_html'
-            ? simulationDocument(data.html, nonce, scene.id, guard)
+            ? simulationDocument(data.html, nonce, scene.id, guard, widgetType === 'game')
             : widgetDocument(scene.id, scene.title, data, nonce, guard),
         },
       };

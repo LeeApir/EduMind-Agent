@@ -641,3 +641,51 @@ def test_code_lab_checks_final_guidance_for_private_reference():
     assert rejected.value.diagnostic.model_dump(exclude_none=True) == {
         "reason": "INVALID_WIDGET", "field": "actions",
     }
+
+
+def test_native_game_binds_source_subtype_and_teacher_targets():
+    import json
+
+    course_id = uuid4()
+    config = {
+        "type": "game",
+        "gameType": "puzzle",
+        "description": "交换数字以排序",
+        "gameConfig": {"controls": ["swap"], "successCondition": "两个数升序"},
+    }
+    html = (
+        '<html><body><button id="swap">交换</button>'
+        '<script type="application/json" id="widget-config">'
+        + json.dumps(config, ensure_ascii=False)
+        + "</script>"
+        '<script>document.getElementById("swap").onclick = () => {};'
+        'window.addEventListener("message", event => {});</script></body></html>'
+    )
+    data = {
+        "kind": "widget_html",
+        "version": 1,
+        "html": html,
+        "sha256": sha256(html.encode()).hexdigest(),
+        "assetSet": "inline-v1",
+        "messageProfile": "game-v1",
+        "config": config,
+        "targets": ["swap"],
+        "eventHashes": [],
+    }
+    result = widget_artifact(course_id, "排序", "game", data)
+    outline, scene = result["outlines"][0], result["scenes"][0]
+    outline["game_type"] = "puzzle"
+    scene["actions"].append({"id": "guide", "type": "widget_highlight", "target": "#swap"})
+    assert admit_generated_classroom(course_id, result)["scenes"][0]["content"]["data"] == data
+
+    outline["game_type"] = "card"
+    with pytest.raises(PlaybackCheckError):
+        admit_generated_classroom(course_id, result)
+    outline["game_type"] = "puzzle"
+    data["config"] = {**config, "description": "和原件不一致"}
+    with pytest.raises(PlaybackCheckError):
+        admit_generated_classroom(course_id, result)
+    data["config"] = config
+    scene["actions"].append({"id": "score", "type": "widget_setState", "state": {"score": 1}})
+    with pytest.raises(PlaybackCheckError):
+        admit_generated_classroom(course_id, result)

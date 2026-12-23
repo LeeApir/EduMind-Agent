@@ -17,8 +17,10 @@ def unique(items: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 class Manifest(HTMLParser):
-    def __init__(self) -> None:
+    def __init__(self, *, game: bool) -> None:
         super().__init__()
+        self.game = game
+        self.messages = False
         self.ids: set[str] = set()
         self.targets: set[str] = set()
         self.events: set[str] = set()
@@ -41,6 +43,11 @@ class Manifest(HTMLParser):
             "form",
             "template",
         }:
+            raise ValueError
+        if self.game and (
+            tag in {"a", "area", "audio", "video", "track", "source"}
+            or {"ping", "formaction", "action"}.intersection(fields)
+        ):
             raise ValueError
         if "http-equiv" in fields or "src" in fields or "srcset" in fields:
             raise ValueError
@@ -78,33 +85,64 @@ class Manifest(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self.in_config:
             self.config = json.loads(data, object_pairs_hook=unique)
-        elif self.in_script and re.search(r"addEventListener|\.on\w+\s*=", data):
-            self.interactive = True
+        elif self.in_script:
+            if re.search(r"addEventListener|\.on\w+\s*=", data):
+                self.interactive = True
+            if re.search(r"""\bonmessage\s*=|addEventListener\s*\(\s*['"]message['"]""", data):
+                self.messages = True
 
 
 def check_native_widget(data: dict[str, Any]) -> None:
     source = data["html"]
-    manifest = Manifest()
+    game = data["messageProfile"] == "game-v1"
+    manifest = Manifest(game=game)
     try:
         manifest.feed(source.replace("\r\n", "\n").replace("\r", "\n"))
         manifest.close()
         config = manifest.config
         if not isinstance(config, dict):
             raise ValueError
-        config.setdefault("type", "diagram")
-        for node in config["nodes"]:
-            node.setdefault("icon", "")
-            node.setdefault("details", "")
-        for edge in config["edges"]:
-            edge.setdefault("label", "")
+        if game:
+            if not manifest.messages or not manifest.targets:
+                raise ValueError
+            _check_game_config(config)
+        else:
+            config.setdefault("type", "diagram")
+            for node in config["nodes"]:
+                node.setdefault("icon", "")
+                node.setdefault("details", "")
+            for edge in config["edges"]:
+                edge.setdefault("label", "")
+            if any("node-" + node["id"] not in manifest.targets for node in config["nodes"]):
+                raise ValueError
         if (
             hashlib.sha256(source.encode()).hexdigest() != data["sha256"]
             or config != data["config"]
             or manifest.targets != set(data["targets"])
             or manifest.events != set(data["eventHashes"])
             or not manifest.interactive
-            or any("node-" + n["id"] not in manifest.targets for n in config["nodes"])
         ):
             raise ValueError
     except (ValueError, KeyError, AttributeError, TypeError, RecursionError, AssertionError):
         raise SnapshotError("INVALID_OM_CLASSROOM") from None
+
+
+def _check_game_config(config: dict[str, Any]) -> None:
+    if (
+        len(json.dumps(config, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode())
+        > 32768
+    ):
+        raise ValueError
+    achievements = config.get("achievements", [])
+    if len({item["id"] for item in achievements}) != len(achievements):
+        raise ValueError
+    pending = [(config, 0)]
+    for value, depth in pending:
+        if len(pending) > 1024 or depth > 8 or (isinstance(value, str) and len(value) > 2000):
+            raise ValueError
+        if isinstance(value, dict):
+            if {"__proto__", "prototype", "constructor"}.intersection(value):
+                raise ValueError
+            pending.extend((item, depth + 1) for item in value.values())
+        elif isinstance(value, list):
+            pending.extend((item, depth + 1) for item in value)

@@ -9,7 +9,7 @@ function meta(attrs: Record<string, string>) {
   return tree.createElement('meta', html.NS.HTML, Object.entries(attrs).map(([name, value]) => ({ name, value })));
 }
 
-export function simulationDocument(source: string, nonce: string, sceneId: string, guard = '') {
+export function simulationDocument(source: string, nonce: string, sceneId: string, guard = '', game = false) {
   // Previously saved model responses may still include a Markdown wrapper.
   const wrapped = !source.trimStart().startsWith('<')
     && source.match(/^[\t ]*```(?:html)?[\t ]*\r?\n([\s\S]*?)\r?\n[\t ]*```[\t ]*$/im);
@@ -39,6 +39,7 @@ export function simulationDocument(source: string, nonce: string, sceneId: strin
   const expected = JSON.stringify(sceneId).replaceAll('<', '\\u003c');
   tree.insertText(bootstrap, `
     ${guard}
+    ${game ? "window.navigation?.addEventListener('navigate', event => event.preventDefault());" : ''}
     // WebRTC transports are outside connect-src.
     for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'mozRTCPeerConnection']) {
       Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });

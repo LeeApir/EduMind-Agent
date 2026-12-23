@@ -103,3 +103,18 @@ async function replay(context, planned, reply = (request) => fixedResponse(reque
 }
 
 export { goal, stageId, title, languageDirective, sceneContent, firstSpeech, secondSpeech, outline, quizSpeech, fixedResponse, replay };
+
+export function gameResponse(config = {
+  type: 'game', gameType: 'puzzle', description: '按升序交换两个数',
+  gameConfig: { controls: ['swap'], initialConditions: { values: [2, 1] }, successCondition: '1 → 2' },
+}) {
+  return `<!doctype html><html><body>
+    <button id="swap" onclick="swap()">交换</button><output id="feedback">2 → 1</output>
+    <script type="application/json" id="widget-config">${JSON.stringify(config)}</script>
+    <script>
+      function swap() { document.getElementById('feedback').textContent = '1 → 2'; }
+      window.addEventListener('message', event => {
+        if (event.data.type === 'HIGHLIGHT_ELEMENT') document.querySelector(event.data.target).classList.add('active');
+      });
+    </script></body></html>`;
+}

@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline';
 import { validateScene } from '@openmaic/dsl';
 import { loadGeneration } from './prompt-loader.mjs';
 
+import { gameContentContract, gameActionContract, nativeGame } from './native-game.mjs';
 import { codeLabContract, codeLabProfile, readCodeLab } from './code-lab.mjs';
 import { preflight, summarizeOutline, planningContext } from './capabilities.mjs';
 import { preserveTableResponse, TableResponseError } from './table-response.mjs';
@@ -28,7 +29,7 @@ function checkInstallation() {
   const { name, version } = JSON.parse(readFileSync(packageUrl, 'utf8'));
   const templates = [
     'requirements-to-outlines', 'slide-content', 'slide-actions', 'quiz-content', 'quiz-actions',
-    'code-content', 'simulation-content', 'diagram-content', 'interactive-actions',
+    'code-content', 'simulation-content', 'diagram-content', 'game-content', 'interactive-actions',
   ];
 
   for (const id of templates) {
@@ -111,7 +112,14 @@ async function generate() {
       : outlines.some(outline => outline.type === 'interactive' && outline.widgetType === 'code')
       ? codeLabProfile : undefined;
     if (codeProfile && codeProfile !== codeLabProfile) throw new Error('Code profile unavailable');
-    const issues = preflight(outlines, request.goal, Boolean(checkpoint && !codeProfile));
+    const gameProfile = outlines.some(o => o.type === 'interactive' && o.widgetType === 'game')
+      && (!checkpoint || checkpoint.gameProfile)
+      ? createHash('sha256').update(JSON.stringify([
+        templateRevision, 'widget_html/v1', 'inline-v1', 'game-v1', gameContentContract, gameActionContract,
+        loadPrompt('game-content'), loadPrompt('interactive-actions'),
+      ])).digest('hex') : undefined;
+    if (checkpoint && checkpoint.gameProfile !== gameProfile) throw new Error('Game profile unavailable');
+    const issues = preflight(outlines, request.goal, Boolean(checkpoint && !codeProfile), gameProfile);
     // A missing profile on an old checkpoint denotes the data-only renderer.
     const diagramProfile = outlines.some(o => o.widgetType === 'diagram')
       && (!checkpoint || checkpoint.diagramProfile)
@@ -126,8 +134,8 @@ async function generate() {
       type: 'plan',
       courseTitle: courseTitle ?? allTitles[0].trim().slice(0, 120),
       languageDirective,
-      outlines: outlines.map(summarizeOutline),
-      generationOutlines: outlines, diagramProfile, codeProfile,
+      outlines: outlines.map(outline => summarizeOutline(outline, gameProfile)),
+      generationOutlines: outlines, diagramProfile, codeProfile, gameProfile,
       issues,
     });
     if (issues.length) {
@@ -145,14 +153,22 @@ async function generate() {
       const simulationScene = outline.type === 'interactive' && outline.widgetType === 'simulation';
       const diagramScene = diagramProfile && outline.type === 'interactive' && outline.widgetType === 'diagram';
       const codeScene = codeProfile && outline.type === 'interactive' && outline.widgetType === 'code';
-      const generated = await generateSceneContent(outline, codeScene || simulationScene || diagramScene ? async (system, user, images) => {
-        const response = await askModel(system, user + (codeScene ? codeLabContract : diagramScene ? diagramContract : simulationContract), images);
+      const gameScene = gameProfile && outline.type === 'interactive' && outline.widgetType === 'game';
+      const nativeContract = gameScene
+        ? gameContentContract + '\nPlanned player challenge: ' + outline.widgetOutline.challenge
+        : codeScene ? codeLabContract
+        : diagramScene ? diagramContract : simulationScene ? simulationContract : null;
+      const generated = await generateSceneContent(outline, nativeContract ? async (system, user, images) => {
+        const response = await askModel(system, user + nativeContract, images);
         try {
           if (codeScene) ({ data: native, source: codeSource } = readCodeLab(response, outline));
+          else if (gameScene) native = nativeGame(response, outline);
           else native = diagramScene ? nativeDiagram(response, outline) : readSimulationResponse(response);
         } catch (error) {
           if (codeScene) diagnostic = { reason: 'INVALID_WIDGET', field: 'content' };
-          else if (diagramScene) diagnostic = { reason: 'INVALID_WIDGET', field: error.field ?? 'html' };
+          else if (diagramScene || gameScene) diagnostic = {
+            reason: 'INVALID_WIDGET', field: error.field ?? 'html',
+          };
           else if (error instanceof SimulationOutputError) failure = error.code;
           throw error;
         }
@@ -202,7 +218,7 @@ async function generate() {
       let rawWidgetActions;
       let parsedWidgetActions;
       const actions = await generateSceneActions(outline, content, async (system, user) => {
-        const text = await askModel(system, codeScene
+        const text = await askModel(system, gameScene ? user + gameActionContract : codeScene
           ? user + '\nUse only widget_highlight and widget_annotation with the listed #IDs. No execution, state changes or reveal actions.'
           : diagramScene
           ? user + diagramActionContract

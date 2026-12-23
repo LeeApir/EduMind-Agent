@@ -4906,7 +4906,7 @@
       "id": "PHASE-2-T136",
       "phase": "Phase 2",
       "title": "接入原生 HTML 教学游戏",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T135"
@@ -4923,7 +4923,36 @@
         "用排序游戏与跨学科匹配游戏离线生成混合课，实际操作成功和失败分支、重置、切幕及同 ID 重开。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T136",
-      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。",
+      "started_at": "2026-12-23T11:06:08",
+      "completed_at": "2026-12-23T11:26:51",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --games --output /tmp/em136/live --api-port 8602 --web-port 5502",
+          "result": "隔离固定响应两门混合课。排序和单位配对均保留原件，双层 allow-scripts 沙箱与不透明源、教师引导、学生失败及达成、复位、切幕和进入讲义销毁计时器、同 ID 刷新通过。缺资源在第 2 幕被拒，前缀完整，原 ID 续做成功。",
+          "evidence": "/tmp/em136/live.log"
+        },
+        {
+          "command": "backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --diagrams --output /tmp/em136/diagrams --api-port 8603 --web-port 5503",
+          "result": "既有原生图解布局、动作、离线、重开、脚本错误及本地重新加载通过。",
+          "evidence": "/tmp/em136/diagrams.log"
+        },
+        {
+          "command": "node --test backend/course-engine/engine.test.mjs && node backend/course-engine/prompt-check.mjs && python3 /tmp/em128/check.py",
+          "result": "引擎 27 项通过，游戏原版模板实际被调用，37 份原模板和片段与 959909c5 一致。",
+          "evidence": "/tmp/em136/node.log、prompts.log、upstream.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py",
+          "result": "98 项隔离 PostgreSQL 回归通过。",
+          "evidence": "/tmp/em136/pg-final.log"
+        },
+        {
+          "command": "pnpm --dir web build && pnpm --dir web exec vitest run",
+          "result": "构建通过，317 项前端测试通过。",
+          "evidence": "/tmp/em136/build.log、vitest.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T137",

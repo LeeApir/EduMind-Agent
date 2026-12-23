@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nativeDiagram } from './widgets.mjs';
-import { goal, stageId, title, languageDirective, sceneContent, firstSpeech, secondSpeech, outline, quizSpeech, fixedResponse, replay } from './replay.mjs';
+import { goal, stageId, title, languageDirective, sceneContent, firstSpeech, secondSpeech, outline, quizSpeech, fixedResponse, gameResponse, replay } from './replay.mjs';
 
 for (const length of [1, 2, 4]) {
   test(`assembles all ${length} planned scenes with exactly ${1 + 2 * length} model calls`, { timeout: 5000 }, async (context) => {
@@ -564,3 +564,63 @@ for (const [language, starterCode, solution] of [
     }
   });
 }
+
+test('native game preserves original markup and pins the checkpoint playback profile', async context => {
+  const planned = [{ ...outline[0], type: 'interactive', widgetType: 'game',
+    widgetOutline: { gameType: 'puzzle', challenge: '交换两个值' } }];
+  const html = gameResponse();
+  const action = { type: 'action', name: 'widget_highlight', params: { target: '#swap' } };
+  const reply = (request, body = html, target = action) => {
+    if (request.stage === 'outline') return fixedResponse(request, planned);
+    if (request.stage === 'scene-content') {
+      assert.match(request.system, /^# Educational Game Widget Generator/);
+      assert.match(request.user, /Planned player challenge: 交换两个值/);
+      return body;
+    }
+    assert.match(request.user, /#IDs/);
+    assert.match(request.user, /swap/);
+    assert.doesNotMatch(request.user, /onclick=/);
+    return [target, { type: 'text', content: firstSpeech }];
+  };
+  const accepted = await replay(context, planned, request => reply(request));
+  assert.equal(accepted.exitCode, 0, JSON.stringify(accepted.messages.at(-1)));
+  const plan = accepted.messages[1];
+  const [scene] = accepted.scenes;
+  assert.equal(scene.content.widgetType, 'game');
+  assert.equal(scene.content.data.messageProfile, 'game-v1');
+  assert.equal(scene.content.data.html, html);
+  assert.deepEqual(scene.content.data.targets.sort(), ['feedback', 'swap']);
+  assert.equal(scene.content.data.eventHashes.length, 1);
+  assert.equal(plan.outlines[0].game_type, 'puzzle');
+  assert.match(plan.gameProfile, /^[a-f0-9]{64}$/);
+  const checkpoint = { ...legacyCodeCheckpoint(planned), gameProfile: plan.gameProfile };
+  const resumed = await replay(context, planned, request => reply(request), goal, undefined, [], checkpoint);
+  assert.equal(resumed.exitCode, 0);
+  assert.equal(resumed.messages[0].gameProfile, plan.gameProfile);
+  const old = await replay(context, planned, request => reply(request), goal, undefined, [], legacyCodeCheckpoint(planned));
+  assert.equal(old.exitCode, 1);
+  assert.equal(old.calls.length, 0);
+  assert.deepEqual(old.messages[0].issues, [{ order: 1, capability: 'interactive/game' }]);
+  assert.equal(old.messages[0].outlines[0].game_type, undefined);
+
+  for (const [source, field] of [
+    [html.replace('id="feedback"', 'id="swap"'), 'id'],
+    [html.replace('<body>', '<body><script src="assets/game.js"></script>'), 'src'],
+    [html.replace('function swap() {', 'function swap() { localStorage.setItem("score", "1");'), 'src'],
+    [html.replace('"gameType":"puzzle"', '"gameType":"card"'), 'data'],
+  ]) {
+    const rejected = await replay(context, planned, request => reply(request, source));
+    assert.equal(rejected.exitCode, 1);
+    assert.equal(rejected.calls.length, 2);
+    assert.deepEqual(rejected.messages.at(-1).diagnostic, { reason: 'INVALID_WIDGET', field });
+  }
+  for (const attempted of [
+    { type: 'action', name: 'widget_setState', params: { state: { score: 1 } } },
+    { type: 'action', name: 'widget_highlight', params: { target: '#missing' } },
+  ]) {
+    const rejected = await replay(context, planned, request => reply(request, html, attempted));
+    assert.equal(rejected.exitCode, 1);
+    assert.equal(rejected.messages.at(-1).stage, 'assembly');
+    assert.deepEqual(rejected.scenes, []);
+  }
+});
