@@ -5449,7 +5449,7 @@
       "id": "PHASE-2-T147",
       "phase": "Phase 2",
       "title": "持久保存步骤状态与尝试记录",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T146"
@@ -5468,7 +5468,15 @@
         "隔离 PG 验证迁移、重复回执、并发冲突、事务回滚、跨身份读取与清理。对比旧课迁移前后摘要。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T147",
-      "execution_gate": "开发对话按授权串行领取，交接 T151 前停止。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话按授权串行领取，交接 T151 前停止。仅隔离验证，不调用真实模型、不写原课。",
+      "started_at": "2026-12-23T15:58:17",
+      "completed_at": "2026-12-23T16:18:53",
+      "verification_results": [
+        "新增 0055 持久检查点、尝试与独立结算，保留旧课摘要",
+        "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py，60 通过。ruff、mypy（存储类）及 git diff --check 通过",
+        "固定响应和隔离数据库，真实模型调用 0，未写原课",
+        "进入 T148，接单步子进程"
+      ]
     },
     {
       "id": "PHASE-2-T148",

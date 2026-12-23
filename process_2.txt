@@ -1130,3 +1130,9 @@ ADR0070 r2 按 T146 三项 P1 和 P2 修订，T156 前移，定义共池隔离�
 
 [2026-12-23T15:53:23] [PHASE-2-T146] VERIFIED | executor=Codex | reviewer=Codex
 用户确认 ADR0070 r2（41f26b5a）A–D，独立设计复验放行，原文摘要见 task.json T146 | 26 项、93 处引用、六例及任务依赖核对，T156 前移。共池失联、删除后独立结算和仅讲义重放通过设计推演，见 /tmp/edumind-r146-r2.gOeFXi/ | 上轮三项 P1 和一项 P2 在设计层关闭。现客户端仍不支持 v2，未运行新调度，原课未改，真实调用 0 | 停在 T146。开发对话获授权后按 T147 → T148 → T156 → T149 → T150 推进，交 T151 独立复验。
+
+[2026-12-23T15:58:17] [PHASE-2-T147] START | executor=Codex | branch=codex/phase-2-step-scheduling
+领取 PostgreSQL 分步检查点与独立结算 | 核对 ADR0070 r2 及 T146 依赖 | 仅隔离数据库，真实模型调用 0 | 实现迁移、事务与数据库回归
+
+[2026-12-23T16:18:53] [PHASE-2-T147] VERIFIED | executor=Codex
+新增 0055 持久检查点、尝试与独立结算，保留旧课摘要 | backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py，60 通过。ruff、mypy（存储类）及 git diff --check 通过 | 固定响应和隔离数据库，真实模型调用 0，未写原课 | 进入 T148，接单步子进程

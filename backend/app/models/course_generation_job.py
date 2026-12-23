@@ -5,11 +5,14 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Integer,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -27,6 +30,7 @@ class CourseGenerationJob(Identity, Base):
     # Retain the established database table and constraint names.
     __tablename__ = "om_course_jobs"
     __table_args__ = (
+        UniqueConstraint("user_id", "id", name="uq_om_job_owner_id"),
         UniqueConstraint("user_id", "idempotency_key", name="uq_om_course_job_request"),
         ForeignKeyConstraint(
             ["user_id", "published_course_id"],
@@ -59,6 +63,14 @@ class CourseGenerationJob(Identity, Base):
     deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     published_course_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
     progress: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    scheduler_version: Mapped[int] = mapped_column(SmallInteger, server_default="1")
+    handout_scheduler_version: Mapped[int] = mapped_column(SmallInteger, server_default="1")
+    class_policy: Mapped[str | None] = mapped_column(Text)
+    handout_policy: Mapped[str | None] = mapped_column(Text)
+    plan_revision: Mapped[int] = mapped_column(Integer, server_default="0")
+    prefix_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    class_rev: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    handout_rev: Mapped[int] = mapped_column(BigInteger, server_default="0")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
