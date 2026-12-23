@@ -21,6 +21,10 @@ class DispatchUnavailable(StepConflict):
     """A grant or capacity pool cannot authorize a request."""
 
 
+class CapacityBusy(DispatchUnavailable):
+    """Live attempts occupy the slots. No reservation has been made."""
+
+
 @dataclass(frozen=True)
 class Reservation:
     attempt: UUID
@@ -76,12 +80,25 @@ async def reserve_dispatch(db: AsyncSession, reservation: Reservation) -> None:
         raise DispatchUnavailable("grant unavailable")
     if len(pools) != 4 or reservation.input_bytes <= 0 or reservation.max_tokens <= 0:
         raise DispatchUnavailable("invalid reservation")
+    busy = False
     for pool in pools:
         count = await one(
-            db, "SELECT count(*) AS used FROM om_run_slots WHERE pool_id = :pool", pool=pool["id"]
+            db,
+            """
+            SELECT count(*) AS used, count(*) FILTER (
+                WHERE r.dispatch_state IN ('reserved','dispatching')
+                  AND r.detached_at IS NULL AND s.lease_until > clock_timestamp()
+            ) AS active
+            FROM om_run_slots s JOIN om_run_settlements r USING (attempt_id)
+            WHERE s.pool_id = :pool
+            """,
+            pool=pool["id"],
         )
-        if pool["paused"] or count is None or count["used"] >= pool["capacity"]:
+        if pool["paused"] or count is None or count["used"] - count["active"] >= pool["capacity"]:
             raise DispatchUnavailable("capacity unavailable")
+        busy |= count["used"] >= pool["capacity"]
+    if busy:
+        raise CapacityBusy("capacity unavailable")
     await query(
         db,
         """

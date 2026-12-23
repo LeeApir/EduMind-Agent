@@ -22,6 +22,7 @@ from app.services.course_engine import (
     validate_engine_plan,
 )
 from app.services.course_step_settlement import (
+    CapacityBusy,
     DispatchUnavailable,
     Reservation,
     TerminalReceipt,
@@ -198,6 +199,20 @@ class LimitedStepWorker:
                 await self._handout(lease, job)
             else:
                 await self._classroom(lease, job)
+        except CapacityBusy:
+            # Reservation rolled back before begin_attempt. Yield to the next queue poll.
+            async with self.sessions.begin() as db:
+                row = await _locked_job(db, self.scope)
+                await lock_lease(db, lease)
+                await self._branch_status(db, lease, "queued")
+                if branch == "classroom":
+                    row.state, row.deadline_at = "queued", None
+                    row.class_rev += 1
+                else:
+                    handout = {**row.progress["handout"], "status": "queued"}
+                    handout.pop("deadline", None)
+                    handouts.save(row, handout)
+                    row.handout_rev += 1
         except asyncio.CancelledError:
             await self._pause(lease, CourseEngineError("INTERRUPTED"))
             raise

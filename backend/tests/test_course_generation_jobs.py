@@ -1797,3 +1797,74 @@ def test_step_handout_retry_does_not_change_classroom_revision(setup):
     assert actual["job"]["revision"] == before["job"]["revision"]
     assert actual["job"]["updated_at"] == before["job"]["updated_at"]
     assert actual["classroom"] == before["classroom"]
+
+
+@pytest.mark.parametrize("first", ["classroom", "handout"])
+def test_step_busy_branch_stays_queued_until_slot_released(setup, monkeypatch, first):
+    from app.services.course_step_worker import LimitedStepWorker
+
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    course, scope, auth, run = prepare_step_fixture(client, guest(client), adapter)
+    headers = {"X-Course-Protocol": "2"}
+    path = f"{URL}/{course}"
+    second = "handout" if first == "classroom" else "classroom"
+    planned, occupied, release = threading.Event(), threading.Event(), threading.Event()
+    accept = LimitedStepWorker._accept_outline
+    generate = adapter.generate_text
+
+    async def after_plan(self, *args):
+        await accept(self, *args)
+        planned.set()
+        if first == "handout":
+            assert occupied.wait(10)
+
+    async def delayed(request):
+        system = request.messages[0].content
+        marker = "edumind.course-handout.v1" if first == "handout" else "# Slide Content Generator"
+        if marker in system:
+            occupied.set()
+            assert release.wait(10)
+        return await generate(request)
+
+    monkeypatch.setattr(adapter, "generate_text", delayed)
+    monkeypatch.setattr(LimitedStepWorker, "_accept_outline", after_plan)
+    with ThreadPoolExecutor(2) as pool:
+        classroom = pool.submit(run)
+        assert planned.wait(10)
+        if first == "handout":
+            handout = pool.submit(run, "handout")
+        try:
+            assert occupied.wait(10)
+            if first == "handout":
+                assert classroom.result(timeout=8)
+            else:
+                assert run(second)
+            assert run(second)
+            waiting = client.get(path + "/" + second, headers=headers).json()
+            assert waiting.get("job", waiting)["status"] == "queued"
+            assert adapter.calls == ["outline"] and not adapter.handout_calls
+        finally:
+            release.set()
+        assert classroom.result()
+        if first == "handout":
+            assert handout.result()
+    assert run(second)
+    assert not run() and not run("handout")
+    job = client.get(path, headers=headers).json()
+    assert job["status"] == "succeeded" and job["job_id"] == str(scope.job)
+    assert client.get(path + "/handout", headers=headers).json()["status"] == "ready"
+    assert job["budget"]["classroom_calls"] == len(adapter.calls) == 3
+    assert job["budget"]["handout_calls"] == len(adapter.handout_calls) == 1
+
+    async def totals(sessions):
+        async with sessions() as db:
+            return (await db.execute(text("""
+                SELECT count(*), sum(reserved_bytes), count(settled_at)
+                FROM om_run_settlements WHERE grant_id=:grant
+            """), {"grant": auth.grant})).one()
+
+    budget = job["budget"]
+    assert dbwork(totals) == (
+        4, budget["classroom_prompt_bytes"] + budget["handout_prompt_bytes"], 4
+    )

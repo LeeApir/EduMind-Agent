@@ -5540,7 +5540,8 @@
         "隔离有限策略接 O/C/A/W/P 与独立 H。第九幕动作失败时保存原课件及元素 ID，只投影前八幕",
         "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py，64 通过。ruff、mypy 与 diff 检查通过",
         "只在显式隔离库注入固定响应。手动续做交 T150，真实模型调用 0，未改原课",
-        "进入 T150，接同 ID 幂等命令和发布故障恢复"
+        "进入 T150，接同 ID 幂等命令和发布故障恢复",
+        "T151 返工：backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py -k 'step or settlement'，17 passed，/tmp/em151fix/slots.log。课堂和讲义交替占槽均恢复，重复排队不新增派发或结算。"
       ]
     },
     {
