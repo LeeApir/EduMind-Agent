@@ -1004,3 +1004,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-23T10:45:14] [PHASE-2-T133] VERIFIED | executor=Codex
 按字节接收并解码 Pyodide stdout、stderr，发布结果前冲刷尾段 | pnpm --dir web exec vite build tests/e2e/code-lab --config tests/e2e/code-lab/vite.config.ts --outDir /tmp/em135-rework/runner --emptyOutDir；backend/.venv/bin/python web/tests/e2e/code-lab/check.py /tmp/em135-rework/runner 通过。短串与换行保真，两流单独及合计超限均不判通过，重跑正常。证据 /tmp/em135-rework/runner.log | 真实 Provider 0 | 转入 T134 参考解外泄返工
+
+[2026-12-23T10:45:53] [PHASE-2-T134] RESUME | executor=Codex | branch=codex/phase-2-t133-t134-rework
+按 T135 P1 返工完整参考解进入提示和其他公开字段 | 待引擎与固定响应课堂验证 | 真实 Provider 0 | 交回 T135 独立复验
+
+[2026-12-23T10:51:41] [PHASE-2-T134] VERIFIED | executor=Codex
+在动作生成前检查公开字段中的完整参考解，按空白归一化比对；入库前复核派生数据和教师讲解 | node --test backend/course-engine/engine.test.mjs（26）及 node backend/course-engine/prompt-check.mjs 通过；backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --code-labs --output /tmp/em135-rework/live --api-port 8597 --web-port 5497 隔离复验双语言，泄漏幕不推进、错误无源码、同 ID 修正续做且正常提示可读，旧 C 课通过；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py（78）、pnpm --dir web build、pnpm --dir web exec vitest run（317）通过，证据 /tmp/em135-rework/ | 真实 Provider 0，原版提示词和真实课程数据无修改 | T133 提交 f8918710，当前 T134 修复一并交回 T135；保留 T135 独立评审状态，暂不进入 T136

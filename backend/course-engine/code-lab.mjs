@@ -25,6 +25,10 @@ function text(value, max, empty = false) {
   return typeof value === 'string' && value.length <= max && (empty || Boolean(value.trim()));
 }
 
+function comparableText(value) {
+  return value.replace(/\s+/gu, ' ').trim();
+}
+
 function configuration(html) {
   const pending = [parse(html)];
   let config;
@@ -66,18 +70,24 @@ export function readCodeLab(response, outline) {
   const { description, starterCode, testCases: tests, hints, solution } = config;
   if (config.type !== 'code' || !language || language !== codeLanguage(outline.widgetOutline?.language)
       || !text(description, 2000) || !text(starterCode, 16384) || !text(solution, 16384)
-      || starterCode.includes(solution) || !Array.isArray(hints) || hints.length > 8
+      || !Array.isArray(hints) || hints.length > 8
       || hints.some(hint => !text(hint, 1000)) || !Array.isArray(tests) || tests.length < 1 || tests.length > 12
       || tests.some(test => !test || typeof test.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(test.id)
         || !text(test.input, 4096, true) || /[\r\n]/.test(test.input) || !text(test.expected, 4096, true)
         || !text(test.description, 200))
       || new Set(tests.map(test => test.id)).size !== tests.length) invalidConfig();
   if (language === 'javascript') javascriptSignature(starterCode);
+  const publicTests = tests.map(({ id, input, expected, description }) => ({ id, input, expected, description }));
+  const reference = comparableText(solution);
+  // Check the actual student fields before passing any of them to the action generator.
+  const publicText = [starterCode, description, ...hints, hints.join('\n'),
+    ...publicTests.flatMap(test => Object.values(test))];
+  if (publicText.some(value => comparableText(value).includes(reference))) invalidConfig();
   const sha256 = createHash('sha256').update(html).digest('hex');
   return {
     data: { kind: 'code_lab', version: 1, language, starterCode, description, hints, sha256,
       runtimeId: language === 'python' ? 'pyodide-0.27.7' : 'browser-js-v1',
-      tests: tests.map(({ id, input, expected, description }) => ({ id, input, expected, description })) },
+      tests: publicTests },
     source: { html, solution },
   };
 }

@@ -522,3 +522,45 @@ test('new C code widgets fail at outline even for a valid old head-insertion goa
   assert.equal(result.calls.length, 1);
   assert.deepEqual(result.messages[1].issues, [{ order: 1, capability: 'interactive/code/c' }]);
 });
+
+for (const [language, starterCode, solution] of [
+  ['python', 'def solution(s):\n    pass', 'def solution(s):\n    return "PRIVATE_REFERENCE"'],
+  ['javascript', 'function solution(s) {}', 'function solution(s) {\n  return "PRIVATE_REFERENCE";\n}'],
+]) {
+  test(`rejects a complete ${language} reference in public fields before requesting actions`, async context => {
+    const planned = [{ ...outline[0], type: 'interactive', widgetType: 'code',
+      widgetOutline: { language } }];
+    const testCase = { id: 'example', input: 'sample', expected: '', description: '文本示例' };
+    const config = { type: 'code', language, description: '填写函数', starterCode, solution,
+      hints: ['可以从 return 语句开始。'], testCases: [testCase] };
+    const generate = response => replay(context, planned, request => {
+      if (request.stage === 'outline') return fixedResponse(request, planned);
+      if (request.stage === 'scene-content') {
+        return `<script type="application/json" id="widget-config">${JSON.stringify(response)}</script>`;
+      }
+      assert.doesNotMatch(request.user, /PRIVATE_REFERENCE/);
+      return [{ type: 'text', content: firstSpeech }];
+    });
+    const clean = await generate(config);
+    assert.equal(clean.exitCode, 0, JSON.stringify(clean.messages.at(-1)));
+    assert.deepEqual(clean.scenes[0].content.data.hints, config.hints);
+    for (const changed of [
+      { hints: [`请参考：\n${solution.replaceAll('\n', '\r\n    ')}\n`] },
+      { hints: solution.split('\n') },
+      { description: solution },
+      { starterCode: solution },
+      { testCases: [{ ...testCase, input: solution.replace(/\s+/g, ' ') }] },
+      { testCases: [{ ...testCase, expected: solution }] },
+      { testCases: [{ ...testCase, description: solution }] },
+    ]) {
+      const rejected = await generate({ ...config, ...changed });
+      assert.equal(rejected.exitCode, 1);
+      assert.deepEqual(rejected.calls.map(({ stage }) => stage), ['outline', 'scene-content']);
+      assert.deepEqual(rejected.scenes, []);
+      const error = rejected.messages.at(-1);
+      assert.equal(error.stage, 'scene-content');
+      assert.deepEqual(error.diagnostic, { reason: 'INVALID_WIDGET', field: 'content' });
+      assert.doesNotMatch(JSON.stringify(error), /PRIVATE_REFERENCE/);
+    }
+  });
+}

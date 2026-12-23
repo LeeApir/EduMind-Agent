@@ -1,5 +1,6 @@
 """Private storage and projections for assembled embedded-engine slides."""
 
+from hashlib import sha256
 from html import unescape
 from uuid import uuid4
 
@@ -14,7 +15,12 @@ from app.main import app
 from app.models.course_generation_job import CourseGenerationJob
 from app.models.free_course import FreeCourse
 from app.services.free_course_snapshots import SnapshotError
-from app.services.generated_classrooms import admit_generated_classroom, save_generated_classroom
+from app.services.generated_classrooms import (
+    admit_generated_classroom,
+    check_code_source,
+    save_generated_classroom,
+)
+from app.services.playback_diagnostics import PlaybackCheckError
 
 api = test_free_course_api.api
 migrate = test_free_course_api.migrate
@@ -601,3 +607,37 @@ def test_code_lab_admits_only_an_unambiguous_python_entry(starter, passes):
     else:
         with pytest.raises(SnapshotError):
             admit_generated_classroom(cid, result)
+
+
+def test_code_lab_checks_final_guidance_for_private_reference():
+    cid = uuid4()
+    html = "<html><body>Private editor</body></html>"
+    solution = "def solution(text):\n    return text.upper()"
+    data = {
+        "kind": "code_lab",
+        "version": 1,
+        "language": "python",
+        "runtimeId": "pyodide-0.27.7",
+        "sha256": sha256(html.encode()).hexdigest(),
+        "description": "处理文本",
+        "starterCode": "def solution(text):\n    pass",
+        "hints": ["先处理空输入。"],
+        "tests": [{"id": "plain", "input": "", "expected": "", "description": "空输入"}],
+    }
+    artifact = widget_artifact(cid, "文本练习", "code", data)
+    artifact["outlines"][0]["widget_language"] = "python"
+    scene = admit_generated_classroom(cid, artifact)["scenes"][0]
+    source = {"html": html, "solution": solution}
+    check_code_source(scene, source)
+    scene["actions"].extend([
+        {"id": "caption", "type": "speech", "text": "def solution(text):"},
+        {
+            "id": "hint", "type": "widget_annotation", "target": "#code-editor",
+            "content": "return text.upper()",
+        },
+    ])
+    with pytest.raises(PlaybackCheckError) as rejected:
+        check_code_source(scene, source)
+    assert rejected.value.diagnostic.model_dump(exclude_none=True) == {
+        "reason": "INVALID_WIDGET", "field": "actions",
+    }

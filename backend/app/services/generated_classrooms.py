@@ -444,6 +444,22 @@ def check_code_source(scene: dict[str, Any], source: object) -> None:
         raise PlaybackCheckError("INVALID_WIDGET", field="content")
     if sha256(source["html"].encode()).hexdigest() != data["sha256"]:
         raise PlaybackCheckError("INVALID_WIDGET", field="content")
+    reference = " ".join(source["solution"].split())
+    public_text = [
+        scene["title"],
+        data["starterCode"],
+        data["description"],
+        *data["hints"],
+        "\n".join(data["hints"]),
+        *(value for test in data["tests"] for value in test.values()),
+    ]
+    if any(reference in " ".join(value.split()) for value in public_text):
+        raise PlaybackCheckError("INVALID_WIDGET", field="content")
+    guidance = [
+        action[key] for action in scene["actions"] for key in ("text", "content") if key in action
+    ]
+    if any(reference in " ".join(value.split()) for value in [*guidance, " ".join(guidance)]):
+        raise PlaybackCheckError("INVALID_WIDGET", field="actions")
     _check_size({"scene": scene, "source": source}, MAX_RESULT_BYTES)
 
 

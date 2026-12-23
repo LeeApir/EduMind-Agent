@@ -46,6 +46,7 @@ class CodeAdapter:
         self.index = 0
         self.calls = []
         self.documents = {}
+        self.reference_in_hint = False
 
     async def generate_text(self, request):
         system, user = [message.content for message in request.messages]
@@ -106,7 +107,7 @@ class CodeAdapter:
                     dict(id="one", input=sample, expected=expected, description="普通输入"),
                     dict(id="empty", input="", expected="0", description="空输入"),
                 ],
-                hints=["注意空输入。"],
+                hints=[f"参考：\n{solution}" if self.reference_in_hint else "注意空输入。"],
                 solution=solution,
             )
             value = (
@@ -190,6 +191,8 @@ def replay(page, args, adapter, base):
 
     for index, (title, language, _, _, wrong, starter, changed) in enumerate(EXAMPLES):
         adapter.index = index
+        adapter.reference_in_hint = language in ("python", "javascript")
+        calls_before = len(adapter.calls)
         page.goto(base)
         page.wait_for_load_state("networkidle")
         page.get_by_label("这次学习的目标").fill(title)
@@ -205,8 +208,30 @@ def replay(page, args, adapter, base):
             expect(runtime).to_have_count(0)
             break
 
+        notice = page.locator(".generation-notice")
+        expect(notice).to_contain_text("互动课件配置无效")
+        expect(notice).not_to_contain_text(SOLUTION_MARKER)
+        failed = page.evaluate(
+            "async id => (await fetch('/api/om-course-jobs/' + id + '/classroom')).json()", cid
+        )
+        assert failed["job"]["stage"] == "scene-content"
+        assert failed["job"]["progress"]["completed"] == 0
+        assert failed["classroom"]["scenes"] == []
+        assert SOLUTION_MARKER not in json.dumps(failed)
+        assert not any(
+            name.startswith("# Interactive Scene Action Generator")
+            for name in adapter.calls[calls_before:]
+        )
+        adapter.reference_in_hint = False
+        page.reload()
+        expect(notice).to_contain_text("互动课件配置无效")
+        click("继续生成")
         expect(page.locator(".progressive-header")).to_contain_text("课堂已就绪", timeout=20000)
+        expect(page).to_have_url(classroom)
         expect(editor).to_have_value(starter)
+        page.locator("#code-hints summary").click()
+        expect(page.locator("#code-hints")).to_contain_text("注意空输入。")
+        expect(page.locator("#code-hints")).not_to_contain_text(SOLUTION_MARKER)
         expect(runtime).to_have_count(0)
         page.locator(".progressive-navigation [data-testid=play-toggle]").click()
         expect(page.get_by_text("从代码区检查输入。", exact=True)).to_be_visible()
@@ -281,7 +306,8 @@ def replay(page, args, adapter, base):
         )
         page.screenshot(path=args.output / f"{language}.png")
         print(
-            f"PASS {language}: generated, guided, edited and retested, switched, previewed"
+            f"PASS {language}: rejected leaked reference before actions, resumed the same course,"
+            f" guided, edited and retested, switched, previewed"
             f" and reopened {cid}",
             flush=True,
         )
