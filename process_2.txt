@@ -1043,3 +1043,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-23T12:36:04] [PHASE-2-T139] BLOCKED | executor=Codex
 独立复验 16690970..10399d9a，二进制灯阵、水分子键角、胶片扫描校准 | 操作技能、断网实操、WebGL 失效恢复、双开关与 11–14 幕额度通过，引擎 32、PG 102、Vitest 317，固定响应，真实 Provider 0，证据 /tmp/edumind-review139.jTyasV/probe.log、extra-games.log、pair.log、extra-skills.log | P1 T136 widgets.mjs:328,334 拒绝原版批注 rect.top 和本地动画样式，整课停在 1/3。P1 T137 widget-channel.ts:13,89 未适配三维 action/payload，教师高亮无效 | 按 T136、T137 补原版示例兼容与双格式动作回归，保留隔离与单次投递，交回 T139，暂停 T140。
+
+[2026-12-23T12:41:38] [PHASE-2-T136] RESUME | executor=Codex | branch=codex/phase-2-t136-t137-rework
+按 T139 恢复游戏模板兼容 | 核对原探针和账本 | 坐标与本地动画误拒 | 定向自测，真实 Provider 0
+
+[2026-12-23T12:44:24] [PHASE-2-T136] VERIFIED | executor=Codex
+T139 P1 定向返工 | 原版监听与拆分探针全部通过，DOM 坐标与字面量本地样式可用，跨框、网络及外部样式拒绝。Node 33、模板、Chromium 排序与配对高亮、可见批注、纠错与重开通过。见 games-final/annotation-1.png、games-final.log、node2.log。 | 固定响应，真实 Provider 0 | 继续 T137

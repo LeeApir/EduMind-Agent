@@ -1,10 +1,16 @@
 """Fixed game documents exercised through generation, storage and the real classroom."""
 
 import json
+from pathlib import Path
 
 from playwright.sync_api import expect
 
 from app.services.provider_gateway import TextResult, TokenUsage
+
+TEMPLATE = Path(__file__).resolve().parents[3] / "backend/course-engine/prompts/templates/game-content/system.md"
+SOURCE = TEMPLATE.read_text()
+START = SOURCE.index("window.addEventListener('message', function(event)")
+LISTENER = SOURCE[START:SOURCE.index("```", START)]
 
 EXAMPLES = [
     ("数字交换排序", "puzzle", "交换相邻数值，使三个数按升序排列。"),
@@ -83,12 +89,11 @@ def document(index):
     <style>
       body{{background:#f8fafc;color:#173555;font:24px system-ui;padding:24px}}
       button{{font:inherit;padding:10px;margin:4px}}
-      .guided{{outline:3px solid #8758d4}}
     </style></head><body>
     <h1>{title}</h1><p id="objective">{challenge}</p>
     <button id="start" onclick="startGame()">开始游戏</button>
     <button id="reset" onclick="resetGame()">重新开始</button>
-    <p id="feedback">准备就绪</p><output id="clock">0</output><p id="teacher"></p>
+    <p id="feedback">准备就绪</p><output id="clock">0</output>
     <script type="application/json" id="widget-config">
     {json.dumps(config, ensure_ascii=False)}
     </script>
@@ -107,14 +112,7 @@ def document(index):
       }}
       function resetGame() {{ finish('准备就绪'); elapsed = 0; clock.textContent = '0'; fresh(); }}
       resetGame();
-      window.addEventListener('message', event => {{
-        if (event.data.type === 'HIGHLIGHT_ELEMENT') {{
-          document.querySelector(event.data.target).classList.add('guided');
-        }}
-        if (event.data.type === 'ANNOTATE_ELEMENT') {{
-          find('teacher').textContent = event.data.content;
-        }}
-      }});
+      {LISTENER}
     </script></body></html>"""
 
 
@@ -282,8 +280,12 @@ def replay(page, args, adapter, base):
         expect(frame.locator("iframe")).to_have_attribute("sandbox", "allow-scripts")
         assert game.locator("body").evaluate("() => window.origin") == "null"
         page.locator(".progressive-navigation [data-testid=play-toggle]").click()
-        expect(game.locator("#objective")).to_have_class("guided")
-        expect(game.locator("#teacher")).to_have_text("先读目标，再开始游戏。")
+        expect(game.locator("#objective")).to_have_css("animation-name", "pulse-highlight")
+        tooltip = game.locator(".teacher-annotation")
+        expect(tooltip).to_have_text("先读目标，再开始游戏。")
+        expect(tooltip).to_be_in_viewport()
+        expect(tooltip).to_have_css("animation-name", "fadeIn")
+        page.screenshot(path=args.output / f"annotation-{index}.png")
         expect(game.locator("#clock")).to_have_text("0")
         expect(game.locator("#feedback")).to_have_text("准备就绪")
         game.get_by_role("button", name="开始游戏").click()

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { nativeGame } from './native-game.mjs';
 import { nativeDiagram } from './widgets.mjs';
 import { goal, stageId, title, languageDirective, sceneContent, firstSpeech, secondSpeech, outline, quizSpeech, fixedResponse, gameResponse, threeResponse, replay } from './replay.mjs';
 
@@ -564,6 +566,27 @@ for (const [language, starterCode, solution] of [
     }
   });
 }
+
+test('game teacher listener admits DOM geometry and literal local animation only', () => {
+  const template = readFileSync(new URL('./prompts/templates/game-content/system.md', import.meta.url), 'utf8');
+  const start = template.indexOf("window.addEventListener('message', function(event)");
+  assert.ok(start >= 0);
+  const listener = template.slice(start, template.indexOf('```', start));
+  const admit = script => nativeGame(gameResponse().replace('</body>', '<script>' + script + '</script></body>'),
+    { widgetOutline: { gameType: 'puzzle' } });
+  assert.equal(admit(listener).messageProfile, 'game-v1');
+  assert.doesNotThrow(() => admit("const y = document.getElementById('swap').getBoundingClientRect().top;"));
+  for (const script of [
+    'window.top', 'const alias = window; alias.top', 'parent.postMessage(1,"*")', 'fetch("/")',
+    'document.createElement("link")', 'document.createElement("style").textContent = "body{}"',
+    listener.replace('rect.top', 'window.top'),
+    listener.replace('@keyframes', '@import "/theme.css"; @keyframes'),
+    listener.replace('opacity: 0', 'background:url(/icon)'),
+    listener.replace('style.textContent =', 'style.textContent = location.hash +'),
+    listener.replace('style.textContent =', 'style.textContent = document.title +'),
+    listener + 'const other = style;',
+  ]) assert.throws(() => admit(script), { field: 'src' });
+});
 
 test('native game preserves original markup and pins the checkpoint playback profile', async context => {
   const planned = [{ ...outline[0], type: 'interactive', widgetType: 'game',

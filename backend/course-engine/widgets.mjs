@@ -261,10 +261,11 @@ function dataReceiver(scopes) {
     }
   }
   const queries = new Set(['getElementById', 'querySelector', 'createElement', 'createElementNS']);
-  return receiver => {
+  return (receiver, coordinate = false) => {
     const path = [];
     const seen = new Set();
     let node = receiver;
+    let rectangle = false;
     while (node && !seen.has(node)) {
       seen.add(node);
       if (node.type === 'Identifier') node = initializers.get(node);
@@ -274,7 +275,12 @@ function dataReceiver(scopes) {
         if (key === undefined) return false;
         path.push(key);
         node = node.object;
+      } else if (coordinate && !rectangle && !path.length && node.type === 'CallExpression'
+          && node.callee.type === 'MemberExpression' && propertyKey(node.callee) === 'getBoundingClientRect') {
+        rectangle = true;
+        node = node.callee.object;
       } else if (node.type === 'ObjectExpression') {
+        if (rectangle && !path.length) return false;
         if (!path.length) return true;
         const key = path.pop();
         const props = node.properties.filter(p => !p.computed && (p.key?.name ?? p.key?.value) === key);
@@ -282,6 +288,7 @@ function dataReceiver(scopes) {
             || node.properties.some(p => p.computed || p.type === 'SpreadElement')) return false;
         node = props[0].value;
       } else if (node.type === 'ArrayExpression') {
+        if (rectangle && !path.length) return false;
         if (!path.length) return true;
         const index = path.pop();
         if (!Number.isInteger(index) || node.elements.some(e => e?.type === 'SpreadElement')) return false;
@@ -309,7 +316,41 @@ const gameRestricted = new Set([...restricted,
 const passiveGameElements = /^(?:div|span|p|button|output|label|input|select|option|ul|ol|li|strong|em|section|article|h[1-6]|canvas|svg|path|g|line|circle|rect|text|polyline|polygon)$/i;
 const passiveGameAttributes = /^(?:aria-[a-z-]+|data-[a-z0-9_-]+|class|id|role|draggable|hidden|tabindex|title|type|value|min|max|step|x|y|width|height|cx|cy|r|d|fill|stroke|transform|viewBox)$/;
 
+// A generated stylesheet may only receive literal local CSS and be attached
+// to this document. Reject other uses, including passing the node to helpers.
+function localStyle(call, scopes, parents) {
+  const documents = new Set(scopes.globalScope.through
+    .filter(ref => ref.identifier.name === 'document').map(ref => ref.identifier));
+  if (!documents.has(call.callee.object) || call.arguments.length !== 1) return false;
+  const declaration = parents.get(call);
+  if (declaration?.type !== 'VariableDeclarator' || declaration.id.type !== 'Identifier') return false;
+  const binding = scopes.getDeclaredVariables(declaration)[0];
+  if (!binding || binding.defs.length !== 1) return false;
+  let assigned = false;
+  let attached = false;
+  for (const ref of binding.references) {
+    if (ref.init) continue;
+    const use = parents.get(ref.identifier);
+    const assignment = parents.get(use);
+    if (use?.type === 'MemberExpression' && use.object === ref.identifier && propertyKey(use) === 'textContent'
+        && assignment?.type === 'AssignmentExpression' && assignment.left === use && assignment.operator === '=') {
+      const css = assignment.right;
+      const text = css.type === 'Literal' ? css.value
+        : css.type === 'TemplateLiteral' && !css.expressions.length ? css.quasis[0].value.cooked : null;
+      if (typeof text !== 'string' || /\\|@import|url\s*\(|image-set\s*\(|\/\*/i.test(text)) return false;
+      assigned = true;
+    } else if (use?.type === 'CallExpression' && use.arguments.length === 1 && use.arguments[0] === ref.identifier
+        && use.callee.type === 'MemberExpression' && ['appendChild', 'append'].includes(propertyKey(use.callee))
+        && use.callee.object.type === 'MemberExpression' && propertyKey(use.callee.object) === 'head'
+        && documents.has(use.callee.object.object) && assignment?.type === 'ExpressionStatement') {
+      attached = true;
+    } else return false;
+  }
+  return assigned && attached;
+}
+
 export function checkNativeScript(program, game = false, allowedImport) {
+  const teachingGame = game === 'game';
   const reject = () => { throw Object.assign(new Error('Unsupported dependency'), { field: 'src' }); };
   const denied = game ? gameRestricted : restricted;
   const scopes = analyze(program, { ecmaVersion: 2024, sourceType: program.sourceType });
@@ -317,21 +358,26 @@ export function checkNativeScript(program, game = false, allowedImport) {
     if (denied.has(identifier.name)) reject();
   }
   const isData = dataReceiver(scopes);
+  const styles = [];
+  const parents = new Map();
   const pending = [[program, null]];
   while (pending.length) {
     const [node, parent] = pending.pop();
+    if (teachingGame) parents.set(node, parent);
     if (node.type === 'ImportExpression' || (node.type === 'ImportDeclaration' && !allowedImport?.(node)) ||
         (node.type.startsWith('Export') && node.source)) reject();
     if (node.type === 'MemberExpression') {
       const key = propertyKey(node);
       const invoked = parent.callee === node || parent.tag === node || parent.object === node;
-      if (denied.has(key) && (invoked || !isData(node.object))) reject();
+      if (denied.has(key) && (invoked || !isData(node.object, teachingGame && key === 'top'))) reject();
       if (allowedImport && typeof key === 'string' && /(?:Loader|loadAsync)$/.test(key)) reject();
       if (game && ['createElement', 'createElementNS', 'setAttribute'].includes(key)) {
         if (parent.callee !== node) reject();
         if (['createElement', 'createElementNS'].includes(key)) {
           const name = parent.arguments[key === 'createElement' ? 0 : 1];
-          if (name?.type !== 'Literal' || typeof name.value !== 'string' || !passiveGameElements.test(name.value)) reject();
+          if (teachingGame && key === 'createElement' && name?.type === 'Literal' && name.value === 'style') {
+            styles.push(parent);
+          } else if (name?.type !== 'Literal' || typeof name.value !== 'string' || !passiveGameElements.test(name.value)) reject();
         } else {
           const name = parent.arguments[0];
           if (name?.type !== 'Literal' || typeof name.value !== 'string' || !passiveGameAttributes.test(name.value)) reject();
@@ -344,6 +390,7 @@ export function checkNativeScript(program, game = false, allowedImport) {
       } else if (value?.type) pending.push([value, node]);
     }
   }
+  for (const call of styles) if (!localStyle(call, scopes, parents)) reject();
 }
 
 export function nativeDiagram(response, outline) {

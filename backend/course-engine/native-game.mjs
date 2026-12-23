@@ -106,7 +106,7 @@ export function inspectNativeDocument(response, checkScript, moduleCheck) {
 }
 
 export function nativeGame(response, outline) {
-  const { html, document, targets, eventHashes } = inspectNativeDocument(response, program => checkNativeScript(program, true));
+  const { html, document, targets, eventHashes } = inspectNativeDocument(response, program => checkNativeScript(program, 'game'));
   const config = readConfig(document);
   checkConfig(config, outline);
   return {

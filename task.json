@@ -4951,6 +4951,11 @@
           "command": "pnpm --dir web build && pnpm --dir web exec vitest run",
           "result": "构建通过，317 项前端测试通过。",
           "evidence": "/tmp/em136/build.log、vitest.log"
+        },
+        {
+          "command": "node /tmp/edumind-review139.jTyasV/probe.mjs；node --test backend/course-engine/engine.test.mjs；node backend/course-engine/prompt-check.mjs；backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --games --api-port 8613 --web-port 5513 --output /tmp/fix139/games-final；定向 Ruff",
+          "result": "T139 P1 返工。原版监听与拆分探针全部通过，DOM 坐标与字面量本地样式可用，跨框、网络及外部样式拒绝。Node 33、模板、Chromium 排序与配对高亮、可见批注、纠错与重开通过。见 games-final/annotation-1.png、games-final.log、node2.log。",
+          "evidence": "/tmp/fix139/"
         }
       ]
     },
