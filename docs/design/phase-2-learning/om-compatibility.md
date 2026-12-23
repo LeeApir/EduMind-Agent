@@ -23,7 +23,7 @@
 | `interactive/code` 代码控件 | T069 原大纲第 4 幕是 `widgetType: code`、`language: c`。上游控件模板列 Python、JavaScript、TypeScript，类型声明也没有 C | 同互动缺口；代码、测试、运行权限尚无本地契约 | 同互动缺口 | 上游模板要求运行/测试，部分语言依赖 CDN；新课尚无 C 运行器 | **缺全链与语言边界**。优先请用户确认 C 只读、状态操作或是否另行设计执行，候选 T077 |
 | `interactive/game` 游戏 | 上游有原版模板；EduMind 未调用 | 同互动缺口 | 同互动缺口 | 待验证输入、规则、计分及资源 | **建议延期**，待用户选择 |
 | `interactive/visualization3d` 三维 | 上游有原版模板；EduMind 未调用 | 同互动缺口 | 同互动缺口 | 待验证 WebGL、库依赖及失败提示 | **建议延期**，待用户选择 |
-| `interactive/procedural-skill` 操作技能 | 固定 DSL 列为第六种，生成器另有 `allowProceduralSkill` 开关；大纲模板的常规子类型清单为五种 | 同互动缺口 | 同互动缺口 | 另需验证步骤和操作状态 | **建议延期**。现有上游开关与降级行为待用户决定 |
+| `interactive/procedural-skill` 操作技能 | 固定 DSL 列为第六种，生成器另有 `allowProceduralSkill` 开关；大纲模板的常规子类型清单为五种 | 同互动缺口 | 同互动缺口 | 另需验证步骤和操作状态 | 历史盘点建议延期。现行范围见[操作技能入口](#操作技能入口) |
 | `pbl` 项目式学习 | 大纲可选；上游项目规划与动作另有链路，EduMind 前置拒绝 | 无项目、里程碑或学习活动保存 | 无项目式重开 | 上游独立播放器只有项目简报和返回在线链接；完整工作台另有在线组件 | **建议延期**。若选中需单列生成、学习状态及工作台范围 |
 | `text` 文本及富文本 C 片段 | 原版幻灯片模板支持；T069 输出 C 片段为 `text` | 白名单清理，保留 `pre/code` 等标签 | 已接通 | 固定生成文本可重开；T069 C 片段停在已保存前缀 | **端到端已验证**。限文本路径，原生代码块另列 |
 | `shape` 形状、`line` 连线 | 原版模板支持；T069 前三幕真实产物含形状、指针连线 | 两类均可准入；至少已保存 T069 样本 | 同幻灯片 | 旧示范浏览器可播放这些静态画布 | **缺同一生成样本的完整重开执行证据**。保存与旧示范分开验证 |
@@ -172,7 +172,7 @@ T092 在原生仿真的画面阶段区分 HTML 中断、缺少内联交互、Jav
 | code，language | code-content。上游未给语言会取 python，starterCode、testCases、hints 由模型生成。本地仅预检特定 C 头插输入，提取 values，不执行生成的编辑器 | 旧赋值、链表与提示目标，showHint/reset。新课共用 Vue 编辑器，教师可定位、提示，仅学生主动运行和测试。Python 与 JavaScript 在隔离的浏览器 Worker 中执行公开用例，C 只展示和演示 | 旧 head_insertion 仍可操作自环。新 code_lab/v1 从初始代码和用例重开，学生改动和结果不上传、不持久化。未支持语言在预检拒绝，测试不合法拒绝内容，运行报错保留编辑区，离开时终止 |
 | game，gameType 缺省 quiz，大纲也可给 challenge、playerControls | game-content。分派传游戏类型、描述、要点及 10/5 计分参数，不能假定其余字段单独透传。现拒绝。拟内联 Canvas/DOM，无远程素材 | 参数滑块、开始和复位按钮可定位，仅允许声明范围内的参数。用分类拖放及路径规划核对不同输入、规则反馈、达标、重新开始 | 新 widget_html/v1，重开从初局恢复教师参数，不存分数。缺必要资源拒绝内容，运行中失效停止本局，禁止换成测验 |
 | visualization3d，visualizationType 缺省 custom，objects、interactions | visualization3d-content。现拒绝。拟本地 three 与 OrbitControls，WebGL 可用才启动 | 实际 DOM 控件可定位。相机三元组、缩放须有限且在声明范围内。几何体旋转和行星轨道缩放分别验证可见变化、教学操作、复位 | 新 widget_html/v1 绑定资源版本，重建相机。未知模块拒绝内容，缺 WebGL、上下文丢失或本地包损坏仅提示本幕运行失败 |
-| procedural-skill，职业操作技能 | 上游专用大纲和 procedural-skill-content，T138 延期 | 本批保持关闭，不新增入口或运行能力 | 预检明确报告，不能用图解代替，未计入本批交付 |
+| procedural-skill，职业操作技能 | T138 待实施。双开关启用 task-engine-outlines 和 procedural-skill-content | 教师引导本幕，学生按状态选择操作、观察后果、纠正、达标和复位 | widget_html/v1，同 ID 重开，拒绝以图解替代。切幕清理临时练习状态 |
 
 [自管模板](../../../backend/course-engine/prompts/templates/) 现有六套内容和 interactive-actions。引擎 check 只列其中仿真、代码、图解及动作，后续逐类补安装检查。加载、预检、生成、[后端准入](../../../backend/app/services/generated_classrooms.py)、[课件契约](../../../backend/app/contracts/free_course.openapi.json)、[Vue 类型](../../../web/src/api/freeCourses.ts) 和 [实际播放器](../../../web/src/components/CourseClassroomPlayer.vue) 必须同时支持才放开。当前 API/Vue 只承接 simulation、diagram、code 的既有四种数据形态。
 
@@ -180,11 +180,15 @@ T092 在原生仿真的画面阶段区分 HTML 中断、缺少内联交互、Jav
 
 ### 操作技能入口
 
-以下仅记录上游行为和延期评估。基础版不开放操作技能，不接入职业模板，不扩大请求额度。
+2026-12-23 修订。用户确认将 T138 恢复到本批，T137 后实施，T139 统一复验三类互动。下列为固定上游行为与验收目标。现有离线分派探针不能证明 EduMind 已支持整课操作练习。
 
 固定上游 [feature-flags.ts](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/lib/config/feature-flags.ts#L117) 要求服务端 OPENMAIC_ENABLE_VOCATIONAL 和请求 taskEngineMode 同时为真。NEXT_PUBLIC_SHOW_VOCATIONAL_TEST_UI 仅控制入口。服务器 [outline.ts](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/lib/server/generation/steps/outline.ts#L493) 优先选 task-engine-outlines，其次 interactive-outlines 或普通路径。非职业模式会清除技能字段并转图解。职业模式保留普通五类并规范化操作幕，其他类型可能转幻灯片。[scene-content.ts](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/lib/server/generation/steps/scene-content.ts#L146) 将同一判定传给大纲回退和内容分派。上游 agent-runtime 的单独工具显式传 true，EduMind 未接此入口。
 
-[职业大纲模板](https://github.com/THU-MAIC/OpenMAIC/tree/959909c5e20f22c85b759312b29d53135a0c59c6/lib/prompts/templates/task-engine-outlines) 在上游应用层，不在本地 13 套原版模板中。如后续恢复，需另行确认模板纳管与模式选择。适用任务首幕为简报，10–14 幕，非适用目标可产普通课，需明确展示实际类型。已要求操作练习却没有操作幕时报告不满足，保留原大纲。按现有每幕两请求、计划一次、讲义一次，11 幕共 24 次，12 幕课堂 25 次且讲义无余量，13–14 幕课堂也超默认 25 次。逐课按实际剩余额度提示，不截幕、不扩额。延期样例为十幕订单复核和打印机排障，分别验证漏核对时阻止提交、错误工具无效、纠正后完成、重置及重开。
+[职业大纲模板](https://github.com/THU-MAIC/OpenMAIC/tree/959909c5e20f22c85b759312b29d53135a0c59c6/lib/prompts/templates/task-engine-outlines) 位于上游应用层。T138 将该目录下 system.md、user.md 与本地已有的 [操作技能内容模板](../../../backend/course-engine/prompts/templates/procedural-skill-content/system.md) 一并核对原文、来源与打包结果。普通课保持默认。分别验证用户选择与服务端开关的四种组合，只有同时启用才进入操作练习。显式选择却不可用时明确提示。
+
+- **大纲与分派。** 适用任务首幕为简报，原版模板规划 10–14 幕，结合操作练习、讲解和游戏。不适用目标可能得到普通大纲。明确请求操作练习却无操作幕时，保留原大纲并提示未满足要求。在上游回落前核对类型，记录大纲、内容与教师动作实际调用的模板，不把图解计为操作幕。
+- **额度。** 大纲一次、每幕两次、讲义一次。无重试且额度为 25 次时，11 幕共 24 次，12 幕加讲义差 1 次，13、14 幕仅课堂各差 2、4 次。初次生成和续做都按实际剩余额度提示，不截幕、不扩额。普通课与操作课分别回放，不强求六类互动出现在同一份大纲中。
+- **课堂实操。** 用订单复核和打印机排障两门固定响应混合课，分别验证漏核对时阻止提交、错误工具无效、状态反馈、纠正后完成、重置及重开。教师定位须指向本幕真实控件，学生操作不写入讲义。T139 另选主题复验，T140 更新实际支持证据。
 
 ### T128 离线核对结果
 
