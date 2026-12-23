@@ -366,3 +366,284 @@ def test_definite_legacy_outline_failure_can_start_under_approved_step_policy(ru
     complete = client.get(path, headers=PROTOCOL).json()
     assert complete["status"] == "succeeded" and complete["progress"]["calls_used"] == 4
     assert adapter.calls == ["outline", "scene-content", "scene-actions"]
+
+
+@pytest.mark.parametrize("capacity", [1, 2])
+def test_live_legacy_handout_does_not_stop_classroom(runtime, monkeypatch, capacity):
+    import asyncio
+
+    adapter, _ = runtime
+    adapter.handout_pause = True
+    client = TestClient(app, base_url="https://testserver")
+    course = submit(client, guest(client)).json()["course_id"]
+    engine = jobs.run_engine
+    pending = []
+
+    async def exercise(sessions):
+        async def overlap(goal, cid, ask, plan, scene, **kwargs):
+            async def start_handout(value):
+                await plan(value)
+                pending.append(asyncio.create_task(course_handouts.dispatch(sessions)))
+                async with asyncio.timeout(5):
+                    while not adapter.handout_calls:
+                        await asyncio.sleep(0.01)
+
+            return await engine(goal, cid, ask, start_handout, scene, **kwargs)
+
+        monkeypatch.setattr(jobs, "run_engine", overlap)
+        async with sessions.begin() as db:
+            await query(
+                db,
+                "UPDATE om_run_pools SET capacity=:cap WHERE id IN "
+                "(SELECT provider_pool FROM om_runtime_control)",
+                cap=capacity,
+            )
+            claim = await jobs._claim(db)
+        task = asyncio.create_task(jobs._execute(sessions, claim))
+        try:
+            async with asyncio.timeout(8):
+                while not adapter.handout_calls:
+                    await asyncio.sleep(0.01)
+                if capacity == 2:
+                    await task
+                    assert len(adapter.calls) == 3
+                else:
+                    await asyncio.sleep(0.2)
+                    assert not task.done() and adapter.calls == ["outline"]
+        finally:
+            adapter.handout_release.set()
+            await asyncio.gather(task, *pending)
+            async with sessions.begin() as db:
+                await query(
+                    db,
+                    "UPDATE om_run_pools SET capacity=2 WHERE id IN "
+                    "(SELECT provider_pool FROM om_runtime_control)",
+                )
+
+    dbwork(exercise)
+    path = f"{URL}/{course}"
+    assert client.get(path).json()["status"] == "succeeded"
+    assert client.get(path + "/handout").json()["status"] == "ready"
+    assert len(adapter.calls) == 3 and len(adapter.handout_calls) == 1
+
+
+@pytest.mark.parametrize("branch", ["classroom", "handout"])
+@pytest.mark.parametrize("reason", ["auth", "balance", "temporary"])
+def test_legacy_refusal_controls_shared_step_pool(runtime, monkeypatch, branch, reason):
+    from app.services.provider_gateway import ProviderError, ProviderErrorCode, RejectionEvidence
+
+    adapter, _ = runtime
+    old = TestClient(app, base_url="https://testserver")
+    submit(old, guest(old))
+    new = TestClient(app, base_url="https://testserver")
+    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    created = submit(new, {**guest(new), **PROTOCOL}).json()
+    refused = []
+
+    async def fail(request):
+        refused.append(request)
+        if reason == "auth":
+            raise ProviderError(ProviderErrorCode.AUTHENTICATION_FAILED)
+        evidence = (
+            RejectionEvidence.BALANCE if reason == "balance" else RejectionEvidence.RATE_LIMIT
+        )
+        raise ProviderError(ProviderErrorCode.RATE_LIMITED, rejection=evidence)
+
+    async def exercise(sessions):
+        async with sessions.begin() as db:
+            claim = await jobs._claim(db)
+        if branch == "handout":
+            await jobs._execute(sessions, claim)
+        before = len(adapter.calls)
+        try:
+            with monkeypatch.context() as patch:
+                patch.setattr(adapter, "generate_text", fail)
+                if branch == "handout":
+                    assert await course_handouts.dispatch(sessions)
+                else:
+                    await jobs._execute(sessions, claim)
+            assert len(refused) == 1
+            async with sessions() as db:
+                paused = await db.scalar(
+                    text(
+                        "SELECT paused FROM om_run_pools WHERE id IN "
+                        "(SELECT provider_pool FROM om_runtime_control)"
+                    )
+                )
+                assert paused == (reason != "temporary")
+                assert not await db.scalar(
+                    text(
+                        "SELECT count(*) FROM om_legacy_dispatches l "
+                        "JOIN om_run_slots USING (attempt_id) WHERE l.job_id=:job"
+                    ),
+                    {"job": claim.id},
+                )
+            assert await dispatch_next(sessions, "classroom")
+            assert len(adapter.calls) - before == (3 if reason == "temporary" else 0)
+            if reason == "temporary":
+                assert await dispatch_next(sessions, "handout")
+                assert (
+                    new.get(f"{URL}/{created['course_id']}", headers=PROTOCOL).json()["status"]
+                    == "succeeded"
+                )
+        finally:
+            # Restore the isolated fixture's pool for the next parametrized case.
+            async with sessions.begin() as db:
+                await query(
+                    db,
+                    "UPDATE om_run_pools SET paused=false WHERE id IN "
+                    "(SELECT provider_pool FROM om_runtime_control)",
+                )
+
+    dbwork(exercise)
+
+
+def test_unknown_legacy_retry_is_rejected_and_stale_queue_head_skipped(runtime, monkeypatch):
+    adapter, _ = runtime
+
+    async def classroom(sessions):
+        async with sessions.begin() as db:
+            claim = await jobs._claim(db)
+        await jobs._execute(sessions, claim)
+
+    async def lost(request):
+        raise TimeoutError
+
+    client = TestClient(app, base_url="https://testserver")
+    headers = guest(client)
+    first = submit(client, headers).json()
+    dbwork(classroom)
+    with monkeypatch.context() as patch:
+        patch.setattr(adapter, "generate_text", lost)
+        assert dbwork(course_handouts.dispatch)
+    path = f"{URL}/{first['course_id']}/handout"
+    assert not client.get(path).json()["retry_available"]
+    assert (
+        client.post(
+            path + "/retry", headers={**headers, "Idempotency-Key": str(uuid4())}
+        ).status_code
+        == 409
+    )
+    other = TestClient(app, base_url="https://testserver")
+    second = submit(other, guest(other)).json()
+    dbwork(classroom)
+
+    async def exercise(sessions):
+        async with sessions.begin() as db:
+            row = await db.get(Job, UUID(first["job_id"]))
+            # Reproduce an accepted retry left queued by an earlier binary.
+            course_handouts.save(
+                row, {**row.progress["handout"], "status": "queued", "error": None}
+            )
+        assert await course_handouts.dispatch(sessions)
+        assert not await course_handouts.dispatch(sessions)
+        async with sessions.begin() as db:
+            attempt, size, slots = (
+                await db.execute(
+                    text("""
+                SELECT r.attempt_id,r.reserved_bytes,count(*) FROM om_legacy_dispatches l
+                JOIN om_run_settlements r USING (attempt_id) JOIN om_run_slots USING (attempt_id)
+                WHERE l.job_id=:job AND r.dispatch_state='unknown'
+                GROUP BY r.attempt_id,r.reserved_bytes
+            """),
+                    {"job": row.id},
+                )
+            ).one()
+            assert slots == 4
+            await query(db, "DELETE FROM om_course_jobs WHERE id=:job", job=row.id)
+            assert await settle_dispatch(
+                db, attempt, TerminalReceipt("provider_terminal", 1, size, 19)
+            )
+
+    dbwork(exercise)
+    assert other.get(f"{URL}/{second['course_id']}/handout").json()["status"] == "ready"
+    assert len(adapter.handout_calls) == 1
+
+
+def test_history_requires_both_usage_ledgers_before_writing(runtime):
+    adapter, _ = runtime
+    client = TestClient(app, base_url="https://testserver")
+    made = submit(client, guest(client)).json()
+    scope = owner_scope(client, made)
+    adapter.handout_failure = True
+    grant = uuid4()
+
+    async def exercise(sessions):
+        async with sessions.begin() as db:
+            claim = await jobs._claim(db)
+        await jobs._execute(sessions, claim)
+        assert await course_handouts.dispatch(sessions)
+        async with sessions.begin() as db:
+            original = (await db.get(Job, scope.job)).progress
+            await query(
+                db,
+                """
+                INSERT INTO om_run_grants(id,expires_at,call_limit,byte_limit,token_limit)
+                VALUES (:id,now()+interval '1 hour',10,1048576,2097152)
+            """,
+                id=grant,
+            )
+            digest = await preflight_history(db, scope, "handout")
+        approval = HistoryApproval(scope, "handout", digest, "review", "missing-counter", grant)
+        for field in ("calls_used", "prompt_bytes", "calls", "bytes"):
+            async with sessions.begin() as db:
+                row = await db.get(Job, scope.job)
+                broken = {**original, "handout": dict(original["handout"])}
+                del (broken if field in {"calls_used", "prompt_bytes"} else broken["handout"])[
+                    field
+                ]
+                row.progress = broken
+            async with sessions.begin() as db:
+                with pytest.raises(StepConflict, match="usage evidence"):
+                    await preflight_history(db, scope, "handout")
+                with pytest.raises(StepConflict, match="usage evidence"):
+                    await switch_history(db, approval)
+            async with sessions() as db:
+                row = await db.get(Job, scope.job)
+                assert row.handout_scheduler_version == row.scheduler_version == 1
+                assert row.progress == broken
+                assert not await db.scalar(
+                    text("SELECT count(*) FROM om_run_transitions WHERE job_id=:job"),
+                    scope.params(),
+                )
+                assert (
+                    await db.execute(
+                        text(
+                            "SELECT used_calls,used_bytes,used_tokens FROM "
+                            "om_run_grants WHERE id=:id"
+                        ),
+                        {"id": grant},
+                    )
+                ).one() == (0, 0, 0)
+
+    dbwork(exercise)
+    assert len(adapter.calls) == 3 and len(adapter.handout_calls) == 1
+
+
+def test_incomplete_legacy_queue_head_does_not_block_next_owner(runtime):
+    adapter, _ = runtime
+    first = TestClient(app, base_url="https://testserver")
+    second = TestClient(app, base_url="https://testserver")
+    damaged = submit(first, guest(first)).json()
+    healthy = submit(second, guest(second)).json()
+
+    async def exercise(sessions):
+        for _ in range(2):
+            async with sessions.begin() as db:
+                claim = await jobs._claim(db)
+            await jobs._execute(sessions, claim)
+        async with sessions.begin() as db:
+            row = await db.get(Job, UUID(damaged["job_id"]))
+            row.progress = {k: v for k, v in row.progress.items() if k != "plan"}
+        assert await course_handouts.dispatch(sessions)
+        assert not await course_handouts.dispatch(sessions)
+        async with sessions.begin() as db:
+            assert not await db.scalar(
+                text("SELECT count(*) FROM om_legacy_dispatches "
+                     "WHERE job_id=:id AND branch='handout'"), {"id": row.id}
+            )
+            await query(db, "DELETE FROM om_course_jobs WHERE id=:job", job=row.id)
+
+    dbwork(exercise)
+    assert len(adapter.handout_calls) == 1
+    assert second.get(f"{URL}/{healthy['course_id']}/handout").json()["status"] == "ready"

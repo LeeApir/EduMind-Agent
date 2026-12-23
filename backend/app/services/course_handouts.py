@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -23,6 +23,7 @@ from app.services.course_runtime import (
     dispatch_next,
     enter_legacy,
     finish_legacy,
+    legacy_blocked,
     legacy_scope,
     reserve_legacy,
 )
@@ -185,11 +186,9 @@ def view(job: Job, now: datetime) -> Handout:
             retry_available=state == "failed"
             and course_generation_enabled()
             and branch.get("retry_after", 0) <= now.timestamp()
+            and error != "UNKNOWN_RESULT"
             and (job.handout_policy == "step" or error != "BUDGET")
-            and (
-                job.handout_scheduler_version == 1
-                or (error != "UNKNOWN_RESULT" and branch.get("retry_allowed") is True)
-            )
+            and (job.handout_scheduler_version == 1 or branch.get("retry_allowed") is True)
             and retry_blocker is None
             and (
                 job.handout_policy == "step" or len(branch.get("keys", [])) < jobs.MAX_RESUME_KEYS
@@ -211,8 +210,11 @@ async def retry(db: AsyncSession, owner: UUID, course: UUID, key: str) -> Handou
     keys = branch.get("keys", [])
     if key in keys:
         return state
-    if not state.retry_available:
-        if state.status != "failed":
+    unresolved = await legacy_blocked(db, job, "handout")
+    if unresolved or not state.retry_available:
+        if unresolved or state.error == "UNKNOWN_RESULT":
+            reason = "UNKNOWN_RESULT"
+        elif state.status != "failed":
             reason = "NOT_FAILED"
         elif not course_generation_enabled():
             reason = "GENERATION_DISABLED"
@@ -273,10 +275,46 @@ async def dispatch(sessions: Sessions) -> bool:
         Job.handout_scheduler_version == 1,
         Job.progress["handout"]["status"].astext == "queued",
     )
-    async with sessions() as db:
-        candidate = await db.scalar(candidate_query.order_by(Job.created_at).limit(1))
-        if candidate is None:
+    # A held owner slot or a stale queued retry must not starve unrelated jobs.
+    cursor = None
+    while True:
+        page = candidate_query.with_only_columns(Job.created_at, Job.id)
+        if cursor is not None:
+            page = page.where(tuple_(Job.created_at, Job.id) > cursor)
+        async with sessions() as db:
+            rows = (await db.execute(page.order_by(Job.created_at, Job.id).limit(32))).all()
+        if not rows:
             return False
+        for created, job_id in rows:
+            cursor = (created, job_id)
+            async with sessions() as db:
+                candidate = await db.scalar(candidate_query.where(Job.id == job_id))
+                if candidate is None or await legacy_blocked(db, candidate, "handout"):
+                    continue
+            try:
+                if await _dispatch_candidate(sessions, candidate):
+                    return True
+            except StepConflict:
+                continue
+        if len(rows) < 32:
+            return False
+
+
+async def _dispatch_candidate(sessions: Sessions, candidate: Job) -> bool:
+    progress = candidate.progress
+    plan = progress.get("plan")
+    if (
+        not isinstance(plan, dict)
+        or not isinstance(plan.get("outlines"), list)
+        or not plan["outlines"]
+        or not isinstance(plan.get("language_directive"), str)
+        or any(
+            type(progress.get(key)) is not int or progress[key] < 0
+            for key in ("calls_used", "prompt_bytes", "call_limit", "prompt_byte_limit")
+        )
+    ):
+        # Incomplete legacy rows require reconciliation, never a guessed budget.
+        return False
     dispatch_scope = await legacy_scope(sessions, candidate)
     prompt = None
     try:
@@ -300,7 +338,13 @@ async def dispatch(sessions: Sessions) -> bool:
                 else None
             )
             job = await db.scalar(
-                candidate_query.where(Job.id == candidate.id).with_for_update(skip_locked=True)
+                select(Job)
+                .where(
+                    Job.id == candidate.id,
+                    Job.handout_scheduler_version == 1,
+                    Job.progress["handout"]["status"].astext == "queued",
+                )
+                .with_for_update(skip_locked=True)
             )
             if job is None or job.progress.get("plan") != candidate.progress.get("plan"):
                 raise StepConflict("legacy handout changed before claim")
@@ -363,7 +407,16 @@ async def dispatch(sessions: Sessions) -> bool:
         if reservation:
             from app.services.course_step_worker import terminal_failure
 
-            await finish_legacy(sessions, reservation, usage, unknown=terminal_failure(exc) is None)
+            refusal = terminal_failure(exc)
+            await finish_legacy(
+                sessions,
+                reservation,
+                usage,
+                unknown=refusal is None,
+                reason=refusal.code if refusal else None,
+            )
+            if refusal is None:
+                error = "UNKNOWN_RESULT"
         if exc.output_failure_reason in (
             OutputFailureReason.OUTPUT_TOKEN_LIMIT,
             OutputFailureReason.RESPONSE_INCOMPLETE,
@@ -380,7 +433,7 @@ async def dispatch(sessions: Sessions) -> bool:
             raise
     except Exception:
         await finish_legacy(sessions, reservation, None, unknown=True)
-        error = "GENERATION_FAILED"
+        error = "UNKNOWN_RESULT" if reservation else "GENERATION_FAILED"
     await finish(sessions, job_id, attempt, draft, error, usage)
     return True
 

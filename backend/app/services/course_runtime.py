@@ -238,6 +238,31 @@ async def reserve_legacy(
     return reservation
 
 
+# A live request in the other branch is safe under the shared capacity locks.
+# Expiry is never evidence that a provider stopped processing a request.
+LEGACY_BLOCKER = """
+    SELECT 1 FROM om_legacy_dispatches l JOIN om_run_settlements r
+      ON r.attempt_id=l.attempt_id
+    WHERE l.owner_id=:owner AND l.job_id=:job AND (
+      r.dispatch_state='unknown' OR (r.released_at IS NULL AND (
+        l.branch=:branch OR l.deadline_at<=clock_timestamp()
+        OR r.dispatch_state<>'dispatching'
+      )))
+    UNION ALL
+    SELECT 1 FROM om_run_branches WHERE owner_id=:owner AND job_id=:job
+      AND state='unknown' LIMIT 1
+"""
+
+
+async def legacy_blocked(db: AsyncSession, job: Job, branch: Branch) -> bool:
+    return await one(db, LEGACY_BLOCKER, owner=job.user_id, job=job.id, branch=branch) is not None
+
+
+async def pause_refused_pool(db: AsyncSession, provider: UUID, reason: str | None) -> None:
+    if reason in {"PROVIDER_BALANCE_INSUFFICIENT", "PROVIDER_AUTH_FAILED"}:
+        await query(db, "UPDATE om_run_pools SET paused=true WHERE id=:pool", pool=provider)
+
+
 async def enter_legacy(
     db: AsyncSession,
     job: Job,
@@ -248,19 +273,7 @@ async def enter_legacy(
 ) -> None:
     if not course_generation_enabled():
         raise DispatchUnavailable("dispatch disabled")
-    if await one(
-        db,
-        """
-        SELECT 1 FROM om_legacy_dispatches l JOIN om_run_settlements r
-          ON r.attempt_id=l.attempt_id
-        WHERE l.owner_id=:owner AND l.job_id=:job AND r.released_at IS NULL
-        UNION ALL
-        SELECT 1 FROM om_run_branches WHERE owner_id=:owner AND job_id=:job
-          AND state='unknown' LIMIT 1
-    """,
-        owner=job.user_id,
-        job=job.id,
-    ):
+    if await legacy_blocked(db, job, branch):
         raise DispatchUnavailable("unresolved request")
     await query(
         db,
@@ -284,6 +297,7 @@ async def finish_legacy(
     usage: TokenUsage | None,
     *,
     unknown: bool = False,
+    reason: str | None = None,
 ) -> None:
     if reservation is None:
         return
@@ -306,6 +320,8 @@ async def finish_legacy(
             reservation.attempt,
             TerminalReceipt("provider_terminal", 1, reservation.input_bytes, total),
         )
+
+        await pause_refused_pool(db, reservation.pools[1], reason)
 
 
 async def dispatch_next(sessions: async_sessionmaker[AsyncSession], branch: Branch) -> bool:

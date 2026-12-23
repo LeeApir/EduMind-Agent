@@ -6016,7 +6016,10 @@
         "显式部署选择 step，新建固定课程和讲义策略，旧课保持原版本。共池绑定 v1/v2，未知跨重启占槽，删除后独立结算；只读预检、显式批准和无新事实回退",
         "隔离 PG 仓库相关 274 通过 /tmp/edumind-t159/final-regression.log；迁移、共池、命令和银行家专验15通过 /tmp/edumind-t159/acceptance-final.log。银行家旧余3最低4拒绝，授权副本C9起4次、原前八幕保留、课堂25+讲义1，源摘要一致。真实 Vue + FastAPI 生命周期 Worker 新建 step、完成两幕、讲义刷新往返和章节位置保留，/tmp/edumind-t159/ui.log。Vitest320、Node33、模板、构建、Ruff、mypy和账本检查通过",
         "仅隔离与固定响应，真实调用0、原课未写、实际部署及本地真实环境未切换。共享入口依赖部署先排空旧进程并显式激活，默认配置 legacy",
-        "停止在T160独立评审。复用 T158 真实 Vue 脚本、T159公开建课与银行家/跨版本回执定向测试；T161未领取"
+        "停止在T160独立评审。复用 T158 真实 Vue 脚本、T159公开建课与银行家/跨版本回执定向测试；T161未领取",
+        "T160 返工。backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_protocol.py /tmp/edu160.9nIAnw/bank.py /tmp/edu160.9nIAnw/additional.py /tmp/edu160.9nIAnw/mixed.py，36 passed，/tmp/em159fix/final.log。原脚本未改，全局暂停测试置末以免污染其他样例。历史课堂及讲义次数、字节缺失拒绝且无写入，缺报 token 保留上界。shasum -a 256 -c /tmp/edu160.9nIAnw/before 两项 OK。",
+        "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py tests/test_deepseek_responses.py tests/test_provider_gateway.py 274 passed，/tmp/em159fix/full.log。随后补旧队首缺纲防护并跑上述36项。backend/.venv/bin/python /tmp/edu160.9nIAnw/restart.py 三进程通过，/tmp/em159fix/restart.log。Ruff、定向 mypy、账本和 diff 检查通过。",
+        "backend/.venv/bin/python -u /tmp/em159fix/live.py，隔离库固定 Gateway，真实 Vue 首页新建操作课12/14幕和普通课20幕，刷新、讲义及返回位置保持。派发25+1、29+1、41+2，零预留，见 /tmp/em159fix/vue.log、last20.png、handout20.png。真实调用0，原课未写。"
       ]
     },
     {

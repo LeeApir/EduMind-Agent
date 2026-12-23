@@ -29,6 +29,7 @@ from app.services.generated_classrooms import (
     check_generated_course_size,
     generated_classroom_prefix,
 )
+from app.services.provider_gateway import P0_DEFAULT_MAX_OUTPUT_TOKENS
 
 # A v1 failure must have definite local/return evidence. Timeout and unknown
 # states require separate reconciliation and are never imported by this command.
@@ -85,6 +86,48 @@ def _snapshot(job: Job) -> dict[str, Any]:
     }
 
 
+def _historical_usage(p: dict[str, Any], handout: dict[str, Any]) -> tuple[int, int, int, int]:
+    """Keep reported usage distinct from the conservative bound for unreported tokens."""
+    calls = size = tokens = held = 0
+    for ledger, count_key, size_key in (
+        (p, "calls_used", "prompt_bytes"),
+        (handout, "calls", "bytes"),
+    ):
+        if ledger is handout and not ledger and not p.get("plan"):
+            continue
+        count, amount = ledger.get(count_key), ledger.get(size_key)
+        if type(count) is not int or type(amount) is not int or count < 0 or amount < 0:
+            raise StepConflict("legacy usage evidence is missing or invalid")
+        dispatched = (
+            bool(p.get("plan"))
+            if ledger is p
+            else (
+                bool(handout.get("attempt"))
+                or handout.get("status") == "ready"
+                or handout.get("error") not in {"BUDGET", "TEMPLATE"}
+            )
+        )
+        if bool(count) != bool(amount) or (not count and dispatched):
+            raise StepConflict("inconsistent legacy dispatch evidence")
+        for key in ("input_tokens", "output_tokens", "usage_reported_calls"):
+            if key in ledger and (type(ledger[key]) is not int or ledger[key] < 0):
+                raise StepConflict("invalid legacy usage")
+        reported = ledger.get("usage_reported_calls", 0)
+        if reported > count:
+            raise StepConflict("inconsistent legacy usage reports")
+        complete = "input_tokens" in ledger and "output_tokens" in ledger
+        if ledger is handout and count == 1 and complete:
+            reported = 1
+        if not complete or reported < count:
+            # Freeze the unverified portion, without presenting an estimate as consumption.
+            held += max(0, amount - ledger.get("input_tokens", 0))
+            held += max(0, count * P0_DEFAULT_MAX_OUTPUT_TOKENS - ledger.get("output_tokens", 0))
+        calls += count
+        size += amount
+        tokens += ledger.get("input_tokens", 0) + ledger.get("output_tokens", 0)
+    return calls, size, tokens, held
+
+
 async def _preflight(
     db: AsyncSession, job: Job, branch: Branch
 ) -> tuple[str, list[dict[str, Any]]]:
@@ -105,7 +148,8 @@ async def _preflight(
         db,
         """
         SELECT 1 FROM om_legacy_dispatches l JOIN om_run_settlements r ON r.attempt_id=l.attempt_id
-        WHERE l.owner_id=:owner AND l.job_id=:job AND r.released_at IS NULL LIMIT 1
+        WHERE l.owner_id=:owner AND l.job_id=:job
+          AND (r.released_at IS NULL OR r.dispatch_state='unknown') LIMIT 1
     """,
         owner=job.user_id,
         job=job.id,
@@ -151,18 +195,7 @@ async def _preflight(
         "snapshot": _snapshot(job),
         "published": published,
     }
-    for ledger in (p, handout):
-        for field in (
-            "calls_used",
-            "calls",
-            "prompt_bytes",
-            "bytes",
-            "input_tokens",
-            "output_tokens",
-            "usage_reported_calls",
-        ):
-            if field in ledger and (type(ledger[field]) is not int or ledger[field] < 0):
-                raise StepConflict("legacy usage evidence is invalid")
+    _historical_usage(p, handout)
     if not p.get("plan"):
         if (
             branch == "classroom"
@@ -344,17 +377,11 @@ async def switch_history(db: AsyncSession, approval: HistoryApproval) -> UUID:
         for counter in ("calls", "bytes", "tokens")
     ):
         raise StepConflict("history grant already has usage")
-    old_calls = p.get("calls_used", 0) + handout.get("calls", 0)
-    old_bytes = p.get("prompt_bytes", 0) + handout.get("bytes", 0)
-    old_tokens = sum(
-        ledger.get(field, 0)
-        for ledger in (p, handout)
-        for field in ("input_tokens", "output_tokens")
-    )
+    old_calls, old_bytes, old_tokens, held = _historical_usage(p, handout)
     if (
         old_calls > grant["call_limit"]
         or old_bytes > grant["byte_limit"]
-        or old_tokens > grant["token_limit"]
+        or old_tokens + held > grant["token_limit"]
     ):
         raise StepConflict("approval does not cover historical usage")
     prior = await read_dispatch_scope(db, scope)
@@ -366,13 +393,15 @@ async def switch_history(db: AsyncSession, approval: HistoryApproval) -> UUID:
     await query(
         db,
         """
-        UPDATE om_run_grants SET used_calls=:calls,used_bytes=:bytes,used_tokens=:tokens
+        UPDATE om_run_grants SET used_calls=:calls,used_bytes=:bytes,used_tokens=:tokens,
+          reserved_tokens=:held
         WHERE id=:id
     """,
         id=dispatch.grant,
         calls=old_calls,
         bytes=old_bytes,
         tokens=old_tokens,
+        held=held,
     )
     snapshot = {
         **_snapshot(job),

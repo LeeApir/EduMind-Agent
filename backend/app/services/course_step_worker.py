@@ -24,7 +24,7 @@ from app.services.course_engine import (
     run_engine_step,
     validate_engine_plan,
 )
-from app.services.course_runtime import DispatchScope, read_dispatch_scope
+from app.services.course_runtime import DispatchScope, pause_refused_pool, read_dispatch_scope
 from app.services.course_step_retry import HARD_STOP, remaining_wait, schedule_retry
 from app.services.course_step_settlement import (
     CapacityBusy,
@@ -1170,20 +1170,11 @@ class LimitedStepWorker:
         receipt = TerminalReceipt("provider_terminal", 1, size, tokens)
         is_h = lease.branch == "handout"
 
-        async def pause_refused_pool(db: AsyncSession) -> None:
-            if failure and failure.code in {
-                "PROVIDER_BALANCE_INSUFFICIENT",
-                "PROVIDER_AUTH_FAILED",
-            }:
-                await query(
-                    db,
-                    "UPDATE om_run_pools SET paused=true WHERE id=:pool",
-                    pool=self.authorization.pools[1],
-                )
-
         async def settle(db: AsyncSession) -> None:
             await settle_dispatch(db, attempt, receipt)
-            await pause_refused_pool(db)
+            await pause_refused_pool(
+                db, self.authorization.pools[1], failure.code if failure else None
+            )
 
         async def settled(db: AsyncSession) -> bool:
             return await terminal_recorded(db, attempt, receipt)
@@ -1232,7 +1223,9 @@ class LimitedStepWorker:
             # No business progress or credit refund. The confirmed end alone frees capacity.
             async with self.sessions.begin() as db:
                 await release_ended(db, attempt)
-                await pause_refused_pool(db)
+                await pause_refused_pool(
+                    db, self.authorization.pools[1], failure.code if failure else None
+                )
             raise
         await self._return_transaction(record, returned)
         if failure:

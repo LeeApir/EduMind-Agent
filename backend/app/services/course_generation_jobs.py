@@ -724,8 +724,13 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 if dispatch:
                     from app.services.course_step_worker import terminal_failure
 
+                    failure = terminal_failure(error)
                     await finish_legacy(
-                        sessions, reservation, error.usage, unknown=terminal_failure(error) is None
+                        sessions,
+                        reservation,
+                        error.usage,
+                        unknown=failure is None,
+                        reason=failure.code if failure else None,
                     )
                 await record_usage(error.usage)
                 if (
