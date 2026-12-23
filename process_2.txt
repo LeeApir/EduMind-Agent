@@ -1076,3 +1076,6 @@ T123–T140 第一批离线独立验收通过，首页生成气象站 4 幕、�
 
 [2026-12-23T13:29:17] [PHASE-2-T142] PLAN | executor=Codex | branch=codex/phase-2-resume-ux-plan
 按用户要求修订 PRD §9.1 和 ADR0069 E，登记 T142–T144，未领取 | 5217 实测银行家 8/10，resume_available=false，缺 resume_blocker 和 budget，按钮 disabled，见 /tmp/edumind-resume.azl5QX/current.png。8197 启动早于 T126。T141 原计数隔离回放余 3 需 4，零派发 | 原第九幕失败细项仍未知，未改原课、未调用模型 | 开发对话先做 T142 后台日志、T143 学生提示与续做交互，交回 T144 独立复验。
+
+[2026-12-23T13:57:38] [PHASE-2-T142] PLAN | executor=Codex | branch=codex/phase-2-om-scheduling-audit
+盘点 OM 959909c5 与 EduMind bc918828 的整课调度，按用户决定更新 PRD §9.1、ADR0069 E 与待办 T142–T144，详见 docs/design/phase-2-learning/om-scheduling.md | 专用隔离 PG 和固定响应，OM 113、EduMind 53 项通过。10/12/14/20 幕步骤选择及银行家冻结副本 CALL_BUDGET 已核对。命令见盘点，临时日志 /tmp/edumind-om-scheduling.wfEtcC/ | 仅验证现状。真实 Provider 0，原课不变，未实施新调度 | 后续细化步骤持久化、重试及兼容契约，再拆实施与独立评审，未领取开发任务。
