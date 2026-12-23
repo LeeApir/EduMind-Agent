@@ -4854,7 +4854,7 @@
       "id": "PHASE-2-T135",
       "phase": "Phase 2",
       "title": "独立评审通用代码互动",
-      "status": "todo",
+      "status": "blocked",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T134"
@@ -4871,7 +4871,26 @@
         "检查运行环境与依赖，独立修改示例程序，验证测试从通过到失败、修正后再通过，在真实 Vue 复验超时、切课和重开。核对浏览器请求、存储、日志和执行隔离，检查未支持语言及缺资源提示。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T135",
-      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。"
+      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。",
+      "started_at": "2026-12-23T10:29:27",
+      "blocked_reason": "P1 两项。T133 Python 无换行输出丢失，超过上限仍判通过。T134 生成内容将参考解复制进提示时，两种语言均向学生下发完整答案。按原任务修复并交回 T135 复验，T136 暂停。",
+      "verification_results": [
+        {
+          "command": "PYTHONPATH=web/tests/e2e backend/.venv/bin/python /tmp/edumind-r135.UwyvFA/review.py",
+          "result": "1dc2de9c..3a734ea8。真实 Vue 固定响应 Python 温差换算和 JavaScript 标点统计，公开测试通过→失败→修正通过、手输 -20→-36 和 !hi!!→3、超时、手动停止、复位重跑、切幕、只读讲义预览、同 ID 刷新和旧 C 指针自环均通过。未观察到外联或学生源码标记进入请求、控制台、localStorage 和 sessionStorage。P1 T133 web/src/code-lab/worker.js:47,88–90 按行捕获遗漏尾段。正确返回前 print(\"x\"*20000,end=\"\") 两例均判通过，去掉 end 参数均为输出超限，短串 test 也丢失。按 ADR0069 §D 在结果判定前完整统计 stdout、stderr，含无换行尾段，超限不得通过，补齐正常短串、换行对照、超限及后续重跑。",
+          "evidence": "/tmp/edumind-r135.UwyvFA/review.log:58–74、review/limit.png、review/limit-newline.png、review/flush.png、review/javascript-pass.png"
+        },
+        {
+          "command": "PYTHONPATH=web/tests/e2e backend/.venv/bin/python /tmp/edumind-r135.UwyvFA/private/review.py",
+          "result": "P1 T134 backend/course-engine/code-lab.mjs:67–80 仅检查 starterCode 是否包含 solution。固定响应把独立完整参考解复制进一条 hints，Python 和 JavaScript 两课均将其传入动作请求，并经课堂及整课读取接口下发，点击提示可见且刷新仍在。正常分字段样例没有泄漏。须在动作生成前拦截公开字段中的完整参考解，核对最终学生可见数据，违规不推进前缀、错误不回显，补双语言反例与正常提示对照。",
+          "evidence": "/tmp/edumind-r135.UwyvFA/private/code_labs.py、private.log、private/review/python-hints.png、private/review/javascript-hints.png"
+        },
+        {
+          "command": "git diff --check 1dc2de9c..3a734ea8；pnpm --dir web build；pnpm --dir web exec vitest run；node --test backend/course-engine/engine.test.mjs；node backend/course-engine/prompt-check.mjs；python3 /tmp/em128/check.py；pnpm --dir web exec vite build tests/e2e/code-lab --config tests/e2e/code-lab/vite.config.ts --outDir /tmp/edumind-r135.UwyvFA/runner；backend/.venv/bin/python web/tests/e2e/code-lab/check.py /tmp/edumind-r135.UwyvFA/runner；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --code-labs --output /tmp/edumind-r135.UwyvFA/live --api-port 8596 --web-port 5496；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；python3 scripts/check_catalog_workflow.py",
+          "result": "构建、Vitest 317、引擎 24、隔离 PG 96、37 份模板及片段比对通过。核对本地 Pyodide 0.27.7 资源及许可、独立 Worker、学生点击启动、离线浏览器缺资源提示、开发样例、C 预检与旧课重开。包体与 Starlette 弃用提示。仅离线固定响应，真实 Provider 0，浏览器无硬性 CPU 或内存配额。",
+          "evidence": "/tmp/edumind-r135.UwyvFA/build.log、vitest.log、node.log、pg.log、runner.log、live.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T136",
