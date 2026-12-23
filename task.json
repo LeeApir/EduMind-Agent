@@ -5377,7 +5377,7 @@
       "id": "PHASE-2-T146",
       "phase": "Phase 2",
       "title": "独立评审调度设计与迁移边界",
-      "status": "todo",
+      "status": "blocked",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T145"
@@ -5394,7 +5394,36 @@
         "独立复核 26 项覆盖表和正反例，将结论与待修项追加至 process_2.txt。实施范围变化先同步账本与必要文档。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T146",
-      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。重大契约须用户确认后放行，规划确认不代替契约确认。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。重大契约须用户确认后放行，规划确认不代替契约确认。仅隔离验证，不调用真实模型、不写原课。",
+      "started_at": "2026-12-23T15:22:32",
+      "blocked_reason": "ADR0070 r1（63e18069）有三项 P1，T145 修订后复验。A–D 尚未按修订版本确认，暂停 T147。",
+      "verification_results": [
+        {
+          "command": "PYTHONPATH=backend backend/.venv/bin/python /tmp/edumind-r146.doljJG/review.py；git -C ../GITHUB/OpenMAIC rev-parse HEAD；git diff --check 6e768208..63e18069",
+          "result": "对照 OM 959909c5 与 EduMind 6e768208。26 项归属、90 处引用、三类摘录及单步信封核对通过。手工推演六例，课件复用、相邻讲稿、连续前缀和仅发布零出站方向合理。历史副本 _checkpoint 从第 9 幕开始，原 21+1、余 3 需 4，旧策略拒绝。无新服务或提示词变更。未执行新调度。",
+          "evidence": "docs/ADR/0070-course-step-scheduling.md r1 SHA256 8bc81eac2fb0efea23744ae6a12559a8e58fceb25d6b830dfd124b883399d2e5；/tmp/edumind-r146.doljJG/review.py"
+        },
+        {
+          "command": "node /tmp/edumind-r146.doljJG/read.mjs；核对 T151、T155、T156 与协议上线顺序",
+          "result": "P1 评审前置不满足。现有 TS 读取不发送协议头。补齐样例目录后，28 次与 20 次配 null 上限均拒绝，旧格式 20/25 正常。T151/T155 要求用真实 Vue 复验新步骤，T156 才交付双读和命令协议。将最小双读、分支版本及命令适配前移到第一次 Vue 验收前，或给出实际可运行且不伪造上限的过渡路径，同步依赖。P2 独立讲义样例需明确版本识别，补仅讲义切换、响应丢失和旧键重放例。",
+          "evidence": "ADR0070:112–125,129–130；web/src/api/courseGenerationJobs.ts:60–68,134–139,191–200；/tmp/edumind-r146.doljJG/read.mjs"
+        },
+        {
+          "command": "对照当前单 Provider 适配器，推演两个用户并发、一个请求失联以及无上游回执的恢复",
+          "result": "P1 未定义受影响池的范围与解除条件。未知尝试需冻结，但当前单 Provider 无通用对账接口。若按整池停发，一次失联可能无限阻断无关课程。明确如何占用单槽、剩余安全容量如何继续、何时必须整池暂停及如何凭证恢复。验证不同用户、v1/v2 共存、迟到回执、重启均不超限且不重发未知请求。",
+          "evidence": "ADR0070:65–77,90；backend/app/core/provider_factory.py:50；backend/app/services/provider_gateway.py:262–267；backend/app/services/deepseek_responses.py:360–391"
+        },
+        {
+          "command": "沿现有用户删除级联、切换、授权和回执关系推演在途删除及迟到结算",
+          "result": "P1 子记录随任务删除与未决依据必须保留冲突。授权池独立仍未说明 attempt 被级联删除后如何根据 attempt_id 核实迟到回执、一次性结算并释放容量。明确删除前如何原子隔离，保留最小无正文结算依据或等价方案，补删除后重复回执和无回执用例，保证不恢复课程或返还未知消耗。",
+          "evidence": "ADR0070:47,54–61,71–81；backend/alembic/versions/0052_om_course_jobs.py:21,42"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py::test_disabled_commands_log_only_owned_usage；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "T144 P2 修复 6e768208 独立复测 1 passed，关闭生成后的两个拒绝仅记录所有者用量，无新增派发。仅隔离 PG 固定响应，未写原课、未真实生成。",
+          "evidence": "backend/tests/test_course_generation_jobs.py:438"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T147",
