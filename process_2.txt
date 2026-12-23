@@ -962,3 +962,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-23T09:12:28] [PHASE-2-T131] VERIFIED | executor=Codex
 改动摘要：T132 P1 定向返工 | 验证结果：Acorn 与锁定的 eslint-scope 8.4.0 区分局部绑定和全局引用。Node 22 项、模板及干净安装通过。评审原 cases 三种命名通过，外部脚本仍拒绝。复用评审水循环固定响应，临时副本改为预期首轮 open 成功，5 次课堂请求，断网降水点击复位通过。两门图解及故障恢复再次通过。见 cases、water.log、review/water.png、final.log。 | 遗留问题：固定响应，真实 Provider 0 | 下一步：交回 T132 独立复验，不进入 T133
+
+[2026-12-23T09:16:17] [PHASE-2-T132] RESUME | executor=Codex | branch=codex/phase-2-t132-retest
+改动摘要：收到 T130、T131 返工，恢复独立复验 | 验证结果：已核对 31a636ce..3f7a5e24 | 遗留问题：核对两项 P1 | 下一步：原反例、跨课恢复和离线回归，真实 Provider 0。
+
+[2026-12-23T09:19:50] [PHASE-2-T132] BLOCKED | executor=Codex
+改动摘要：独立复验 31a636ce..3f7a5e24 | 验证结果：T130 运行失败与恢复通过，T131 原局部变量 open 已修复。Node 22、PG 91、Vitest 317、构建、离线安装及新旧课回放通过，真实 Provider 0 | 遗留问题：P1 T131 新增 DOM 与嵌套状态 .open 读取误判，Vue 0/2 停止，对照见 task.json 与 /tmp/edumind-r132-retest.TdI38Y | 下一步：仅返工 T131，交回 T132 复验，T133 暂停。

@@ -4708,7 +4708,6 @@
       "commit_lookup": "Task-Completed: PHASE-2-T132",
       "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。",
       "started_at": "2026-12-23T08:29:09",
-      "blocked_reason": "P1 两项。T130/T131 课件初始化异常时整幕交互失效且无可见错误。T131 将合法局部变量 open 误判成外联，阻断整课。开发按原任务定向返工，T132 独立复验前不进入 T133。",
       "verification_results": [
         {
           "command": "PYTHONPATH=web/tests/e2e backend/.venv/bin/python /tmp/edumind-r132.dzNmDU/review.py（8591/5491，隔离 PG、固定响应）",
@@ -4729,8 +4728,24 @@
           "command": "cd backend/course-engine && node --test engine.test.mjs && node prompt-check.mjs；pnpm --dir web build；pnpm --dir web exec vitest run；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；python3 /tmp/em128/check.py；git diff --check b03dd801..ed46e5d1；python3 scripts/check_catalog_workflow.py",
           "result": "Node 21、隔离 PG 91、Vitest 317、构建、未支持能力预检、模板及账本检查通过。37 份模板和片段与固定上游相同。构建包体提示和 Starlette 弃用警告。附加检查在 backend 下 PYTHONPATH=. .venv/bin/python course-engine/compare_requests.py baseline 因早于本批的 T115 锁文件差异停止，未验证历史 HTTP 字节一致性，不归因于本批。",
           "evidence": "/tmp/edumind-r132.dzNmDU/node.log、pg.log、vitest.log、build.log"
+        },
+        {
+          "command": "git diff --check 31a636ce..3f7a5e24；node /tmp/edumind-r132.dzNmDU/cases.mjs；PYTHONPATH=web/tests/e2e backend/.venv/bin/python /tmp/edumind-r132-retest.TdI38Y/review.py",
+          "result": "T130 P1 解除。三节点水循环固定响应在真实 Vue 首次用局部 open 通过，课堂 5 次回调。临时异步异常脱敏、断网重载恢复可点击。缺少 next-step 的持续故障能提示、停播、重新加载、刷新、从目录进入测验，无新增模型请求。T131 原 open、openFlag、expanded 均通过，外部脚本仍拒绝。",
+          "evidence": "/tmp/edumind-r132-retest.TdI38Y/cases.log、review.log、review/failed.png、review/recovered.png"
+        },
+        {
+          "command": "git archive 31a636ce backend/course-engine 解到临时 prior 并链接当前依赖；node /tmp/edumind-r132-retest.TdI38Y/compare.mjs；PYTHONPATH=web/tests/e2e backend/.venv/bin/python /tmp/edumind-r132-retest.TdI38Y/details/review.py",
+          "result": "P1 T131 回归。backend/course-engine/widgets.mjs:238–244 仅把直接局部标识符上的 open 当状态。读取 document.getElementById('rain-note').open 或 state.panel.open 在 31a636ce 通过，3f7a5e24 报 INVALID_WIDGET/src。隔离 Vue 水循环课在 0/2 停止，只有大纲和内容两次课堂回调。把同一元素先存入局部变量再读 panel.open 即可原 ID 续做，断网折叠、展开、点击、复位正常。修复须按接收对象与操作语义区分普通 DOM/数据属性读取和受限全局能力，保留实际外部脚本、全局调用和别名限制及双层隔离。补两类等价写法与拒绝对照，验证首轮直接完成，无需人工改名或续做。",
+          "evidence": "/tmp/edumind-r132-retest.TdI38Y/compare.mjs、compare.log、extra.log、details/native_diagrams.py、details/review.log、details/review/open.png、details/review/water.png"
+        },
+        {
+          "command": "pnpm --dir web build；pnpm --dir web exec vitest run；backend/course-engine 下 node --test engine.test.mjs 和 node prompt-check.mjs；临时 git archive 副本内 npm ci --offline --ignore-scripts --no-audit --no-fund 和 node engine.mjs check；python3 /tmp/em128/check.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --api-port 8595 --web-port 5495 --output /tmp/edumind-r132-retest.TdI38Y/diagrams --diagrams，同入口无模式输出 simulation；backend/.venv/bin/python /tmp/edumind-r132-retest.TdI38Y/history-run.py；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；python3 scripts/check_catalog_workflow.py",
+          "result": "两门图解、故障恢复、迟到消息、仿真、旧头插与数据版仿真及合成旧图解重开、身份隔离通过。引擎 22、PG 91、Vitest 317、构建、离线安装及 37 份原版模板片段比对通过。构建包体和 Starlette 弃用提示。仅固定响应，真实 Provider 0。",
+          "evidence": "/tmp/edumind-r132-retest.TdI38Y/diagrams.log、simulation.log、history.log、build.log、node.log、tests.log、pg.log"
         }
-      ]
+      ],
+      "blocked_reason": "T130 运行故障提示和重载已通过，T131 局部 open 原反例已通过。仍有 1 项 P1 回归：合法折叠面板与嵌套状态的 .open 读取被误判为外部资源，整课停止。仅 T131 定向返工，交回 T132 复验，不进入 T133。"
     },
     {
       "id": "PHASE-2-T133",
