@@ -114,7 +114,7 @@ function readSimulationConfig(document) {
   return [...variables.values()];
 }
 
-export function inspectWidget(response, checkScript) {
+export function inspectWidget(response, checkScript, allowImports = false) {
   const wrapped = !response.trimStart().startsWith('<')
     && response.match(/^[\t ]*```(?:html)?[\t ]*\r?\n([\s\S]*?)\r?\n[\t ]*```[\t ]*$/im);
   const html = wrapped ? wrapped[1] : response;
@@ -168,7 +168,7 @@ export function inspectWidget(response, checkScript) {
       throw error;
     }
     checkScript?.(parsed);
-    if (sourceType === 'module' && parsed.body.some(statement => statement.source)) {
+    if (!allowImports && sourceType === 'module' && parsed.body.some(statement => statement.source)) {
       throw new SimulationOutputError('SIMULATION_SCRIPT_IMPORT_UNSUPPORTED');
     }
   }

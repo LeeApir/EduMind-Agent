@@ -298,6 +298,11 @@ def _checkpoint(progress: dict[str, Any], course_id: UUID) -> dict[str, Any]:
                 and "game_profile" in plan
                 and outline.get("game_type") != _widget_field(raw, "gameType")
             )
+            or (
+                outline.get("widget_type") == "visualization3d"
+                and "three_profile" in plan
+                and outline.get("visualization_type") != _widget_field(raw, "visualizationType")
+            )
             for order, (outline, raw) in enumerate(zip(outlines, original, strict=True), 1)
         )
     ):
@@ -314,6 +319,7 @@ def _checkpoint(progress: dict[str, Any], course_id: UUID) -> dict[str, Any]:
     return {
         "outlines": original,
         **({"diagramProfile": plan["diagram_profile"]} if "diagram_profile" in plan else {}),
+        **({"threeProfile": plan["three_profile"]} if "three_profile" in plan else {}),
         **({"gameProfile": plan["game_profile"]} if "game_profile" in plan else {}),
         **({"codeProfile": plan["code_profile"]} if "code_profile" in plan else {}),
         "languageDirective": plan["language_directive"],

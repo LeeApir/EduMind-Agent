@@ -27,13 +27,22 @@ export function widgetGuard(scene: ClassroomScene, restored: object[]) {
     const expected = ${json}.map(item => JSON.stringify(item));
     const mount = '__EDUMIND_WIDGET_INSTANCE__';
     let failed = false;
-    function reportFailure() {
+    function reportFailure(event) {
       if (failed) return;
       failed = true;
-      parent.postMessage({ type: 'edumind:widget-error', instance: mount }, '*');
+      const reason = event?.type === 'edumind-three-lost' ? '三维渲染环境已失效'
+        : event?.type === 'edumind-three-unavailable' ? 'WebGL 不可用或三维课件初始化失败' : undefined;
+      parent.postMessage({ type: 'edumind:widget-error', instance: mount, ...(reason ? { reason } : {}) }, '*');
     }
     window.addEventListener('error', reportFailure);
     window.addEventListener('unhandledrejection', reportFailure);
+    ${scene.type === 'interactive' && scene.content.widgetType === 'visualization3d' ? `
+    window.addEventListener('edumind-three-lost', reportFailure);
+    window.addEventListener('edumind-three-unavailable', reportFailure);
+    const timeout = setTimeout(() => reportFailure({ type: 'edumind-three-unavailable' }), 5000);
+    window.addEventListener('edumind-three-rendered', () => { clearTimeout(timeout); }, { once: true });
+    window.addEventListener('pagehide', () => clearTimeout(timeout), { once: true });
+    ` : ''}
     let last = 0;
     window.addEventListener('message', event => {
       const { instance, sequence, ...payload } = event.data ?? {};
@@ -61,8 +70,8 @@ export function bindWidgetChannel(document: string) {
       function receive(event){
         const data=event.data;
         if(!f.isConnected || event.source!==f.contentWindow || data?.instance!==mount ||
-          data.type!=="edumind:widget-error" || Object.keys(data).length!==2)return;
-        if(typeof edumindNotify==="function")edumindNotify("edumind:widget-error");
+          data.type!=="edumind:widget-error" || Object.keys(data).some(k=>!["type","instance","reason"].includes(k)))return;
+        if(typeof edumindNotify==="function")edumindNotify("edumind:widget-error",data.reason==="三维渲染环境已失效"||data.reason==="WebGL 不可用或三维课件初始化失败"?{reason:data.reason}:{});
         else setFailed(mount);
       }
       window.addEventListener("message",receive);

@@ -113,7 +113,7 @@ export function widgetActionInput(data, widgetType) {
     const { language, description, starterCode, hints } = data;
     return { widgetType, html, widgetConfig: { type: 'code', language, description, starterCode, hints } };
   }
-  if (data.kind === 'widget_html' && data.messageProfile === 'game-v1') {
+  if (data.kind === 'widget_html' && data.messageProfile !== 'diagram-v1') {
     const html = targetIds(data).map(id => `<div id="${id}">${id}</div>`).join('');
     return { widgetType, html, widgetConfig: data.config };
   }
@@ -309,7 +309,7 @@ const gameRestricted = new Set([...restricted,
 const passiveGameElements = /^(?:div|span|p|button|output|label|input|select|option|ul|ol|li|strong|em|section|article|h[1-6]|canvas|svg|path|g|line|circle|rect|text|polyline|polygon)$/i;
 const passiveGameAttributes = /^(?:aria-[a-z-]+|data-[a-z0-9_-]+|class|id|role|draggable|hidden|tabindex|title|type|value|min|max|step|x|y|width|height|cx|cy|r|d|fill|stroke|transform|viewBox)$/;
 
-export function checkNativeScript(program, game = false) {
+export function checkNativeScript(program, game = false, allowedImport) {
   const reject = () => { throw Object.assign(new Error('Unsupported dependency'), { field: 'src' }); };
   const denied = game ? gameRestricted : restricted;
   const scopes = analyze(program, { ecmaVersion: 2024, sourceType: program.sourceType });
@@ -320,12 +320,13 @@ export function checkNativeScript(program, game = false) {
   const pending = [[program, null]];
   while (pending.length) {
     const [node, parent] = pending.pop();
-    if (node.type === 'ImportExpression' || node.type === 'ImportDeclaration' ||
+    if (node.type === 'ImportExpression' || (node.type === 'ImportDeclaration' && !allowedImport?.(node)) ||
         (node.type.startsWith('Export') && node.source)) reject();
     if (node.type === 'MemberExpression') {
       const key = propertyKey(node);
       const invoked = parent.callee === node || parent.tag === node || parent.object === node;
       if (denied.has(key) && (invoked || !isData(node.object))) reject();
+      if (allowedImport && typeof key === 'string' && /(?:Loader|loadAsync)$/.test(key)) reject();
       if (game && ['createElement', 'createElementNS', 'setAttribute'].includes(key)) {
         if (parent.callee !== node) reject();
         if (['createElement', 'createElementNS'].includes(key)) {

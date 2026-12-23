@@ -4958,7 +4958,7 @@
       "id": "PHASE-2-T137",
       "phase": "Phase 2",
       "title": "接入原生三维可视化及本地资源",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T136"
@@ -4975,7 +4975,16 @@
         "在构建产物中回放几何与天体样例，验证真实绘制和操作前后画面、网络记录、切幕与刷新。单独验证无 WebGL 和缺失资源提示。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T137",
-      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。",
+      "started_at": "2026-12-23T11:46:16",
+      "completed_at": "2026-12-23T12:00:47",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --three --output /tmp/em137-138/three --api-port 8617 --web-port 5517; node --test backend/course-engine/engine.test.mjs; node backend/course-engine/prompt-check.mjs; python3 /tmp/em128/check.py; pnpm --dir web build; pnpm --dir web exec vitest run; backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py",
+          "result": "几何与天体真实 Chromium SwiftShader WebGL 绘制、拖拽旋转、缩放及模型变化、切幕销毁和同 ID 重开通过；无 WebGL、缺本地包提示及原版路径拒绝通过；引擎28、PG79、前端317通过，37原版文件一致。浏览器无硬资源配额。",
+          "evidence": "/tmp/em137-138/"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T138",

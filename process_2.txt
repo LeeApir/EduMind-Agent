@@ -1025,3 +1025,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-23T11:41:13] [PHASE-2-T138] PLAN | executor=Codex | branch=codex/phase-2-t138-scope
 按用户确认恢复 T138，修订 ADR0069 E、PRD §9.1、兼容表及 T139–T141 验收范围，保留 2026-12-22 延期历史 | python3 scripts/check_catalog_workflow.py、python3 /tmp/em128/check.py、git diff --check 通过，核对固定上游职业大纲两原件、11–14 幕预算、依赖及历史任务不变 | 仅规划，职业大纲待纳管，操作技能未实施，每课上限 25 次，真实 Provider 0 | 开发对话按授权依次完成 T137、T138 后停止，交 T139 独立复验游戏、三维与操作技能。
+
+[2026-12-23T11:46:16] [PHASE-2-T137] START | executor=Codex | branch=codex/phase-2-t137-t138
+改动摘要：接入原生三维可视化及本地资源 | 验证结果：前置任务已提交 | 遗留问题：固定响应，真实 Provider 0 | 下一步：实现并验证
+
+[2026-12-23T12:00:47] [PHASE-2-T137] VERIFIED | executor=Codex
+改动摘要：接入原生三维可视化及本地资源 | 验证结果：几何与天体真实 Chromium SwiftShader WebGL 绘制、拖拽旋转、缩放及模型变化、切幕销毁和同 ID 重开通过；无 WebGL、缺本地包提示及原版路径拒绝通过；引擎28、PG79、前端317通过，37原版文件一致。浏览器无硬资源配额。 | 遗留问题：固定响应，真实 Provider 0 | 下一步：领取 T138

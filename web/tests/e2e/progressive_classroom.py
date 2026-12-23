@@ -398,7 +398,10 @@ def run(args):
             self.calls.append(item["system_prefix"])
             return TextResult(json.dumps(response, ensure_ascii=False), "fixed", TokenUsage(13, 7))
 
-    if args.games:
+    if args.three:
+        import native_three
+        adapter = native_three.ThreeAdapter()
+    elif args.games:
         import native_games
         adapter = native_games.GameAdapter()
     elif args.code_labs:
@@ -429,9 +432,12 @@ def run(args):
     try:
         ready(f"http://127.0.0.1:{args.api_port}/health")
         ready(url)
-        with sync_playwright() as playwright, playwright.chromium.launch() as browser:
+        with sync_playwright() as playwright, playwright.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if args.three else []) as browser:
             page = browser.new_page(viewport={"width": 1440, "height": 940})
             page.set_default_timeout(10000)
+            if args.three:
+                native_three.replay(page, args, adapter, url)
+                return
             if args.games:
                 native_games.replay(page, args, adapter, url)
                 return
@@ -851,6 +857,7 @@ if __name__ == "__main__":
     parser.add_argument("--checkpoint-suffix", type=Path)
     parser.add_argument("--checkpoint-mode", choices=["historical", "sufficient"], default="historical")
     parser.add_argument("--element-compatibility", action="store_true")
+    parser.add_argument("--three", action="store_true")
     parser.add_argument("--games", action="store_true")
     parser.add_argument("--code-labs", action="store_true")
     parser.add_argument("--diagrams", action="store_true")

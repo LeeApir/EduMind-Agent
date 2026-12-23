@@ -69,8 +69,9 @@ function checkConfig(config, outline) {
   if (Buffer.byteLength(JSON.stringify(config)) > 32768) invalid('data');
 }
 
-export function nativeGame(response, outline) {
-  const { html, document, targets, eventHashes } = inspectWidget(response, program => checkNativeScript(program, true));
+export function inspectNativeDocument(response, checkScript, moduleCheck) {
+  const inspected = inspectWidget(response, checkScript, Boolean(moduleCheck));
+  const { document, targets } = inspected;
   const ids = new Set();
   const stack = [document];
   let input = false;
@@ -90,7 +91,10 @@ export function nativeGame(response, outline) {
     if ([...attrs].some(([key, value]) => /^on(click|input|change|key\w+|pointer\w+|touch\w+|drag\w+|drop)$/.test(key)
         && value.trim())) input = true;
     if (node.tagName === 'script' && id !== 'widget-config') {
-      if (attrs.has('nomodule') || !['', 'text/javascript', 'application/javascript']
+      if (moduleCheck && ['importmap', 'module'].includes(attrs.get('type'))) {
+        moduleCheck(node);
+        if (attrs.get('type') === 'importmap') continue;
+      } else if (attrs.has('nomodule') || !['', 'text/javascript', 'application/javascript']
         .includes(attrs.get('type') ?? '')) invalid('html');
       const code = node.childNodes.map(child => child.value).join('');
       if (/\.on(?:click|input|change|key\w+|pointer\w+|touch\w+|drag\w+|drop)\s*=|addEventListener\s*\(\s*['"](?:click|input|change|key\w+|pointer\w+|touch\w+|drag\w+|drop)['"]/.test(code)) input = true;
@@ -98,6 +102,11 @@ export function nativeGame(response, outline) {
     }
   }
   if (!input || !messages || !targets.length) invalid('html');
+  return inspected;
+}
+
+export function nativeGame(response, outline) {
+  const { html, document, targets, eventHashes } = inspectNativeDocument(response, program => checkNativeScript(program, true));
   const config = readConfig(document);
   checkConfig(config, outline);
   return {

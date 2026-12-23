@@ -46,6 +46,7 @@ class OmSceneProgress(BaseModel):
     widget_type: str | None = None
     widget_language: str | None = None
     game_type: str | None = None
+    visualization_type: str | None = None
 
 
 class OmCapabilityIssue(BaseModel):

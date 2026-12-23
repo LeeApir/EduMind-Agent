@@ -118,3 +118,15 @@ export function gameResponse(config = {
       });
     </script></body></html>`;
 }
+
+export function threeResponse() {
+  return `<!doctype html><html><body><button id="zoom">缩放</button>
+    <script type="application/json" id="widget-config">{"type":"visualization3d","visualizationType":"geometry","description":"观察立体","objects":[{"id":"cube","type":"box"}],"interactions":[{"type":"orbit","target":"camera"}]}</script>
+    <script type="importmap">{"imports":{"three":"/vendor/interactive/three@0.160.0/build/three.module.js","three/addons/":"/vendor/interactive/three@0.160.0/examples/jsm/"}}</script>
+    <script type="module">
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      document.getElementById('zoom').onclick = () => {};
+      window.addEventListener('message', event => {});
+    </script></body></html>`;
+}

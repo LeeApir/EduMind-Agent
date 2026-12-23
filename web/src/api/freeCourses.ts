@@ -36,17 +36,21 @@ export type SimulationHtml = {
   variables: SimulationVariable[];
 };
 export type NativeWidget = Pick<SimulationHtml, 'html' | 'targets' | 'eventHashes'> & {
-  kind: 'widget_html'; version: 1; sha256: string; assetSet: 'inline-v1';
+  kind: 'widget_html'; version: 1; sha256: string;
 } & ({
-  messageProfile: 'diagram-v1'; config: Omit<Diagram, 'kind'> & { type: 'diagram' };
+  assetSet: 'inline-v1'; messageProfile: 'diagram-v1'; config: Omit<Diagram, 'kind'> & { type: 'diagram' };
 } | {
-  messageProfile: 'game-v1'; config: {
+  assetSet: 'inline-v1'; messageProfile: 'game-v1'; config: {
     type: 'game'; gameType: 'action' | 'puzzle' | 'strategy' | 'card'; description: string;
     gameConfig: { controls: string[]; successCondition: string; targets?: unknown[];
       initialConditions?: Record<string, unknown>; levels?: unknown[] };
     scoring?: { completionPoints?: number; accuracyBonus?: string; timeBonus?: boolean };
     achievements?: { id: string; name: string; description: string; icon?: string }[];
   };
+} | {
+  assetSet: 'three-0.160.0-inline-v1'; messageProfile: 'three-v1';
+  config: { type: 'visualization3d'; visualizationType: string; description: string;
+    objects: { id: string; type: string }[]; interactions: { type: string }[]; presets?: unknown[] };
 });
 export type CodeLab = {
   kind: 'code_lab'; version: 1; language: CodeLanguage; runtimeId: 'pyodide-0.27.7' | 'browser-js-v1';
@@ -69,17 +73,25 @@ type Diagram = {
 };
 interface ClassroomInteractive extends ClassroomSceneMetadata {
   type: 'interactive';
-  content: { type: 'interactive'; widgetType: 'code' | 'simulation' | 'diagram' | 'game'; data: ClassroomWidgetData };
+  content: { type: 'interactive'; widgetType: 'code' | 'simulation' | 'diagram' | 'game' | 'visualization3d'; data: ClassroomWidgetData };
 }
 function validWidget(scene: ClassroomInteractive, planned: PlannedClassroomScene): boolean {
   const content = scene.content;
   const data = content?.data;
   if (content?.type !== 'interactive' || content.widgetType !== planned.widget_type) return false;
   if (data?.kind === 'widget_html') {
-    if (data.version !== 1 || data.assetSet !== 'inline-v1'
+    if (data.version !== 1
         || typeof data.html !== 'string' || !data.html || data.html.length > 524288
         || !/^[a-f0-9]{64}$/.test(data.sha256) || !Array.isArray(data.targets)
         || !Array.isArray(data.eventHashes)) return false;
+    if (data.messageProfile === 'three-v1') {
+      const config = data.config;
+      return content.widgetType === 'visualization3d' && data.assetSet === 'three-0.160.0-inline-v1'
+        && config?.type === 'visualization3d' && config.visualizationType === planned.visualization_type
+        && typeof config.description === 'string' && Array.isArray(config.objects) && config.objects.length > 0
+        && Array.isArray(config.interactions) && config.interactions.length > 0;
+    }
+    if (data.assetSet !== 'inline-v1') return false;
     if (data.messageProfile === 'game-v1') {
       const config = data.config;
       return content.widgetType === 'game' && config?.type === 'game'
@@ -141,6 +153,7 @@ export interface PlannedClassroomScene {
   widget_type?: string | null;
   widget_language?: string | null;
   game_type?: string | null;
+  visualization_type?: string | null;
 }
 export type ClassroomScene = (ClassroomSlide | ClassroomQuiz | ClassroomInteractive) & { outlineId: string };
 export type GeneratedClassroom = {

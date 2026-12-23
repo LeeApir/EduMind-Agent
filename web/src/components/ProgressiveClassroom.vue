@@ -23,7 +23,9 @@ const directoryToggle = ref<HTMLButtonElement>();
 const classroom = ref<HTMLElement>();
 const player = ref<InstanceType<typeof CourseClassroomPlayer>>();
 const widgetFailed = ref(false);
-function failWidget() {
+const widgetFailureReason = ref("");
+function failWidget(reason?: string) {
+  widgetFailureReason.value = reason ?? "";
   playback.value = undefined;
   autoPlay.value = false;
   widgetFailed.value = true;
@@ -57,7 +59,7 @@ const failure = computed(() => generationFailure(job.value));
 const displayed = shallowRef<GeneratedClassroom>();
 const showingGame = computed(() => {
   const scene = displayed.value?.scenes?.[0];
-  return scene?.type === 'interactive' && scene.content.widgetType === 'game';
+  return scene?.type === 'interactive' && ['game', 'visualization3d'].includes(scene.content.widgetType);
 });
 function showScene() {
   const scene = ready.value[index.value];
@@ -363,7 +365,7 @@ onBeforeUnmount(() => {
             role="alert"
           >
             <h2>本幕互动课件运行出错</h2>
-            <p>课件脚本未能正常运行。可以重新加载已保存的课件，或从目录选择其他幕。</p>
+            <p>{{ widgetFailureReason || "课件脚本未能正常运行。" }} 可以重新加载已保存的课件，或从目录选择其他幕。</p>
             <button
               class="secondary"
               @click="widgetFailed = false"

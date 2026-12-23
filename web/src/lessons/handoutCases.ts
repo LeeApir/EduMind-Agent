@@ -63,6 +63,9 @@ function material(scene: ClassroomScene): Block[] {
       { source: 'data.config.description', text: data.config.description },
       { source: 'data.config.gameConfig.successCondition', text: data.config.gameConfig.successCondition },
     ];
+    if (data.kind === 'widget_html' && data.messageProfile === 'three-v1') return [
+      { source: 'data.config.description', text: data.config.description },
+    ];
     if (data.kind === 'diagram' || data.kind === 'widget_html') {
       const diagram = data.kind === 'diagram' ? data : data.config;
       const names = new Map(diagram.nodes.map(node => [node.id, node.label]));

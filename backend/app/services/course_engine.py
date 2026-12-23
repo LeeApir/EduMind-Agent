@@ -181,6 +181,7 @@ async def run_engine(
                 if "diagramProfile" in message
                 else {}
             ),
+            **({"three_profile": message["threeProfile"]} if "threeProfile" in message else {}),
             **({"game_profile": message["gameProfile"]} if "gameProfile" in message else {}),
             **({"code_profile": message["codeProfile"]} if "codeProfile" in message else {}),
             "issues": message.get("issues"),

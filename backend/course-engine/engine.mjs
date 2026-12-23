@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline';
 import { validateScene } from '@openmaic/dsl';
 import { loadGeneration } from './prompt-loader.mjs';
 
+import { threeAssetSet, threeContract, threeActionContract, nativeThree } from './native-three.mjs';
 import { gameContentContract, gameActionContract, nativeGame } from './native-game.mjs';
 import { codeLabContract, codeLabProfile, readCodeLab } from './code-lab.mjs';
 import { preflight, summarizeOutline, planningContext } from './capabilities.mjs';
@@ -29,7 +30,7 @@ function checkInstallation() {
   const { name, version } = JSON.parse(readFileSync(packageUrl, 'utf8'));
   const templates = [
     'requirements-to-outlines', 'slide-content', 'slide-actions', 'quiz-content', 'quiz-actions',
-    'code-content', 'simulation-content', 'diagram-content', 'game-content', 'interactive-actions',
+    'code-content', 'simulation-content', 'diagram-content', 'game-content', 'visualization3d-content', 'interactive-actions',
   ];
 
   for (const id of templates) {
@@ -119,7 +120,14 @@ async function generate() {
         loadPrompt('game-content'), loadPrompt('interactive-actions'),
       ])).digest('hex') : undefined;
     if (checkpoint && checkpoint.gameProfile !== gameProfile) throw new Error('Game profile unavailable');
-    const issues = preflight(outlines, request.goal, Boolean(checkpoint && !codeProfile), gameProfile);
+    const threeProfile = outlines.some(o => o.type === 'interactive' && o.widgetType === 'visualization3d')
+      && (!checkpoint || checkpoint.threeProfile)
+      ? createHash('sha256').update(JSON.stringify([
+        templateRevision, threeAssetSet, 'three-v1', threeContract, threeActionContract,
+        loadPrompt('visualization3d-content'), loadPrompt('interactive-actions'),
+      ])).digest('hex') : undefined;
+    if (checkpoint && checkpoint.threeProfile !== threeProfile) throw new Error('3D profile unavailable');
+    const issues = preflight(outlines, request.goal, Boolean(checkpoint && !codeProfile), gameProfile, threeProfile);
     // A missing profile on an old checkpoint denotes the data-only renderer.
     const diagramProfile = outlines.some(o => o.widgetType === 'diagram')
       && (!checkpoint || checkpoint.diagramProfile)
@@ -134,8 +142,8 @@ async function generate() {
       type: 'plan',
       courseTitle: courseTitle ?? allTitles[0].trim().slice(0, 120),
       languageDirective,
-      outlines: outlines.map(outline => summarizeOutline(outline, gameProfile)),
-      generationOutlines: outlines, diagramProfile, codeProfile, gameProfile,
+      outlines: outlines.map(outline => summarizeOutline(outline, gameProfile, threeProfile)),
+      generationOutlines: outlines, diagramProfile, codeProfile, gameProfile, threeProfile,
       issues,
     });
     if (issues.length) {
@@ -154,7 +162,8 @@ async function generate() {
       const diagramScene = diagramProfile && outline.type === 'interactive' && outline.widgetType === 'diagram';
       const codeScene = codeProfile && outline.type === 'interactive' && outline.widgetType === 'code';
       const gameScene = gameProfile && outline.type === 'interactive' && outline.widgetType === 'game';
-      const nativeContract = gameScene
+      const threeScene = threeProfile && outline.widgetType === 'visualization3d' && outline.type === 'interactive';
+      const nativeContract = threeScene ? threeContract : gameScene
         ? gameContentContract + '\nPlanned player challenge: ' + outline.widgetOutline.challenge
         : codeScene ? codeLabContract
         : diagramScene ? diagramContract : simulationScene ? simulationContract : null;
@@ -162,11 +171,12 @@ async function generate() {
         const response = await askModel(system, user + nativeContract, images);
         try {
           if (codeScene) ({ data: native, source: codeSource } = readCodeLab(response, outline));
+          else if (threeScene) native = nativeThree(response, outline);
           else if (gameScene) native = nativeGame(response, outline);
           else native = diagramScene ? nativeDiagram(response, outline) : readSimulationResponse(response);
         } catch (error) {
           if (codeScene) diagnostic = { reason: 'INVALID_WIDGET', field: 'content' };
-          else if (diagramScene || gameScene) diagnostic = {
+          else if (diagramScene || gameScene || threeScene) diagnostic = {
             reason: 'INVALID_WIDGET', field: error.field ?? 'html',
           };
           else if (error instanceof SimulationOutputError) failure = error.code;
@@ -218,7 +228,7 @@ async function generate() {
       let rawWidgetActions;
       let parsedWidgetActions;
       const actions = await generateSceneActions(outline, content, async (system, user) => {
-        const text = await askModel(system, gameScene ? user + gameActionContract : codeScene
+        const text = await askModel(system, threeScene ? user + threeActionContract : gameScene ? user + gameActionContract : codeScene
           ? user + '\nUse only widget_highlight and widget_annotation with the listed #IDs. No execution, state changes or reveal actions.'
           : diagramScene
           ? user + diagramActionContract

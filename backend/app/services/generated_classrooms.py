@@ -388,6 +388,7 @@ def _admit_widget(content: dict[str, Any]) -> None:
         if (expected, data["messageProfile"]) not in (
             ("diagram", "diagram-v1"),
             ("game", "game-v1"),
+            ("visualization3d", "three-v1"),
         ):
             raise SnapshotError("INVALID_OM_CLASSROOM")
         check_native_widget(data)
@@ -673,6 +674,12 @@ def bind_generated_scene(outline: dict[str, Any], scene: dict[str, Any]) -> None
             data["kind"] == "widget_html"
             and data["messageProfile"] == "game-v1"
             and data["config"]["gameType"] != outline.get("game_type")
+        ):
+            raise PlaybackCheckError("SCENE_BINDING", field="widgetType")
+        if (
+            data["kind"] == "widget_html"
+            and data["messageProfile"] == "three-v1"
+            and data["config"]["visualizationType"] != outline.get("visualization_type")
         ):
             raise PlaybackCheckError("SCENE_BINDING", field="widgetType")
 

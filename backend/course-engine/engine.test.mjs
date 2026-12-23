@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nativeDiagram } from './widgets.mjs';
-import { goal, stageId, title, languageDirective, sceneContent, firstSpeech, secondSpeech, outline, quizSpeech, fixedResponse, gameResponse, replay } from './replay.mjs';
+import { goal, stageId, title, languageDirective, sceneContent, firstSpeech, secondSpeech, outline, quizSpeech, fixedResponse, gameResponse, threeResponse, replay } from './replay.mjs';
 
 for (const length of [1, 2, 4]) {
   test(`assembles all ${length} planned scenes with exactly ${1 + 2 * length} model calls`, { timeout: 5000 }, async (context) => {
@@ -622,5 +622,34 @@ test('native game preserves original markup and pins the checkpoint playback pro
     assert.equal(rejected.exitCode, 1);
     assert.equal(rejected.messages.at(-1).stage, 'assembly');
     assert.deepEqual(rejected.scenes, []);
+  }
+});
+
+test('native three pins the original modules and rejects other dependencies', async context => {
+  const planned = [{ ...outline[0], type: 'interactive', widgetType: 'visualization3d',
+    widgetOutline: { visualizationType: 'geometry' } }];
+  const html = threeResponse();
+  const run = body => replay(context, planned, request => {
+    if (request.stage === 'outline') return fixedResponse(request, planned);
+    if (request.stage === 'scene-content') {
+      assert.match(request.system, /^# 3D Visualization Content Generator/);
+      return body;
+    }
+    return [{ type: 'text', content: firstSpeech }];
+  });
+  const accepted = await run(html);
+  assert.equal(accepted.exitCode, 0, JSON.stringify(accepted.messages.at(-1)));
+  assert.equal(accepted.scenes[0].content.data.html, html);
+  assert.equal(accepted.scenes[0].content.data.assetSet, 'three-0.160.0-inline-v1');
+  for (const source of [
+    html.replace('three@0.160.0', 'three@0.161.0'),
+    html.replace('controls/OrbitControls.js', 'loaders/GLTFLoader.js'),
+    html.replace('document.getElementById', "import('three'); document.getElementById"),
+    html.replace('document.getElementById', "fetch('/texture'); document.getElementById"),
+  ]) {
+    const rejected = await run(source);
+    assert.equal(rejected.exitCode, 1);
+    assert.equal(rejected.calls.length, 2);
+    assert.equal(rejected.messages.at(-1).stage, 'scene-content');
   }
 });

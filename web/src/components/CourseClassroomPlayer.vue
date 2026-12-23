@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ThreeBundle } from '../three-runtime/playback';
 import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { bindWidgetChannel, restoreWidget, widgetGuard } from './widget-channel';
 import { plainText, completeCElement } from '../lessons/sceneText';
@@ -20,7 +21,7 @@ const props = defineProps<{ resume?: SpeechPosition; artifact?: GeneratedClassro
 const emit = defineEmits<{
   speech: [position: SpeechPosition];
   finished: [];
-  widgetError: [];
+  widgetError: [reason?: string];
   interact: [];
   navigate: [direction: 'previous' | 'next'];
   playback: [state: { mode: string; label: string; captions: boolean }];
@@ -134,6 +135,23 @@ ${simulation ? simulationTimeline : ''}
 ${widgetScript}<\/script></html>`;
 }
 
+const threeNeeded = computed(() => scenes.value.some(scene => scene.type === 'interactive'
+  && scene.content.widgetType === 'visualization3d'));
+const threeBundle = ref<ThreeBundle>();
+const threeError = ref(false);
+watch(threeNeeded, async needed => {
+  if (!needed || threeBundle.value) return;
+  try {
+    const { default: bundle } = await import('virtual:edumind-three-runtime');
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bundle.source));
+    const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+    if (bundle.assetSet !== 'three-0.160.0-inline-v1' || hash !== bundle.sha256) throw new Error('Invalid runtime');
+    threeBundle.value = bundle;
+  } catch {
+    threeError.value = true;
+  }
+}, { immediate: true });
+
 function privateDocument(artifact: GeneratedClassroom, nonce: string) {
   // Use the bundled player and labels, with a fresh course manifest and no linked resources.
   const eventHashes = new Set<string>();
@@ -177,7 +195,7 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
           widgetType,
           html: data.kind === 'code_lab' ? '<!doctype html><title>编程练习讲解</title>'
             : data.kind === 'simulation_html' || data.kind === 'widget_html'
-            ? simulationDocument(data.html, nonce, scene.id, guard, widgetType === 'game')
+            ? simulationDocument(data.html, nonce, scene.id, guard, widgetType === 'game', widgetType === 'visualization3d' ? threeBundle.value : undefined)
             : widgetDocument(scene.id, scene.title, data, nonce, guard),
         },
       };
@@ -266,6 +284,7 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
 }
 
 const playerDocument = computed(() => {
+  if (threeNeeded.value && !threeBundle.value) return '';
   if ((needsCharts.value && !charts.value) || (cSamples.value.length && !highlightedCode.value)) return '';
   const nonce = props.artifact ? crypto.getRandomValues(new Uint32Array(4)).join('-') : '';
   const document = props.artifact ? privateDocument(props.artifact, nonce) : classroom;
@@ -327,7 +346,7 @@ function receivePlayback(event: MessageEvent) {
       teacherNote.value = typeof content === 'string' ? content : '';
     }
   }
-  if (event.data.type === 'edumind:widget-error') emit('widgetError');
+  if (event.data.type === 'edumind:widget-error') emit('widgetError', typeof event.data.reason === 'string' ? event.data.reason : undefined);
   if (event.data.type === 'edumind:speech' && typeof event.data.id === 'string'
     && Number.isFinite(event.data.elapsed) && event.data.elapsed >= 0) {
     emit('speech', { id: event.data.id, elapsed: event.data.elapsed });
@@ -384,6 +403,9 @@ onBeforeUnmount(() => {
       :srcdoc="playerDocument"
     />
   </div>
+  <p v-else-if="threeNeeded && threeError" role="alert">
+    三维本地资源不可用，请刷新后重试或切换其他场景。
+  </p>
   <p
     v-else-if="chartError && needsCharts"
     role="alert"
