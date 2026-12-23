@@ -15,6 +15,15 @@ EXAMPLES = [
 def document(index):
     title, kind, shape = EXAMPLES[index]
     geometry = "new THREE.BoxGeometry(2, 1.4, 1.1)" if index == 0 else "new THREE.SphereGeometry(1.1, 32, 24)"
+    listener = """const {action, payload} = event.data;
+        const element = document.getElementById(payload.elementId);
+        if (action === 'HIGHLIGHT_ELEMENT' && payload.highlight) element.classList.add('guided');
+        if (action === 'ANNOTATE_ELEMENT') element.querySelector('span').textContent = payload.text;
+    """ if not index else """const {type, target, content} = event.data;
+        const element = document.querySelector(target);
+        if (type === 'HIGHLIGHT_ELEMENT') element.classList.add('guided');
+        if (type === 'ANNOTATE_ELEMENT') element.querySelector('span').textContent = content;
+    """
     config = dict(
         type="visualization3d", visualizationType=kind, description=title,
         objects=[dict(id="body", type=shape)],
@@ -22,10 +31,12 @@ def document(index):
     )
     return f"""<!doctype html><html><head><style>
     body{{background:#172b40;color:white;font:20px system-ui;margin:12px}}
+    .guided{{outline:3px solid gold;color:gold}}
+    span{{font-size:18px;margin-left:20px}}
     canvas{{display:block}}
     button{{padding:10px}}
     </style></head><body>
-    <h1 id="heading">{title}</h1><div id="stage"></div>
+    <h1 id="heading">{title}<span></span></h1><div id="stage"></div>
     <button id="zoom-in-btn">放大</button><button id="zoom-out-btn">缩小</button>
     <button id="transform">调整模型</button><button id="reset">复位</button>
     <output id="status">初始</output>
@@ -59,8 +70,10 @@ def document(index):
         camera.position.set(4, 3, 6); mesh.scale.set(1,1,1);
         document.getElementById('status').textContent = '初始';
       }};
+      let deliveries = 0;
       window.addEventListener('message', event => {{
-        if(event.data.type === 'HIGHLIGHT_ELEMENT') document.querySelector(event.data.target).classList.add('guided');
+        document.getElementById('heading').dataset.count = String(++deliveries);
+        {listener}
       }});
     </script></body></html>"""
 
@@ -92,6 +105,8 @@ class ThreeAdapter:
             assert "heading" in user
             value = [
                 dict(type="action", name="widget_highlight", params=dict(target="#heading")),
+                dict(type="action", name="widget_annotation",
+                     params=dict(target="#heading", content="拖动旋转模型")),
                 dict(type="text", content="旋转和缩放模型。"),
             ]
         elif system.startswith("# Slide Content Generator"):
@@ -130,7 +145,13 @@ def replay(page, args, adapter, base):
         expect(widget.locator("canvas")).to_be_visible(timeout=15000)
         button_play = page.locator(".progressive-navigation [data-testid=play-toggle]")
         button_play.click()
-        expect(widget.locator("#heading")).to_have_class("guided")
+        heading = widget.locator("#heading")
+        expect(heading).to_have_class("guided")
+        expect(heading.locator("span")).to_have_text("拖动旋转模型")
+        expect(heading).to_have_attribute("data-count", "2")
+        instance = widget.owner.get_attribute("data-instance")
+        assert instance
+        page.screenshot(path=args.output / f"teacher-{index}.png")
         canvas = widget.locator("canvas")
         before = canvas.screenshot()
         box = canvas.bounding_box()
@@ -147,12 +168,25 @@ def replay(page, args, adapter, base):
         widget.get_by_role("button", name="调整模型").click()
         expect(widget.locator("#status")).to_have_text("模型已变化")
         page.screenshot(path=args.output / f"three-{index}.png")
+        expect(heading).to_have_attribute("data-count", "2")
         old = canvas.element_handle().owner_frame()
         button("下一页").click()
         expect(frame.get_by_test_id("scene-title")).to_have_text("回顾")
         assert old.is_detached()
         button("上一页").click()
         expect(widget.locator("#status")).to_have_text("初始")
+        assert widget.owner.get_attribute("data-instance") != instance
+        widget.owner.evaluate("""(el, old) => {
+          const scene = JSON.parse(document.getElementById('openmaic-classroom').textContent).scenes[0];
+          for (const params of [{instance:old}, {target:'#status'}, {sequence:2}]) {
+            el.contentWindow.postMessage({type:'HIGHLIGHT_ELEMENT',target:'#heading',
+              widgetSceneId:scene.id,instance:el.dataset.instance,sequence:1,...params},'*');
+          }
+        }""", instance)
+        button_play.click()
+        expect(heading).to_have_class("guided")
+        expect(heading.locator("span")).to_have_text("拖动旋转模型")
+        expect(heading).to_have_attribute("data-count", "2")
         page.reload()
         expect(page).to_have_url(url)
         expect(widget.locator("canvas")).to_be_visible(timeout=15000)

@@ -22,6 +22,7 @@ export function restoreWidget(scene: ClassroomScene | undefined, index: number) 
 }
 
 export function widgetGuard(scene: ClassroomScene, restored: object[]) {
+  const three = scene.type === 'interactive' && scene.content.widgetType === 'visualization3d';
   const json = JSON.stringify([...messages(scene), ...restored]).replaceAll('<', '\\u003c');
   return `(() => {
     const expected = ${json}.map(item => JSON.stringify(item));
@@ -36,7 +37,7 @@ export function widgetGuard(scene: ClassroomScene, restored: object[]) {
     }
     window.addEventListener('error', reportFailure);
     window.addEventListener('unhandledrejection', reportFailure);
-    ${scene.type === 'interactive' && scene.content.widgetType === 'visualization3d' ? `
+    ${three ? `
     window.addEventListener('edumind-three-lost', reportFailure);
     window.addEventListener('edumind-three-unavailable', reportFailure);
     const timeout = setTimeout(() => reportFailure({ type: 'edumind-three-unavailable' }), 5000);
@@ -51,8 +52,19 @@ export function widgetGuard(scene: ClassroomScene, restored: object[]) {
         valid = event.source === parent && instance === mount && sequence === last + 1 &&
           expected.includes(JSON.stringify(payload));
       } catch {}
-      if (!valid) event.stopImmediatePropagation();
-      else last = sequence;
+      if (!valid) return event.stopImmediatePropagation();
+      last = sequence;
+      ${three ? `
+      // Adapt the validated event in place. Both listener conventions receive
+      // one delivery, with no new message or second sequence number.
+      const { type, target, content } = payload;
+      if (typeof target === 'string' && target.startsWith('#')) {
+        const elementId = target.slice(1);
+        event.data.action = type;
+        event.data.payload = type === 'HIGHLIGHT_ELEMENT' ? { elementId, highlight: true }
+          : type === 'ANNOTATE_ELEMENT' ? { elementId, text: content } : { elementId };
+      }
+      ` : ''}
     }, true);
   })();`;
 }

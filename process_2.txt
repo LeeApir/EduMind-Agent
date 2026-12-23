@@ -1049,3 +1049,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-23T12:44:24] [PHASE-2-T136] VERIFIED | executor=Codex
 T139 P1 定向返工 | 原版监听与拆分探针全部通过，DOM 坐标与字面量本地样式可用，跨框、网络及外部样式拒绝。Node 33、模板、Chromium 排序与配对高亮、可见批注、纠错与重开通过。见 games-final/annotation-1.png、games-final.log、node2.log。 | 固定响应，真实 Provider 0 | 继续 T137
+
+[2026-12-23T12:44:51] [PHASE-2-T137] RESUME | executor=Codex | branch=codex/phase-2-t136-t137-rework
+恢复 T139 三维教师动作返工 | 核对模板 action/payload 与旧格式 | 原版高亮未生效 | 补单次投递与切幕回归
+
+[2026-12-23T12:48:34] [PHASE-2-T137] VERIFIED | executor=Codex
+T139 P1 定向返工 | 三维仅在原消息通过校验后补 action/payload，原 type/target 保留。几何、天体高亮和批注各投递一次，切幕隔离、旧实例及错误目标和序号拒绝通过。水分子评审双格式副本加原版高亮断言，断网操作、上下文丢失恢复、缺包及无 WebGL 通过。构建、Vitest 317 通过。见 three.log、three/teacher-0.png、pair.log。Chromium SwiftShader，未验实体 GPU。 | 固定响应，真实 Provider 0 | 交回 T139 独立复验，不进入 T140

@@ -4988,6 +4988,11 @@
           "command": "backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --three --output /tmp/em137-138/three --api-port 8617 --web-port 5517; node --test backend/course-engine/engine.test.mjs; node backend/course-engine/prompt-check.mjs; python3 /tmp/em128/check.py; pnpm --dir web build; pnpm --dir web exec vitest run; backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py",
           "result": "几何与天体真实 Chromium SwiftShader WebGL 绘制、拖拽旋转、缩放及模型变化、切幕销毁和同 ID 重开通过；无 WebGL、缺本地包提示及原版路径拒绝通过；引擎28、PG79、前端317通过，37原版文件一致。浏览器无硬资源配额。",
           "evidence": "/tmp/em137-138/"
+        },
+        {
+          "command": "pnpm --dir web build；pnpm --dir web exec vitest run；定向 ESLint、Ruff；backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --three --api-port 8613 --web-port 5513 --output /tmp/fix139/three；PYTHONPATH=web/tests/e2e backend/.venv/bin/python -u /tmp/fix139/pair/run.py three",
+          "result": "T139 P1 返工。三维仅在原消息通过校验后补 action/payload，原 type/target 保留。几何、天体高亮和批注各投递一次，切幕隔离、旧实例及错误目标和序号拒绝通过。水分子评审双格式副本加原版高亮断言，断网操作、上下文丢失恢复、缺包及无 WebGL 通过。构建、Vitest 317 通过。见 three.log、three/teacher-0.png、pair.log。Chromium SwiftShader，未验实体 GPU。",
+          "evidence": "/tmp/fix139/"
         }
       ]
     },
