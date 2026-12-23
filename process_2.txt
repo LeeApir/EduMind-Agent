@@ -1073,3 +1073,6 @@ T139 P1 定向返工 | 三维仅在原消息通过校验后补 action/payload，
 
 [2026-12-23T13:19:56] [PHASE-2-T141] VERIFIED | executor=Codex | reviewer=Codex
 T123–T140 第一批离线独立验收通过，首页生成气象站 4 幕、暗房 10 幕，实操至末幕并从讲义及首页原位重开 | 六类互动、旧课、10–14 幕预算、银行家隔离续做与原课不变通过。引擎 33、PG 102、前端 317，模板 39 份一致，见 /tmp/edumind-r141.x5bVTd/ | 无 P0/P1。P2 ProgressiveClassroom.vue:56、109、269 课堂完成后停止轮询，讲义已可读仍显示余 4、另需 1，返回课堂才同步为余 3、另需 0，后端正确。建议讲义终态刷新余额。见 mixed.log、extra-skills/handout-budget.png | 仅固定响应与 SwiftShader，真实 Provider 0。停止于第一批，真实整课、原课续做与第二批另行授权。
+
+[2026-12-23T13:29:17] [PHASE-2-T142] PLAN | executor=Codex | branch=codex/phase-2-resume-ux-plan
+按用户要求修订 PRD §9.1 和 ADR0069 E，登记 T142–T144，未领取 | 5217 实测银行家 8/10，resume_available=false，缺 resume_blocker 和 budget，按钮 disabled，见 /tmp/edumind-resume.azl5QX/current.png。8197 启动早于 T126。T141 原计数隔离回放余 3 需 4，零派发 | 原第九幕失败细项仍未知，未改原课、未调用模型 | 开发对话先做 T142 后台日志、T143 学生提示与续做交互，交回 T144 独立复验。
