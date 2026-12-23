@@ -5687,7 +5687,7 @@
       "id": "PHASE-2-T152",
       "phase": "Phase 2",
       "title": "区分可重试失败、明确拒绝与未知结果",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T151"
@@ -5706,7 +5706,13 @@
         "以固定 Gateway 响应和隔离 PG 模拟相同 HTTP 状态不同原因、发出前中断、返回前未知、返回后中断及讲义重试，逐次对照脱敏日志与实际派发。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T152",
-      "execution_gate": "开发对话按授权串行领取，交接 T155 前停止。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话按授权串行领取，交接 T155 前停止。仅隔离验证，不调用真实模型、不写原课。",
+      "started_at": "2026-12-23T18:54:36",
+      "completed_at": "2026-12-23T19:02:21",
+      "verification_results": [
+        "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py -k \"shared_pool_unknown or interruption_either or terminal_evidence or missing_usage_does\" 9 passed；单独 tests/test_course_step_store.py 7 passed。见 /tmp/em152/{evidence,store}.log。首次先跑 jobs 后跑存储，34 passed，空库降级前提不满足，见 first.log。",
+        "backend 下 .venv/bin/python -m pytest -q tests/test_deepseek_responses.py 58 passed。Ruff 与 mypy --follow-imports=silent 通过。仅固定响应，覆盖 429 原因、未知单槽、双用户满池和迟到结算。"
+      ]
     },
     {
       "id": "PHASE-2-T153",

@@ -461,3 +461,44 @@ def test_cleanup_preserves_digest_and_accepted_content():
             assert tombstone["purged_at"] is not None
 
     dbwork(exercise)
+
+
+def test_shared_pool_unknown_requires_bound_end_evidence():
+    async def exercise(sessions):
+        async with sessions.begin() as db:
+            _, common = await seed_capacity(db)
+            await query(db, "UPDATE om_run_pools SET capacity=2 WHERE id IN (:d,:p)",
+                        d=common[0], p=common[1])
+        lost = []
+        for handout in (False, True):
+            async with sessions.begin() as db:
+                grant, private = await seed_capacity(db)
+                lease = await seed(db, grant=grant, published=handout)
+                key = StepKey(1, "handout", 0, 1, None, DEPENDENCIES) if handout else KEY
+                step = await add_step(db, lease, key)
+                r = Reservation(uuid4(), grant, common[:2] + private[2:], 100, 12)
+                await reserve_dispatch(db, r)
+                await begin_attempt(db, lease, step, DEPENDENCIES, attempt=r.attempt,
+                                    input_digest=DEPENDENCIES, seconds=30, reserved=True)
+                await enter_dispatch(db, lease, step, DEPENDENCIES, r)
+                await query(db, "UPDATE om_run_settlements SET dispatch_state='unknown' "
+                            "WHERE attempt_id=:id", id=r.attempt)
+                await query(db, "DELETE FROM users WHERE id=:id", id=lease.scope.owner)
+                lost.append(r.attempt)
+        async with sessions.begin() as db:
+            grant, private = await seed_capacity(db)
+            third = Reservation(uuid4(), grant, common[:2] + private[2:], 100, 12)
+            with pytest.raises(DispatchUnavailable):
+                await reserve_dispatch(db, third)
+            evidence = TerminalReceipt("execution_ended", 0, 0, None)
+            assert await settle_dispatch(db, lost[0], evidence)
+            assert not await settle_dispatch(db, lost[0], evidence)
+        async with sessions.begin() as db:
+            await reserve_dispatch(db, third)
+            receipt = TerminalReceipt("provider_terminal", 1, 100, 10)
+            assert await settle_dispatch(db, lost[0], receipt)
+            assert not await settle_dispatch(db, lost[0], receipt)
+            assert (await one(db, "SELECT count(*) AS n FROM om_run_slots WHERE pool_id=:p",
+                              p=common[1]))["n"] == 2
+
+    dbwork(exercise)

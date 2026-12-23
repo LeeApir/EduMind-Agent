@@ -2068,3 +2068,126 @@ def test_handout_rechecks_budget_after_action_rejection(setup, monkeypatch):
     final = client.get(path, headers=headers).json()
     assert final["status"] == "succeeded" and final["budget"]["remaining_calls"] == 0
     assert adapter.calls == ["outline", "scene-content", "scene-actions", "scene-actions"]
+
+
+@pytest.mark.parametrize(("code", "expected"), [
+    ("balance", "PROVIDER_BALANCE_INSUFFICIENT"),
+    ("auth", "PROVIDER_AUTH_FAILED"),
+    ("429", "PROVIDER_429_UNCLASSIFIED"),
+    ("truncated", "OUTPUT_TRUNCATED"),
+    ("lost", "UNKNOWN_RESULT"),
+])
+def test_step_terminal_evidence(setup, caplog, code, expected):
+    from app.services.provider_gateway import RejectionEvidence
+
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    session = guest(client)
+    course, _, auth, run = prepare_step_fixture(client, session, adapter)
+    errors = {
+        "balance": ProviderError(ProviderErrorCode.RATE_LIMITED,
+                                 rejection=RejectionEvidence.BALANCE),
+        "auth": ProviderError(ProviderErrorCode.AUTHENTICATION_FAILED),
+        "429": ProviderError(ProviderErrorCode.RATE_LIMITED),
+        "truncated": ProviderError(ProviderErrorCode.INVALID_OUTPUT,
+                                   output_failure_reason=OutputFailureReason.OUTPUT_TOKEN_LIMIT),
+        "lost": ConnectionError("PRIVATE"),
+    }
+
+    async def reject(request):
+        adapter.calls.append("outline")
+        raise errors[code]
+
+    adapter.generate_text = reject
+    assert run() and not run()
+    for _ in range(2):
+        job = client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()
+        assert job["error_code"] == expected and not job["resume_available"], job
+    assert step_resume(client, course, session, job["revision"]).status_code == 409
+    assert adapter.calls == ["outline"]
+    logs = [json.loads(r.message) for r in caplog.records
+            if r.name == course_generation_jobs.usage_logger.name and "attempt_id" in r.message]
+    assert [r["outcome"] for r in logs] == (
+        ["dispatch", "failed"] if code == "lost" else ["dispatch", "returned", "failed"]
+    )
+    assert len({r["attempt_id"] for r in logs}) == 1
+    assert all(r["kind"] == "outline" and r["attempt_no"] == 1 for r in logs)
+    assert "PRIVATE" not in str(logs) and GOAL not in str(logs)
+
+    async def verify(sessions):
+        from app.services.course_step_settlement import TerminalReceipt, settle_dispatch
+
+        async with sessions.begin() as db:
+            grant = {"grant": auth.grant}
+            entry = (await db.execute(text("""
+                SELECT * FROM om_run_settlements WHERE grant_id=:grant
+            """), grant)).mappings().one()
+            assert entry["tokens"] is None and entry["settled_at"] is None
+            assert (entry["released_at"] is None) == (code == "lost")
+            assert await db.scalar(text("SELECT paused FROM om_run_pools WHERE id=:id"),
+                                   {"id": auth.pools[1]}) == (code in {"auth", "balance"})
+            attempt = entry["attempt_id"]
+            if code == "lost":
+                end = TerminalReceipt("execution_ended", 0, 0, None)
+                assert await settle_dispatch(db, attempt, end)
+                assert not await settle_dispatch(db, attempt, end)
+                assert await db.scalar(text("SELECT reserved_calls FROM om_run_grants "
+                                            "WHERE id=:grant"), grant) == 1
+            assert not await db.scalar(text("SELECT count(*) FROM om_run_slots "
+                                            "WHERE attempt_id=:id"), {"id": attempt})
+            receipt = TerminalReceipt("provider_terminal", 1, entry["reserved_bytes"], 15)
+            assert await settle_dispatch(db, attempt, receipt)
+            assert not await settle_dispatch(db, attempt, receipt)
+            assert (await db.execute(text("""
+                SELECT used_calls,used_tokens,reserved_calls,reserved_tokens
+                FROM om_run_grants WHERE id=:grant
+            """), grant)).one() == (1, 15, 0, 0)
+
+    dbwork(verify)
+
+
+def test_step_missing_usage_does_not_discard_valid_result(setup):
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    course, _, _, run = prepare_step_fixture(client, guest(client), adapter)
+    reply = adapter.generate_text
+
+    async def partial(request):
+        result = await reply(request)
+        return TextResult(result.text, result.model_id, TokenUsage(5, None))
+
+    adapter.generate_text = partial
+    assert run() and run("handout")
+    path = f"{URL}/{course}"
+    headers = {"X-Course-Protocol": "2"}
+    assert client.get(path, headers=headers).json()["status"] == "succeeded"
+    assert client.get(path + "/handout", headers=headers).json()["status"] == "ready"
+
+
+@pytest.mark.parametrize("sent", [False, True])
+def test_step_interruption_either_side_of_dispatch(setup, monkeypatch, sent):
+    from app.services.course_step_worker import LimitedStepWorker
+
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    session = guest(client)
+    course, _, auth, run = prepare_step_fixture(client, session, adapter)
+
+    async def interrupt(*args):
+        raise RuntimeError("interrupted")
+
+    monkeypatch.setattr(LimitedStepWorker, "_record_candidate" if sent else "_dispatch_intent",
+                        interrupt)
+    assert run()
+    job = client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()
+    assert job["error_code"] == ("RESULT_MISSING" if sent else "GENERATION_FAILED")
+    assert job["resume_available"] is not sent
+    assert len(adapter.calls) == int(sent)
+
+    async def verify(sessions):
+        async with sessions() as db:
+            assert (await db.execute(text("""
+                SELECT used_calls,reserved_calls FROM om_run_grants WHERE id=:grant
+            """), {"grant": auth.grant})).one() == (int(sent), 0)
+
+    dbwork(verify)

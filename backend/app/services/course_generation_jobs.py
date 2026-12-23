@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from os import getenv
 from typing import Any
@@ -265,6 +266,7 @@ def log_usage(
     *,
     original: str | None = None,
     denied_bytes: int | None = None,
+    step: Mapping[str, Any] | None = None,
 ) -> None:
     """Snapshot only service codes and counters under the job lock. Never log payloads."""
     progress = job.progress
@@ -300,6 +302,12 @@ def log_usage(
             data["denied_bytes"] = size
             data["prompt_byte_gap"] = max(0, size - budget["remaining_prompt_bytes"])
 
+    if step is not None:
+        for field in ("kind", "scene_order", "revision", "epoch", "attempt_no", "attempt_id",
+                      "reported_input", "reported_output", "pending_count", "missing_usage"):
+            if field in step:
+                data[field] = step[field]
+        data["attempt"] = step["attempt_no"]
     message = json.dumps(data, separators=(",", ":"))
     if outcome == "rejected":  # Read-only refusal rolls the request transaction back.
         usage_logger.info(message)

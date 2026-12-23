@@ -148,6 +148,15 @@ async def enter_dispatch(
     _, branch, record, attempt = await lock_attempt(
         db, lease, step, dependencies, reservation.attempt
     )
+    if await one(
+        db,
+        """
+        SELECT 1 FROM om_run_attempts WHERE owner_id=:owner AND job_id=:job
+          AND state='unknown' LIMIT 1
+    """,
+        **lease.scope.params(),
+    ):
+        raise DispatchUnavailable("unresolved request")
     if (
         branch["grant_id"] != reservation.grant
         or record["state"] != "running"
@@ -188,7 +197,7 @@ class TerminalReceipt:
     evidence: str
     calls: int
     input_bytes: int
-    tokens: int
+    tokens: int | None
 
 
 async def settle_dispatch(db: AsyncSession, attempt: UUID, receipt: TerminalReceipt) -> bool:
@@ -226,6 +235,28 @@ async def settle_dispatch(db: AsyncSession, attempt: UUID, receipt: TerminalRece
         if entry["receipt_digest"] != digest:
             raise StepConflict("conflicting settlement receipt")
         return False
+    if receipt.evidence == "execution_ended":
+        if entry["dispatch_state"] not in {"unknown", "dispatching"} or (
+            receipt.calls,
+            receipt.input_bytes,
+            receipt.tokens,
+        ) != (0, 0, None):
+            raise StepConflict("invalid end evidence")
+        if entry["released_at"] is not None:
+            return False
+        await query(
+            db,
+            """
+            UPDATE om_run_settlements SET released_at=clock_timestamp(),
+              end_evidence='execution_ended' WHERE attempt_id=:attempt
+        """,
+            attempt=attempt,
+        )
+        await query(db, "DELETE FROM om_run_slots WHERE attempt_id=:attempt", attempt=attempt)
+        return True
+    partial = entry["dispatch_state"] == "returned"
+    if partial and receipt.evidence != "provider_terminal":
+        raise StepConflict("cannot undo a confirmed return")
     if receipt.evidence in {"detached_reservation", "cancelled_reservation"}:
         valid = (
             (entry["detached_at"] is not None or receipt.evidence == "cancelled_reservation")
@@ -242,17 +273,21 @@ async def settle_dispatch(db: AsyncSession, attempt: UUID, receipt: TerminalRece
         valid = (
             receipt.evidence == "provider_terminal"
             and receipt.calls == 1
-            and entry["dispatch_state"] in {"dispatching", "unknown"}
+            and entry["dispatch_state"] in {"dispatching", "unknown", "returned"}
             and receipt.input_bytes == entry["reserved_bytes"]
-            and receipt.tokens >= 0
+            and (receipt.tokens is None or receipt.tokens >= 0)
         )
     if not valid:
         raise StepConflict("receipt cannot settle this reservation")
+    if partial and receipt.tokens is None:
+        return False
+    # Confirmed return without complete usage consumes a call and the input bytes.
+    # Keep the token reservation until trusted usage arrives.
     await query(
         db,
         """
         UPDATE om_run_grants SET
-          reserved_calls = reserved_calls - 1,
+          reserved_calls = reserved_calls - :calls_reserved,
           reserved_bytes = reserved_bytes - :reserved_bytes,
           reserved_tokens = reserved_tokens - :reserved_tokens,
           used_calls = used_calls + :calls, used_bytes = used_bytes + :bytes,
@@ -260,17 +295,19 @@ async def settle_dispatch(db: AsyncSession, attempt: UUID, receipt: TerminalRece
         WHERE id = :grant
     """,
         grant=grant,
-        reserved_bytes=entry["reserved_bytes"],
-        reserved_tokens=entry["reserved_tokens"],
-        calls=receipt.calls,
-        bytes=receipt.input_bytes,
-        tokens=receipt.tokens,
+        calls_reserved=0 if partial else 1,
+        reserved_bytes=0 if partial else entry["reserved_bytes"],
+        reserved_tokens=entry["reserved_tokens"] if receipt.tokens is not None else 0,
+        calls=0 if partial else receipt.calls,
+        bytes=0 if partial else receipt.input_bytes,
+        tokens=receipt.tokens or 0,
     )
     await query(db, "DELETE FROM om_run_slots WHERE attempt_id = :attempt", attempt=attempt)
     await query(
         db,
         """
-        UPDATE om_run_settlements SET dispatch_state = :state, settled_at = clock_timestamp(),
+        UPDATE om_run_settlements SET dispatch_state = :state,
+          settled_at = CASE WHEN :complete THEN clock_timestamp() END,
           released_at = coalesce(released_at, clock_timestamp()),
           end_evidence = coalesce(end_evidence, :evidence), receipt_digest = :digest,
           calls = :calls, input_bytes = :bytes, tokens = :tokens WHERE attempt_id = :attempt
@@ -278,8 +315,9 @@ async def settle_dispatch(db: AsyncSession, attempt: UUID, receipt: TerminalRece
         attempt=attempt,
         state="returned" if receipt.calls else "unsent",
         evidence=receipt.evidence,
-        digest=digest,
-        calls=receipt.calls,
+        complete=receipt.tokens is not None,
+        digest=digest if receipt.tokens is not None else None,
+        calls=receipt.calls if receipt.tokens is not None else None,
         bytes=receipt.input_bytes,
         tokens=receipt.tokens,
     )

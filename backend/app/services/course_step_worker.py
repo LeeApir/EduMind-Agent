@@ -63,6 +63,10 @@ from app.services.playback_diagnostics import (
 )
 from app.services.provider_gateway import (
     P0_DEFAULT_MAX_OUTPUT_TOKENS,
+    OutputFailureReason,
+    ProviderError,
+    ProviderErrorCode,
+    RejectionEvidence,
     TextRequest,
     TextResult,
 )
@@ -172,6 +176,56 @@ class Work:
     inputs: dict[str, Any]
 
 
+class Refusal(CourseEngineError):
+    def __init__(self, code: str, delay: float | None = None):
+        super().__init__(code)
+        self.delay = delay
+
+
+def terminal_failure(error: ProviderError) -> Refusal | None:
+    if error.code == ProviderErrorCode.RATE_LIMITED:
+        if error.rejection in (RejectionEvidence.RATE_LIMIT, RejectionEvidence.BALANCE):
+            return Refusal(error.rejection.value, error.retry_after_seconds)
+        return Refusal("PROVIDER_429_UNCLASSIFIED")
+    if error.code == ProviderErrorCode.AUTHENTICATION_FAILED:
+        return Refusal("PROVIDER_AUTH_FAILED")
+    if error.code == ProviderErrorCode.CAPABILITY_UNAVAILABLE:
+        return Refusal("PROVIDER_CAPABILITY_UNAVAILABLE")
+    if error.code == ProviderErrorCode.TEMPORARILY_UNAVAILABLE and (
+        error.rejection == RejectionEvidence.TRANSIENT
+    ):
+        return Refusal(error.rejection.value, error.retry_after_seconds)
+    if error.code == ProviderErrorCode.INVALID_OUTPUT:
+        if error.output_failure_reason == OutputFailureReason.OUTPUT_TOKEN_LIMIT:
+            return Refusal("OUTPUT_TRUNCATED")
+        if error.output_failure_reason == OutputFailureReason.RESPONSE_INCOMPLETE:
+            return Refusal("OUTPUT_INCOMPLETE")
+        if error.output_failure_reason is not None:
+            return Refusal("PROVIDER_INVALID_OUTPUT")
+    return None
+
+
+async def audit(
+    db: AsyncSession,
+    row: Job,
+    lease: StepLease,
+    attempt: UUID,
+    outcome: str,
+    reason: str | None = None,
+    **counts: int | None,
+) -> None:
+    meta = await one(
+        db,
+        """
+        SELECT s.kind,s.scene_order,s.revision,t.epoch,t.attempt_no,t.id::text AS attempt_id
+        FROM om_run_attempts t JOIN om_run_steps s ON s.id=t.step_id WHERE t.id=:attempt
+    """,
+        attempt=attempt,
+    )
+    if meta is not None:
+        jobs.log_usage(db, row, lease.branch, outcome, reason, step={**meta, **counts})
+
+
 class PendingAdmission(Exception):
     """A settled classroom step can still change the handout call allowance."""
 
@@ -228,6 +282,8 @@ class LimitedStepWorker:
             StepConflict,
             TimeoutError,
             DraftError,
+            ProviderError,
+            ConnectionError,
         ) as error:
             await self._pause(lease, error)
         except Exception as error:
@@ -761,46 +817,66 @@ class LimitedStepWorker:
                     pass
             raise
 
-        answer = await self.fixed_reply(jobs.course_text_request(system, user))
-        usage = answer.usage
-        if usage is None or usage.input_tokens is None or usage.output_tokens is None:
-            raise CourseEngineError("UNKNOWN_RESULT")
+        failure = None
+        try:
+            answer = await self.fixed_reply(jobs.course_text_request(system, user))
+            usage = answer.usage
+        except ProviderError as exc:
+            failure = terminal_failure(exc)
+            if failure is None:
+                raise
+            usage = exc.usage
+        reported_in = usage.input_tokens if usage else None
+        reported_out = usage.output_tokens if usage else None
+        complete = reported_in is not None and reported_out is not None
+        tokens = (
+            reported_in + reported_out
+            if reported_in is not None and reported_out is not None
+            else None
+        )
         async with self.sessions.begin() as db:
             await settle_dispatch(
-                db,
-                attempt,
-                TerminalReceipt(
-                    "provider_terminal",
-                    1,
-                    size,
-                    usage.input_tokens + usage.output_tokens,
-                ),
+                db, attempt, TerminalReceipt("provider_terminal", 1, size, tokens)
             )
+            if failure and failure.code in {
+                "PROVIDER_BALANCE_INSUFFICIENT",
+                "PROVIDER_AUTH_FAILED",
+            }:
+                await query(
+                    db,
+                    "UPDATE om_run_pools SET paused=true WHERE id=:pool",
+                    pool=self.authorization.pools[1],
+                )
         async with self.sessions.begin() as db:
             await record_return(db, lease, step, dependencies, attempt)
             row = await _locked_job(db, self.scope)
-            if lease.branch == "handout":
-                handout = row.progress["handout"]
-                handouts.save(
-                    row,
-                    {
-                        **handout,
-                        "pending": False,
-                        "input_tokens": handout.get("input_tokens", 0) + usage.input_tokens,
-                        "output_tokens": handout.get("output_tokens", 0) + usage.output_tokens,
-                    },
-                )
+            is_h = lease.branch == "handout"
+            counters = dict(row.progress["handout"] if is_h else row.progress)
+            counters["pending" if is_h else "request_pending"] = False
+            for key, count in (("input_tokens", reported_in), ("output_tokens", reported_out)):
+                if count is not None:
+                    counters[key] = counters.get(key, 0) + count
+            field = "usage_reported_calls" if complete else "missing_usage"
+            counters[field] = counters.get(field, 0) + 1
+            if is_h:
+                handouts.save(row, counters)
                 row.handout_rev += 1
             else:
-                p = row.progress
-                row.progress = {
-                    **p,
-                    "request_pending": False,
-                    "input_tokens": p.get("input_tokens", 0) + usage.input_tokens,
-                    "output_tokens": p.get("output_tokens", 0) + usage.output_tokens,
-                    "usage_reported_calls": p.get("usage_reported_calls", 0) + 1,
-                }
+                row.progress = counters
                 row.class_rev += 1
+            await audit(
+                db,
+                row,
+                lease,
+                attempt,
+                "returned",
+                failure.code if failure else None,
+                reported_input=reported_in,
+                reported_output=reported_out,
+                missing_usage=counters.get("missing_usage", 0),
+            )
+        if failure:
+            raise failure
         return answer.text
 
     async def _dispatch_intent(
@@ -839,7 +915,7 @@ class LimitedStepWorker:
                     "request_pending": True,
                 }
                 row.class_rev += 1
-            jobs.log_usage(db, row, lease.branch, "dispatch")
+            await audit(db, row, lease, reservation.attempt, "dispatch", pending_count=1)
 
     async def _commit(
         self,
@@ -875,9 +951,12 @@ class LimitedStepWorker:
             accepted = await accept_candidate(
                 db, lease, step["id"], dependencies, attempt["id"], receipt
             )
+            if accepted:
+                await audit(db, row, lease, attempt["id"], "validated")
             if accepted and apply is not None:
                 await apply(db, row, artifact)
             if accepted:
+                await audit(db, row, lease, attempt["id"], "committed")
                 if lease.branch == "classroom":
                     if work.kind in {"content", "actions"}:
                         row.progress = {
@@ -962,7 +1041,7 @@ class LimitedStepWorker:
             active = await one(
                 db,
                 """
-                SELECT s.id, s.kind, t.state, a.body, a.digest
+                SELECT s.id, s.kind, t.id AS attempt, t.state, a.body, a.digest
                 FROM om_run_steps s JOIN om_run_attempts t ON t.step_id=s.id
                 LEFT JOIN om_run_artifacts a ON a.attempt_id=t.id AND a.step_id=s.id
                   AND a.owner_id=s.owner_id AND a.job_id=s.job_id AND a.role='candidate'
@@ -976,6 +1055,8 @@ class LimitedStepWorker:
                 epoch=lease.epoch,
             )
             retry = code in {
+                "PROVIDER_RATE_LIMITED",
+                "PROVIDER_NOT_ACCEPTED",
                 "ENGINE_REJECTED_OUTPUT",
                 "ARTIFACT_REJECTED",
                 "ENGINE_UNAVAILABLE",
@@ -992,8 +1073,7 @@ class LimitedStepWorker:
             if local_failure:
                 # A returned request with a lost candidate cannot be silently replayed.
                 retry = (active is None and lease.branch == "classroom") or (
-                    active is not None
-                    and (active["state"] in {"local", "reserved"} or reusable)
+                    active is not None and (active["state"] in {"local", "reserved"} or reusable)
                 )
                 if not retry and active is not None and active["state"] == "returned":
                     code = "RESULT_MISSING"
@@ -1064,4 +1144,17 @@ class LimitedStepWorker:
                     "diagnostic": diagnostic.model_dump(exclude_none=True) if diagnostic else None,
                 }
                 row.class_rev += 1
-            jobs.log_usage(db, row, lease.branch, "failed", code)
+            if active is not None:
+                reason = code
+                if unknown:
+                    if isinstance(error, TimeoutError) or (
+                        isinstance(error, ProviderError) and error.code == ProviderErrorCode.TIMEOUT
+                    ):
+                        reason = "TRANSPORT_TIMEOUT"
+                    elif isinstance(error, ConnectionError):
+                        reason = "TRANSPORT_INTERRUPTED"
+                await audit(
+                    db, row, lease, active["attempt"], "failed", reason, pending_count=int(unknown)
+                )
+            else:
+                jobs.log_usage(db, row, lease.branch, "failed", code)

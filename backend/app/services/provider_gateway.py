@@ -184,6 +184,14 @@ class JsonExtraDataKind(StrEnum):
     OTHER_SUFFIX = "OTHER_SUFFIX"
 
 
+class RejectionEvidence(StrEnum):
+    """Explicit adapter evidence of a terminal refusal, never inferred from 429 alone."""
+
+    RATE_LIMIT = "PROVIDER_RATE_LIMITED"
+    BALANCE = "PROVIDER_BALANCE_INSUFFICIENT"
+    TRANSIENT = "PROVIDER_NOT_ACCEPTED"
+
+
 class ProviderError(RuntimeError):
     """Stable safe error; adapters must never include raw vendor messages or keys."""
 
@@ -192,6 +200,7 @@ class ProviderError(RuntimeError):
         code: ProviderErrorCode,
         *,
         retry_after_seconds: float | None = None,
+        rejection: RejectionEvidence | None = None,
         output_failure_reason: OutputFailureReason | None = None,
         schema_keyword: str | None = None,
         json_syntax_reason: JsonSyntaxReason | None = None,
@@ -201,6 +210,7 @@ class ProviderError(RuntimeError):
     ) -> None:
         super().__init__(_SAFE_MESSAGES[code])
         self.code = code
+        self.rejection = rejection
         self.retry_after_seconds = retry_after_seconds
         if output_failure_reason is not None and (
             code is not ProviderErrorCode.INVALID_OUTPUT

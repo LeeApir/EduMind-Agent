@@ -521,3 +521,20 @@ def test_default_gateway_composes_only_deepseek_responses(
     monkeypatch.delenv("EDUMIND_PROVIDER_LOCAL_ALLOWLIST", raising=False)
     gateway = build_default_provider_gateway()
     assert isinstance(gateway._adapter, DeepSeekResponsesAdapter)
+
+
+@pytest.mark.parametrize(("code", "expected"), [
+    ("rate_limit_exceeded", "PROVIDER_RATE_LIMITED"),
+    ("insufficient_balance", "PROVIDER_BALANCE_INSUFFICIENT"),
+    ("unknown", None),
+])
+def test_rate_evidence_is_explicit(code, expected):
+    def blocked(request):
+        return httpx.Response(429, headers={"Retry-After": "9"},
+                              json={"error": {"code": code, "message": "PRIVATE"}})
+
+    with pytest.raises(ProviderError) as caught:
+        asyncio.run(adapter(httpx.MockTransport(blocked)).generate_text(prompt()))
+    assert caught.value.rejection == expected
+    assert caught.value.retry_after_seconds == 9
+    assert "PRIVATE" not in str(caught.value)
