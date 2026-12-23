@@ -968,3 +968,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-23T09:19:50] [PHASE-2-T132] BLOCKED | executor=Codex
 改动摘要：独立复验 31a636ce..3f7a5e24 | 验证结果：T130 运行失败与恢复通过，T131 原局部变量 open 已修复。Node 22、PG 91、Vitest 317、构建、离线安装及新旧课回放通过，真实 Provider 0 | 遗留问题：P1 T131 新增 DOM 与嵌套状态 .open 读取误判，Vue 0/2 停止，对照见 task.json 与 /tmp/edumind-r132-retest.TdI38Y | 下一步：仅返工 T131，交回 T132 复验，T133 暂停。
+
+[2026-12-23T09:27:48] [PHASE-2-T131] RESUME | executor=Codex | branch=codex/phase-2-t131-properties
+改动摘要：按 T132 剩余 P1 修复图解属性准入 | 验证结果：原 compare.mjs 已复现直接 DOM 与嵌套数据读取报 src | 遗留问题：保留全局与别名限制 | 下一步：成对测试和隔离浏览器复验
+
+[2026-12-23T09:30:00] [PHASE-2-T131] VERIFIED | executor=Codex
+改动摘要：仅 T131 图解属性检查与回归 | 验证结果：T132 剩余 P1 返工。按接收对象来源和操作区分 DOM、嵌套数据与受限调用。原 compare 五种写法通过，外部脚本、全局及别名拒绝。水循环复用评审样例，仅更新首轮成功预期，直接读取折叠状态，5 次固定课堂回调完成 2 幕，断网折叠展开、降水点击复位及切幕通过。两门图解及故障恢复、Node 22 项、模板与 Ruff 通过。 | 遗留问题：无法确认来源的受限属性仍保守拒绝，真实 Provider 0 | 下一步：交回 T132 独立复验，T133 未领取。

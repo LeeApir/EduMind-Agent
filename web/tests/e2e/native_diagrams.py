@@ -33,6 +33,7 @@ def document(example):
     <text text-anchor="middle">{first}</text></g>
     <g id="node-b" transform="translate({x} {y})"><circle r="90" fill="white"/>
     <text text-anchor="middle">{second}</text></g></svg>
+    <details id="note" open><summary>节点说明</summary></details>
     <button id="next">展示</button><button id="reset">重置</button><output id="info"></output>
     <script>
     {setup}
@@ -41,7 +42,8 @@ def document(example):
     reset.onclick=()=>{{reveal(false);info.textContent=''}};
     next.onclick=()=>{{
       const open = b.style.visibility==='hidden';
-      if(open) reveal(true);
+      const state = {{panel:{{open:document.getElementById('note').open}}}};
+      if(open && state.panel.open) reveal(true);
     }};
     b.onclick=()=>info.textContent='{first}{label}{second}';
     reset.click();
@@ -268,6 +270,10 @@ def replay(page, args, adapter, url):
             expect(widget.locator("#node-b")).to_be_visible()
         widget.locator("#reset").click()
         expect(widget.locator("#node-b")).to_be_hidden()
+        widget.locator("summary").click()
+        widget.locator("#next").click()
+        expect(widget.locator("#node-b")).to_be_hidden()
+        widget.locator("summary").click()
         widget.locator("#next").click()
         edge = widget.locator("#edge-a-b")
         expect(edge).to_have_css("visibility", "visible")

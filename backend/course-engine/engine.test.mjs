@@ -444,9 +444,26 @@ test('diagram admission distinguishes local bindings from restricted globals', (
   for (const name of ['open', 'openFlag', 'expanded']) {
     assert.equal(check(`const ${name} = true; document.hidden === ${name};`).kind, 'widget_html');
   }
-  assert.doesNotThrow(() => check('const state = {open:false}; state.open = !state.open;'));
+  for (const code of [
+    'const state = {open:false}; state.open = !state.open;',
+    'if (document.getElementById("note").open) return;',
+    'const panel = document.getElementById("note"); if (panel.open) return;',
+    'const state = {panel:{open:true}}; if (state.panel.open) return;',
+    'const state = {panel:{open:true}}; const panel = state.panel; if (panel.open) return;',
+    'const data = {steps:[{location:"A"}]}; document.title = data.steps[0].location;',
+    'const el = document.querySelector("details"); el.open = !el.open;',
+    'if (document.querySelector("details")?.["open"]) return;',
+  ]) assert.doesNotThrow(() => check(code), code);
   assert.doesNotThrow(() => check('function open() {} open(); /* fetch() */ const label = "window.open()";'));
   for (const code of [
+    'const alias = window; const launch = alias.open; launch("/")',
+    'const state = {panel: self}; const launch = state.panel.open; launch("/")',
+    'const state = {panel: {open:true}}; state.panel.open("/")',
+    'const el = document.querySelector("details"); el.open("/")',
+    'let target = {}; target = window; const send = target.fetch;',
+    'const target = {}; {const target = globalThis; const send = target.fetch;}',
+    'const document = {querySelector: () => window}; const send = document.querySelector().fetch;',
+    'document.defaultView.open("/")', 'window[`open`]("/")',
     'const w = window; w.open("/")', 'open("/")', 'window.open("/")', 'globalThis["open"]("/")', 'self.fetch("/")',
     'const open = false; window.open("/")', '{ const open = false; } open("/")',
     'location.href="/"', 'window.location="/"', 'new Worker("/")', 'new WebSocket("/")',

@@ -221,6 +221,64 @@ const restricted = new Set([
   'Worker', 'SharedWorker', 'eval', 'Function',
 ]);
 
+function propertyKey(node) {
+  if (!node.computed) return node.property.name;
+  if (node.property.type === 'Literal') return node.property.value;
+  if (node.property.type === 'TemplateLiteral' && !node.property.expressions.length) {
+    return node.property.quasis[0].value.cooked;
+  }
+}
+
+// Follow single-assignment bindings using lexical identity, never the spelling
+// of a variable. Unknown receivers and aliases of browser globals stay denied.
+function dataReceiver(scopes) {
+  const documents = new Set(scopes.globalScope.through
+    .filter(ref => ref.identifier.name === 'document').map(ref => ref.identifier));
+  const initializers = new Map();
+  for (const scope of scopes.scopes) {
+    for (const binding of scope.variables) {
+      const declaration = binding.defs[0]?.node;
+      if (binding.defs.length !== 1 || declaration?.type !== 'VariableDeclarator'
+          || declaration.id.type !== 'Identifier' || !declaration.init
+          || binding.references.some(ref => ref.isWrite() && !ref.init)) continue;
+      for (const ref of binding.references) initializers.set(ref.identifier, declaration.init);
+    }
+  }
+  const queries = new Set(['getElementById', 'querySelector', 'createElement', 'createElementNS']);
+  return receiver => {
+    const path = [];
+    const seen = new Set();
+    let node = receiver;
+    while (node && !seen.has(node)) {
+      seen.add(node);
+      if (node.type === 'Identifier') node = initializers.get(node);
+      else if (node.type === 'ChainExpression') node = node.expression;
+      else if (node.type === 'MemberExpression') {
+        const key = propertyKey(node);
+        if (key === undefined) return false;
+        path.push(key);
+        node = node.object;
+      } else if (node.type === 'ObjectExpression') {
+        if (!path.length) return true;
+        const key = path.pop();
+        const props = node.properties.filter(p => !p.computed && (p.key?.name ?? p.key?.value) === key);
+        if (props.length !== 1 || props[0].kind !== 'init'
+            || node.properties.some(p => p.computed || p.type === 'SpreadElement')) return false;
+        node = props[0].value;
+      } else if (node.type === 'ArrayExpression') {
+        if (!path.length) return true;
+        const index = path.pop();
+        if (!Number.isInteger(index) || node.elements.some(e => e?.type === 'SpreadElement')) return false;
+        node = node.elements[index];
+      } else {
+        return !path.length && node.type === 'CallExpression' && node.callee.type === 'MemberExpression'
+          && documents.has(node.callee.object) && queries.has(propertyKey(node.callee));
+      }
+    }
+    return false;
+  };
+}
+
 // Check executable references, including inline handlers. The sandbox and CSP
 // still enforce runtime permissions independently of this admission check.
 function checkDiagramScript(program) {
@@ -229,19 +287,16 @@ function checkDiagramScript(program) {
   for (const { identifier } of scopes.globalScope.through) {
     if (restricted.has(identifier.name)) reject();
   }
-  const globals = new Set(scopes.globalScope.through.map(ref => ref.identifier));
+  const isData = dataReceiver(scopes);
   const pending = [[program, null]];
   while (pending.length) {
     const [node, parent] = pending.pop();
     if (node.type === 'ImportExpression' || node.type === 'ImportDeclaration' ||
         (node.type.startsWith('Export') && node.source)) reject();
     if (node.type === 'MemberExpression') {
-      const key = node.computed ? node.property.value : node.property.name;
-      // Local UI state (e.g. state.open) is data. Keep rejecting calls
-      // through aliases, chained API access and global object properties.
-      const localProperty = key === 'open' && node.object.type === 'Identifier' && !globals.has(node.object)
-        && parent.callee !== node && parent.object !== node && parent.tag !== node;
-      if (restricted.has(key) && !localProperty) reject();
+      const key = propertyKey(node);
+      const invoked = parent.callee === node || parent.tag === node || parent.object === node;
+      if (restricted.has(key) && (invoked || !isData(node.object))) reject();
     }
     for (const value of Object.values(node)) {
       if (Array.isArray(value)) {

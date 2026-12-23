@@ -4682,6 +4682,11 @@
           "command": "node /tmp/edumind-r132.dzNmDU/cases.mjs；cd backend/course-engine && node --test engine.test.mjs && node prompt-check.mjs；临时副本 npm ci --offline --ignore-scripts --no-fund --no-audit && node engine.mjs check；PYTHONPATH=web/tests/e2e backend/.venv/bin/python /tmp/repair132/review.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --api-port 8593 --web-port 5493 --output /tmp/repair132/final --diagrams",
           "result": "T132 P1 返工。Acorn 与锁定的 eslint-scope 8.4.0 区分局部绑定和全局引用。Node 22 项、模板及干净安装通过。评审原 cases 三种命名通过，外部脚本仍拒绝。复用评审水循环固定响应，临时副本改为预期首轮 open 成功，5 次课堂请求，断网降水点击复位通过。两门图解及故障恢复再次通过。见 cases、water.log、review/water.png、final.log。",
           "evidence": "/tmp/repair132/"
+        },
+        {
+          "command": "node /tmp/edumind-r132-retest.TdI38Y/compare.mjs；node /tmp/edumind-r132.dzNmDU/cases.mjs；引擎目录 node --test engine.test.mjs && node prompt-check.mjs；PYTHONPATH=web/tests/e2e backend/.venv/bin/python /tmp/t131dom/review.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --api-port 8595 --web-port 5495 --output /tmp/t131dom/final --diagrams；backend/.venv/bin/ruff check web/tests/e2e/native_diagrams.py",
+          "result": "T132 剩余 P1 返工。按接收对象来源和操作区分 DOM、嵌套数据与受限调用。原 compare 五种写法通过，外部脚本、全局及别名拒绝。水循环复用评审样例，仅更新首轮成功预期，直接读取折叠状态，5 次固定课堂回调完成 2 幕，断网折叠展开、降水点击复位及切幕通过。两门图解及故障恢复、Node 22 项、模板与 Ruff 通过。",
+          "evidence": "/tmp/t131dom/ 下 compare.log、cases.log、water-final.log、review/water.png、final.log、node、prompts"
         }
       ]
     },
