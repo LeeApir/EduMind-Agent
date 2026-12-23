@@ -32,8 +32,10 @@ from app.services.course_step_settlement import (
     TerminalReceipt,
     enter_dispatch,
     record_return,
+    release_ended,
     reserve_dispatch,
     settle_dispatch,
+    terminal_recorded,
 )
 from app.services.course_step_store import (
     JobScope,
@@ -44,6 +46,7 @@ from app.services.course_step_store import (
     add_step,
     begin_attempt,
     document_digest,
+    lock_attempt,
     lock_lease,
     one,
     query,
@@ -1063,10 +1066,10 @@ class LimitedStepWorker:
             if reported_in is not None and reported_out is not None
             else None
         )
-        async with self.sessions.begin() as db:
-            await settle_dispatch(
-                db, attempt, TerminalReceipt("provider_terminal", 1, size, tokens)
-            )
+        receipt = TerminalReceipt("provider_terminal", 1, size, tokens)
+        is_h = lease.branch == "handout"
+
+        async def pause_refused_pool(db: AsyncSession) -> None:
             if failure and failure.code in {
                 "PROVIDER_BALANCE_INSUFFICIENT",
                 "PROVIDER_AUTH_FAILED",
@@ -1076,10 +1079,27 @@ class LimitedStepWorker:
                     "UPDATE om_run_pools SET paused=true WHERE id=:pool",
                     pool=self.authorization.pools[1],
                 )
-        async with self.sessions.begin() as db:
-            await record_return(db, lease, step, dependencies, attempt)
+
+        async def settle(db: AsyncSession) -> None:
+            await settle_dispatch(db, attempt, receipt)
+            await pause_refused_pool(db)
+
+        async def settled(db: AsyncSession) -> bool:
+            return await terminal_recorded(db, attempt, receipt)
+
+        async def returned(db: AsyncSession) -> bool:
+            _, _, _, current = await lock_attempt(db, lease, step, dependencies, attempt)
+            if not current["within_deadline"] or current["state"] not in {
+                "dispatching",
+                "returned",
+            }:
+                raise StepConflict("inactive return")
+            return bool(current["state"] == "returned")
+
+        async def record(db: AsyncSession) -> None:
+            if not await record_return(db, lease, step, dependencies, attempt):
+                return
             row = await _locked_job(db, self.scope)
-            is_h = lease.branch == "handout"
             counters = dict(row.progress["handout"] if is_h else row.progress)
             counters["pending" if is_h else "request_pending"] = False
             for key, count in (("input_tokens", reported_in), ("output_tokens", reported_out)):
@@ -1104,12 +1124,41 @@ class LimitedStepWorker:
                 reported_output=reported_out,
                 missing_usage=counters.get("missing_usage", 0),
             )
+
+        try:
+            await self._return_transaction(settle, settled)
+        except DBAPIError:
+            # No business progress or credit refund. The confirmed end alone frees capacity.
+            async with self.sessions.begin() as db:
+                await release_ended(db, attempt)
+                await pause_refused_pool(db)
+            raise
+        await self._return_transaction(record, returned)
         if failure:
             raise failure
         limit = MAX_HANDOUT_BYTES if is_h else MAX_RESULT_BYTES
         if len(answer.text.encode()) > limit:
             raise CourseEngineError("OUTPUT_SIZE_LIMIT")
         return answer.text
+
+    async def _return_transaction(
+        self,
+        write: Callable[[AsyncSession], Awaitable[None]],
+        confirmed: Callable[[AsyncSession], Awaitable[bool]],
+    ) -> None:
+        """Reconcile in a new transaction before replaying a confirmed PostgreSQL abort."""
+        for retry in range(3):
+            try:
+                async with self.sessions.begin() as db:
+                    await write(db)
+                return
+            except DBAPIError as exc:
+                async with self.sessions.begin() as db:
+                    if await confirmed(db):
+                        return
+                state = getattr(exc.orig, "sqlstate", None) or getattr(exc.orig, "pgcode", None)
+                if state not in {"40001", "40P01"} or retry == 2:
+                    raise
 
     async def _dispatch_intent(
         self, lease: StepLease, job: Job, step: UUID, dependencies: str, reservation: Reservation

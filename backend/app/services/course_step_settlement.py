@@ -85,7 +85,8 @@ async def reserve_dispatch(db: AsyncSession, reservation: Reservation) -> None:
         # Unknown and detached attempts keep their slots. Full capacity is
         # temporary for independent jobs, even when no live holder remains.
         count = await one(
-            db, "SELECT count(*) AS used FROM om_run_slots WHERE pool_id=:pool",
+            db,
+            "SELECT count(*) AS used FROM om_run_slots WHERE pool_id=:pool",
             pool=pool["id"],
         )
         if pool["paused"] or count is None:
@@ -193,9 +194,36 @@ class TerminalReceipt:
     input_bytes: int
     tokens: int | None
 
+    def digest(self) -> str:
+        return document_digest([self.evidence, self.calls, self.input_bytes, self.tokens])
 
-async def settle_dispatch(db: AsyncSession, attempt: UUID, receipt: TerminalReceipt) -> bool:
-    """Once-only accounting, including after business deletion. Holds no business locks."""
+
+async def terminal_recorded(db: AsyncSession, attempt: UUID, receipt: TerminalReceipt) -> bool:
+    """Check the independent ledger even when the job was deleted or the lease expired."""
+    entry = await one(
+        db,
+        """
+        SELECT dispatch_state, released_at, settled_at, receipt_digest, input_bytes
+        FROM om_run_settlements WHERE attempt_id=:attempt FOR UPDATE
+    """,
+        attempt=attempt,
+    )
+    if entry is None:
+        raise StepConflict("unknown settlement")
+    if entry["dispatch_state"] in {"dispatching", "unknown"}:
+        return False
+    if entry["dispatch_state"] != "returned" or entry["released_at"] is None:
+        raise StepConflict("conflicting terminal state")
+    if entry["settled_at"] is not None:
+        if entry["receipt_digest"] != receipt.digest():
+            raise StepConflict("conflicting settlement receipt")
+        return True
+    if entry["input_bytes"] != receipt.input_bytes:
+        raise StepConflict("conflicting partial receipt")
+    return receipt.tokens is None
+
+
+async def _lock_settlement(db: AsyncSession, attempt: UUID) -> RowMapping:
     initial = await one(
         db,
         """
@@ -224,7 +252,36 @@ async def settle_dispatch(db: AsyncSession, attempt: UUID, receipt: TerminalRece
     )
     if entry is None:
         raise StepConflict("unknown settlement")
-    digest = document_digest([receipt.evidence, receipt.calls, receipt.input_bytes, receipt.tokens])
+    return entry
+
+
+async def release_ended(db: AsyncSession, attempt: UUID) -> None:
+    """A trusted terminal response proves execution ended even if billing cannot commit."""
+    entry = await _lock_settlement(db, attempt)
+    if entry["dispatch_state"] in {"dispatching", "unknown"}:
+        await _release_ended(db, attempt, entry)
+
+
+async def _release_ended(db: AsyncSession, attempt: UUID, entry: RowMapping) -> bool:
+    if entry["released_at"] is not None:
+        return False
+    await query(
+        db,
+        """
+        UPDATE om_run_settlements SET released_at=clock_timestamp(),
+          end_evidence='execution_ended' WHERE attempt_id=:attempt
+    """,
+        attempt=attempt,
+    )
+    await query(db, "DELETE FROM om_run_slots WHERE attempt_id=:attempt", attempt=attempt)
+    return True
+
+
+async def settle_dispatch(db: AsyncSession, attempt: UUID, receipt: TerminalReceipt) -> bool:
+    """Once-only accounting, including after business deletion. Holds no business locks."""
+    entry = await _lock_settlement(db, attempt)
+    grant = entry["grant_id"]
+    digest = receipt.digest()
     if entry["settled_at"] is not None:
         if entry["receipt_digest"] != digest:
             raise StepConflict("conflicting settlement receipt")
@@ -236,18 +293,7 @@ async def settle_dispatch(db: AsyncSession, attempt: UUID, receipt: TerminalRece
             receipt.tokens,
         ) != (0, 0, None):
             raise StepConflict("invalid end evidence")
-        if entry["released_at"] is not None:
-            return False
-        await query(
-            db,
-            """
-            UPDATE om_run_settlements SET released_at=clock_timestamp(),
-              end_evidence='execution_ended' WHERE attempt_id=:attempt
-        """,
-            attempt=attempt,
-        )
-        await query(db, "DELETE FROM om_run_slots WHERE attempt_id=:attempt", attempt=attempt)
-        return True
+        return await _release_ended(db, attempt, entry)
     partial = entry["dispatch_state"] == "returned"
     if partial and receipt.evidence != "provider_terminal":
         raise StepConflict("cannot undo a confirmed return")
@@ -324,8 +370,8 @@ async def record_return(
     step: UUID,
     dependencies: str,
     attempt_id: UUID,
-) -> None:
-    """Fence business progress after independent accounting."""
+) -> bool:
+    """Fence business progress and let only the first return increment usage."""
     _, _, record, attempt = await lock_attempt(db, lease, step, dependencies, attempt_id)
     receipt = await one(
         db,
@@ -343,6 +389,9 @@ async def record_return(
         or not attempt["within_deadline"]
     ):
         raise StepConflict("return cannot advance business step")
+    if attempt["state"] == "returned":
+        return False
     await query(
         db, "UPDATE om_run_attempts SET state = 'returned' WHERE id = :attempt", attempt=attempt_id
     )
+    return True

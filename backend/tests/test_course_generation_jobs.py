@@ -2633,3 +2633,132 @@ def test_handout_local_receipt_fence_at_zero_budget(setup, monkeypatch, fault):
     assert client.get(path + "/handout", headers=headers).json()["status"] == "ready"
     assert client.get(path, headers=headers).json()["revision"] == before["revision"]
     assert len(adapter.calls) == 3 and len(adapter.handout_calls) == 1
+
+
+@pytest.mark.parametrize("stage", ["settle_dispatch", "record_return"])
+@pytest.mark.parametrize("fault", ["rollback", "ack_lost", "persistent", "ambiguous", "lost_lease"])
+def test_step_return_transaction_reconciliation(setup, monkeypatch, stage, fault):
+    from contextlib import asynccontextmanager
+
+    from sqlalchemy.exc import DBAPIError, OperationalError
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from app.services import course_step_worker as worker
+    from app.services.course_step_settlement import TerminalReceipt, settle_dispatch
+
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    course, scope, auth, run = prepare_step_fixture(client, guest(client), adapter)
+    assert run()
+    path = f"{URL}/{course}/handout"
+    headers = {"X-Course-Protocol": "2"}
+    called = []
+    marker = object()
+    original = getattr(worker, stage)
+    begin = async_sessionmaker.begin
+
+    async def arm(db, *args, **kwargs):
+        result = await original(db, *args, **kwargs)
+        called.append(args[0] if stage == "settle_dispatch" else args[-1])
+        db.info[marker] = True
+        return result
+
+    @asynccontextmanager
+    async def intercept(factory):
+        armed = False
+        try:
+            async with begin(factory) as db:
+                yield db
+                armed = db.info.get(marker, False)
+                if armed and (fault == "persistent" or len(called) <= 2 and fault == "rollback"
+                              or fault == "lost_lease" and len(called) == 1):
+                    await db.execute(text(
+                        "DO $$ BEGIN RAISE EXCEPTION 'rollback' USING ERRCODE='40001'; END $$"
+                    ))
+                if armed and fault == "ambiguous":
+                    raise OperationalError(None, None, ConnectionError("unknown commit"))
+        except DBAPIError:
+            if armed and fault == "lost_lease":
+                async with begin(factory) as db:
+                    await db.execute(text("""
+                        UPDATE om_run_branches SET epoch=epoch+1, holder=:holder
+                        WHERE job_id=:job AND branch='handout'
+                    """), {**scope.params(), "holder": uuid4()})
+            raise
+        if armed and fault == "ack_lost":
+            raise OperationalError(None, None, ConnectionError("commit ack lost"))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(worker, stage, arm)
+        patch.setattr(async_sessionmaker, "begin", intercept)
+        assert run("handout")
+
+    ready = fault in {"rollback", "ack_lost"}
+    status = client.get(path, headers=headers).json()
+    assert (status["status"] == "ready") == ready
+    assert not status["retry_available"] and not run("handout")
+    assert len(adapter.handout_calls) == 1 and len(adapter.calls) == 3
+    expected = 3 if fault in {"rollback", "persistent"} else 1
+    if fault == "lost_lease" and stage == "settle_dispatch":
+        expected = 2  # Independent accounting survives lease loss.
+    assert len(called) == expected and len(set(called)) == 1
+
+    async def verify(sessions):
+        async with sessions.begin() as db:
+            params = {"id": called[0], "grant": auth.grant}
+            entry = (await db.execute(text("""
+                SELECT r.reserved_bytes,r.released_at,r.tokens,g.used_calls,g.used_tokens,
+                       g.reserved_calls,(SELECT count(*) FROM om_run_slots WHERE attempt_id=:id)
+                FROM om_run_settlements r JOIN om_run_grants g ON g.id=r.grant_id
+                WHERE r.attempt_id=:id AND g.id=:grant
+            """), params)).one()
+            assert entry.released_at is not None and entry[-1] == 0
+            pending = stage == "settle_dispatch" and fault in {"persistent", "ambiguous"}
+            assert entry[2:6] == ((None, 3, 60, 1) if pending else (26, 4, 86, 0))
+            row = await db.get(CourseGenerationJob, scope.job)
+            counters = row.progress["handout"]
+            assert counters.get("usage_reported_calls", 0) == int(ready)
+            assert counters.get("input_tokens", 0) == (17 if ready else 0)
+            assert counters.get("output_tokens", 0) == (9 if ready else 0)
+            receipt = TerminalReceipt("provider_terminal", 1, entry.reserved_bytes, 26)
+            assert await settle_dispatch(db, called[0], receipt) == pending
+            assert not await settle_dispatch(db, called[0], receipt)
+            assert (await db.execute(text("""
+                SELECT used_calls,used_tokens,reserved_calls FROM om_run_grants WHERE id=:grant
+            """), params)).one() == (4, 86, 0)
+
+    dbwork(verify)
+    assert not run("handout") and len(adapter.handout_calls) == 1
+
+
+def test_return_rollback_preserves_refused_pool_pause(setup, monkeypatch):
+    from app.services import course_step_worker as worker
+
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    _, _, auth, run = prepare_step_fixture(client, guest(client), adapter)
+    original = worker.settle_dispatch
+    attempts = []
+
+    async def reject(request):
+        adapter.calls.append("outline")
+        raise ProviderError(ProviderErrorCode.AUTHENTICATION_FAILED)
+
+    async def abort(db, attempt, receipt):
+        attempts.append(attempt)
+        await original(db, attempt, receipt)
+        await db.execute(text("DO $$ BEGIN RAISE EXCEPTION 'abort' USING ERRCODE='40001'; END $$"))
+
+    adapter.generate_text = reject
+    monkeypatch.setattr(worker, "settle_dispatch", abort)
+    assert run() and not run()
+    assert adapter.calls == ["outline"] and len(attempts) == 3 and len(set(attempts)) == 1
+
+    async def verify(sessions):
+        async with sessions() as db:
+            assert await db.scalar(text("SELECT paused FROM om_run_pools WHERE id=:id"),
+                                   {"id": auth.pools[1]})
+            assert not await db.scalar(text("SELECT count(*) FROM om_run_slots "
+                                            "WHERE attempt_id=:id"), {"id": attempts[0]})
+
+    dbwork(verify)
