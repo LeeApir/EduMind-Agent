@@ -26,6 +26,14 @@ export function widgetGuard(scene: ClassroomScene, restored: object[]) {
   return `(() => {
     const expected = ${json}.map(item => JSON.stringify(item));
     const mount = '__EDUMIND_WIDGET_INSTANCE__';
+    let failed = false;
+    function reportFailure() {
+      if (failed) return;
+      failed = true;
+      parent.postMessage({ type: 'edumind:widget-error', instance: mount }, '*');
+    }
+    window.addEventListener('error', reportFailure);
+    window.addEventListener('unhandledrejection', reportFailure);
     let last = 0;
     window.addEventListener('message', event => {
       const { instance, sequence, ...payload } = event.data ?? {};
@@ -43,7 +51,28 @@ export function widgetGuard(scene: ClassroomScene, restored: object[]) {
 // A new mount gets a fresh identity. OM clears its pending queue on detach.
 export function bindWidgetChannel(document: string) {
   const hooks = [
-    ['widgets:r}){let n=(0,qy.useRef)(null)', 'widgets:r}){let mount=(0,qy.useMemo)(()=>crypto.getRandomValues(new Uint32Array(4)).join("-"),[e]);let n=(0,qy.useRef)(null)'],
+    ['widgets:r}){let n=(0,qy.useRef)(null)', `widgets:r}){
+      const [attempt,retry]=qy.useState(0);
+      const [failed,setFailed]=qy.useState(null);
+      const mount=qy.useMemo(()=>crypto.getRandomValues(new Uint32Array(4)).join("-"),[e,attempt]);
+      let n=(0,qy.useRef)(null)`],
+    ['f=>(r.attach(f),()=>r.attach(null)),[r]', `f=>{
+      r.attach(f);
+      function receive(event){
+        const data=event.data;
+        if(!f.isConnected || event.source!==f.contentWindow || data?.instance!==mount ||
+          data.type!=="edumind:widget-error" || Object.keys(data).length!==2)return;
+        if(typeof edumindNotify==="function")edumindNotify("edumind:widget-error");
+        else setFailed(mount);
+      }
+      window.addEventListener("message",receive);
+      return ()=>{window.removeEventListener("message",receive);r.attach(null)};
+    },[r,mount]`],
+    ['children:(0,_m.jsx)("iframe",{ref:i,onLoad:', `children:failed===mount
+      ? qy.createElement("div",{role:"alert",style:{padding:32}},
+          "本幕互动课件运行出错。",
+          qy.createElement("button",{onClick:()=>retry(attempt+1)},"重新加载课件"))
+      :(0,_m.jsx)("iframe",{ref:i,onLoad:`],
     ['srcDoc:e,sandbox:uA', '"data-instance":mount,srcDoc:e.replace("__EDUMIND_WIDGET_INSTANCE__",mount),sandbox:uA'],
     ['this.frame=t;let a=sH', 'this.frame=t;this.sequence=0;let a=sH'],
     ['post(t){this.frame?.contentWindow?.postMessage(t,"*")}', 'post(t){this.frame?.contentWindow?.postMessage({...t,instance:this.frame.dataset.instance,sequence:++this.sequence},"*")}'],

@@ -4639,6 +4639,11 @@
           "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；node --test engine.test.mjs；node prompt-check.mjs；pnpm --dir web build；pnpm --dir web exec vitest run；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --api-port 8582 --web-port 5482 --output /tmp/em130/live2；backend/.venv/bin/python /tmp/em130/mouse/history-run.py；定向 Ruff、ESLint",
           "result": "Node 20、PG 91、Vitest 317、构建与模板检查通过。原生仿真双层隔离、网络与 Worker 拒绝、失效消息、重开及身份通过。历史头插和数据仿真、合成旧图解开始播放后鼠标与刷新通过。T127 P2 补讲稿字段定位。见 node3、pg、live2.log、mouse3.log。",
           "evidence": "/tmp/em130/"
+        },
+        {
+          "command": "pnpm --dir web build；pnpm --dir web exec vitest run；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --api-port 8593 --web-port 5493 --output /tmp/repair132/retry --diagrams；同入口不带模式输出 simulation；定向 ESLint、Ruff",
+          "result": "T132 P1 返工。本幕报错停播，仅传固定故障类型并校验来源和实例。Chromium 验证缺失 next-step 初始化异常、持续失败重载、切幕迟到消息、临时异常断网恢复讲稿和交互、仿真隔离。构建及 Vitest 317 通过。见 retry.log、retry/widget-failure.png、simulation.log。",
+          "evidence": "/tmp/repair132/"
         }
       ]
     },

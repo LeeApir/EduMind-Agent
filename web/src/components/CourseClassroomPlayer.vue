@@ -19,6 +19,7 @@ const props = defineProps<{ resume?: SpeechPosition; artifact?: GeneratedClassro
 const emit = defineEmits<{
   speech: [position: SpeechPosition];
   finished: [];
+  widgetError: [];
   interact: [];
   navigate: [direction: 'previous' | 'next'];
   playback: [state: { mode: string; label: string; captions: boolean }];
@@ -290,6 +291,7 @@ function closePlayerDirectory(event: MouseEvent) {
 }
 function receivePlayback(event: MessageEvent) {
   if (!props.singleScene || event.source !== frame.value?.contentWindow || event.data?.token !== playbackToken) return;
+  if (event.data.type === 'edumind:widget-error') emit('widgetError');
   if (event.data.type === 'edumind:speech' && typeof event.data.id === 'string'
     && Number.isFinite(event.data.elapsed) && event.data.elapsed >= 0) {
     emit('speech', { id: event.data.id, elapsed: event.data.elapsed });

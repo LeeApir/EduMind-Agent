@@ -950,3 +950,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-23T08:36:30] [PHASE-2-T132] BLOCKED | executor=Codex
 改动摘要：独立复验 b03dd801..ed46e5d1 | 验证结果：图解两课及新增水循环环图、旧课、仿真、错误续做与隔离主路径通过，Node 21、PG 91、Vitest 317，模板 37 份一致，真实 Provider 0。历史 T115 HTTP 比对受旧锁文件差异阻断 | 遗留问题：P1 启动异常后按钮无效且无提示，P1 局部变量 open 被判 src 导致整课停止。位置、修复要求与证据见 task.json 和 /tmp/edumind-r132.dzNmDU | 下一步：开发按 T130/T131 定向返工，交回 T132 复验，T133 暂停。
+
+[2026-12-23T08:53:04] [PHASE-2-T130] RESUME | executor=Codex | branch=codex/phase-2-t130-t131-rework
+改动摘要：按 T132 P1 补运行失败提示及恢复 | 验证结果：核对评审记录 | 遗留问题：当前实例故障反馈 | 下一步：离线浏览器复现及回归
+
+[2026-12-23T09:07:01] [PHASE-2-T130] VERIFIED | executor=Codex
+改动摘要：T132 P1 定向返工 | 验证结果：本幕报错停播，仅传固定故障类型并校验来源和实例。Chromium 验证缺失 next-step 初始化异常、持续失败重载、切幕迟到消息、临时异常断网恢复讲稿和交互、仿真隔离。构建及 Vitest 317 通过。见 retry.log、retry/widget-failure.png、simulation.log。 | 遗留问题：固定响应，真实 Provider 0 | 下一步：修复 T131 误判

@@ -22,6 +22,12 @@ const directoryMenu = ref<HTMLElement>();
 const directoryToggle = ref<HTMLButtonElement>();
 const classroom = ref<HTMLElement>();
 const player = ref<InstanceType<typeof CourseClassroomPlayer>>();
+const widgetFailed = ref(false);
+function failWidget() {
+  playback.value = undefined;
+  autoPlay.value = false;
+  widgetFailed.value = true;
+}
 const fullscreen = ref(false);
 const fullscreenError = ref('');
 const playback = shallowRef<{ mode: string; label: string; captions: boolean }>();
@@ -77,6 +83,7 @@ function stateAt(order: number) {
 function selectScene(next: number, play = false) {
   if (next < 0 || next >= outlines.value.length || next === index.value) return;
   autoPlay.value = play;
+  widgetFailed.value = false;
   index.value = next;
 }
 function openView() {
@@ -345,8 +352,22 @@ onBeforeUnmount(() => {
           class="progressive-stage"
           @click="directory = false"
         >
+          <div
+            v-if="widgetFailed"
+            class="preparing-scene"
+            role="alert"
+          >
+            <h2>本幕互动课件运行出错</h2>
+            <p>课件脚本未能正常运行。可以重新加载已保存的课件，或从目录选择其他幕。</p>
+            <button
+              class="secondary"
+              @click="widgetFailed = false"
+            >
+              重新加载课件
+            </button>
+          </div>
           <CourseClassroomPlayer
-            v-if="displayed"
+            v-else-if="displayed"
             ref="player"
             :key="displayed.scenes?.[0]?.id"
             :artifact="displayed"
@@ -355,6 +376,7 @@ onBeforeUnmount(() => {
             :resume="selected && !autoPlay ? positions.speech(selected.id) : undefined"
             :captions="captions"
             @speech="position => selected && positions.saveSpeech(selected.id, position)"
+            @widget-error="failWidget"
             @finished="sceneFinished"
             @interact="directory = false"
             @navigate="navigateScene"

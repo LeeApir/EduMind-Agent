@@ -9,11 +9,15 @@ from app.services.provider_gateway import TextResult, TokenUsage
 EXAMPLES = [
     ("操作系统资源分配图", "进程 P", "资源 R", "请求", 750, 150),
     ("生物分类树", "脊椎动物", "哺乳动物", "包含", 250, 390),
+    ("水循环故障演示", "蒸发", "降水", "凝结", 750, 150),
 ]
 
 
 def document(example):
     title, first, second, label, x, y = example
+    setup = "" if example != EXAMPLES[2] else (
+        "document.getElementById('next-step').addEventListener('click',()=>{});"
+    )
     config = {
         "nodes": [{"id": "a", "label": first}, {"id": "b", "label": second}],
         "edges": [{"from": "a", "to": "b", "label": label}],
@@ -31,6 +35,7 @@ def document(example):
     <text text-anchor="middle">{second}</text></g></svg>
     <button id="next">展示</button><button id="reset">重置</button><output id="info"></output>
     <script>
+    {setup}
     const b=document.querySelector('#node-b'), edge=document.querySelector('line');
     function reveal(on){{b.style.visibility=edge.style.visibility=on?'visible':'hidden'}}
     reset.onclick=()=>{{reveal(false);info.textContent=''}};
@@ -158,6 +163,9 @@ class DiagramAdapter:
 
 
 def replay(page, args, adapter, url):
+    page.add_init_script("""window.addEventListener('message', e => {
+        if (e.data?.type === 'edumind:widget-error') window.lastWidgetError = e;
+    })""")
     for index, example in enumerate(EXAMPLES):
         adapter.index = index
         title, first, second, label, x, y = example
@@ -190,6 +198,28 @@ def replay(page, args, adapter, url):
         frame = page.frame_locator(".progressive-stage iframe.course-classroom-player")
         widget = frame.frame_locator("iframe")
         play = page.locator(".progressive-navigation [data-testid=play-toggle]")
+        alert = page.locator(".progressive-stage [role=alert]")
+        if index == 2:
+            expect(alert).to_contain_text("本幕互动课件运行出错")
+            expect(play).to_be_disabled()
+            expect(alert).not_to_contain_text("next-step")
+            page.screenshot(path=args.output / "widget-failure.png")
+            page.evaluate("window.lastWidgetError = null")
+            button("重新加载课件").click()
+            page.wait_for_function("!!window.lastWidgetError")
+            expect(alert).to_be_visible()
+            button("下一页").click()
+            expect(frame.get_by_test_id("scene-title")).to_have_text("检查理解")
+            page.evaluate("""() => {
+                const {source, data} = window.lastWidgetError;
+                if (Object.keys(data).sort().join() !== 'token,type') throw Error('payload');
+                window.dispatchEvent(new MessageEvent('message', {source, data}));
+            }""")
+            expect(alert).to_have_count(0)
+            expect(frame.get_by_test_id("scene-title")).to_have_text("检查理解")
+            assert len(adapter.calls) == 16
+            print("PASS initialization failure, local retry and navigation", flush=True)
+            continue
         if play.get_attribute("data-mode") == "idle":
             play.click()
         expect(widget.locator("#info")).to_have_text(second)
@@ -220,7 +250,19 @@ def replay(page, args, adapter, url):
         expect(widget.locator("#node-b")).to_have_attribute("data-state", "true")
         expect(widget.locator("#info")).to_be_empty()
         assert widget.owner.get_attribute("data-instance") != instance
+        widget.locator("body").evaluate("""(_, old) => {
+            parent.postMessage({type:'edumind:widget-error',instance:old},'*');
+        }""", instance)
         page.context.set_offline(True)
+        if not index:
+            widget.locator("body").evaluate("""() => {
+                setTimeout(() => { throw new Error('private-details') }, 0)
+            }""")
+            expect(alert).to_be_visible()
+            expect(alert).not_to_contain_text("private-details")
+            button("重新加载课件").click()
+            expect(caption).to_have_text(speech)
+            expect(widget.locator("#node-b")).to_be_visible()
         widget.locator("#reset").click()
         expect(widget.locator("#node-b")).to_be_hidden()
         widget.locator("#next").click()
