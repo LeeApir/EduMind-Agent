@@ -5055,7 +5055,7 @@
       "id": "PHASE-2-T139",
       "phase": "Phase 2",
       "title": "独立评审教学游戏、三维可视化与操作技能",
-      "status": "blocked",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T138"
@@ -5075,7 +5075,6 @@
       "commit_lookup": "Task-Completed: PHASE-2-T139",
       "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。",
       "started_at": "2026-12-23T12:25:41",
-      "blocked_reason": "两项 P1。T136 原版游戏教师监听示例被误判为非法依赖，整课停止。T137 三维原版 action/payload 高亮无效。开发按原任务定向修复后交回 T139，暂不进入 T140。",
       "verification_results": [
         {
           "command": "node /tmp/edumind-review139.jTyasV/probe.mjs；PYTHONPATH=web/tests/e2e backend/.venv/bin/python -u /tmp/edumind-review139.jTyasV/run.py games",
@@ -5096,8 +5095,19 @@
           "command": "git diff --check 16690970..10399d9a；pnpm --dir web build；pnpm --dir web exec vitest run；node --test backend/course-engine/engine.test.mjs；node backend/course-engine/prompt-check.mjs；node backend/course-engine/engine.mjs check --task-engine；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；git -C ../GITHUB/OpenMAIC show 959909c5:<原件路径> 逐文件比较；python3 scripts/check_catalog_workflow.py",
           "result": "构建通过，Vitest 317、引擎 32、PG 102（含双开关四组合）通过。39 个模板文件及片段逐字节一致。Three.js 0.160.0 构建包、许可和职业模板摘要已核对。构建包体提示与 Starlette 弃用提示。离线 Chromium SwiftShader、隔离 PG 和固定响应，未构建 Docker 镜像、未验证真实 GPU 和真实模型，Provider 0。",
           "evidence": "/tmp/edumind-review139.jTyasV/build.log、front.log、node.log、pg.log"
+        },
+        {
+          "command": "git diff --check 1a4a2016..5c9cfa84；node /tmp/edumind-review139.jTyasV/probe.mjs；PYTHONPATH=web/tests/e2e backend/.venv/bin/python -u /tmp/edumind-r139-retest.CYDULO/run.py 分别运行 games、three、skills",
+          "result": "独立复验 b46efb0f 与 5c9cfa84，两项 P1 解除。原版监听及拆分对照均通过。真实 Vue 二进制灯阵首轮 3/3 幕、课堂 7 次固定回调，批注可见，原版高亮和动画、断网纠错、复位、切幕、讲义及重开通过。水分子键角分别用 action/payload 和 type/target 接收，标题高亮与另一目标批注各一次。断网旋转、缩放、复位、切幕、刷新、WebGL 丢失后重载、无 WebGL 及缺包后切换其他幕通过。胶片校准 11 幕含 5 幕操作和 2 幕游戏，数值纠错、达成、复位和重开通过。未观察到运行时外联。",
+          "evidence": "/tmp/edumind-r139-retest.CYDULO/probe.log、extra-games.log、extra-games/annotation.png、extra-three.log、extra-three/teacher-0.png、extra-three/teacher-1.png、extra-three/lost.png、extra-skills.log、extra-skills/skill-0.png"
+        },
+        {
+          "command": "pnpm --dir web build；pnpm --dir web exec vitest run；node --test backend/course-engine/engine.test.mjs；node backend/course-engine/prompt-check.mjs；node backend/course-engine/engine.mjs check --task-engine；python3 /tmp/edumind-r139-retest.CYDULO/compare.py；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py 分别 --games、--three、--skills，--api-port 8613 --web-port 5513 --output /tmp/edumind-r139-retest.CYDULO/对应模式名；python3 scripts/check_catalog_workflow.py",
+          "result": "构建、引擎 33、Vitest 317、隔离 PG 102 通过。39 个模板文件及片段与 959909c5 一致，Three.js 本地包及许可已核对。开发样例、受限访问拒绝、旧实例和错误目标拒绝、双开关四组合、无操作幕、11–14 幕预算及原 ID 续做通过。仅固定响应、Chromium SwiftShader，真实 Provider 0，未验证实体 GPU 或 Docker 构建。构建包体及 Starlette 弃用提示。无遗留 P0/P1，T139 放行。",
+          "evidence": "/tmp/edumind-r139-retest.CYDULO/build.log、front.log、node.log、pg.log、templates.log、games.log、three.log、skills.log"
         }
-      ]
+      ],
+      "completed_at": "2026-12-23T12:55:12"
     },
     {
       "id": "PHASE-2-T140",

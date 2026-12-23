@@ -1055,3 +1055,9 @@ T139 P1 定向返工 | 原版监听与拆分探针全部通过，DOM 坐标与�
 
 [2026-12-23T12:48:34] [PHASE-2-T137] VERIFIED | executor=Codex
 T139 P1 定向返工 | 三维仅在原消息通过校验后补 action/payload，原 type/target 保留。几何、天体高亮和批注各投递一次，切幕隔离、旧实例及错误目标和序号拒绝通过。水分子评审双格式副本加原版高亮断言，断网操作、上下文丢失恢复、缺包及无 WebGL 通过。构建、Vitest 317 通过。见 three.log、three/teacher-0.png、pair.log。Chromium SwiftShader，未验实体 GPU。 | 固定响应，真实 Provider 0 | 交回 T139 独立复验，不进入 T140
+
+[2026-12-23T12:51:55] [PHASE-2-T139] RESUME | executor=Codex | branch=codex/phase-2-t139-retest
+收到 b46efb0f、5c9cfa84 的定向修复 | 核对 T136–T138 交付及 T139 依赖 | 待独立复验原版游戏监听和三维双格式投递 | 沿用离线课堂与隔离库，真实 Provider 0。
+
+[2026-12-23T12:55:12] [PHASE-2-T139] VERIFIED | executor=Codex | reviewer=Codex
+复验 b46efb0f、5c9cfa84，游戏原版监听与三维教师动作两项 P1 解除 | 真实 Vue 灯阵首轮 3/3，水分子双格式高亮和批注各一次，胶片校准、切幕、WebGL 恢复、11–14 幕预算及同 ID 续做通过。引擎 33、PG 102、Vitest 317，39 份模板及片段一致，证据 /tmp/edumind-r139-retest.CYDULO/ | 仅固定响应、Chromium SwiftShader，真实 Provider 0，未验实体 GPU 或镜像构建 | T139 放行，T140 交开发对话，未领取。
