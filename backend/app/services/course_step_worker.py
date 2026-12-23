@@ -172,6 +172,10 @@ class Work:
     inputs: dict[str, Any]
 
 
+class PendingAdmission(Exception):
+    """A settled classroom step can still change the handout call allowance."""
+
+
 class LimitedStepWorker:
     def __init__(
         self, sessions: Sessions, authorization: IsolatedAuthorization, fixed_reply: FixedReply
@@ -199,7 +203,7 @@ class LimitedStepWorker:
                 await self._handout(lease, job)
             else:
                 await self._classroom(lease, job)
-        except CapacityBusy:
+        except (CapacityBusy, PendingAdmission):
             # Reservation rolled back before begin_attempt. Yield to the next queue poll.
             async with self.sessions.begin() as db:
                 row = await _locked_job(db, self.scope)
@@ -700,6 +704,32 @@ class LimitedStepWorker:
         )
         async with self.sessions.begin() as db:
             await reserve_dispatch(db, reservation)
+            if lease.branch == "handout":
+                # Hold capacity before locking the job. A classroom return releases
+                # its slot before admission decrements remaining_step_calls.
+                row = await _locked_job(db, self.scope)
+                budget = jobs.shared_budget(row)
+                if (
+                    row.state == "running"
+                    and budget is not None
+                    and budget["remaining_calls"] == budget["classroom_minimum_calls"]
+                    and await one(
+                        db,
+                        """
+                        SELECT 1 FROM om_run_steps s
+                        JOIN om_run_branches b USING (owner_id, job_id)
+                        WHERE s.owner_id=:owner AND s.job_id=:job
+                          AND s.plan_revision=:plan AND s.kind IN ('content','actions')
+                          AND s.state='running' AND b.branch='classroom'
+                          AND b.state='running' AND b.lease_until > clock_timestamp()
+                        LIMIT 1
+                        """,
+                        **self.scope.params(),
+                        plan=row.plan_revision,
+                    )
+                ):
+                    # Roll back the reservation before creating any handout attempt.
+                    raise PendingAdmission
             await begin_attempt(
                 db,
                 lease,

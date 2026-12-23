@@ -1953,3 +1953,118 @@ def test_step_rejected_actions_still_require_dispatch(setup, monkeypatch):
     assert job["resume_blocker"] == "CALL_BUDGET" and not job["resume_available"]
     assert step_resume(client, course, session, job["revision"]).status_code == 409
     assert not run() and len(adapter.calls) == 3
+
+
+@pytest.mark.parametrize("kind", ["content", "actions"])
+@pytest.mark.parametrize("scenes", [1, 11])
+def test_handout_waits_for_classroom_admission_at_exact_limit(setup, monkeypatch, kind, scenes):
+    from app.services.course_step_worker import LimitedStepWorker
+
+    adapter, _ = setup
+    adapter.scene_types = ["slide"] * scenes
+    if scenes == 1:
+        monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "4")
+    client = TestClient(app, base_url="https://testserver")
+    session = guest(client)
+    course, scope, auth, run = prepare_step_fixture(client, session, adapter)
+    path = f"{URL}/{course}"
+    headers = {"X-Course-Protocol": "2"}
+    if scenes == 11:
+        adapter.failure = "engine"
+        assert run()
+        failed = client.get(path, headers=headers).json()
+        assert failed["status"] == "failed"
+        assert step_resume(client, course, session, failed["revision"]).status_code == 202
+        adapter.failure, adapter.call_offset = "", -1
+
+    commit = LimitedStepWorker._commit
+    reply = adapter.generate_text
+    marker = "# Slide Content Generator" if kind == "content" else "# Slide Action Generator"
+    observed = []
+
+    async def during_dispatch(request):
+        if not observed and request.messages[0].content.startswith(marker):
+            assert await active.run("handout")
+            observed.append("occupied")
+        return await reply(request)
+
+    async def during_admission(self, lease, job, work, artifact, apply=None):
+        if work.order == 1 and work.kind == kind:
+            for _ in range(2):
+                assert await self.run("handout")
+                observed.append("validating")
+        await commit(self, lease, job, work, artifact, apply)
+
+    async def execute(sessions):
+        nonlocal active
+        active = LimitedStepWorker(sessions, auth, during_dispatch)
+        return await active.run()
+
+    active = None
+    monkeypatch.setattr(LimitedStepWorker, "_commit", during_admission)
+    assert dbwork(execute)
+    assert observed == ["occupied", "validating", "validating"]
+    job = client.get(path, headers=headers).json()
+    assert job["status"] == "succeeded" and job["progress"]["completed"] == scenes
+    assert job["budget"]["remaining_calls"] == 1
+    queued = client.get(path + "/handout", headers=headers).json()
+    assert queued["status"] == "queued" and queued["error"] is None
+    assert queued["calls_used"] == len(adapter.handout_calls) == 0
+    assert run("handout") and not run("handout")
+    ready = client.get(path + "/handout", headers=headers).json()
+    assert ready["status"] == "ready" and ready["calls_used"] == len(adapter.handout_calls) == 1
+    final = client.get(path, headers=headers).json()
+    assert final["job_id"] == str(scope.job) and final["revision"] == job["revision"]
+    assert final["budget"]["remaining_calls"] == 0
+    assert final["budget"]["classroom_calls"] == len(adapter.calls) == (3 if scenes == 1 else 24)
+
+    async def receipts(sessions):
+        async with sessions() as db:
+            return (await db.execute(text("""
+                SELECT count(*), count(settled_at), sum(reserved_bytes)
+                FROM om_run_settlements WHERE grant_id=:grant
+            """), {"grant": auth.grant})).one()
+
+    total = len(adapter.calls) + 1
+    budget = final["budget"]
+    assert dbwork(receipts) == (
+        total, total, budget["classroom_prompt_bytes"] + budget["handout_prompt_bytes"]
+    )
+
+
+def test_handout_rechecks_budget_after_action_rejection(setup, monkeypatch):
+    from app.services.course_engine import CourseEngineError
+    from app.services.course_step_worker import LimitedStepWorker
+
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "4")
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    session = guest(client)
+    course, _, _, run = prepare_step_fixture(client, session, adapter)
+    path = f"{URL}/{course}"
+    headers = {"X-Course-Protocol": "2"}
+    original = LimitedStepWorker._commit
+
+    async def reject(self, lease, job, work, artifact, apply=None):
+        if work.kind == "actions":
+            assert await self.run("handout")
+            raise CourseEngineError("ARTIFACT_REJECTED", "scene-actions")
+        await original(self, lease, job, work, artifact, apply)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(LimitedStepWorker, "_commit", reject)
+        assert run()
+    job = client.get(path, headers=headers).json()
+    assert job["error_code"] == "ARTIFACT_REJECTED" and job["resume_available"]
+    assert job["budget"]["remaining_calls"] == job["budget"]["classroom_minimum_calls"] == 1
+    assert client.get(path + "/handout", headers=headers).json()["status"] == "queued"
+    assert run("handout")
+    blocked = client.get(path + "/handout", headers=headers).json()
+    assert blocked["status"] == "failed" and not blocked["retry_available"]
+    assert blocked["calls_used"] == 0 and not adapter.handout_calls
+    assert step_resume(client, course, session, job["revision"]).status_code == 202
+    adapter.call_offset = -1
+    assert run()
+    final = client.get(path, headers=headers).json()
+    assert final["status"] == "succeeded" and final["budget"]["remaining_calls"] == 0
+    assert adapter.calls == ["outline", "scene-content", "scene-actions", "scene-actions"]
