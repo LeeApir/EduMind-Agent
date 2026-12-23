@@ -5482,7 +5482,7 @@
       "id": "PHASE-2-T148",
       "phase": "Phase 2",
       "title": "让内置引擎独立执行指定生成步骤",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T147"
@@ -5500,7 +5500,15 @@
         "用固定响应对照原调用输入与新单步输入，重启子进程后只生成动作。运行引擎测试、模板一致性检查和 Python 协议反例。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T148",
-      "execution_gate": "开发对话按授权串行领取，交接 T151 前停止。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话按授权串行领取，交接 T151 前停止。仅隔离验证，不调用真实模型、不写原课。",
+      "started_at": "2026-12-23T16:20:00",
+      "completed_at": "2026-12-23T16:26:55",
+      "verification_results": [
+        "保留旧生成入口与原模板，新增绑定独立的 O/C/A/W 子进程及固定组装 ID",
+        "node --test backend/course-engine/engine.test.mjs 33 通过，node backend/course-engine/prompt-check.mjs 通过，pytest -q tests/test_course_engine_steps.py 8 通过，ruff、mypy、diff 检查通过",
+        "仅固定响应。协议以 UTF-8 JSON 字符串序列化输入并在两端校验其 SHA-256，未写原课，真实模型调用 0",
+        "继续 T156，接课堂和讲义双读"
+      ]
     },
     {
       "id": "PHASE-2-T149",

@@ -1136,3 +1136,9 @@ ADR0070 r2 按 T146 三项 P1 和 P2 修订，T156 前移，定义共池隔离�
 
 [2026-12-23T16:18:53] [PHASE-2-T147] VERIFIED | executor=Codex
 新增 0055 持久检查点、尝试与独立结算，保留旧课摘要 | backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py，60 通过。ruff、mypy（存储类）及 git diff --check 通过 | 固定响应和隔离数据库，真实模型调用 0，未写原课 | 进入 T148，接单步子进程
+
+[2026-12-23T16:20:00] [PHASE-2-T148] START | executor=Codex | branch=codex/phase-2-step-scheduling
+领取单步引擎及绑定子进程协议 | T147 完成提交 14fe3347 | 固定响应，保留旧入口及原模板 | 对比新旧请求，测试错帧、拆分组装及子进程重启
+
+[2026-12-23T16:26:55] [PHASE-2-T148] VERIFIED | executor=Codex
+保留旧生成入口与原模板，新增绑定独立的 O/C/A/W 子进程及固定组装 ID | node --test backend/course-engine/engine.test.mjs 33 通过，node backend/course-engine/prompt-check.mjs 通过，pytest -q tests/test_course_engine_steps.py 8 通过，ruff、mypy、diff 检查通过 | 仅固定响应。协议以 UTF-8 JSON 字符串序列化输入并在两端校验其 SHA-256，未写原课，真实模型调用 0 | 继续 T156，接课堂和讲义双读
