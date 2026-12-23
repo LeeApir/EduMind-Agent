@@ -209,9 +209,9 @@ async def settle_dispatch(db: AsyncSession, attempt: UUID, receipt: TerminalRece
         if entry["receipt_digest"] != digest:
             raise StepConflict("conflicting settlement receipt")
         return False
-    if receipt.evidence == "detached_reservation":
+    if receipt.evidence in {"detached_reservation", "cancelled_reservation"}:
         valid = (
-            entry["detached_at"] is not None
+            (entry["detached_at"] is not None or receipt.evidence == "cancelled_reservation")
             and entry["dispatch_state"] == "reserved"
             and (receipt.calls, receipt.input_bytes, receipt.tokens) == (0, 0, 0)
         )

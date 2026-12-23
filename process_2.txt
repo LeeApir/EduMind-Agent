@@ -1148,3 +1148,9 @@ ADR0070 r2 按 T146 三项 P1 和 P2 修订，T156 前移，定义共池隔离�
 
 [2026-12-23T16:44:16] [PHASE-2-T156] VERIFIED | executor=Codex
 课堂和讲义独立版本、修订与回执双读。含 v2 的列表要求协议 2，旧课堂独立 URL 可读 | 隔离 PG 协议及旧任务 55 通过，Vitest 19 通过，pnpm --dir web build 通过，真实 Vue 四种契约回放通过 /tmp/edumind-t156-browser.log | 新建默认 v1，v2 命令仅验证已有回执，真实接受交 T150。样例 28 次是契约回放，真实模型调用 0，未写原课 | 进入 T149，隔离串行分步
+
+[2026-12-23T16:46:09] [PHASE-2-T149] START | executor=Codex | branch=codex/phase-2-step-scheduling
+领取隔离 v2 limited 串行逐步生成 | T156 完成提交 6c37b161 | 固定 Gateway 和隔离库，保留旧限额 | 保存单幕课件、逐幕提交，并联通独立讲义结算
+
+[2026-12-23T16:59:40] [PHASE-2-T149] VERIFIED | executor=Codex
+隔离有限策略接 O/C/A/W/P 与独立 H。第九幕动作失败时保存原课件及元素 ID，只投影前八幕 | backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py，64 通过。ruff、mypy 与 diff 检查通过 | 只在显式隔离库注入固定响应。手动续做交 T150，真实模型调用 0，未改原课 | 进入 T150，接同 ID 幂等命令和发布故障恢复

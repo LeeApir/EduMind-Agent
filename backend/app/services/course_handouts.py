@@ -246,7 +246,10 @@ async def dispatch(sessions: Sessions) -> bool:
     async with sessions.begin() as db:
         job = await db.scalar(
             select(Job)
-            .where(Job.progress["handout"]["status"].astext == "queued")
+            .where(
+                Job.handout_scheduler_version == 1,
+                Job.progress["handout"]["status"].astext == "queued",
+            )
             .order_by(Job.created_at)
             .limit(1)
             .with_for_update(skip_locked=True)

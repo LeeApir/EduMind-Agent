@@ -1510,3 +1510,116 @@ def test_skill_mode_requires_both_gates(setup, monkeypatch, enabled, selected):
 
             dbwork(cleanup)
     assert not builds and not adapter.calls
+
+
+def prepare_step_fixture(client, headers, adapter):
+    from app.services.course_step_store import JobScope
+    from app.services.course_step_worker import LimitedStepWorker, provision_isolated_job
+
+    created = submit(client, {**headers, "X-Course-Protocol": "2"})
+    assert created.status_code == 202, created.json()
+    course = created.json()["course_id"]
+    owner = client.get("/api/auth/session").json()["user"]["id"]
+    scope = JobScope(UUID(owner), UUID(created.json()["job_id"]))
+
+    async def provision(sessions):
+        async with sessions.begin() as db:
+            return await provision_isolated_job(db, scope)
+
+    auth = dbwork(provision)
+
+    def run(branch="classroom"):
+        async def work(sessions):
+            return await LimitedStepWorker(sessions, auth, adapter.generate_text).run(branch)
+
+        return dbwork(work)
+
+    return course, scope, auth, run
+
+
+def test_isolated_step_worker_persists_ninth_content_and_teachable_prefix(setup):
+    adapter, _ = setup
+    adapter.scene_types = ["slide"] * 10
+    adapter.fail_at = 9
+    adapter.failure = "invalid-action"
+    client = TestClient(app, base_url="https://testserver")
+    course, scope, auth, run = prepare_step_fixture(client, guest(client), adapter)
+    assert run()
+    path = f"{URL}/{course}"
+    view = client.get(path + "/classroom", headers={"X-Course-Protocol": "2"}).json()
+    job = view["job"]
+    assert job["status"] == "failed" and job["policy"] == "limited", job
+    assert job["progress"]["completed"] == 8 and job["progress"]["scene_order"] == 9, job
+    assert job["progress"]["calls_used"] == 19 and job["progress"]["call_limit"] == 25
+    assert len(view["classroom"]["scenes"]) == 8
+    assert job["diagnostic"]["reason"] == "INVALID_ACTION_TARGET"
+    assert "REJECTED_PRIVATE_TARGET" not in json.dumps(view)
+    assert not client.get(f"/api/free-courses/{course}").is_success
+    assert run("handout")
+    handout = client.get(path + "/handout", headers={"X-Course-Protocol": "2"}).json()
+    assert handout["status"] == "ready" and handout["calls_used"] == 1, handout
+
+    async def checkpoints(sessions):
+        from app.services.course_step_store import one, query
+
+        async with sessions() as db:
+            steps = (await query(db, """
+                SELECT s.kind, s.state, a.digest, a.body FROM om_run_steps s
+                LEFT JOIN om_run_artifacts a ON s.accepted_artifact=a.id
+                WHERE s.owner_id=:owner AND s.job_id=:job AND s.scene_order=9
+                ORDER BY s.kind
+            """, **scope.params())).mappings().all()
+            assert [(s["kind"], s["state"]) for s in steps] == [
+                ("actions", "paused"), ("content", "accepted"),
+            ]
+            target = steps[1]["body"]["content"]["elements"][0]["id"]
+            assert target in adapter.scene_prompts[18][1]
+            assert len(steps[1]["digest"]) == 64
+            assert await one(db, """
+                SELECT used_calls, reserved_calls FROM om_run_grants WHERE id=:grant
+            """, grant=auth.grant) == {"used_calls": 20, "reserved_calls": 0}
+
+    dbwork(checkpoints)
+
+
+@pytest.mark.parametrize("unknown", [False, True])
+def test_step_worker_publishes_all_scenes_or_isolates_unknown(setup, unknown):
+    adapter, _ = setup
+    adapter.scene_types = ["slide", "quiz"]
+    if unknown:
+        adapter.fail_at = 1
+        adapter.failure = "timeout"
+    client = TestClient(app, base_url="https://testserver")
+    course, _, auth, run = prepare_step_fixture(client, guest(client), adapter)
+    assert run()
+    path = f"{URL}/{course}"
+    headers = {"X-Course-Protocol": "2"}
+    view = client.get(path + "/classroom", headers=headers).json()
+    if unknown:
+        assert view["job"]["error_code"] == "UNKNOWN_RESULT"
+        assert not view["job"]["resume_available"]
+        assert view["classroom"]["scenes"] == []
+        assert not run()
+        assert run("handout")
+        assert adapter.handout_calls == []
+        assert client.get(path + "/handout", headers=headers).json()["status"] == "failed"
+
+        async def reserved(sessions):
+            from app.services.course_step_store import one
+
+            async with sessions() as db:
+                receipt = await one(db, """
+                    SELECT dispatch_state, released_at, settled_at
+                    FROM om_run_settlements WHERE grant_id=:grant AND dispatch_state='unknown'
+                """, grant=auth.grant)
+                assert receipt == {"dispatch_state": "unknown", "released_at": None,
+                                   "settled_at": None}
+
+        dbwork(reserved)
+    else:
+        assert view["job"]["status"] == "succeeded", view["job"]
+        assert len(view["classroom"]["scenes"]) == 2
+        assert adapter.calls == ["outline", "scene-content", "scene-actions",
+                                 "scene-content", "scene-actions"]
+        assert client.get(f"/api/free-courses/{course}").json()["course_id"] == course
+        assert not run()

@@ -1,0 +1,912 @@
+"""Serial, finite-budget execution for explicitly provisioned isolated jobs."""
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
+from uuid import UUID, uuid4
+
+from sqlalchemy import RowMapping, func, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.product_mode import course_generation_enabled, procedural_skill_enabled
+from app.models.course_generation_job import CourseGenerationJob as Job
+from app.services import course_generation_jobs as jobs
+from app.services import course_handouts as handouts
+from app.services.course_engine import (
+    SIMULATION_REPAIR_GUIDANCE,
+    CourseEngineError,
+    EngineStep,
+    run_engine_step,
+    validate_engine_plan,
+)
+from app.services.course_step_settlement import (
+    DispatchUnavailable,
+    Reservation,
+    TerminalReceipt,
+    enter_dispatch,
+    record_return,
+    reserve_dispatch,
+    settle_dispatch,
+)
+from app.services.course_step_store import (
+    JobScope,
+    StepConflict,
+    StepKey,
+    StepLease,
+    accept_candidate,
+    add_step,
+    begin_attempt,
+    document_digest,
+    lock_lease,
+    one,
+    query,
+    read_accepted,
+    save_candidate,
+)
+from app.services.free_course_snapshots import SnapshotError
+from app.services.generated_classrooms import (
+    admit_generated_scene,
+    bind_generated_scene,
+    check_code_source,
+    check_generated_course_size,
+    generated_classroom_prefix,
+    save_generated_classroom,
+)
+from app.services.handout_json import DraftError
+from app.services.playback_diagnostics import (
+    PlaybackCheckError,
+    repair_instruction,
+    safe_diagnostic,
+)
+from app.services.provider_gateway import (
+    P0_DEFAULT_MAX_OUTPUT_TOKENS,
+    TextRequest,
+    TextResult,
+)
+
+Sessions = async_sessionmaker[AsyncSession]
+FixedReply = Callable[[TextRequest], Awaitable[TextResult]]
+CommitArtifact = Callable[[AsyncSession, Job, dict[str, Any]], Awaitable[None]]
+Timeouts = {
+    "outline": 300,
+    "content": 300,
+    "actions": 90,
+    "assemble": 30,
+    "publish": 30,
+    "handout": 180,
+}
+STAGES = {
+    "outline": "outline",
+    "content": "scene-content",
+    "actions": "scene-actions",
+    "assemble": "assembly",
+    "publish": "assembly",
+}
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class IsolatedAuthorization:
+    scope: JobScope
+    grant: UUID
+    pools: tuple[UUID, UUID, UUID, UUID]
+
+
+async def provision_isolated_job(db: AsyncSession, scope: JobScope) -> IsolatedAuthorization:
+    """Explicit fixture setup. No HTTP option, deployment switch or live Provider."""
+    name = await db.scalar(select(func.current_database()))
+    if not name or not name.startswith("edumind_catalog_p15_t020_"):
+        raise DispatchUnavailable("isolated test database required")
+    job = await _locked_job(db, scope)
+    if job.state != "queued" or job.scheduler_version != 1 or job.published_course_id is not None:
+        raise StepConflict("job is not a new isolated fixture")
+    if job.progress.keys() - {"task_engine_mode"}:
+        raise StepConflict("job already has generation progress")
+    grant = uuid4()
+    pools = (uuid4(), uuid4(), uuid4(), uuid4())
+    call_limit = jobs._budget_limit("EDUMIND_OM_MAX_MODEL_CALLS", jobs.MAX_MODEL_CALLS)
+    byte_limit = jobs._budget_limit("EDUMIND_OM_MAX_PROMPT_BYTES", jobs.MAX_PROMPT_BYTES)
+    if call_limit == 0 or byte_limit == 0:
+        raise DispatchUnavailable("isolated grant disabled")
+    await query(
+        db,
+        """
+        INSERT INTO om_run_grants(id, expires_at, call_limit, byte_limit, token_limit)
+        VALUES (:grant,clock_timestamp()+interval '1 hour',:calls,:bytes,:tokens)
+    """,
+        grant=grant,
+        calls=call_limit,
+        bytes=byte_limit,
+        tokens=call_limit * P0_DEFAULT_MAX_OUTPUT_TOKENS + byte_limit,
+    )
+    for pool, kind in zip(pools, ("deployment", "provider", "owner", "course"), strict=True):
+        await query(
+            db,
+            """
+            INSERT INTO om_run_pools(id, scope, capacity) VALUES (:id,:scope,1)
+        """,
+            id=pool,
+            scope=kind,
+        )
+    for branch in ("classroom", "handout"):
+        await query(
+            db,
+            """
+            INSERT INTO om_run_branches (owner_id, job_id, branch, state, grant_id)
+            VALUES (:owner,:job,:branch,:state,:grant)
+        """,
+            **scope.params(),
+            branch=branch,
+            state="queued" if branch == "classroom" else "paused",
+            grant=grant,
+        )
+    job.scheduler_version = job.handout_scheduler_version = 2
+    job.class_policy = job.handout_policy = "limited"
+    job.progress = {
+        **job.progress,
+        "calls_used": 0,
+        "call_limit": call_limit,
+        "prompt_byte_limit": byte_limit,
+        "remaining_step_calls": 1,
+    }
+    return IsolatedAuthorization(scope, grant, pools)
+
+
+async def _locked_job(db: AsyncSession, scope: JobScope) -> Job:
+    job = await db.scalar(
+        select(Job).where(Job.id == scope.job, Job.user_id == scope.owner).with_for_update()
+    )
+    if job is None:
+        raise StepConflict("job unavailable")
+    return job
+
+
+@dataclass(frozen=True)
+class Work:
+    kind: str
+    order: int
+    outline: str | None
+    inputs: dict[str, Any]
+
+
+class LimitedStepWorker:
+    def __init__(
+        self, sessions: Sessions, authorization: IsolatedAuthorization, fixed_reply: FixedReply
+    ) -> None:
+        self.sessions = sessions
+        self.authorization = authorization
+        self.scope = authorization.scope
+        self.fixed_reply = fixed_reply
+
+    async def run(self, branch: str = "classroom") -> bool:
+        if branch not in {"classroom", "handout"} or not course_generation_enabled():
+            return False
+        async with self.sessions.begin() as db:
+            name = await db.scalar(select(func.current_database()))
+            if not name or not name.startswith("edumind_catalog_p15_t020_"):
+                raise DispatchUnavailable("isolated test database required")
+            job = await _locked_job(db, self.scope)
+            if job.class_policy != "limited" or job.handout_policy != "limited":
+                return False
+            lease = await self._claim(db, job, branch)
+        if lease is None:
+            return False
+        try:
+            if branch == "handout":
+                await self._handout(lease, job)
+            else:
+                await self._classroom(lease, job)
+        except asyncio.CancelledError:
+            await self._pause(lease, CourseEngineError("INTERRUPTED"))
+            raise
+        except (
+            CourseEngineError,
+            DispatchUnavailable,
+            PlaybackCheckError,
+            SnapshotError,
+            StepConflict,
+            TimeoutError,
+            DraftError,
+        ) as error:
+            await self._pause(lease, error)
+        except Exception as error:
+            logger.error("Isolated classroom step failed (%s)", type(error).__name__)
+            await self._pause(lease, CourseEngineError("GENERATION_FAILED"))
+        return True
+
+    async def _claim(self, db: AsyncSession, job: Job, branch: str) -> StepLease | None:
+        holder = uuid4()
+        row = await one(
+            db,
+            """
+            UPDATE om_run_branches SET state='running', holder=:holder, epoch=epoch+1,
+              lease_until=clock_timestamp()+interval '45 seconds'
+            WHERE owner_id=:owner AND job_id=:job AND branch=:branch AND state='queued'
+              AND grant_id=:grant
+            RETURNING epoch, lease_until
+        """,
+            **self.scope.params(),
+            branch=branch,
+            holder=holder,
+            grant=self.authorization.grant,
+        )
+        if row is None:
+            return None
+        if branch == "classroom":
+            job.state, job.failure_code, job.deadline_at = "running", None, row["lease_until"]
+            job.class_rev += 1
+        else:
+            handouts.save(
+                job,
+                {
+                    **job.progress["handout"],
+                    "status": "running",
+                    "error": None,
+                    "deadline": row["lease_until"].timestamp(),
+                },
+            )
+            job.handout_rev += 1
+        return StepLease(self.scope, branch, row["epoch"], holder)
+
+    async def _classroom(self, lease: StepLease, job: Job) -> None:
+        mode = bool(job.progress.get("task_engine_mode"))
+        self._check_permission(mode)
+        base = {"goal": job.goal, "taskEngineMode": mode}
+        plan = job.progress.get("plan")
+        if plan is None:
+            outline = Work("outline", 0, None, base)
+            artifact = await self._step(lease, job, outline)
+            plan = validate_engine_plan(artifact)
+            await self._accept_outline(lease, job, outline, artifact, plan)
+        if plan["issues"]:
+            raise CourseEngineError("UNSUPPORTED_SCENE_TYPE", "outline")
+        plan_wire = self._wire_plan(plan)
+        for item in plan["outlines"][job.prefix_count :]:
+            await self._scene(lease, job, item, base, plan_wire)
+        await self._publish(lease)
+
+    @staticmethod
+    def _check_permission(skill: bool) -> None:
+        if not course_generation_enabled():
+            raise CourseEngineError("GENERATION_DISABLED")
+        if skill and not procedural_skill_enabled():
+            raise CourseEngineError("SKILL_DISABLED")
+
+    @staticmethod
+    def _wire_plan(plan: dict[str, Any]) -> dict[str, Any]:
+        result = {
+            "courseTitle": plan["title"],
+            "languageDirective": plan["language_directive"],
+            "generationOutlines": plan["generation_outlines"],
+            "issues": plan["issues"],
+        }
+        for kind in ("diagram", "code", "game", "three", "skill"):
+            if f"{kind}_profile" in plan:
+                result[f"{kind}Profile"] = plan[f"{kind}_profile"]
+        return result
+
+    async def _accept_outline(
+        self, lease: StepLease, job: Job, work: Work, artifact: dict[str, Any], plan: dict[str, Any]
+    ) -> None:
+        async def commit(db: AsyncSession, row: Job, _: dict[str, Any]) -> None:
+            row.progress = {
+                **row.progress,
+                "plan": plan,
+                "scene_order": None if plan["issues"] else 1,
+                "remaining_step_calls": len(plan["outlines"]) * 2,
+            }
+            if not plan["issues"]:
+                row.progress = {**row.progress, "handout": {"status": "queued"}}
+                row.handout_rev += 1
+                await query(
+                    db,
+                    """
+                    UPDATE om_run_branches SET state='queued'
+                    WHERE owner_id=:owner AND job_id=:job AND branch='handout'
+                """,
+                    **self.scope.params(),
+                )
+                row.plan_revision = 1
+                row.stage = "scene-content"
+
+        if plan["issues"]:
+            await self._save_rejected(lease, job, work, artifact, commit)
+            raise CourseEngineError("UNSUPPORTED_SCENE_TYPE", "outline")
+        await self._commit(lease, job, work, artifact, commit)
+        if job.progress.get("task_engine_mode"):
+            async with self.sessions() as db:
+                row = await _locked_job(db, self.scope)
+                budget = jobs.shared_budget(row)
+                if budget is None or budget["remaining_calls"] < budget["classroom_minimum_calls"]:
+                    raise CourseEngineError("MODEL_BUDGET_EXHAUSTED", "scene-content")
+
+    async def _scene(
+        self,
+        lease: StepLease,
+        job: Job,
+        item: dict[str, Any],
+        base: dict[str, Any],
+        plan: dict[str, Any],
+    ) -> None:
+        order, outline = item["order"], item["id"]
+        frozen = {**base, "plan": plan}
+        key = Work("content", order, outline, frozen)
+        raw = await self._step(lease, job, key)
+        assembly = {**frozen, "content": raw, "timestamp": int(job.created_at.timestamp() * 1000)}
+        if not await self._accepted(key):
+            provisional = Work(
+                "assemble",
+                order,
+                outline,
+                {**assembly, "actions": [{"id": "check", "type": "speech", "text": "课件校验"}]},
+            )
+            probe = await run_engine_step(
+                self._binding(lease, job, provisional, uuid4()), provisional.inputs, None
+            )
+            self._admit(job, item, probe)
+            await self._commit(lease, job, key, raw)
+        async with self.sessions() as db:
+            row = await _locked_job(db, self.scope)
+            previous = row.progress.get("scenes", [])[-1:] if order > 1 else []
+            prior = [
+                action["text"]
+                for scene in previous
+                for action in scene["actions"]
+                if action["type"] == "speech"
+            ]
+        key = Work("actions", order, outline, {**frozen, "content": raw, "previousSpeeches": prior})
+        actions = await self._step(lease, job, key)
+        await self._commit(lease, job, key, actions)
+        work = Work("assemble", order, outline, {**assembly, **actions})
+        candidate = await self._step(lease, job, work)
+        scene, source = self._admit(job, item, candidate)
+
+        async def append(db: AsyncSession, row: Job, _: dict[str, Any]) -> None:
+            progress = row.progress
+            if row.prefix_count != order - 1 or progress["scene_order"] != order:
+                raise StepConflict("noncontiguous scene commit")
+            prefix = [*progress.get("scenes", []), scene]
+            sources = dict(progress.get("code_lab_sources", {}))
+            if source is not None:
+                sources[scene["id"]] = source
+            artifact = generated_classroom_prefix(job.course_id, progress["plan"], prefix)
+            check_generated_course_size(artifact, sources)
+            following = order + 1 if order < len(plan["generationOutlines"]) else None
+            row.prefix_count = order
+            row.progress = {
+                **progress,
+                "scenes": prefix,
+                "code_lab_sources": sources,
+                "scenes_completed": order,
+                "scene_order": following,
+            }
+            row.stage = "scene-content" if following else "assembly"
+
+        await self._commit(lease, job, work, candidate, append)
+
+    @staticmethod
+    def _admit(
+        job: Job, outline: dict[str, Any], candidate: dict[str, Any]
+    ) -> tuple[dict[str, Any], Any]:
+        scene = admit_generated_scene(job.course_id, candidate["scene"])
+        source = candidate.get("codeSource")
+        check_code_source(scene, source)
+        bind_generated_scene(outline, scene)
+        return scene, source
+
+    async def _publish(self, lease: StepLease) -> None:
+        async with self.sessions.begin() as db:
+            row = await _locked_job(db, self.scope)
+            await lock_lease(db, lease)
+            p = row.progress
+            if row.prefix_count != len(p["plan"]["outlines"]) or row.prefix_count <= 0:
+                raise StepConflict("incomplete publication")
+            artifact = generated_classroom_prefix(row.course_id, p["plan"], p["scenes"])
+            check_generated_course_size(artifact, p.get("code_lab_sources", {}))
+            course_digest = document_digest(artifact)
+            work = Work("publish", 0, None, {"courseDigest": course_digest})
+            step = await self._ensure_step(db, lease, work)
+            attempt = uuid4()
+            dependencies = document_digest(work.inputs)
+            await begin_attempt(
+                db,
+                lease,
+                step,
+                dependencies,
+                attempt=attempt,
+                input_digest=dependencies,
+                seconds=30,
+            )
+            await save_generated_classroom(
+                db,
+                row.user_id,
+                row.course_id,
+                row.goal,
+                {
+                    "type": "result",
+                    "courseTitle": artifact["title"],
+                    "languageDirective": artifact["language_directive"],
+                    "outlines": artifact["outlines"],
+                    "scenes": artifact["scenes"],
+                },
+                admitted_tables=True,
+            )
+            receipt = await save_candidate(
+                db, lease, step, dependencies, attempt, {"digest": course_digest}
+            )
+            await accept_candidate(db, lease, step, dependencies, attempt, receipt)
+            row.state, row.published_course_id, row.deadline_at = "succeeded", row.course_id, None
+            row.class_rev += 1
+            row.progress = {key: value for key, value in p.items() if key != "scenes"}
+            await self._branch_status(db, lease, "succeeded")
+            jobs.log_usage(db, row, "classroom", "succeeded")
+
+    async def _handout(self, lease: StepLease, job: Job) -> None:
+        prompt = await handouts.render(job)
+        work = Work(
+            "handout",
+            0,
+            None,
+            {"inputDigest": prompt["input"], "templateDigest": prompt["template"]},
+        )
+        async with self.sessions.begin() as db:
+            step = await self._ensure_step(db, lease, work)
+        attempt = uuid4()
+        async with asyncio.timeout(Timeouts["handout"]):
+            response = await self._ask(
+                lease, job, work, step, attempt, prompt["system"], prompt["user"]
+            )
+            draft = await asyncio.to_thread(
+                handouts.validate_draft, response, job.progress["plan"]["outlines"]
+            )
+
+        async def commit(db: AsyncSession, row: Job, _: dict[str, Any]) -> None:
+            handouts.save(
+                row, {**row.progress["handout"], "status": "ready", "draft": draft, "error": None}
+            )
+            await self._branch_status(db, lease, "succeeded")
+
+        await self._commit(lease, job, work, draft, commit)
+
+    @staticmethod
+    def _binding(lease: StepLease, job: Job, work: Work, attempt: UUID) -> EngineStep:
+        return EngineStep(
+            job.id,
+            job.course_id,
+            lease.epoch,
+            max(1, job.plan_revision),
+            work.order,
+            work.outline,
+            work.kind,
+            1,
+            attempt,
+        )
+
+    @staticmethod
+    async def _ensure_step(db: AsyncSession, lease: StepLease, work: Work) -> UUID:
+        row, _ = await lock_lease(db, lease)
+        return await add_step(
+            db,
+            lease,
+            StepKey(
+                max(1, row["plan_revision"]),
+                work.kind,
+                work.order,
+                1,
+                work.outline,
+                document_digest(work.inputs),
+            ),
+        )
+
+    async def _lookup(self, db: AsyncSession, work: Work) -> RowMapping | None:
+        return await one(
+            db,
+            """
+            SELECT id, state, dependency_digest FROM om_run_steps
+            WHERE owner_id=:owner AND job_id=:job AND kind=:kind AND scene_order=:order
+              AND dependency_digest=:digest AND state <> 'invalidated'
+        """,
+            **self.scope.params(),
+            kind=work.kind,
+            order=work.order,
+            digest=document_digest(work.inputs),
+        )
+
+    async def _accepted(self, work: Work) -> bool:
+        async with self.sessions() as db:
+            row = await self._lookup(db, work)
+            return row is not None and row["state"] == "accepted"
+
+    async def _prepare(self, lease: StepLease, work: Work) -> UUID:
+        self._check_permission(bool(work.inputs.get("taskEngineMode")))
+        async with self.sessions.begin() as db:
+            row = await _locked_job(db, self.scope)
+            await lock_lease(db, lease)
+            step = await self._ensure_step(db, lease, work)
+            if lease.branch == "classroom" and row.stage != STAGES[work.kind]:
+                row.stage = STAGES[work.kind]
+                row.class_rev += 1
+            return step
+
+    async def _step(self, lease: StepLease, job: Job, work: Work) -> dict[str, Any]:
+        step = await self._prepare(lease, work)
+        async with self.sessions() as db:
+            accepted = await read_accepted(db, self.scope, step)
+            if accepted is not None:
+                return dict(accepted["body"])
+            checkpoint = await one(
+                db,
+                """
+                SELECT a.body FROM om_run_artifacts a JOIN om_run_attempts t ON a.attempt_id=t.id
+                WHERE a.owner_id=:owner AND a.job_id=:job AND a.step_id=:step
+                  AND a.role='candidate' AND a.body IS NOT NULL
+                  AND t.state IN ('returned','local') AND t.epoch=:epoch
+            """,
+                **self.scope.params(),
+                step=step,
+                epoch=lease.epoch,
+            )
+            if checkpoint is not None:
+                return dict(checkpoint["body"])
+        attempt = uuid4()
+        dependencies = document_digest(work.inputs)
+        model_step = work.kind != "assemble"
+
+        async def ask(stage: str, order: int | None, system: str, user: str) -> str:
+            return await self._ask(lease, job, work, step, attempt, system, user)
+
+        if not model_step:
+            async with self.sessions.begin() as db:
+                await begin_attempt(
+                    db,
+                    lease,
+                    step,
+                    dependencies,
+                    attempt=attempt,
+                    input_digest=dependencies,
+                    seconds=Timeouts[work.kind],
+                )
+        async with asyncio.timeout(Timeouts[work.kind]):
+            artifact = await run_engine_step(
+                self._binding(lease, job, work, attempt), work.inputs, ask if model_step else None
+            )
+        return await self._record_candidate(lease, work, step, attempt, artifact)
+
+    async def _record_candidate(
+        self,
+        lease: StepLease,
+        work: Work,
+        step: UUID,
+        attempt: UUID,
+        artifact: dict[str, Any],
+    ) -> dict[str, Any]:
+        async with self.sessions.begin() as db:
+            await save_candidate(
+                db,
+                lease,
+                step,
+                document_digest(work.inputs),
+                attempt,
+                artifact,
+                rejected=work.kind == "outline" and bool(artifact.get("issues")),
+            )
+        return artifact
+
+    async def _ask(
+        self,
+        lease: StepLease,
+        job: Job,
+        work: Work,
+        step: UUID,
+        attempt: UUID,
+        system: str,
+        user: str,
+    ) -> str:
+        self._check_permission(bool(job.progress.get("task_engine_mode")))
+        dependencies = document_digest(work.inputs)
+        async with self.sessions() as db:
+            current = await db.get(Job, self.scope.job)
+            if current is None or current.user_id != self.scope.owner:
+                raise StepConflict("job unavailable")
+            progress = current.progress
+        if lease.branch == "classroom":
+            diagnostic = safe_diagnostic(progress.get("repair_diagnostic"))
+            repair_code = progress.get("repair_code")
+            if diagnostic and work.kind in {"content", "actions"}:
+                user += repair_instruction(diagnostic, STAGES[work.kind])
+            if work.kind == "content" and repair_code in SIMULATION_REPAIR_GUIDANCE:
+                user += "\n\n" + SIMULATION_REPAIR_GUIDANCE[repair_code]
+        size = len(system.encode()) + len(user.encode())
+        reservation = Reservation(
+            attempt,
+            self.authorization.grant,
+            self.authorization.pools,
+            size,
+            size + P0_DEFAULT_MAX_OUTPUT_TOKENS,
+        )
+        async with self.sessions.begin() as db:
+            await reserve_dispatch(db, reservation)
+            await begin_attempt(
+                db,
+                lease,
+                step,
+                dependencies,
+                attempt=attempt,
+                input_digest=document_digest([dependencies, system, user]),
+                seconds=Timeouts[work.kind],
+                reserved=True,
+            )
+        try:
+            await self._dispatch_intent(lease, job, step, dependencies, reservation)
+        except (Exception, asyncio.CancelledError):
+            # A committed intent cannot be cancelled by this path. The
+            # settlement row distinguishes that case from an untouched reservation.
+            async with self.sessions.begin() as db:
+                try:
+                    await settle_dispatch(
+                        db,
+                        attempt,
+                        TerminalReceipt(
+                            "cancelled_reservation",
+                            0,
+                            0,
+                            0,
+                        ),
+                    )
+                except StepConflict:
+                    pass
+            raise
+
+        answer = await self.fixed_reply(jobs.course_text_request(system, user))
+        usage = answer.usage
+        if usage is None or usage.input_tokens is None or usage.output_tokens is None:
+            raise CourseEngineError("UNKNOWN_RESULT")
+        async with self.sessions.begin() as db:
+            await settle_dispatch(
+                db,
+                attempt,
+                TerminalReceipt(
+                    "provider_terminal",
+                    1,
+                    size,
+                    usage.input_tokens + usage.output_tokens,
+                ),
+            )
+        async with self.sessions.begin() as db:
+            await record_return(db, lease, step, dependencies, attempt)
+            row = await _locked_job(db, self.scope)
+            if lease.branch == "handout":
+                handout = row.progress["handout"]
+                handouts.save(
+                    row,
+                    {
+                        **handout,
+                        "pending": False,
+                        "input_tokens": handout.get("input_tokens", 0) + usage.input_tokens,
+                        "output_tokens": handout.get("output_tokens", 0) + usage.output_tokens,
+                    },
+                )
+                row.handout_rev += 1
+            else:
+                p = row.progress
+                row.progress = {
+                    **p,
+                    "request_pending": False,
+                    "input_tokens": p.get("input_tokens", 0) + usage.input_tokens,
+                    "output_tokens": p.get("output_tokens", 0) + usage.output_tokens,
+                    "usage_reported_calls": p.get("usage_reported_calls", 0) + 1,
+                }
+                row.class_rev += 1
+        return answer.text
+
+    async def _dispatch_intent(
+        self, lease: StepLease, job: Job, step: UUID, dependencies: str, reservation: Reservation
+    ) -> None:
+        size = reservation.input_bytes
+        async with self.sessions.begin() as db:
+            self._check_permission(bool(job.progress.get("task_engine_mode")))
+            await enter_dispatch(db, lease, step, dependencies, reservation)
+            row = await _locked_job(db, self.scope)
+            budget = jobs.shared_budget(row)
+            if budget is None or budget["remaining_calls"] <= 0:
+                raise CourseEngineError("MODEL_BUDGET_EXHAUSTED")
+            if budget["remaining_prompt_bytes"] < size:
+                raise CourseEngineError("MODEL_INPUT_BUDGET_EXHAUSTED")
+            if lease.branch == "handout":
+                if budget["remaining_calls"] <= budget["classroom_minimum_calls"]:
+                    raise CourseEngineError("MODEL_BUDGET_EXHAUSTED")
+                handout = row.progress["handout"]
+                handouts.save(
+                    row,
+                    {
+                        **handout,
+                        "calls": handout.get("calls", 0) + 1,
+                        "bytes": handout.get("bytes", 0) + size,
+                        "pending": True,
+                    },
+                )
+                row.handout_rev += 1
+            else:
+                p = row.progress
+                row.progress = {
+                    **p,
+                    "calls_used": p.get("calls_used", 0) + 1,
+                    "prompt_bytes": p.get("prompt_bytes", 0) + size,
+                    "request_pending": True,
+                }
+                row.class_rev += 1
+            jobs.log_usage(db, row, lease.branch, "dispatch")
+
+    async def _commit(
+        self,
+        lease: StepLease,
+        job: Job,
+        work: Work,
+        artifact: dict[str, Any],
+        apply: CommitArtifact | None = None,
+    ) -> None:
+        async with self.sessions.begin() as db:
+            row = await _locked_job(db, self.scope)
+            await lock_lease(db, lease)
+            step = await self._lookup(db, work)
+            if step is None:
+                raise StepConflict("candidate step unavailable")
+            if step["state"] == "accepted":
+                return
+            attempt = await one(
+                db,
+                """
+                SELECT id FROM om_run_attempts WHERE step_id=:step AND epoch=:epoch
+                  AND state IN ('local','returned')
+            """,
+                step=step["id"],
+                epoch=lease.epoch,
+            )
+            if attempt is None:
+                raise StepConflict("candidate attempt unavailable")
+            dependencies = document_digest(work.inputs)
+            receipt = await save_candidate(
+                db, lease, step["id"], dependencies, attempt["id"], artifact
+            )
+            accepted = await accept_candidate(
+                db, lease, step["id"], dependencies, attempt["id"], receipt
+            )
+            if accepted and apply is not None:
+                await apply(db, row, artifact)
+            if accepted:
+                if lease.branch == "classroom":
+                    if work.kind in {"content", "actions"}:
+                        row.progress = {
+                            **row.progress,
+                            "remaining_step_calls": max(
+                                0, row.progress["remaining_step_calls"] - 1
+                            ),
+                        }
+                    row.class_rev += 1
+                else:
+                    row.handout_rev += 1
+
+    async def _save_rejected(
+        self,
+        lease: StepLease,
+        job: Job,
+        work: Work,
+        artifact: dict[str, Any],
+        apply: CommitArtifact,
+    ) -> None:
+        async with self.sessions.begin() as db:
+            row = await _locked_job(db, self.scope)
+            await lock_lease(db, lease)
+            await apply(db, row, artifact)
+            row.class_rev += 1
+
+    async def _branch_status(
+        self,
+        db: AsyncSession,
+        lease: StepLease,
+        state: str,
+        reason: str | None = None,
+    ) -> None:
+        await query(
+            db,
+            """
+            UPDATE om_run_branches SET state=:state, holder=NULL, lease_until=NULL,
+              pause_reason=:reason WHERE owner_id=:owner AND job_id=:job AND branch=:branch
+              AND epoch=:epoch AND holder=:holder
+        """,
+            **self.scope.params(),
+            branch=lease.branch,
+            epoch=lease.epoch,
+            holder=lease.holder,
+            state=state,
+            reason=reason,
+        )
+
+    async def _pause(self, lease: StepLease, error: Exception) -> None:
+        async with self.sessions.begin() as db:
+            try:
+                row = await _locked_job(db, self.scope)
+                await lock_lease(db, lease)
+            except StepConflict:
+                return
+            progress = row.progress
+            handout = progress.get("handout", {})
+            unknown = bool(
+                handout.get("pending")
+                if lease.branch == "handout"
+                else progress.get("request_pending")
+            )
+            if unknown:
+                code = "UNKNOWN_RESULT"
+            elif isinstance(error, (CourseEngineError, DraftError)):
+                code = error.code
+            elif isinstance(error, DispatchUnavailable):
+                code = "DISPATCH_UNAVAILABLE"
+            elif isinstance(error, TimeoutError):
+                code = "GENERATION_TIMEOUT"
+            else:
+                code = "ARTIFACT_REJECTED"
+            diagnostic = (
+                error.diagnostic
+                if isinstance(error, (CourseEngineError, PlaybackCheckError))
+                else None
+            )
+            await query(
+                db,
+                """
+                UPDATE om_run_attempts a SET
+                  state=CASE WHEN a.state='dispatching' THEN 'unknown'
+                             WHEN a.state='reserved' THEN 'unsent' ELSE 'failed' END,
+                  finished_at=clock_timestamp(), result_code=:code
+                FROM om_run_steps s WHERE a.step_id=s.id AND s.owner_id=:owner AND s.job_id=:job
+                  AND (s.kind='handout')=:handout AND a.epoch=:epoch
+                  AND a.state IN ('local','returned','dispatching','reserved')
+            """,
+                **self.scope.params(),
+                handout=lease.branch == "handout",
+                epoch=lease.epoch,
+                code=code,
+            )
+            await query(
+                db,
+                """
+                UPDATE om_run_steps SET state=:state, failure_fingerprint=:fingerprint
+                WHERE owner_id=:owner AND job_id=:job
+                  AND (kind='handout')=:handout AND state='running'
+            """,
+                **self.scope.params(),
+                handout=lease.branch == "handout",
+                state="unknown" if unknown else "paused",
+                fingerprint=document_digest(code),
+            )
+            if unknown:
+                await query(
+                    db,
+                    """
+                    UPDATE om_run_settlements r SET dispatch_state='unknown'
+                    FROM om_run_attempts t JOIN om_run_steps s ON s.id=t.step_id
+                    WHERE t.settlement_ref=r.attempt_id AND s.owner_id=:owner AND s.job_id=:job
+                      AND (s.kind='handout')=:handout AND t.epoch=:epoch AND t.state='unknown'
+                      AND r.dispatch_state='dispatching'
+                """,
+                    **self.scope.params(),
+                    handout=lease.branch == "handout",
+                    epoch=lease.epoch,
+                )
+            await self._branch_status(db, lease, "unknown" if unknown else "paused", code)
+            if lease.branch == "handout":
+                handouts.save(
+                    row, {**handout, "status": "failed", "error": code, "retry_allowed": False}
+                )
+                row.handout_rev += 1
+            else:
+                row.state, row.deadline_at, row.failure_code = "failed", None, code
+                row.progress = {
+                    **progress,
+                    "resume_blocker": code,
+                    "diagnostic": diagnostic.model_dump(exclude_none=True) if diagnostic else None,
+                }
+                row.class_rev += 1
+            jobs.log_usage(db, row, lease.branch, "failed", code)

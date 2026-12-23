@@ -205,6 +205,8 @@ def _effective_limits(progress: dict[str, Any]) -> tuple[int, int]:
 def remaining_scene_calls(job: CourseGenerationJob) -> int:
     """The minimum number of new calls, including a full replay of a failed scene."""
     progress = job.progress
+    if job.scheduler_version == 2 and "remaining_step_calls" in progress:
+        return int(progress["remaining_step_calls"])
     remaining = 2 * max(
         0, len(progress.get("plan", {}).get("outlines", [])) - progress.get("scenes_completed", 0)
     )
@@ -473,7 +475,9 @@ async def _claim(db: AsyncSession) -> CourseGenerationJob | None:
     expired = await db.scalars(
         update(CourseGenerationJob)
         .where(
-            CourseGenerationJob.state == "running", CourseGenerationJob.deadline_at <= func.now()
+            CourseGenerationJob.scheduler_version == 1,
+            CourseGenerationJob.state == "running",
+            CourseGenerationJob.deadline_at <= func.now(),
         )
         .values(state="failed", deadline_at=None, failure_code="INTERRUPTED")
         .returning(CourseGenerationJob)
@@ -482,7 +486,7 @@ async def _claim(db: AsyncSession) -> CourseGenerationJob | None:
         log_usage(db, interrupted, "classroom", "failed", "INTERRUPTED")
     job = await db.scalar(
         select(CourseGenerationJob)
-        .where(CourseGenerationJob.state == "queued")
+        .where(CourseGenerationJob.scheduler_version == 1, CourseGenerationJob.state == "queued")
         .order_by(CourseGenerationJob.created_at, CourseGenerationJob.id)
         .limit(1)
         .with_for_update(skip_locked=True)
