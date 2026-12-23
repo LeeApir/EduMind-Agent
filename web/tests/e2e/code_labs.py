@@ -8,6 +8,8 @@ from uuid import UUID, uuid4
 from playwright.sync_api import expect
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from om_course_checkpoint import verify_reopened_course
+
 from app.core.database import create_database_engine
 from app.models.course_generation_job import CourseGenerationJob
 from app.services.generated_classrooms import save_generated_classroom
@@ -304,6 +306,7 @@ def replay(page, args, adapter, base):
         assert LOCAL_MARKER not in page.evaluate(
             "JSON.stringify(localStorage) + JSON.stringify(sessionStorage)"
         )
+        verify_reopened_course(page, created.value.json(), 2, len(adapter.calls) - calls_before, 1)
         page.screenshot(path=args.output / f"{language}.png")
         print(
             f"PASS {language}: rejected leaked reference before actions, resumed the same course,"

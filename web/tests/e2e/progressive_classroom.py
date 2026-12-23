@@ -39,11 +39,11 @@ def replay_checkpoint(page, args, adapter, base, source):
     prefix = deepcopy(progress["scenes"])
     completed = len(prefix)
     minimum_calls = 2 * (len(progress["plan"]["outlines"]) - completed)
-    if args.checkpoint_mode == "sufficient":
-        # This is a fresh hypothetical ledger for the copied prefix, with one
-        # constructed failed content/actions pair. It is never a replay of the
-        # original billing history or a change to its cap.
-        progress["calls_used"] = 1 + 2 * completed + 2
+    inject_failure = args.checkpoint_mode == "repair"
+    if args.checkpoint_mode != "historical":
+        # Both synthetic ledgers keep the original cap. Count the failed pair
+        # up front for sufficient mode or dispatch it during the repair run.
+        progress["calls_used"] = 1 + 2 * completed + (0 if inject_failure else 2)
         for key in ("input_tokens", "output_tokens", "usage_reported_calls", "resume_keys",
                     "repair_code", "repair_diagnostic", "diagnostic"):
             progress.pop(key, None)
@@ -95,12 +95,15 @@ def replay_checkpoint(page, args, adapter, base, source):
     # Inspect a saved table (if any) and compare every displayed cell to its
     # original admitted artifact before attempting continuation.
     for i, scene in enumerate(prefix):
+        if not directory.is_visible():
+            page.get_by_role("button", name="场景", exact=True).click()
+        directory.get_by_role("button").nth(i).click()
+        expect(frame.get_by_test_id("scene-title")).to_have_text(scene["title"])
         if scene["type"] != "slide":
             continue
         tables = [item for item in scene["content"]["canvas"]["elements"] if item["type"] == "table"]
         if not tables:
             continue
-        directory.get_by_role("button").nth(i).click()
         elements = frame.locator(".base-element-table table")
         expect(elements).to_have_count(len(tables))
         expected = [[[cell["text"] for cell in row] for row in table["data"]] for table in tables]
@@ -134,6 +137,20 @@ def replay_checkpoint(page, args, adapter, base, source):
         print("PASS original copied counters, readable prefix, insufficient budget and zero dispatch.", flush=True)
         return
 
+    if inject_failure:
+        resume.click()
+        expect(page.get_by_role("alert").filter(has_text="表格行缺少单元格")).to_be_visible()
+        failed = read("/classroom")
+        assert failed["job"]["diagnostic"]["reason"] == "TABLE_MISSING_COLUMNS"
+        assert failed["job"]["budget"]["classroom_calls"] == progress["calls_used"] + 2
+        assert failed["job"]["job_id"] == source["id"]
+        assert failed["classroom"] == initial["classroom"]
+        assert read("/handout") == original_handout and len(adapter.calls) == 2
+        page.screenshot(path=args.output / "constructed-failure.png")
+        page.reload()
+        expect(page.locator(".preparing-scene")).to_contain_text("生成失败")
+        print("PASS constructed missing cell rejected, prefix and handout unchanged.", flush=True)
+
     assert initial["job"]["resume_available"]
     expect(resume).to_be_enabled()
     with page.expect_response(lambda r: r.url.endswith("/resume") and r.request.method == "POST") as receipt:
@@ -148,8 +165,10 @@ def replay_checkpoint(page, args, adapter, base, source):
     assert final["job"]["course_id"] == course_id and final["job"]["job_id"] == source["id"]
     assert final["classroom"]["scenes"][:completed] == prefix
     assert final["classroom"]["outlines"] == progress["plan"]["outlines"]
-    assert final["job"]["budget"]["classroom_calls"] == progress["calls_used"] + minimum_calls
-    assert len(adapter.calls) == minimum_calls
+    assert len(adapter.calls) == minimum_calls + (2 if inject_failure else 0)
+    assert final["job"]["budget"]["classroom_calls"] == progress["calls_used"] + len(adapter.calls)
+    assert final["job"]["diagnostic"] is None
+    expect(frame.get_by_test_id("scene-title")).to_have_text(progress["plan"]["outlines"][completed]["title"])
     assert read("/handout") == original_handout
     page.get_by_role("button", name="下一页", exact=True).click()
     expect(frame.get_by_test_id("quiz-question")).to_have_count(1)
@@ -388,11 +407,18 @@ def run(args):
             self.responses = json.loads(args.checkpoint_suffix.read_text()) if args.checkpoint_suffix else []
 
         async def generate_text(self, request):
-            item = self.responses[len(self.calls)]
+            n = len(self.calls)
+            repair = args.checkpoint_mode == "repair"
+            item = self.responses[n - 2 if repair and n >= 2 else n]
             system, user = request.messages
             assert system.content.startswith(item["system_prefix"])
-            assert "Repair this scene" not in user.content
+            if repair and n == 2:
+                assert "TABLE_MISSING_COLUMNS" in user.content
+            else:
+                assert "Repair this scene" not in user.content
             response = deepcopy(item["response"])
+            if repair and n == 0:
+                response["elements"][0]["data"][1].pop()
             if item.get("target_first"):
                 target = re.search(r'- id: "([^"]+)", type: "table"', user.content)
                 assert target
@@ -462,6 +488,8 @@ def run(args):
                 replay_checkpoint(page, args, adapter, url, source)
                 return
             page.goto(url)
+            expect(page.get_by_role("checkbox", name="操作练习")).to_be_disabled()
+            expect(page.locator(".skill-mode")).to_contain_text("当前服务未开放")
             page.get_by_label("这次学习的目标").fill(GOAL)
             with page.expect_response(lambda r: r.url.endswith("/api/om-course-jobs") and r.request.method == "POST") as created:
                 page.get_by_role("button", name="生成我的课程", exact=True).click()
@@ -863,7 +891,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint-source", type=Path)
     parser.add_argument("--checkpoint-suffix", type=Path)
-    parser.add_argument("--checkpoint-mode", choices=["historical", "sufficient"], default="historical")
+    parser.add_argument("--checkpoint-mode", choices=["historical", "sufficient", "repair"], default="historical")
     parser.add_argument("--element-compatibility", action="store_true")
     parser.add_argument("--skills", action="store_true")
     parser.add_argument("--three", action="store_true")

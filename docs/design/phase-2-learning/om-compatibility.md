@@ -1,5 +1,7 @@
 # OpenMAIC 整课兼容性盘点
 
+当前范围见 [T140 六类互动课件兼容表](#t140-六类互动课件兼容表)。前文保留各阶段当时的结论。
+
 第一阶段，2026-12-03。上游固定为 `959909c5e20f22c85b759312b29d53135a0c59c6`，EduMind 基线为 `d33b14e`，生成包为 `@openmaic/generation@0.3.28`。原版提示词与播放器的支持范围分别核对。播放器有渲染分支、旧示范能打开、固定响应端到端通过、真实模型整课成功是四种不同的证据。
 
 ## 证据与判据
@@ -157,40 +159,68 @@ T092 在原生仿真的画面阶段区分 HTML 中断、缺少内联交互、Jav
 
 真实课程 `5704ebed-f0f8-4b57-864b-daefd4f2165b` 初始停在第 6 幕，已用 12/25 次。首次续做定位到仿真变量配置不符合本地约定，随后带具体诊断续做完成 9/9 幕，累计 21/25 次，前五幕摘要一致。Edge 原访客在第 6 幕把进程切换设为线程，单次示意开销从 5.50 μs 变为 1.20 μs；调高切换频率并启动，累计开销更新。浏览至第 9 幕并刷新，重开同一 ID 后再次切换通过。模型在代码围栏外的说明从播放文档移除。
 
-## T128 六类互动课件兼容表
+<a id="t128-六类互动课件兼容表"></a>
 
-本节更新上表的互动与教师动作行。现状以 T127 放行提交 `2b48985b` 为准。T129 已按用户确认的 [ADR0069 基础版](../../ADR/0069-interactive-courseware.md) 更新验收范围。下表区分已有能力与待实施目标，设计确认不代表运行时已开放。固定上游 [959909c5](https://github.com/THU-MAIC/OpenMAIC/tree/959909c5e20f22c85b759312b29d53135a0c59c6)，安装包 `@openmaic/generation@0.3.28`。
+## T140 六类互动课件兼容表
+
+2026-12-23，开发验收基线 `f8746350`，范围见 [ADR0069 基础版](../../ADR/0069-interactive-courseware.md)。固定上游 [959909c5](https://github.com/THU-MAIC/OpenMAIC/tree/959909c5e20f22c85b759312b29d53135a0c59c6)，安装包 `@openmaic/generation@0.3.28`。39 份自管 OM 模板与片段逐字节一致。EduMind 讲义模板另计。T141 独立验收待进行。
+
+**学生入口**　首页「这次学习的目标」→「生成我的课程」→ 课堂。已保存的幕可先学，后续幕追加时保留当前播放位置。从「课程讲义」返回课堂，或从首页「继续学习」再次打开原课。生成失败时使用「继续生成」。运行故障时重新加载已保存课件，不发模型请求。
+
+**证据范围**　下表各行均用固定响应经过内置引擎、FastAPI、隔离 PostgreSQL 和真实 Vue 页面。预检列记录允许进入生成的条件，保存列记录服务端已接收并可重读的格式，浏览器列仅列已实际操作的样例。历史记录与模拟后缀分列在下方。本轮真实模型调用为零，不能由回放推断新课生成成功率或教学质量。
 
 ### 从目标到课堂
 
 普通目标经 [engine.mjs](../../../backend/course-engine/engine.mjs) 调用 `generateSceneOutlinesFromRequirements({requirement})`。[原版大纲](../../../backend/course-engine/prompts/templates/requirements-to-outlines/system.md#L153) 明列前五类，均要求 `type=interactive`、`widgetType`、`widgetOutline`。五类无各自的上游内容开关。下表列 [上游实际分派](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/packages/@openmaic/generation/src/scene-generator.ts#L1275) 的输入，不能仅按 DSL 枚举断言可用。旧 interactiveConfig 可被上游推断，缺类型甚至回落仿真。新课先用 [capabilities.mjs](../../../backend/course-engine/capabilities.mjs) 和 [widgets.mjs](../../../backend/course-engine/widgets.mjs) 检查明确类型及配置，不接受猜测或替换。预检检查所有幕，目标能力未开启时在首幕内容出站前报告具体幕次和缺项。
 
-| 类型与大纲字段 | 内容模板、资源及本地现状 | 教师动作和学生操作（拟验收） | 保存、同 ID 重开与失败 |
+| 类型 | 大纲预检与资源 | 保存与恢复 | Chromium 实操与拒绝对照 |
 |---|---|---|---|
-| simulation，concept、keyVariables | simulation-content。已有独立原始响应检查，内联 HTML、CSS、JS，变量配置可选 | 定位真实控件，按声明的范围或枚举设置变量。改变条件观察结果，重置。无变量表时只允许讲稿和有效目标 | 延用 simulation_html，旧 simulation 仍按数据渲染。重建当前句前的教师设置。非法变量拒绝动作，缺完整文档拒绝内容 |
-| diagram，diagramType 缺省 flowchart，nodeCount、nodes | diagram-content。现从 widgetConfig 提取节点、边、展示顺序。T131 拟保留原生 SVG/DOM 和内联交互 | 资源分配图和生物分类树分别点节点、看连线和说明、逐步展示、复位。目标 #node-ID、实际存在的 #edge-from-to。原生状态为节点 ID 到布尔值 | 新 widget_html/v1 按图解重建。旧 diagram 仍用 revealOrder 与单个 node 状态。指定节点缺失、悬空边或不可定位目标分别拒绝内容或动作 |
-| code，language | code-content。上游未给语言会取 python，starterCode、testCases、hints 由模型生成。本地仅预检特定 C 头插输入，提取 values，不执行生成的编辑器 | 旧赋值、链表与提示目标，showHint/reset。新课共用 Vue 编辑器，教师可定位、提示，仅学生主动运行和测试。Python 与 JavaScript 在隔离的浏览器 Worker 中执行公开用例，C 只展示和演示 | 旧 head_insertion 仍可操作自环。新 code_lab/v1 从初始代码和用例重开，学生改动和结果不上传、不持久化。未支持语言在预检拒绝，测试不合法拒绝内容，运行报错保留编辑区，离开时终止 |
-| game，gameType 缺省 quiz，大纲也可给 challenge、playerControls | game-content。分派传游戏类型、描述、要点及 10/5 计分参数，不能假定其余字段单独透传。现拒绝。拟内联 Canvas/DOM，无远程素材 | 参数滑块、开始和复位按钮可定位，仅允许声明范围内的参数。用分类拖放及路径规划核对不同输入、规则反馈、达标、重新开始 | 新 widget_html/v1，重开从初局恢复教师参数，不存分数。缺必要资源拒绝内容，运行中失效停止本局，禁止换成测验 |
-| visualization3d，visualizationType 缺省 custom，objects、interactions | visualization3d-content。现拒绝。拟本地 three 与 OrbitControls，WebGL 可用才启动 | 实际 DOM 控件可定位。相机三元组、缩放须有限且在声明范围内。几何体旋转和行星轨道缩放分别验证可见变化、教学操作、复位 | 新 widget_html/v1 绑定资源版本，重建相机。未知模块拒绝内容，缺 WebGL、上下文丢失或本地包损坏仅提示本幕运行失败 |
-| procedural-skill，职业操作技能 | T138 待实施。双开关启用 task-engine-outlines 和 procedural-skill-content | 教师引导本幕，学生按状态选择操作、观察后果、纠正、达标和复位 | widget_html/v1，同 ID 重开，拒绝以图解替代。切幕清理临时练习状态 |
+| simulation | simulation-content，自包含 HTML、CSS、JS | simulation_html，按当前句重建教师参数，兼容旧 simulation | 五幕普通课在追加期间调参，讲义往返、刷新和重开核对讲稿、64 KB、线程与 2400 ns。旧数据仿真切换模式 |
+| diagram | diagram-content，节点、连线、展示顺序和实际目标须一致 | widget_html/v1，保留 SVG 布局。旧 diagram 仍走数据版 | 资源分配图、生物分类树折叠、逐步展示、点击、复位。悬空边续做，脚本异常停播、重载与切幕 |
+| code | code-content，Python、JavaScript 单文本输入。Pyodide 0.27.7 与 JS 在专用 Worker 运行 | code_lab/v1，初始代码、提示与公开用例可重开。学生编辑、输入和运行结果不上传、不持久化 | 文本去重和求和实跑、改错、重测、切幕终止。提示泄漏完整参考解时拒绝。新 C 运行预检停止，C 代码块和旧 head_insertion 仍可读或演示 |
+| game | game-content，需 challenge，允许 action、puzzle、strategy、card | widget_html/v1，保留本地规则和输入，离开清计时器，重开从初局开始 | 排序和单位配对的高亮、批注、错误反馈、达成和复位。外部脚本被拒后同 ID 续做 |
+| visualization3d | visualization3d-content，明确 visualizationType，仅随包 Three.js 0.160.0 和 OrbitControls | widget_html/v1，校验本地资源摘要，重开重新初始化 | 几何体和天体的旋转、缩放、变形、两种教师消息各一次。缺包或无 WebGL 可切幕。使用 SwiftShader，未验实体 GPU |
+| procedural-skill | 双开关、task-engine-outlines 和 procedural-skill-content，首幕任务说明 | widget_html/v1，保存任务约束，学生练习进度不跨幕持久化 | 订单核对和打印机排障中错误工具及顺序被拦截，纠正、完成、复位，再完成同课排序游戏。无操作幕时明确提示 |
 
-[自管模板](../../../backend/course-engine/prompts/templates/) 现有六套内容和 interactive-actions。引擎 check 只列其中仿真、代码、图解及动作，后续逐类补安装检查。加载、预检、生成、[后端准入](../../../backend/app/services/generated_classrooms.py)、[课件契约](../../../backend/app/contracts/free_course.openapi.json)、[Vue 类型](../../../web/src/api/freeCourses.ts) 和 [实际播放器](../../../web/src/components/CourseClassroomPlayer.vue) 必须同时支持才放开。当前 API/Vue 只承接 simulation、diagram、code 的既有四种数据形态。
+[自管模板](../../../backend/course-engine/prompts/templates/) 由引擎 `check` 检查普通课依赖，`check --task-engine` 加验职业大纲和操作模板。加载、预检、生成、[后端准入](../../../backend/app/services/generated_classrooms.py)、[课件契约](../../../backend/app/contracts/free_course.openapi.json)、[Vue 类型](../../../web/src/api/freeCourses.ts) 和 [实际播放器](../../../web/src/components/CourseClassroomPlayer.vue) 必须同时支持才放开。普通课件双层沙箱禁止外联、Worker 和学生代码执行。三维和游戏的教师动作只作定位、批注和展示，不代学生操作。浏览器无硬性 CPU 或内存配额。其他语言执行、外部素材和 PBL 延期。
 
 本批开放的互动类型都走 interactive-actions。speech 保留讲稿，widget_highlight、widget_annotation、widget_reveal 只指向本幕唯一实际目标，widget_setState 按表逐字段验值，不接受任意选择器。三维模板有 action/payload 示例，常规模板用 type/state，播放适配器按已验证契约选择单一路径，不重复广播。只有已绑定的控件才进入动作提示。内容与动作分别记录脱敏原因、幕次、字段和动作序号。手动续做沿用 T125，保留原大纲、前缀与讲义，不重排、不跨幕传纠正信息。播放设备故障不触发模型重发。
 
 ### 操作技能入口
 
-2026-12-23 修订。用户确认将 T138 恢复到本批，T137 后实施，T139 统一复验三类互动。下列为固定上游行为与验收目标。现有离线分派探针不能证明 EduMind 已支持整课操作练习。
+EduMind 默认普通课。服务端启用 `EDUMIND_OM_ENABLE_PROCEDURAL_SKILL` 且用户在首页勾选「操作练习」时才请求职业大纲。关闭时入口禁用并显示「当前服务未开放」。以下区分固定上游和本地入口。
 
 固定上游 [feature-flags.ts](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/lib/config/feature-flags.ts#L117) 要求服务端 OPENMAIC_ENABLE_VOCATIONAL 和请求 taskEngineMode 同时为真。NEXT_PUBLIC_SHOW_VOCATIONAL_TEST_UI 仅控制入口。服务器 [outline.ts](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/lib/server/generation/steps/outline.ts#L493) 优先选 task-engine-outlines，其次 interactive-outlines 或普通路径。非职业模式会清除技能字段并转图解。职业模式保留普通五类并规范化操作幕，其他类型可能转幻灯片。[scene-content.ts](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/lib/server/generation/steps/scene-content.ts#L146) 将同一判定传给大纲回退和内容分派。上游 agent-runtime 的单独工具显式传 true，EduMind 未接此入口。
 
-[职业大纲模板](https://github.com/THU-MAIC/OpenMAIC/tree/959909c5e20f22c85b759312b29d53135a0c59c6/lib/prompts/templates/task-engine-outlines) 位于上游应用层。T138 将该目录下 system.md、user.md 与本地已有的 [操作技能内容模板](../../../backend/course-engine/prompts/templates/procedural-skill-content/system.md) 一并核对原文、来源与打包结果。普通课保持默认。分别验证用户选择与服务端开关的四种组合，只有同时启用才进入操作练习。显式选择却不可用时明确提示。
+[职业大纲模板](https://github.com/THU-MAIC/OpenMAIC/tree/959909c5e20f22c85b759312b29d53135a0c59c6/lib/prompts/templates/task-engine-outlines) 位于上游应用层。T138 已将该目录下 system.md、user.md 与本地已有的 [操作技能内容模板](../../../backend/course-engine/prompts/templates/procedural-skill-content/system.md) 一并核对原文、来源与打包结果。普通课保持默认。分别验证用户选择与服务端开关的四种组合，只有同时启用才进入操作练习。显式选择却不可用时明确提示。
 
 - **大纲与分派。** 适用任务首幕为简报，原版模板规划 10–14 幕，结合操作练习、讲解和游戏。不适用目标可能得到普通大纲。明确请求操作练习却无操作幕时，保留原大纲并提示未满足要求。在上游回落前核对类型，记录大纲、内容与教师动作实际调用的模板，不把图解计为操作幕。
 - **额度。** 大纲一次、每幕两次、讲义一次。无重试且额度为 25 次时，11 幕共 24 次，12 幕加讲义差 1 次，13、14 幕仅课堂各差 2、4 次。初次生成和续做都按实际剩余额度提示，不截幕、不扩额。普通课与操作课分别回放，不强求六类互动出现在同一份大纲中。
-- **课堂实操。** 用订单复核和打印机排障两门固定响应混合课，分别验证漏核对时阻止提交、错误工具无效、状态反馈、纠正后完成、重置及重开。教师定位须指向本幕真实控件，学生操作不写入讲义。T139 另选主题复验，T140 更新实际支持证据。
+- **课堂实操。** 用订单复核和打印机排障两门固定响应混合课，分别验证漏核对时阻止提交、错误工具无效、状态反馈、纠正后完成、重置及重开。教师定位须指向本幕真实控件，学生操作不写入讲义。T139 另用胶片校准复验。
 
-### T128 离线核对结果
+### 整课回放与请求账本
+
+[渐进课堂入口](../../../web/tests/e2e/progressive_classroom.py) 每轮建立独立测试库。下表为固定回调次数，课堂包含大纲和被拒请求，讲义单独累计。不同样例共同覆盖六类互动，未要求一门课包含全部类型。
+
+| 入口与样例 | 幕数 | 课堂 + 讲义 | 关键检查 |
+|---|---:|---:|---|
+| 默认普通课 | 5 | 11 + 1 | 首页进入、逐幕追加、末幕测验 1/1、讲义预览、原句续学。另用三幕缺列样例验证失败重开及重复回执 |
+| `--diagrams` 资源分配、分类树 | 各 2 | 6 + 1、5 + 1 | 前者含一次错误内容，后者首轮完成。另有故障课件对照 |
+| `--code-labs` Python、JavaScript | 各 2 | 各 6 + 1 | 首幕各拒绝一次，原 ID 续做，末幕 C 示例只读。另验不支持的 C 运行提示 |
+| `--games` 排序、配对 | 各 3 | 8 + 1、7 + 1 | 前者第二幕外部依赖拒绝，续做保留首幕，进入末幕并返回讲义和课堂 |
+| `--three` 几何、天体 | 各 2 | 各 5 + 1 | 切幕销毁画布，回到三维幕并刷新，核对原件与课程身份 |
+| `--skills` 排障续做、订单复核、打印机排障 | 10、11、12 | 22 + 1、23 + 1、25 + 0 | 10 幕第二幕失败后保留首幕。三课均经过讲义页、同课游戏、末幕、刷新与首页重开。12 幕讲义提示额度不足 |
+| `--skills` 超额对照 | 13、14 | 各 1 + 0 | 保留完整大纲，首幕内容前停止。课堂总需 27、29 次 |
+
+**银行家算法十幕**　原课 `5a0d4f5b-65d5-4ffa-87e2-f684a2973523` 只读比对与 T126 副本一致。历史记录只证明前八幕已保存、第九幕失败，细项未知。隔离回放逐幕打开前八幕并对照已存表格。使用 `--checkpoint-source` 指向本机历史副本，`--checkpoint-suffix` 指向 T126 构造的两幕四份固定响应（矩阵、教师动作、末幕测验及动作）。路径和摘要见 [任务账本](../../../task.json) T140。三种 `--checkpoint-mode` 均保留 25 次上限。
+
+- `historical` 保留 21 + 1，余 3，课堂至少还需 4。课堂和讲义重试均返回 409，零派发。
+- `sufficient` 假设 19 + 1 起步，四次固定回调到达末幕。
+- `repair` 假设 17 + 1 起步。仅在首次返回第九幕第一张表时删去第二行末格，内容和动作两次后实际触发 TABLE_MISSING_COLUMNS。刷新、手动续做，纠正信息只进第九幕内容请求。再用四份完整响应到达 10/10，测验 1/1。课程与任务 ID、大纲、前八幕和讲义保持一致，重复回执不重复派发。构造缺列仅为回归反例。
+
+**旧课**　[历史检查点入口](../../../web/tests/e2e/om_course_checkpoint.py) 校验 T069 三份原件摘要，保留六幕大纲、原课程 ID 和前三幕，隔离副本用六次固定回调补完，实测头插、自环、C 展示、测验与首页重开。另用固定接口回放历史头插、数据仿真和合成数据图解，刷新后仍可操作。没有续写历史原课。
+
+### T128 离线核对结果（历史）
 
 - 通过 git show 比对固定提交的 26 个模板文件及 11 个片段，逐字节一致。在 course-engine 通过 loadGeneration 调用 generateSceneContent，给每类送入单幕大纲、一个知识点和简短描述、固定按钮 HTML 回调。普通五类各调用一次并返回对应 widgetType。对同一技能幕分别执行 applyOutlineFallbacks 和直接内容分派，默认得到图解和零回调，显式允许得到技能和一次回调。两条是独立探针。当前 supportsWidget 对该组输入仅接受仿真与图解，代码样例语言为 python。结果只验证路由。
 - 在断网 Chromium 153.0.8010.12，用 esbuild 0.24.2 打包本机上游 three 0.160.0 和 OrbitControls，置于仅允许脚本的单个 srcdoc 沙箱，以 nonce 放行，default-src 和 connect-src 均为 none。创建 WebGLRenderer、PerspectiveCamera 与 OrbitControls，读得 REVISION=160、控制器 enabled=true、origin=null，页面请求事件为零，随后 dispose 并主动释放上下文。约 465 KiB 的探针包仅含该例使用的库代码。该检查未覆盖双层正式播放器、交互画面、长期资源泄漏或恶意导航。

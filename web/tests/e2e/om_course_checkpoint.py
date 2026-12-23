@@ -100,6 +100,23 @@ def blob(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
 
+def verify_reopened_course(page, receipt, scenes, callbacks, rejected_calls=0):
+    """Match the reloaded classroom and its shared ledger to the creation receipt."""
+    cid = receipt["course_id"]
+    assert page.url.endswith(f"/courses/{cid}/classroom")
+    saved = page.evaluate(
+        "async id => (await fetch('/api/om-course-jobs/' + id + '/classroom')).json()", cid
+    )
+    job = saved["job"]
+    assert job["course_id"] == cid and job["job_id"] == receipt["job_id"]
+    assert len(saved["classroom"]["scenes"]) == len(saved["classroom"]["outlines"]) == scenes
+    budget = job["budget"]
+    assert budget["classroom_calls"] == 1 + 2 * scenes + rejected_calls
+    assert budget["handout_calls"] == 1
+    assert callbacks == budget["classroom_calls"] + budget["handout_calls"]
+    print(f"PASS {cid}: {scenes} scenes, {callbacks} fixed callbacks, same job", flush=True)
+
+
 def ready(url):
     opener = build_opener(ProxyHandler({}))
     until = time.monotonic() + 20

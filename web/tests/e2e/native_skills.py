@@ -4,6 +4,8 @@ import json
 
 from playwright.sync_api import expect
 
+import native_games
+
 from app.services.provider_gateway import TextResult, TokenUsage
 
 EXAMPLES = [
@@ -166,6 +168,14 @@ class SkillAdapter:
                         widgetType="procedural-skill",
                         widgetOutline=plan(self.index),
                     )
+                _, game_type, challenge = native_games.EXAMPLES[0]
+                outlines[6].update(
+                    type="interactive",
+                    widgetType="game",
+                    widgetOutline=dict(gameType=game_type, challenge=challenge),
+                    description=challenge,
+                    keyPoints=[challenge],
+                )
             value = dict(courseTitle=title, languageDirective="中文", outlines=outlines)
         elif system.startswith("# Procedural Skill Widget Content Generator"):
             assert title in user
@@ -173,6 +183,13 @@ class SkillAdapter:
             if self.invalid:
                 self.invalid = False
                 value = value.replace('id="step-1-control"', 'id="missing-control"')
+        elif system.startswith("# Educational Game Widget Generator"):
+            value = native_games.document(0)
+        elif system.startswith("# Interactive Scene Action Generator") and "objective" in user and "state-panel" not in user:
+            value = [
+                dict(type="action", name="widget_highlight", params=dict(target="#objective")),
+                dict(type="text", content="按数值从小到大排列。"),
+            ]
         elif system.startswith("# Interactive Scene Action Generator"):
             assert "state-panel" in user
             value = [
@@ -236,9 +253,35 @@ def replay(page, args, adapter, base):
         assert created.value.json()["task_engine_mode"] == skill
         return cid
 
+    def finish_course(cid, saved):
+        button("返回课堂").click()
+        scenes = saved["classroom"]["scenes"]
+        for scene in scenes[2:]:
+            button("下一页").click()
+            expect(frame.get_by_test_id("scene-title")).to_have_text(scene["title"])
+            if scene["type"] == "interactive" and scene["content"]["widgetType"] == "game":
+                assert scene["content"]["data"]["html"] == native_games.document(0)
+                page.locator(".progressive-navigation [data-testid=play-toggle]").click()
+                for label in ["开始游戏", "交换前两项", "交换后两项", "检查顺序"]:
+                    widget.get_by_role("button", name=label).click()
+                expect(widget.locator("#feedback")).to_have_text("升序达成")
+        expect(button("下一页")).to_be_disabled()
+        page.reload()
+        expect(frame.get_by_test_id("scene-title")).to_have_text(scenes[-1]["title"])
+        button("返回我的学习").click()
+        page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
+        expect(page).to_have_url(f"{base}/courses/{cid}/classroom")
+        expect(frame.get_by_test_id("scene-title")).to_have_text(scenes[-1]["title"])
+        final = read(cid)
+        assert final["job"]["job_id"] == saved["job"]["job_id"]
+        assert final["classroom"] == saved["classroom"]
+        assert final["job"]["budget"] == saved["job"]["budget"]
+        page.screenshot(path=args.output / f"last-{len(scenes)}.png")
+
     for index, (title, tools, steps, initial, error, success) in enumerate(EXAMPLES):
         adapter.index = index
         adapter.length = 11 + index
+        before = len(adapter.calls)
         cid = create(title)
         expect(page.locator(".progressive-header")).to_contain_text("课堂已就绪", timeout=60000)
         saved = read(cid)
@@ -281,9 +324,14 @@ def replay(page, args, adapter, base):
         else:
             expect(page.get_by_text("额度", exact=False).last).to_be_visible(timeout=15000)
             assert read(cid)["job"]["budget"]["handout_calls"] == 0
+        snapshot = read(cid)
+        finish_course(cid, snapshot)
+        assert len(adapter.calls) - before == sum(
+            snapshot["job"]["budget"][key] for key in ("classroom_calls", "handout_calls")
+        )
         print(
             f"PASS {title}: {adapter.length} scenes, shared budget, error correction, "
-            "reset and reload",
+            "reset, game, last scene and same-ID reopen",
             flush=True,
         )
 
@@ -315,6 +363,13 @@ def replay(page, args, adapter, base):
     complete = read(cid)
     assert complete["classroom"]["scenes"][:1] == failed["classroom"]["scenes"]
     assert complete["job"]["task_engine_mode"] is True
+    assert complete["job"]["job_id"] == failed["job"]["job_id"]
+    assert complete["job"]["budget"]["classroom_calls"] == 22
+    button("下一页").click()
+    expect(widget.locator("#progress-display")).to_have_text("0/2")
+    button("课程讲义").click()
+    expect(page.get_by_role("button", name="二、详细案例")).to_be_visible(timeout=15000)
+    finish_course(cid, read(cid))
     adapter.unsuitable = True
     cid = create("只讲概念")
     expect(page.locator(".generation-notice")).to_contain_text("未生成操作练习幕")

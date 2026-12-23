@@ -4,6 +4,8 @@ import json
 
 from playwright.sync_api import expect
 
+from om_course_checkpoint import verify_reopened_course
+
 from app.services.provider_gateway import TextResult, TokenUsage
 
 EXAMPLES = [
@@ -131,6 +133,7 @@ def replay(page, args, adapter, base):
         return page.get_by_role("button", name=name, exact=True)
 
     for index, (title, _, _) in enumerate(EXAMPLES):
+        calls_before = len(adapter.calls)
         adapter.index = index
         page.goto(base)
         page.wait_for_load_state("networkidle")
@@ -190,6 +193,7 @@ def replay(page, args, adapter, base):
         page.reload()
         expect(page).to_have_url(url)
         expect(widget.locator("canvas")).to_be_visible(timeout=15000)
+        verify_reopened_course(page, created.value.json(), 2, len(adapter.calls) - calls_before)
         print(f"PASS {title}: WebGL drawing, orbit, zoom, manipulation, teardown, reopen", flush=True)
 
     # Browser without WebGL, then a fresh page without the bundled asset.

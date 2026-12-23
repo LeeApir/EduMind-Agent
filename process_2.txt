@@ -1061,3 +1061,9 @@ T139 P1 定向返工 | 三维仅在原消息通过校验后补 action/payload，
 
 [2026-12-23T12:55:12] [PHASE-2-T139] VERIFIED | executor=Codex | reviewer=Codex
 复验 b46efb0f、5c9cfa84，游戏原版监听与三维教师动作两项 P1 解除 | 真实 Vue 灯阵首轮 3/3，水分子双格式高亮和批注各一次，胶片校准、切幕、WebGL 恢复、11–14 幕预算及同 ID 续做通过。引擎 33、PG 102、Vitest 317，39 份模板及片段一致，证据 /tmp/edumind-r139-retest.CYDULO/ | 仅固定响应、Chromium SwiftShader，真实 Provider 0，未验实体 GPU 或镜像构建 | T139 放行，T140 交开发对话，未领取。
+
+[2026-12-23T12:59:22] [PHASE-2-T140] START | executor=Codex | branch=codex/phase-2-t140
+跨课程整课验收 | T139 已放行 f8746350 | 仅固定响应和隔离副本 | 复验前缀、续做、六类互动和旧课，更新兼容表
+
+[2026-12-23T13:08:49] [PHASE-2-T140] VERIFIED | executor=Codex
+复用渐进课堂及检查点入口，补第九幕真实拒绝的构造用例、混合操作课到末幕及回调核对，更新 om-compatibility.md | 银行家历史计数零派发，两种假设计数同 ID 至 10/10，原课只读不变。六类互动、旧课、讲义与额度提示通过，Node 33、PG 102、Vitest 317、构建、模板 39 份一致，见 /tmp/em140/ 与 task.json | 历史失败细项未知，固定响应，真实 Provider 0，未验实体 GPU 或 Docker | 交回 T141 独立验收，不启动真实整课或第二批。

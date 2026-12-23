@@ -5113,7 +5113,7 @@
       "id": "PHASE-2-T140",
       "phase": "Phase 2",
       "title": "跨课程整课回放与兼容表更新",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T139"
@@ -5131,7 +5131,31 @@
         "复用 web/tests/e2e/progressive_classroom.py 与 om_course_checkpoint.py，运行相关引擎、隔离数据库、前端测试和构建，核对每课回调、前缀及课程身份。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T140",
-      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。",
+      "started_at": "2026-12-23T12:59:22",
+      "completed_at": "2026-12-23T13:08:49",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --api-port 8632 --web-port 5532 --checkpoint-source /tmp/em123-126/bank.json --checkpoint-suffix /tmp/em123-126/bank-suffix.json --checkpoint-mode MODE --output /tmp/em140/MODE（MODE 依次 repair、historical、sufficient）；backend/.venv/bin/python /tmp/edumind-r127.AX9zYe/original.py；shasum -a 256 -c /tmp/em140/sha",
+          "result": "银行家原课只读 8/10，21+1/25，历史细项未知，原副本 SHA256 da74ebc27ef0c530f3277b9745fcccc385fcdec6a63f262ff61dec83f4ecd295，T126 固定后缀 f60b92c966501c2eb9f78d9a1ed9a61ab3d6d9b47e760b4c3c0610604454c10b。逐幕读取前八幕。原计数零派发，假设 19+1 时四次到末幕。另从 17+1 构造第九幕缺列，两次后拒绝、刷新手动续做四次至 10/10，测验 1/1。课程、任务、前缀、大纲及讲义未变。",
+          "evidence": "/tmp/em140/ 下 readonly.log、sha、三种模式同名日志和截图目录"
+        },
+        {
+          "command": "backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --api-port 8630 --web-port 5530 --output /tmp/em140/normal；同入口 --diagrams、--code-labs、--games、--three；8633/5533 --skills；8634/5534 重跑 --code-labs、--games、--three（输出分别 verified-code-labs、verified-games、final-three）",
+          "result": "普通五幕逐幕追加、讲义与原句恢复、关停提示、三幕失败续做通过。六类互动真实 Vue 实操及旧 C 重开通过。操作课 10 幕同 ID 续做，11/12 幕讲义可用与额度不足，均完成同课游戏、末幕刷新与首页重开。13/14 幕只发大纲。新增三维计数断言初跑变量与截图重名，修正后两课各 6 次并同任务重开。逐课计数及边界见兼容表。",
+          "evidence": "/tmp/em140/ 下 normal.log、diagrams.log、verified-code-labs.log、verified-games.log、final-three.log、skills.log 及同名目录"
+        },
+        {
+          "command": "backend/.venv/bin/python -u web/tests/e2e/om_course_checkpoint.py --source \"$PWD/tmp/om-offline-verification/source\" --output /tmp/em140/legacy --api-port 8631 --web-port 5531；backend/.venv/bin/python /tmp/em130/mouse/history-run.py",
+          "result": "T069 原件校验、前三幕与 ID 保留，六次固定后缀完成六幕，另验 1/4 幕。固定接口重开旧头插、数据仿真、合成旧图解。",
+          "evidence": "/tmp/em140/ 下 legacy.log、history.log"
+        },
+        {
+          "command": "pnpm --dir web build；pnpm --dir web exec vitest run；node --test backend/course-engine/engine.test.mjs；node backend/course-engine/prompt-check.mjs；node backend/course-engine/engine.mjs check --task-engine；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；python3 /tmp/edumind-r139-retest.CYDULO/compare.py；定向 Ruff、git diff --check、python3 scripts/check_catalog_workflow.py",
+          "result": "构建、Vitest 317、引擎 33、隔离 PG 102、模板检查及 39 份 OM 原件比较通过。包体和 Starlette 弃用提示。固定响应，真实 Provider 0，SwiftShader，未验实体 GPU 或 Docker 构建。",
+          "evidence": "/tmp/em140/ 下 build.log、front.log、node.log、prompt.log、check.log、pg.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T141",

@@ -5,6 +5,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect
 
+from om_course_checkpoint import verify_reopened_course
+
 from app.services.provider_gateway import TextResult, TokenUsage
 
 TEMPLATE = Path(__file__).resolve().parents[3] / "backend/course-engine/prompts/templates/game-content/system.md"
@@ -248,6 +250,7 @@ def replay(page, args, adapter, base):
         )
 
     for index, (title, _, _) in enumerate(EXAMPLES):
+        before = len(adapter.calls)
         adapter.index = index
         page.goto(base)
         page.wait_for_load_state("networkidle")
@@ -330,6 +333,7 @@ def replay(page, args, adapter, base):
         expect(page).to_have_url(classroom_url)
         expect(game.locator("#feedback")).to_have_text("准备就绪")
         expect(game.locator("#board")).to_have_text("8 → 2 → 5" if not index else "等待选择")
+        verify_reopened_course(page, created.value.json(), 3, len(adapter.calls) - before, int(index == 0))
         print(
             f"PASS {title}: original HTML, teacher guidance, failure and success, "
             f"reset, teardown, reload {cid}",
