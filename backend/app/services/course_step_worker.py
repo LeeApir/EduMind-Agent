@@ -10,6 +10,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import RowMapping, func, select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.product_mode import course_generation_enabled, procedural_skill_enabled
@@ -611,6 +612,49 @@ class LimitedStepWorker:
         bind_generated_scene(outline, scene)
         return scene, source
 
+    async def _local_write(
+        self,
+        lease: StepLease,
+        work: Work,
+        artifact: dict[str, Any],
+        write: Callable[[], Awaitable[None]],
+        candidate: UUID | None = None,
+    ) -> None:
+        """Never re-enter model generation. Only PostgreSQL confirmed aborts can replay."""
+        expected = document_digest(artifact)
+        for retry in range(3):
+            try:
+                await write()
+                return
+            except DBAPIError as exc:
+                # A lost COMMIT acknowledgement may mask a durable write.
+                async with self.sessions.begin() as db:
+                    row = await _locked_job(db, self.scope)
+                    step = await self._lookup(db, work)
+                    receipt = None
+                    if step is not None:
+                        if candidate is None:
+                            receipt = await read_accepted(db, self.scope, step["id"])
+                        else:
+                            receipt = await one(
+                                db,
+                                """
+                                SELECT digest FROM om_run_artifacts
+                                WHERE step_id=:step AND attempt_id=:attempt
+                            """,
+                                step=step["id"],
+                                attempt=candidate,
+                            )
+                    if receipt is not None:
+                        if receipt["digest"] != expected:
+                            raise StepConflict("local receipt mismatch") from exc
+                        return
+                    await lock_lease(db, lease)
+                    state = getattr(exc.orig, "sqlstate", None) or getattr(exc.orig, "pgcode", None)
+                    if state not in {"40001", "40P01"} or retry == 2:
+                        raise CourseEngineError("GENERATION_FAILED") from exc
+                    jobs.log_usage(db, row, lease.branch, "local_retry", state)
+
     async def _publish(self, lease: StepLease) -> None:
         async with self.sessions.begin() as db:
             row = await _locked_job(db, self.scope)
@@ -622,8 +666,28 @@ class LimitedStepWorker:
             check_generated_course_size(artifact, p.get("code_lab_sources", {}))
             course_digest = document_digest(artifact)
             work = Work("publish", 0, None, {"courseDigest": course_digest})
+        attempt = uuid4()
+        await self._local_write(
+            lease,
+            work,
+            {"digest": course_digest},
+            lambda: self._publish_once(lease, work, attempt, artifact),
+        )
+
+    async def _publish_once(
+        self, lease: StepLease, work: Work, attempt: UUID, artifact: dict[str, Any]
+    ) -> None:
+        async with self.sessions.begin() as db:
+            row = await _locked_job(db, self.scope)
+            await lock_lease(db, lease)
+            p = row.progress
+            course_digest = work.inputs["courseDigest"]
+            if (
+                document_digest(generated_classroom_prefix(row.course_id, p["plan"], p["scenes"]))
+                != course_digest
+            ):
+                raise StepConflict("publication changed")
             step = await self._ensure_step(db, lease, work)
-            attempt = uuid4()
             dependencies = document_digest(work.inputs)
             await begin_attempt(
                 db,
@@ -666,20 +730,18 @@ class LimitedStepWorker:
             None,
             {"inputDigest": prompt["input"], "templateDigest": prompt["template"]},
         )
-        async with self.sessions.begin() as db:
-            step = await self._ensure_step(db, lease, work)
-        attempt = uuid4()
-        async with asyncio.timeout(Timeouts["handout"]):
-            response = await self._ask(
-                lease, job, work, step, attempt, prompt["system"], prompt["user"]
-            )
-            draft = await asyncio.to_thread(
-                handouts.validate_draft, response, job.progress["plan"]["outlines"]
-            )
+        draft = await self._step(lease, job, work, handout_prompt=prompt)
 
         async def commit(db: AsyncSession, row: Job, _: dict[str, Any]) -> None:
             handouts.save(
-                row, {**row.progress["handout"], "status": "ready", "draft": draft, "error": None}
+                row,
+                {
+                    **row.progress["handout"],
+                    "status": "ready",
+                    "draft": draft,
+                    "error": None,
+                    "local_candidate_step": None,
+                },
             )
             await self._branch_status(db, lease, "succeeded")
 
@@ -766,7 +828,14 @@ class LimitedStepWorker:
                 row.class_rev += 1
             return step
 
-    async def _step(self, lease: StepLease, job: Job, work: Work) -> dict[str, Any]:
+    async def _step(
+        self,
+        lease: StepLease,
+        job: Job,
+        work: Work,
+        *,
+        handout_prompt: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
         step = await self._prepare(lease, work)
         dependencies = document_digest(work.inputs)
         attempt = uuid4()
@@ -811,10 +880,21 @@ class LimitedStepWorker:
                     )
                     await save_candidate(db, lease, step, dependencies, attempt, body)
                 return body
-            if job.progress.get("local_candidate_step") == str(step):
+            if job.progress.get("local_candidate_step") == str(step) or (
+                lease.branch == "handout"
+                and job.progress["handout"].get("local_candidate_step")
+            ):
                 raise StepConflict("expected local candidate unavailable")
             version = await one(db, "SELECT revision FROM om_run_steps WHERE id=:step", step=step)
             assert version is not None
+        if handout_prompt is not None:
+            response = await self._ask(
+                lease, job, work, step, attempt, handout_prompt["system"], handout_prompt["user"]
+            )
+            draft = await asyncio.to_thread(
+                handouts.validate_draft, response, job.progress["plan"]["outlines"]
+            )
+            return await self._record_candidate(lease, work, step, attempt, draft)
         model_step = work.kind != "assemble"
 
         async def ask(stage: str, order: int | None, system: str, user: str) -> str:
@@ -847,16 +927,19 @@ class LimitedStepWorker:
         attempt: UUID,
         artifact: dict[str, Any],
     ) -> dict[str, Any]:
-        async with self.sessions.begin() as db:
-            await save_candidate(
-                db,
-                lease,
-                step,
-                document_digest(work.inputs),
-                attempt,
-                artifact,
-                rejected=work.kind == "outline" and bool(artifact.get("issues")),
-            )
+        async def write() -> None:
+            async with self.sessions.begin() as db:
+                await save_candidate(
+                    db,
+                    lease,
+                    step,
+                    document_digest(work.inputs),
+                    attempt,
+                    artifact,
+                    rejected=work.kind == "outline" and bool(artifact.get("issues")),
+                )
+
+        await self._local_write(lease, work, artifact, write, candidate=attempt)
         return artifact
 
     async def _ask(
@@ -876,10 +959,14 @@ class LimitedStepWorker:
             if current is None or current.user_id != self.scope.owner:
                 raise StepConflict("job unavailable")
             progress = current.progress
-            if await one(db, """
+            if await one(
+                db,
+                """
                 SELECT 1 FROM om_run_branches WHERE owner_id=:owner AND job_id=:job
                   AND state='unknown' LIMIT 1
-            """, **self.scope.params()):
+            """,
+                **self.scope.params(),
+            ):
                 raise DispatchUnavailable("unresolved request")
         if lease.branch == "classroom":
             diagnostic = safe_diagnostic(progress.get("repair_diagnostic"))
@@ -1069,6 +1156,13 @@ class LimitedStepWorker:
         work: Work,
         artifact: dict[str, Any],
         apply: CommitArtifact | None = None,
+    ) -> None:
+        await self._local_write(
+            lease, work, artifact, lambda: self._commit_once(lease, work, artifact, apply)
+        )
+
+    async def _commit_once(
+        self, lease: StepLease, work: Work, artifact: dict[str, Any], apply: CommitArtifact | None
     ) -> None:
         async with self.sessions.begin() as db:
             row = await _locked_job(db, self.scope)
@@ -1332,6 +1426,9 @@ class LimitedStepWorker:
                         "status": "failed",
                         "error": code,
                         "retry_allowed": retry,
+                        "local_candidate_step": (
+                            str(active["id"]) if reusable and active is not None else None
+                        ),
                         "retry_after": due,
                     },
                 )

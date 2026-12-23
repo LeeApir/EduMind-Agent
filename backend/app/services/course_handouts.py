@@ -141,7 +141,8 @@ def view(job: Job, now: datetime) -> Handout:
         state, error = "failed", "UNKNOWN_RESULT"
     budget = None if job.handout_policy == "step" else jobs.shared_budget(job)
     retry_blocker: Literal["CALL_BUDGET", "INPUT_BUDGET", "BUDGET"] | None = None
-    if budget is not None and state == "failed":
+    local = job.handout_scheduler_version == 2 and branch.get("local_candidate_step")
+    if budget is not None and state == "failed" and not local:
         if budget["remaining_calls"] < budget["classroom_minimum_calls"] + 1:
             retry_blocker = "CALL_BUDGET"
         elif budget["remaining_prompt_bytes"] == 0:

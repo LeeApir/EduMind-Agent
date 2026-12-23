@@ -2555,3 +2555,81 @@ def test_full_pool_requeues_independent_job_after_late_receipt(setup):
     assert client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()[
         "status"
     ] == "succeeded"
+
+
+@pytest.mark.parametrize(
+    "kind", ["outline", "content", "actions", "assemble", "publish", "handout"]
+)
+def test_local_accept_retries_same_attempt_without_dispatch(setup, monkeypatch, kind):
+    from app.services import course_step_worker as worker
+
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    course, _, _, run = prepare_step_fixture(client, guest(client), adapter)
+    accept = worker.accept_candidate
+    seen = []
+
+    async def conflict(db, lease, step, dependencies, attempt, receipt):
+        actual = await db.scalar(text("SELECT kind FROM om_run_steps WHERE id=:id"), {"id": step})
+        if actual == kind:
+            seen.append((dependencies, attempt))
+            if len(seen) <= 2:
+                await db.execute(text(
+                    "DO $$ BEGIN RAISE EXCEPTION 'rollback' USING ERRCODE='40001'; END $$"
+                ))
+        return await accept(db, lease, step, dependencies, attempt, receipt)
+
+    monkeypatch.setattr(worker, "accept_candidate", conflict)
+    assert run() and run("handout")
+    path = f"{URL}/{course}"
+    headers = {"X-Course-Protocol": "2"}
+    assert client.get(path, headers=headers).json()["status"] == "succeeded"
+    assert client.get(path + "/handout", headers=headers).json()["status"] == "ready"
+    assert len(seen) == 3 and len(set(seen)) == 1
+    assert adapter.calls == ["outline", "scene-content", "scene-actions"]
+    assert len(adapter.handout_calls) == 1
+
+
+@pytest.mark.parametrize("fault", ["persistent", "uncertain", "lost_ack"])
+def test_handout_local_receipt_fence_at_zero_budget(setup, monkeypatch, fault):
+    from sqlalchemy.exc import OperationalError
+
+    from app.services import course_step_worker as worker
+
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "4")
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    session = guest(client)
+    course, _, _, run = prepare_step_fixture(client, session, adapter)
+    assert run()
+    path = f"{URL}/{course}"
+    headers = {"X-Course-Protocol": "2"}
+    before = client.get(path, headers=headers).json()
+    original = worker.LimitedStepWorker._commit_once
+    attempts = []
+
+    async def interrupt(self, lease, work, artifact, apply):
+        attempts.append(work.kind)
+        if fault == "persistent":
+            async with self.sessions.begin() as db:
+                await db.execute(text(
+                    "DO $$ BEGIN RAISE EXCEPTION 'rollback' USING ERRCODE='40001'; END $$"
+                ))
+        if fault == "lost_ack":
+            await original(self, lease, work, artifact, apply)
+        raise OperationalError(None, None, ConnectionError("commit outcome unavailable"))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(worker.LimitedStepWorker, "_commit_once", interrupt)
+        assert run("handout")
+    assert attempts == ["handout"] * (3 if fault == "persistent" else 1)
+    handout = client.get(path + "/handout", headers=headers).json()
+    if fault != "lost_ack":
+        assert handout["status"] == "failed" and handout["retry_available"], handout
+        assert not run("handout")
+        assert step_resume(client, course, session, handout["revision"],
+                           "handout/retry").status_code == 202
+        assert run("handout")
+    assert client.get(path + "/handout", headers=headers).json()["status"] == "ready"
+    assert client.get(path, headers=headers).json()["revision"] == before["revision"]
+    assert len(adapter.calls) == 3 and len(adapter.handout_calls) == 1

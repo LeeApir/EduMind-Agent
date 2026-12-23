@@ -42,6 +42,8 @@ async def queue_step_command(
     )
     if not blocked and budget is not None:
         minimum = budget["classroom_minimum_calls"] + int(not is_classroom)
+        if not is_classroom and handout.get("local_candidate_step"):
+            minimum = 0
         blocked = budget["remaining_calls"] < minimum or (
             minimum > 0 and budget["remaining_prompt_bytes"] == 0
         )

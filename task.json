@@ -5742,7 +5742,9 @@
       "completed_at": "2026-12-23T19:10:15",
       "verification_results": [
         "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py -k \"step_handout_retry or step_terminal or step_auto or step_one_correction or step_retry_wait\" 17 passed，见 /tmp/em152/retry2.log。覆盖四类派发、课堂表格及动作纠正、讲义手动、重启、取消、重复命令、长冷却与耗尽。",
-        "隔离新任务默认开启，旧夹具手动恢复路径固定关闭自动重试。实际模型调用 0。"
+        "隔离新任务默认开启，旧夹具手动恢复路径固定关闭自动重试。实际模型调用 0。",
+        "T155 返工。backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py tests/test_deepseek_responses.py tests/test_provider_gateway.py，243 passed，/tmp/em155fix/final.log。首次新检查误拦课堂后继，恢复按步骤检查后全绿。六类接受事务连续回滚两次仍用原尝试。讲义持续回滚、结果不明、提交成功丢回执均只发一次，零余量本地恢复。",
+        "backend/.venv/bin/python /tmp/em120/pg.py /tmp/edumind-r155.Q4IFoV/check.py /tmp/edumind-r155.Q4IFoV/timing.py，19 passed，/tmp/em155fix/review-final.log。独立脚本未改，开发自测不代替复验。真实调用0。"
       ]
     },
     {
