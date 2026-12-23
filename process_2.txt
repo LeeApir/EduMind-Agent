@@ -1010,3 +1010,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-23T10:51:41] [PHASE-2-T134] VERIFIED | executor=Codex
 在动作生成前检查公开字段中的完整参考解，按空白归一化比对；入库前复核派生数据和教师讲解 | node --test backend/course-engine/engine.test.mjs（26）及 node backend/course-engine/prompt-check.mjs 通过；backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --code-labs --output /tmp/em135-rework/live --api-port 8597 --web-port 5497 隔离复验双语言，泄漏幕不推进、错误无源码、同 ID 修正续做且正常提示可读，旧 C 课通过；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py（78）、pnpm --dir web build、pnpm --dir web exec vitest run（317）通过，证据 /tmp/em135-rework/ | 真实 Provider 0，原版提示词和真实课程数据无修改 | T133 提交 f8918710，当前 T134 修复一并交回 T135；保留 T135 独立评审状态，暂不进入 T136
+
+[2026-12-23T10:55:07] [PHASE-2-T135] RESUME | executor=Codex | branch=codex/phase-2-t135-retest
+收到 f8918710、ce9b20a5 定向修复，恢复独立复验 | 已核对返工范围和依赖 | 待复验 Python 输出计量和两语言完整参考解隔离 | 真实 Provider 0，离线复跑原反例和正常课堂。
+
+[2026-12-23T11:01:15] [PHASE-2-T135] VERIFIED | executor=Codex | reviewer=Codex
+独立复验 4bfdb022..ce9b20a5，T133 无换行输出误判与 T134 完整参考解泄漏均解除 | 真实 Vue 温差换算、标点统计通过，输出合计 16384 与 16385 边界正确，违规提示在动作前拒绝，修正后同 ID 续做。PG 97、引擎 26、Vitest 317 通过，证据 /tmp/edumind-retest135.tPfbvo/repeat.log、live.log | 固定响应，真实 Provider 0，完整文本比对不判定语义等价，浏览器无硬性 CPU 或内存配额 | T135 放行，T136 交开发对话，未领取。

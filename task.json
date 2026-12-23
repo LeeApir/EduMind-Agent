@@ -4854,7 +4854,7 @@
       "id": "PHASE-2-T135",
       "phase": "Phase 2",
       "title": "独立评审通用代码互动",
-      "status": "blocked",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T134"
@@ -4873,7 +4873,6 @@
       "commit_lookup": "Task-Completed: PHASE-2-T135",
       "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。",
       "started_at": "2026-12-23T10:29:27",
-      "blocked_reason": "P1 两项。T133 Python 无换行输出丢失，超过上限仍判通过。T134 生成内容将参考解复制进提示时，两种语言均向学生下发完整答案。按原任务修复并交回 T135 复验，T136 暂停。",
       "verification_results": [
         {
           "command": "PYTHONPATH=web/tests/e2e backend/.venv/bin/python /tmp/edumind-r135.UwyvFA/review.py",
@@ -4889,8 +4888,19 @@
           "command": "git diff --check 1dc2de9c..3a734ea8；pnpm --dir web build；pnpm --dir web exec vitest run；node --test backend/course-engine/engine.test.mjs；node backend/course-engine/prompt-check.mjs；python3 /tmp/em128/check.py；pnpm --dir web exec vite build tests/e2e/code-lab --config tests/e2e/code-lab/vite.config.ts --outDir /tmp/edumind-r135.UwyvFA/runner；backend/.venv/bin/python web/tests/e2e/code-lab/check.py /tmp/edumind-r135.UwyvFA/runner；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --code-labs --output /tmp/edumind-r135.UwyvFA/live --api-port 8596 --web-port 5496；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；python3 scripts/check_catalog_workflow.py",
           "result": "构建、Vitest 317、引擎 24、隔离 PG 96、37 份模板及片段比对通过。核对本地 Pyodide 0.27.7 资源及许可、独立 Worker、学生点击启动、离线浏览器缺资源提示、开发样例、C 预检与旧课重开。包体与 Starlette 弃用提示。仅离线固定响应，真实 Provider 0，浏览器无硬性 CPU 或内存配额。",
           "evidence": "/tmp/edumind-r135.UwyvFA/build.log、vitest.log、node.log、pg.log、runner.log、live.log"
+        },
+        {
+          "command": "git diff --check 4bfdb022..ce9b20a5；PYTHONPATH=web/tests/e2e backend/.venv/bin/python -u /tmp/edumind-retest135.tPfbvo/review.py",
+          "result": "独立复验 f8918710、ce9b20a5，两项 P1 解除。真实 Vue 固定响应 Python 温差换算和 JavaScript 标点统计，从首页生成，提示包含完整参考解时均在动作前拒绝，刷新后无源码回显、无已存幕和私有原件。正常提示原 ID 续做，公开用例改错再通过、手输 35→63 与 !!早安!!→4、超时停止重跑、讲义只读预览、切幕重开及旧 C 自环均通过。无换行及换行 20000 字符均超限，stdout 和 stderr 尾段保留，中文输出含返回值共 16384 通过、16385 超限。未观察到外联、学生源码标记上传或写入浏览器存储和控制台。参考解检查针对归一化空白后的完整文本，不保证识别等价改写。",
+          "evidence": "/tmp/edumind-retest135.tPfbvo/repeat.log、code_labs.py、review/limit.png、review/flush.png、review/javascript-blocked.png、review/javascript-clean.png"
+        },
+        {
+          "command": "pnpm --dir web build；pnpm --dir web exec vite build tests/e2e/code-lab --config tests/e2e/code-lab/vite.config.ts --outDir /tmp/edumind-retest135.tPfbvo/runner；backend/.venv/bin/python web/tests/e2e/code-lab/check.py /tmp/edumind-retest135.tPfbvo/runner；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --code-labs --output /tmp/edumind-retest135.tPfbvo/live --api-port 8596 --web-port 5496；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；node --test backend/course-engine/engine.test.mjs；node backend/course-engine/prompt-check.mjs；python3 /tmp/em128/check.py；pnpm --dir web exec vitest run；python3 scripts/check_catalog_workflow.py",
+          "result": "两语言离线运行、缺资源、正常提示与拒绝对照、新 C 预检和旧 C 重开通过。构建、Vitest 317、引擎 26、隔离 PostgreSQL 97、37 份模板及片段比对通过。包体及 Starlette 弃用提示。无遗留 P0/P1，真实 Provider 0。T135 放行。",
+          "evidence": "/tmp/edumind-retest135.tPfbvo/runner.log、live.log、pg.log、node.log、vitest.log、build.log"
         }
-      ]
+      ],
+      "completed_at": "2026-12-23T11:01:15"
     },
     {
       "id": "PHASE-2-T136",
