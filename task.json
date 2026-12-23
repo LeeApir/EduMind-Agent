@@ -7,7 +7,7 @@
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "T066、T098、T119、T103、T105、T110、T122 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110/T122。真实讲义生成另行授权。T123–T141 为跨课程生成与播放第一批。T127/T129/T132/T135/T139/T141 仅限用户指定的独立评审对话领取。开发到各评审点停止交接，评审通过后才能按授权进入下一段。全批真实 Provider 调用为零，既有课程与预算不变。T127、T129、T132、T135 已放行。按 ADR0069 基础版及 E 修订推进。T137 完成后开发对话可按授权领取 T138，随后停止，交 T139 统一独立评审 T136–T138。 T139、T141 已离线放行。T142–T143 由开发对话完成后停止，T144 由用户指定的独立评审对话复验。全程仅隔离回放，不变更原课和上限，不触发真实调用。 T145–T168 为整课调度迁移，依赖 T144 放行。T146、T151、T155、T160、T164、T168 仅由用户指定的独立评审对话领取，开发到评审前停止交接。T146 须确认重大契约。T157–T159 规划取消产品固定总量限制，显式试验授权边界不变。仅隔离回放，不写原课，不调用真实模型。本次只规划，不自动实施。"
+    "phase_gate": "T066、T098、T119、T103、T105、T110、T122 已放行。后续依照任务依赖与用户授权推进。仅用户指定的独立评审对话可领取 T066/T098/T119/T103/T105/T110/T122。真实讲义生成另行授权。T123–T141 为跨课程生成与播放第一批。T127/T129/T132/T135/T139/T141 仅限用户指定的独立评审对话领取。开发到各评审点停止交接，评审通过后才能按授权进入下一段。全批真实 Provider 调用为零，既有课程与预算不变。T127、T129、T132、T135 已放行。按 ADR0069 基础版及 E 修订推进。T137 完成后开发对话可按授权领取 T138，随后停止，交 T139 统一独立评审 T136–T138。 T139、T141 已离线放行。T142–T143 由开发对话完成后停止，T144 由用户指定的独立评审对话复验。全程仅隔离回放，不变更原课和上限，不触发真实调用。 T145–T168 为整课调度迁移，依赖 T144 放行。T146、T151、T155、T160、T164、T168 仅由用户指定的独立评审对话领取，开发到评审前停止交接。T146 须确认重大契约。T157–T159 规划取消产品固定总量限制，显式试验授权边界不变。仅隔离回放，不写原课，不调用真实模型。本次只规划，不自动实施。 T144 已通过独立离线复验。T145 仅设计，按用户授权领取。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -5291,7 +5291,7 @@
       "id": "PHASE-2-T144",
       "phase": "Phase 2",
       "title": "独立复验续做交互与后台诊断",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T143"
@@ -5308,7 +5308,26 @@
         "独立复跑代表性正反例，核对前后端提交、日志与原课只读证据。追加评审结论至 process_2.txt，未授权真实生成或第二批。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T144",
-      "execution_gate": "仅指定独立评审对话领取，P0/P1 阻止放行。仅固定响应和隔离副本，不写原课、不扩额、不调用真实模型。"
+      "execution_gate": "仅指定独立评审对话领取，P0/P1 阻止放行。仅固定响应和隔离副本，不写原课、不扩额、不调用真实模型。",
+      "started_at": "2026-12-23T14:43:30",
+      "completed_at": "2026-12-23T14:50:57",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web build；pnpm --dir web exec vitest run；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py",
+          "result": "审查 4bdb6374..7986e7f0，后台用量 e1d40401、Vue 7986e7f0。构建、前端 317、隔离 PG 102 通过。Vite 分块、Starlette 弃用警告。",
+          "evidence": "/tmp/edumind-r144.34uNvq/{build,vitest,pg}.log"
+        },
+        {
+          "command": "backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --api-port 8744 --web-port 5644 --output /tmp/edumind-r144.34uNvq/<mode>，分别使用默认、--skills、--checkpoint-source /tmp/em123-126/bank.json --checkpoint-suffix /tmp/em123-126/bank-suffix.json --checkpoint-mode <historical|sufficient|repair>；backend/.venv/bin/python /tmp/edumind-r144.34uNvq/audit.py；shasum -a 256 -c /tmp/edumind-r144.34uNvq/before.sha",
+          "result": "真实 Vue 与隔离 API、固定响应五组通过。旧字段缺失及新拒绝均显示前 8 幕可学，无失效按钮，历史副本双拒绝零派发。模拟断网、409、刷新竞争与权限变化，恰好可续副本单提交补 4 次至末幕，同 ID 重开。普通课、操作练习、讲义重试及身份隔离通过。49 条用量记录核算通过，原始输入摘要一致。",
+          "evidence": "/tmp/edumind-r144.34uNvq/{historical,sufficient,repair,skills,normal}.log、historical/legacy.png、sufficient/last-scene.png"
+        },
+        {
+          "command": "backend/.venv/bin/python -u /tmp/edumind-r144.34uNvq/additional.py；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "另建隔离样例，服务端 UNKNOWN_RESULT 时首页及课堂 0/8 幕提示一致，重新读取零派发，拒绝记录正确。P2 全局生成开关关闭时两个路由提前返回 409，未记录用量拒绝事件。无 P0/P1，隔离放行。未测常驻服务、真实模型或新调度。",
+          "evidence": "/tmp/edumind-r144.34uNvq/extra.log、extra/home.png、extra/unknown.png；backend/app/api/course_generation_jobs.py:212,243"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T145",
