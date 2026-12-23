@@ -1037,3 +1037,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-23T12:20:34] [PHASE-2-T138] VERIFIED | executor=Codex
 操作练习双开关、原版职业大纲与内容/动作模板、skill-v1 原件准入和同 ID 续做 | 隔离 Chromium 订单复核和打印机排障实际选择、纠正、完成复位；11幕24次，12幕25次课堂，13/14幕只派发大纲。无操作幕、缺模板及旧图解回归通过，引擎32、PG102、前端317、39原版文件一致，证据 /tmp/em137-138/ | 真实 Provider 0，使用构建产物和隔离PG，Dockerfile 自检接通但未构建镜像，无硬性CPU/内存配额 | T137 7db2d2f8 和 T138 一并交 T139 独立评审，不领取 T139 或后续任务
+
+[2026-12-23T12:25:41] [PHASE-2-T139] START | executor=Codex | branch=codex/phase-2-t139-review
+独立评审 T136–T138 | 核对 16690970..10399d9a、依赖及 ADR0069 修订 | 待核对三类跨主题操作、失败恢复与预算边界 | 离线固定响应和隔离库，真实 Provider 0。
+
+[2026-12-23T12:36:04] [PHASE-2-T139] BLOCKED | executor=Codex
+独立复验 16690970..10399d9a，二进制灯阵、水分子键角、胶片扫描校准 | 操作技能、断网实操、WebGL 失效恢复、双开关与 11–14 幕额度通过，引擎 32、PG 102、Vitest 317，固定响应，真实 Provider 0，证据 /tmp/edumind-review139.jTyasV/probe.log、extra-games.log、pair.log、extra-skills.log | P1 T136 widgets.mjs:328,334 拒绝原版批注 rect.top 和本地动画样式，整课停在 1/3。P1 T137 widget-channel.ts:13,89 未适配三维 action/payload，教师高亮无效 | 按 T136、T137 补原版示例兼容与双格式动作回归，保留隔离与单次投递，交回 T139，暂停 T140。

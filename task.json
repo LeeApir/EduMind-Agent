@@ -5045,7 +5045,7 @@
       "id": "PHASE-2-T139",
       "phase": "Phase 2",
       "title": "独立评审教学游戏、三维可视化与操作技能",
-      "status": "todo",
+      "status": "blocked",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T138"
@@ -5063,7 +5063,31 @@
         "检查提交与打包依赖，独立复跑断网浏览器操作、重开、失败和恢复路径。比对固定上游原件，检查双开关四组合、无操作幕提示及 11–14 幕预算边界。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T139",
-      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。"
+      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。",
+      "started_at": "2026-12-23T12:25:41",
+      "blocked_reason": "两项 P1。T136 原版游戏教师监听示例被误判为非法依赖，整课停止。T137 三维原版 action/payload 高亮无效。开发按原任务定向修复后交回 T139，暂不进入 T140。",
+      "verification_results": [
+        {
+          "command": "node /tmp/edumind-review139.jTyasV/probe.mjs；PYTHONPATH=web/tests/e2e backend/.venv/bin/python -u /tmp/edumind-review139.jTyasV/run.py games",
+          "result": "P1 T136。二进制灯阵使用 game-content/system.md:186–244 的原版教师监听代码，真实 Vue 第 2 幕报 INVALID_WIDGET/src，停在 1/3。widgets.mjs:328 将 getBoundingClientRect() 的 rect.top 误判为受限属性，:334 拒绝模板创建本地动画 style。两处分别保留均失败，对照去掉动态样式、坐标用 rect.y 即可准入。换简化监听后同 ID 续做，前缀不变，离线纠错达标、复位、切幕、讲义和刷新通过。须兼容该原版示例及正常 DOM 坐标读取，不放宽跨框访问、外部样式和网络限制。补真实模板监听、实际批注显示和受限对照回归。",
+          "evidence": "/tmp/edumind-review139.jTyasV/listener.txt、probe.log、extra-games.log、extra-games/listener-error.png、extra-games/game-0.png"
+        },
+        {
+          "command": "PYTHONPATH=web/tests/e2e backend/.venv/bin/python -u /tmp/edumind-review139.jTyasV/run.py three；同入口 /tmp/edumind-review139.jTyasV/pair/run.py three；node /tmp/edumind-review139.jTyasV/three-source.mjs",
+          "result": "P1 T137。相同水分子键角、同一 #heading 教师动作，按 visualization3d-content/system.md:625–653 的 action/payload 格式监听，消息到了但高亮未触发，改为 type/target 即可见。web/src/components/widget-channel.ts:9–14,87–90 只发送后一种格式，三维准入却接受前者。按兼容表第 179 行为两种已验证格式适配一次投递，保留目标和实例校验，补原版高亮、批注、旧格式、切幕不重复测试。断网旋转缩放、拉直键角、复位、切幕、同 ID 重开及 WebGL 上下文丢失后重载通过。无 WebGL 和缺包均有提示，可进入下一幕。",
+          "evidence": "/tmp/edumind-review139.jTyasV/pair.log、pair/native_three.py、pair/extra-three/teacher-0.png、teacher-1.png、lost.png、three-source.log"
+        },
+        {
+          "command": "PYTHONPATH=web/tests/e2e backend/.venv/bin/python -u /tmp/edumind-review139.jTyasV/run.py skills；backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py 分别 --games、--three、--skills，--api-port 8613 --web-port 5513 --output /tmp/edumind-review139.jTyasV/对应模式名",
+          "result": "T138 独立样例档案馆胶片扫描校准 11 幕含 5 幕操作、2 幕游戏。断网输入 300 受阻，改为 600 后完成，复位、切幕和刷新通过。开发样例排序、配对、几何、天体、订单、排障通过。11 幕共 24 次，12 幕课堂 25 次讲义受限，13–14 幕保留大纲仅 1 次。无操作幕、普通课及隔离副本原 ID 续做正常。未观察到运行时外联。",
+          "evidence": "/tmp/edumind-review139.jTyasV/extra-skills.log、extra-skills/wrong.png、extra-skills/skill-0.png、games.log、three.log、skills.log"
+        },
+        {
+          "command": "git diff --check 16690970..10399d9a；pnpm --dir web build；pnpm --dir web exec vitest run；node --test backend/course-engine/engine.test.mjs；node backend/course-engine/prompt-check.mjs；node backend/course-engine/engine.mjs check --task-engine；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；git -C ../GITHUB/OpenMAIC show 959909c5:<原件路径> 逐文件比较；python3 scripts/check_catalog_workflow.py",
+          "result": "构建通过，Vitest 317、引擎 32、PG 102（含双开关四组合）通过。39 个模板文件及片段逐字节一致。Three.js 0.160.0 构建包、许可和职业模板摘要已核对。构建包体提示与 Starlette 弃用提示。离线 Chromium SwiftShader、隔离 PG 和固定响应，未构建 Docker 镜像、未验证真实 GPU 和真实模型，Provider 0。",
+          "evidence": "/tmp/edumind-review139.jTyasV/build.log、front.log、node.log、pg.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T140",
