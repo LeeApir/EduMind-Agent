@@ -74,6 +74,38 @@ def verify(page):
         run(error, "运行错误")
         run(loop, "运行超时")
         run(limit, "输出超限")
+        if language == "python":
+            for ending, expected in [("", "短输出尾段"), ("\n", "短输出\n尾段")]:
+                run(
+                    "import sys\ndef solution(text):\n"
+                    f"    print('短输出', end={ending!r})\n"
+                    "    sys.stderr.write('尾段')\n    return text",
+                    "运行完成",
+                )
+                assert result.locator("pre").last.text_content() == expected
+
+            # These programs return the correct answer regardless of output.
+            # No partial line, newline, or combination of streams may pass
+            # when it exceeds the same limit.
+            for writes in [
+                "print('x' * 20000, end='')",
+                "print('x' * 20000)",
+                "sys.stderr.write('x' * 20000)",
+                "print('x' * 9000, end=''); sys.stderr.write('y' * 9000)",
+            ]:
+                editor.fill(
+                    "import sys\ndef solution(text):\n"
+                    f"    {writes}\n    return text.upper()"
+                )
+                click("运行公开测试")
+                expect(result).to_contain_text("普通输入 · 输出超限", timeout=10000)
+                expect(result).to_contain_text("空输入 · 输出超限", timeout=10000)
+                expect(result).not_to_contain_text("通过")
+                expect(runtime).to_have_count(0)
+            editor.fill("def solution(text):\n    return text.upper()")
+            click("运行公开测试")
+            expect(result).to_contain_text("普通输入 · 通过", timeout=10000)
+            expect(result).to_contain_text("空输入 · 通过", timeout=10000)
         editor.fill(loop)
         click("运行")
         expect(runtime).to_have_count(1, timeout=5000)

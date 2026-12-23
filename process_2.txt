@@ -998,3 +998,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-23T10:38:29] [PHASE-2-T135] BLOCKED | executor=Codex
 独立复验 1dc2de9c..3a734ea8，固定响应真实 Vue 温差换算与标点统计 | 两语言纠错、停止、超时、重开、讲义预览和旧 C 演示通过，PG 96、引擎 24、Vitest 317 通过，真实 Provider 0，证据 /tmp/edumind-r135.UwyvFA/review.log 和 private.log | P1 T133 web/src/code-lab/worker.js:47 无换行输出 20000 字符仍判通过，P1 T134 backend/course-engine/code-lab.mjs:69 未拦截提示中完整参考解，两语言刷新后仍可读 | 开发按原任务补输出计量、公开字段检查和回归，交回 T135 复验，暂不进入 T136。
+
+[2026-12-23T10:42:58] [PHASE-2-T133] RESUME | executor=Codex | branch=codex/phase-2-t133-t134-rework
+按 T135 P1 返工 Python 无换行输出的计量 | 待离线构建复测 | 真实 Provider 0 | 提交后按 T134 处理参考解外泄
+
+[2026-12-23T10:45:14] [PHASE-2-T133] VERIFIED | executor=Codex
+按字节接收并解码 Pyodide stdout、stderr，发布结果前冲刷尾段 | pnpm --dir web exec vite build tests/e2e/code-lab --config tests/e2e/code-lab/vite.config.ts --outDir /tmp/em135-rework/runner --emptyOutDir；backend/.venv/bin/python web/tests/e2e/code-lab/check.py /tmp/em135-rework/runner 通过。短串与换行保真，两流单独及合计超限均不判通过，重跑正常。证据 /tmp/em135-rework/runner.log | 真实 Provider 0 | 转入 T134 参考解外泄返工

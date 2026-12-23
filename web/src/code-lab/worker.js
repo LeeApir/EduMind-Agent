@@ -6,6 +6,7 @@
   let transcript = '';
   let overflow = false;
   const output = value => {
+    if (overflow) throw new Error('Output limit');
     const text = stringify(value);
     if (transcript.length + text.length > MAX_OUTPUT) {
       overflow = true;
@@ -14,6 +15,19 @@
     }
     transcript += text;
   };
+
+  function pythonOutput() {
+    const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+    return {
+      write(buffer) {
+        output(decoder.decode(buffer, { stream: true }));
+        return buffer.length;
+      },
+      finish() {
+        output(decoder.decode());
+      },
+    };
+  }
 
   // Remove capabilities from their defining prototypes as well as the global
   // object. The opaque origin and inherited CSP provide independent barriers.
@@ -44,7 +58,12 @@
             headers: { 'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' },
           });
         };
-        python = await loadPyodide({ indexURL, stdout: text => output(text + '\n'), stderr: text => output(text + '\n') });
+        python = await loadPyodide({
+          indexURL,
+          env: { PYTHONUNBUFFERED: '1' },
+          stdout: text => output(text + '\n'),
+          stderr: text => output(text + '\n'),
+        });
         files.clear();
       }
       disable(self, ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'WebTransport',
@@ -57,18 +76,35 @@
         warn: (...values) => output(values.map(stringify).join(' ') + '\n'),
         error: (...values) => output(values.map(stringify).join(' ') + '\n') });
       if (python) {
+        // Pyodide's batched callbacks deliver lines. Capture bytes so partial
+        // lines count toward the shared limit before a case can pass.
+        const stdout = pythonOutput();
+        const stderr = pythonOutput();
+        python.setStdout({ write: stdout.write });
+        python.setStderr({ write: stderr.write });
+        const flush = python.runPython(
+          'import sys\nlambda stdout=sys.stdout.flush, stderr=sys.stderr.flush: stdout() or stderr()'
+        );
         run = async () => {
-          python.globals.set('__edumind_input', input);
-          await python.runPythonAsync(source);
-          // Reject non-scalar values without exposing Python object handles.
-          return await python.runPythonAsync(
-            "import inspect as __edumind_inspect\n" +
-            "__edumind_signature = __edumind_inspect.signature(solution)\n" +
-            "if len(__edumind_signature.parameters) != 1: raise TypeError('Expected one input parameter')\n" +
-            "__edumind_value = solution(__edumind_input)\n" +
-            "if type(__edumind_value) not in (str, int, float, bool): raise TypeError('Expected a scalar return value')\n" +
-            "str(__edumind_value)"
-          );
+          try {
+            python.globals.set('__edumind_input', input);
+            await python.runPythonAsync(source);
+            // Reject non-scalar values without exposing Python object handles.
+            return await python.runPythonAsync(
+              "import inspect as __edumind_inspect\n" +
+              "__edumind_signature = __edumind_inspect.signature(solution)\n" +
+              "if len(__edumind_signature.parameters) != 1: raise TypeError('Expected one input parameter')\n" +
+              "__edumind_value = solution(__edumind_input)\n" +
+              "if type(__edumind_value) not in (str, int, float, bool): raise TypeError('Expected a scalar return value')\n" +
+              "str(__edumind_value)"
+            );
+          } finally {
+            if (!overflow) {
+              flush();
+              stdout.finish();
+              stderr.finish();
+            }
+          }
         };
       } else {
         run = () => {
