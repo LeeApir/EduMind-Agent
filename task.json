@@ -6049,7 +6049,7 @@
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T160",
       "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。",
-      "blocked_reason": "T159 四项 P1。旧课堂遇正常在途讲义停止且不可续，旧讲义失联重试阻塞其他用户，旧路径全局拒绝未暂停共享池，历史切换缺用量仍按零导入。交回 T159 返工，T161 暂停。",
+      "blocked_reason": "复验 591b7167，上轮四项 P1 的原反例均通过。T159 仍有一项 P1。旧讲义因 BUDGET 首次派发前被拦时不写 calls/bytes，已证实零派发仍被迁移预检拒绝，影响只切讲义和整课续做。暂停 T161。",
       "verification_results": [
         {
           "command": "backend/.venv/bin/python -u /tmp/edu160.9nIAnw/vue/live.py",
@@ -6090,6 +6090,36 @@
           "command": "additional.py::test_usage",
           "result": "P1 T159，course_history.py:154–165、347–358。仅改隔离银行家副本，完整基线 22 次、411969 字节。去掉课堂 calls_used 或 prompt_bytes，仍分别以 1 次或 4528 字节通过不足以覆盖历史的授权并切到 v2。按 ADR0070 §D 核对历史证据，无法确认基线则拒绝，禁止缺失按零，补失败时无写入对照。",
           "evidence": "/tmp/edu160.9nIAnw/additional.log:59–61"
+        },
+        {
+          "command": "backend/.venv/bin/python -u /tmp/edu160-check.y9wLgm/live.py",
+          "result": "真实 Vue 首页与 FastAPI、隔离 PG、固定 Gateway。12、14 幕操作课及 20 幕普通课首幕刷新、末幕、讲义刷新返回位置均通过。课堂+讲义 25+1、29+1、41+2，20 幕只补讲义。日志逐次派发与返回唯一，和授权账目一致。",
+          "evidence": "/tmp/edu160-check.y9wLgm/live.log:192、346、564，last20.png、handout20.png"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu160-check.y9wLgm/additional.py /tmp/edu160-check.y9wLgm/mixed.py",
+          "result": "复跑上轮全部原反例 9 passed。旧讲义在途不误停课堂，未知重试 409 且其他用户完成，余额和鉴权拒绝后共享池暂停，历史实际用量缺失拒绝。初次按 mixed.py、additional.py 顺序执行时全局暂停遗留影响一例，另起隔离库将暂停用例置末，未改脚本。",
+          "evidence": "/tmp/edu160-check.y9wLgm/ordered.log:59–75、prior.log:59–85"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_protocol.py /tmp/edu160-check.y9wLgm/bank.py；backend/.venv/bin/python /tmp/edu160-check.y9wLgm/restart.py；shasum -a 256 -c /tmp/edu160.9nIAnw/before",
+          "result": "27 passed。银行家旧策略余 3 需 4 拒绝，授权副本保留前八幕从 C9 完成，仅切已派发失败的讲义及命令重放通过。三进程失联占位和重复结算通过，原件摘要一致。",
+          "evidence": "/tmp/edu160-check.y9wLgm/history.log:226–258、restart.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s tests/test_course_generation_jobs.py -k \"step_trial or step_handout or shared_grant or step_resume_at_exact_limit\"",
+          "result": "26 passed，119 deselected。20 幕普通课、14 幕加长操作课分别 41 次、29 次并跨越 800 KiB。改动文件 Ruff、git diff f478c152..591b7167 --check 与 python3 scripts/check_catalog_workflow.py 通过。",
+          "evidence": "/tmp/edu160-check.y9wLgm/trial.log:677、823、1583"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu160-check.y9wLgm/zero.py",
+          "result": "P1 T159，3 failed。真实 v1 路径首次派发前因 BUDGET 停止，course_handouts.py:364–372 仅保存 failed/BUDGET，om_legacy_dispatches 讲义记录为零。course_history.py:98–100、198 先要求 calls/bytes 都存在，未进入零派发识别。单幕限 3 和默认 12 幕操作课发布后只切讲义、14 幕仅出大纲后整课切换均被拒，违反 ADR0070:181。",
+          "evidence": "/tmp/edu160-check.y9wLgm/zero.py、zero.log:59–85、111、137"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu160-check.y9wLgm/control.py",
+          "result": "3 个隔离对照通过。只给已证实零派发的讲义副本显式写入 calls=0、bytes=0，1/12 幕课堂不变，14 幕原 ID 续完，讲义分别一次完成。返工需覆盖已存在旧记录，依据可信未派发证据识别零用量，并保留原快照、审批及授权核验。已发、曾重试、字段残缺或证据矛盾时不得猜零。保留原缺用量拒绝回归。",
+          "evidence": "/tmp/edu160-check.y9wLgm/control.py、control.log:59–73"
         }
       ]
     },
