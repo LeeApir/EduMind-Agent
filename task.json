@@ -5338,7 +5338,7 @@
       "id": "PHASE-2-T145",
       "phase": "Phase 2",
       "title": "设计整课分步调度与新旧任务兼容契约",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T144"
@@ -5357,7 +5357,21 @@
         "用大纲失败、第 9 幕动作失败、第 10 幕先返回、在途失联、讲义先完成和仅缺发布六条时序手工推演，列明可发请求、可见幕、恢复点与失败结果。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T145",
-      "execution_gate": "开发对话仅提交设计和样例，交 T146 独立评审，不实施。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话仅提交设计和样例，交 T146 独立评审，不实施。仅隔离验证，不调用真实模型、不写原课。",
+      "started_at": "2026-12-23T15:06:08",
+      "completed_at": "2026-12-23T15:17:32",
+      "verification_results": [
+        {
+          "command": "git -C ../GITHUB/OpenMAIC rev-parse 959909c5^{commit}；git -C ../GITHUB/OpenMAIC show 959909c5:lib/server/generation/run/plan.ts；手工推演六条时序",
+          "result": "固定版本与步骤选择、重试差异核对，六例列明出站、可学范围、失败与恢复点",
+          "evidence": "docs/ADR/0070-course-step-scheduling.md"
+        },
+        {
+          "command": "python3 /tmp/em145/check.py；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "26 项顺序、任务号、六条时序、JSON 摘录与本地引用检查通过，仅设计",
+          "evidence": "docs/design/phase-2-learning/om-scheduling.md；docs/ADR/0070-course-step-scheduling.md"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T146",
