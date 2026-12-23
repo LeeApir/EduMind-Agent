@@ -161,6 +161,7 @@ def view(job: Job, now: datetime) -> Handout:
             retry_blocker=retry_blocker,
             retry_available=state == "failed"
             and course_generation_enabled()
+            and branch.get("retry_after", 0) <= now.timestamp()
             and error != "BUDGET"
             and (
                 job.handout_scheduler_version == 1

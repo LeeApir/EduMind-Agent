@@ -193,7 +193,7 @@ async def begin_attempt(
     reserved: bool = False,
 ) -> None:
     _, branch, step = await lock_step(db, lease, step_id, dependencies)
-    if step["state"] not in {"ready", "retry_wait"}:
+    if step["state"] != "ready":
         raise StepConflict("step unavailable for attempt")
     if reserved:
         receipt = await one(

@@ -21,6 +21,7 @@ from app.services.course_engine import (
     run_engine_step,
     validate_engine_plan,
 )
+from app.services.course_step_retry import HARD_STOP, remaining_wait, schedule_retry
 from app.services.course_step_settlement import (
     CapacityBusy,
     DispatchUnavailable,
@@ -99,7 +100,9 @@ class IsolatedAuthorization:
     pools: tuple[UUID, UUID, UUID, UUID]
 
 
-async def provision_isolated_job(db: AsyncSession, scope: JobScope) -> IsolatedAuthorization:
+async def provision_isolated_job(
+    db: AsyncSession, scope: JobScope, *, automatic_retries: bool = True
+) -> IsolatedAuthorization:
     """Explicit fixture setup. No HTTP option, deployment switch or live Provider."""
     name = await db.scalar(select(func.current_database()))
     if not name or not name.startswith("edumind_catalog_p15_t020_"):
@@ -155,6 +158,7 @@ async def provision_isolated_job(db: AsyncSession, scope: JobScope) -> IsolatedA
         "call_limit": call_limit,
         "prompt_byte_limit": byte_limit,
         "remaining_step_calls": 1,
+        "automatic_retries": automatic_retries,
     }
     return IsolatedAuthorization(scope, grant, pools)
 
@@ -253,10 +257,7 @@ class LimitedStepWorker:
         if lease is None:
             return False
         try:
-            if branch == "handout":
-                await self._handout(lease, job)
-            else:
-                await self._classroom(lease, job)
+            await self._drive(lease)
         except (CapacityBusy, PendingAdmission):
             # Reservation rolled back before begin_attempt. Yield to the next queue poll.
             async with self.sessions.begin() as db:
@@ -290,6 +291,25 @@ class LimitedStepWorker:
             logger.error("Isolated classroom step failed (%s)", type(error).__name__)
             await self._pause(lease, CourseEngineError("GENERATION_FAILED"))
         return True
+
+    async def _drive(self, lease: StepLease) -> None:
+        while True:
+            async with self.sessions.begin() as db:
+                job = await _locked_job(db, self.scope)
+                await lock_lease(db, lease)
+                delay = await remaining_wait(db, lease)
+            if delay:
+                await asyncio.sleep(delay)
+                continue
+            try:
+                if lease.branch == "handout":
+                    await self._handout(lease, job)
+                else:
+                    await self._classroom(lease, job)
+                return
+            except (CourseEngineError, PlaybackCheckError, DraftError) as error:
+                if not await self._pause(lease, error):
+                    return
 
     async def _claim(self, db: AsyncSession, job: Job, branch: str) -> StepLease | None:
         holder = uuid4()
@@ -958,6 +978,13 @@ class LimitedStepWorker:
             if accepted:
                 await audit(db, row, lease, attempt["id"], "committed")
                 if lease.branch == "classroom":
+                    if work.kind in {"outline", "content", "actions"}:
+                        row.progress = {
+                            **row.progress,
+                            "manual_attempt": False,
+                            "repair_code": None,
+                            "repair_diagnostic": None,
+                        }
                     if work.kind in {"content", "actions"}:
                         row.progress = {
                             **row.progress,
@@ -1006,13 +1033,13 @@ class LimitedStepWorker:
             reason=reason,
         )
 
-    async def _pause(self, lease: StepLease, error: Exception) -> None:
+    async def _pause(self, lease: StepLease, error: Exception) -> bool:
         async with self.sessions.begin() as db:
             try:
                 row = await _locked_job(db, self.scope)
                 await lock_lease(db, lease)
             except StepConflict:
-                return
+                return False
             progress = row.progress
             handout = progress.get("handout", {})
             unknown = bool(
@@ -1041,7 +1068,8 @@ class LimitedStepWorker:
             active = await one(
                 db,
                 """
-                SELECT s.id, s.kind, t.id AS attempt, t.state, a.body, a.digest
+                SELECT s.id, s.kind, s.scene_order, s.plan_revision,
+                       t.id AS attempt, t.state, a.body, a.digest
                 FROM om_run_steps s JOIN om_run_attempts t ON t.step_id=s.id
                 LEFT JOIN om_run_artifacts a ON a.attempt_id=t.id AND a.step_id=s.id
                   AND a.owner_id=s.owner_id AND a.job_id=s.job_id AND a.role='candidate'
@@ -1077,7 +1105,45 @@ class LimitedStepWorker:
                 )
                 if not retry and active is not None and active["state"] == "returned":
                     code = "RESULT_MISSING"
+            if code in HARD_STOP or (
+                diagnostic
+                and diagnostic.reason
+                in {"SIZE_LIMIT", "INVALID_IMAGE", "INVALID_WIDGET", "COURSE_STRUCTURE"}
+            ):
+                retry = False
+            if (
+                code == "INTERRUPTED"
+                and active is None
+                and await one(
+                    db,
+                    """
+                SELECT 1 FROM om_run_steps WHERE owner_id=:owner AND job_id=:job
+                  AND (kind='handout')=:handout AND state='retry_wait'
+            """,
+                    **self.scope.params(),
+                    handout=lease.branch == "handout",
+                )
+            ):
+                await self._branch_status(db, lease, "queued")
+                if lease.branch == "handout":
+                    handouts.save(row, {**handout, "status": "queued"})
+                    row.handout_rev += 1
+                else:
+                    row.state, row.deadline_at = "queued", None
+                    row.class_rev += 1
+                return False
             retry = retry and not unknown and not progress.get("plan", {}).get("issues")
+            automatic, due = False, 0.0
+            if retry and active is not None and active["state"] == "returned":
+                automatic, due = await schedule_retry(
+                    db,
+                    lease,
+                    active,
+                    progress,
+                    code,
+                    diagnostic,
+                    error.delay if isinstance(error, Refusal) else None,
+                )
             await query(
                 db,
                 """
@@ -1094,6 +1160,18 @@ class LimitedStepWorker:
                 epoch=lease.epoch,
                 code=code,
             )
+            if automatic and active is not None:
+                if lease.branch == "classroom":
+                    row.progress = {
+                        **progress,
+                        "repair_code": code,
+                        "repair_diagnostic": diagnostic.model_dump() if diagnostic else None,
+                    }
+                    row.class_rev += 1
+                else:
+                    row.handout_rev += 1
+                await audit(db, row, lease, active["attempt"], "retry_wait", code)
+                return True
             await query(
                 db,
                 """
@@ -1123,7 +1201,14 @@ class LimitedStepWorker:
             await self._branch_status(db, lease, "unknown" if unknown else "paused", code)
             if lease.branch == "handout":
                 handouts.save(
-                    row, {**handout, "status": "failed", "error": code, "retry_allowed": retry}
+                    row,
+                    {
+                        **handout,
+                        "status": "failed",
+                        "error": code,
+                        "retry_allowed": retry,
+                        "retry_after": due,
+                    },
                 )
                 row.handout_rev += 1
             else:
@@ -1141,6 +1226,7 @@ class LimitedStepWorker:
                     ),
                     "resume_blocker": None if retry else code,
                     "last_failure_code": code,
+                    "retry_after": due,
                     "diagnostic": diagnostic.model_dump(exclude_none=True) if diagnostic else None,
                 }
                 row.class_rev += 1
@@ -1158,3 +1244,4 @@ class LimitedStepWorker:
                 )
             else:
                 jobs.log_usage(db, row, lease.branch, "failed", code)
+            return False

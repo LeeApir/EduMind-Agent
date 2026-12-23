@@ -140,6 +140,8 @@ def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
             blocker = "UNKNOWN_RESULT"
         elif progress.get("task_engine_mode") and not procedural_skill_enabled():
             blocker = "SKILL_DISABLED"
+        elif progress.get("retry_after", 0) > now.timestamp():
+            blocker = "RETRY_AFTER"
         elif blocker is None and policy == "limited":
             if budget is None:
                 blocker = "CHECKPOINT_INVALID"

@@ -53,6 +53,9 @@ async def queue_step_command(
             """
         SELECT b.grant_id FROM om_run_branches b JOIN om_run_grants g ON g.id=b.grant_id
         WHERE b.owner_id=:owner AND b.job_id=:job AND b.branch=:branch AND b.state='paused'
+          AND NOT EXISTS (SELECT 1 FROM om_run_steps s WHERE s.owner_id=b.owner_id
+            AND s.job_id=b.job_id AND (s.kind='handout')=(b.branch='handout')
+            AND s.state='paused' AND s.next_at > clock_timestamp())
           AND NOT g.revoked AND g.expires_at > clock_timestamp()
           AND NOT EXISTS (SELECT 1 FROM om_run_settlements r
             WHERE r.grant_id=g.id AND r.dispatch_state='unknown' AND r.settled_at IS NULL)
@@ -69,13 +72,23 @@ async def queue_step_command(
         job.class_rev += 1
         job.progress = {
             **progress,
+            "manual_attempt": True,
             "repair_code": job.progress.get("last_failure_code"),
             "repair_diagnostic": progress.get("diagnostic"),
             "diagnostic": None,
         }
     else:
         job.handout_rev += 1
-        handouts.save(job, {**handout, "status": "queued", "error": None, "retry_allowed": False})
+        handouts.save(
+            job,
+            {
+                **handout,
+                "status": "queued",
+                "error": None,
+                "retry_allowed": False,
+                "manual_attempt": True,
+            },
+        )
 
     await query(
         db,

@@ -5718,7 +5718,7 @@
       "id": "PHASE-2-T153",
       "phase": "Phase 2",
       "title": "对可恢复步骤执行有限重试",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T152"
@@ -5736,7 +5736,13 @@
         "用可控时钟和固定响应核对临时失败后成功、连续失败、重启、取消、重复命令、限额耗尽与不可重试错误的准确派发序列。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T153",
-      "execution_gate": "开发对话按授权串行领取，交接 T155 前停止。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话按授权串行领取，交接 T155 前停止。仅隔离验证，不调用真实模型、不写原课。",
+      "started_at": "2026-12-23T19:02:38",
+      "completed_at": "2026-12-23T19:10:15",
+      "verification_results": [
+        "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py -k \"step_handout_retry or step_terminal or step_auto or step_one_correction or step_retry_wait\" 17 passed，见 /tmp/em152/retry2.log。覆盖四类派发、课堂表格及动作纠正、讲义手动、重启、取消、重复命令、长冷却与耗尽。",
+        "隔离新任务默认开启，旧夹具手动恢复路径固定关闭自动重试。实际模型调用 0。"
+      ]
     },
     {
       "id": "PHASE-2-T154",

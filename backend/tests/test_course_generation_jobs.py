@@ -1512,7 +1512,7 @@ def test_skill_mode_requires_both_gates(setup, monkeypatch, enabled, selected):
     assert not builds and not adapter.calls
 
 
-def prepare_step_fixture(client, headers, adapter):
+def prepare_step_fixture(client, headers, adapter, *, automatic=True):
     from app.services.course_step_store import JobScope
     from app.services.course_step_worker import LimitedStepWorker, provision_isolated_job
 
@@ -1524,7 +1524,7 @@ def prepare_step_fixture(client, headers, adapter):
 
     async def provision(sessions):
         async with sessions.begin() as db:
-            return await provision_isolated_job(db, scope)
+            return await provision_isolated_job(db, scope, automatic_retries=automatic)
 
     auth = dbwork(provision)
 
@@ -1543,7 +1543,7 @@ def test_isolated_step_worker_persists_ninth_content_and_teachable_prefix(setup)
     adapter.fail_at = 9
     adapter.failure = "invalid-action"
     client = TestClient(app, base_url="https://testserver")
-    course, scope, auth, run = prepare_step_fixture(client, guest(client), adapter)
+    course, scope, auth, run = prepare_step_fixture(client, guest(client), adapter, automatic=False)
     assert run()
     path = f"{URL}/{course}"
     view = client.get(path + "/classroom", headers={"X-Course-Protocol": "2"}).json()
@@ -1637,7 +1637,7 @@ def test_step_resume_rebuilds_only_ninth_action_and_keeps_course_identity(setup)
     adapter.fail_at, adapter.failure = 9, "invalid-action"
     client = TestClient(app, base_url="https://testserver")
     session = guest(client)
-    course, scope, _, run = prepare_step_fixture(client, session, adapter)
+    course, scope, _, run = prepare_step_fixture(client, session, adapter, automatic=False)
     headers = {"X-Course-Protocol": "2"}
     path = f"{URL}/{course}/classroom"
     assert run()
@@ -1733,7 +1733,7 @@ def test_step_resume_restores_only_missing_work(setup, monkeypatch, fault):
     monkeypatch.setattr(adapter, "generate_text", reply)
     monkeypatch.setattr(worker, "save_generated_classroom", publish)
     monkeypatch.setattr(worker.LimitedStepWorker, "_commit", commit)
-    course, scope, _, run = prepare_step_fixture(client, session, adapter)
+    course, scope, _, run = prepare_step_fixture(client, session, adapter, automatic=False)
     assert run()
     headers = {"X-Course-Protocol": "2"}
     before = client.get(f"{URL}/{course}/classroom", headers=headers).json()
@@ -1945,7 +1945,7 @@ def test_step_rejected_actions_still_require_dispatch(setup, monkeypatch):
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "3")
     client = TestClient(app, base_url="https://testserver")
     session = guest(client)
-    course, _, _, run = prepare_step_fixture(client, session, adapter)
+    course, _, _, run = prepare_step_fixture(client, session, adapter, automatic=False)
     assert run()
     job = client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()
     assert job["diagnostic"]["reason"] == "INVALID_ACTION_TARGET"
@@ -1966,7 +1966,7 @@ def test_handout_waits_for_classroom_admission_at_exact_limit(setup, monkeypatch
         monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "4")
     client = TestClient(app, base_url="https://testserver")
     session = guest(client)
-    course, scope, auth, run = prepare_step_fixture(client, session, adapter)
+    course, scope, auth, run = prepare_step_fixture(client, session, adapter, automatic=False)
     path = f"{URL}/{course}"
     headers = {"X-Course-Protocol": "2"}
     if scenes == 11:
@@ -2040,7 +2040,7 @@ def test_handout_rechecks_budget_after_action_rejection(setup, monkeypatch):
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
     session = guest(client)
-    course, _, _, run = prepare_step_fixture(client, session, adapter)
+    course, _, _, run = prepare_step_fixture(client, session, adapter, automatic=False)
     path = f"{URL}/{course}"
     headers = {"X-Course-Protocol": "2"}
     original = LimitedStepWorker._commit
@@ -2191,3 +2191,139 @@ def test_step_interruption_either_side_of_dispatch(setup, monkeypatch, sent):
             """), {"grant": auth.grant})).one() == (int(sent), 0)
 
     dbwork(verify)
+
+
+def temporary_refusal(delay=0):
+    from app.services.provider_gateway import RejectionEvidence
+
+    return ProviderError(ProviderErrorCode.RATE_LIMITED, rejection=RejectionEvidence.RATE_LIMIT,
+                         retry_after_seconds=delay)
+
+
+@pytest.mark.parametrize("target", ["outline", "content", "actions", "handout"])
+def test_step_auto_retry_only_failed_step(setup, monkeypatch, target):
+    monkeypatch.setattr("app.services.course_step_retry.random.uniform", lambda *_: 0)
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    course, _, _, run = prepare_step_fixture(client, guest(client), adapter)
+    reply = adapter.generate_text
+    sequence = []
+    expected = ["outline", "content", "actions", "handout"]
+    position = expected.index(target)
+
+    async def transient(request):
+        system = request.messages[0].content
+        stage = next((kind for marker, kind in [
+            ("# Scene Outline", "outline"), ("# Slide Content", "content"),
+            ("# Slide Action", "actions"),
+        ] if system.startswith(marker)), "handout")
+        sequence.append(stage)
+        if stage == target and sequence.count(stage) == 1:
+            raise temporary_refusal()
+        return await reply(request)
+
+    adapter.generate_text = transient
+    assert run() and run("handout")
+    assert sequence == expected[:position] + [target] + expected[position:]
+    path = f"{URL}/{course}"
+    headers = {"X-Course-Protocol": "2"}
+    assert client.get(path, headers=headers).json()["status"] == "succeeded"
+    assert client.get(path + "/handout", headers=headers).json()["status"] == "ready"
+
+
+@pytest.mark.parametrize("failure", ["invalid-action", "duplicate-cell", "engine"])
+def test_step_one_correction_preserves_content_binding(setup, monkeypatch, failure):
+    monkeypatch.setattr("app.services.course_step_retry.random.uniform", lambda *_: 0)
+    adapter, _ = setup
+    adapter.fail_at, adapter.failure = 1, failure
+    client = TestClient(app, base_url="https://testserver")
+    course, _, _, run = prepare_step_fixture(client, guest(client), adapter)
+    reply = adapter.generate_text
+
+    async def incorrect(request):
+        response = await reply(request)
+        if adapter.calls[-1] == ("scene-actions" if failure == "invalid-action"
+                                 else "scene-content"):
+            adapter.call_offset -= 1
+        return response
+
+    adapter.generate_text = incorrect
+    assert run() and not run()
+    job = client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()
+    assert job["status"] == "failed" and job["resume_available"], job
+    if failure == "invalid-action":
+        assert adapter.calls == ["outline", "scene-content", "scene-actions", "scene-actions"]
+        target = re.search(r'- id: "([^"]+)"', adapter.scene_prompts[2][1]).group(1)
+        assert target in adapter.scene_prompts[3][1]
+    else:
+        assert adapter.calls == ["outline", "scene-content", "scene-content"]
+    if failure != "engine":
+        assert adapter.scene_prompts[-1][1] != adapter.scene_prompts[-2][1]
+        assert "REJECTED_PRIVATE" not in adapter.scene_prompts[-1][1]
+
+
+@pytest.mark.parametrize("mode", ["restart", "cooldown", "budget", "handout"])
+def test_step_retry_wait_bound_and_manual_command(setup, monkeypatch, mode):
+    from app.services.course_step_worker import LimitedStepWorker
+
+    monkeypatch.setattr("app.services.course_step_retry.random.uniform", lambda *_: 0)
+    if mode == "budget":
+        monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "1")
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    session = guest(client)
+    course, scope, auth, run = prepare_step_fixture(client, session, adapter)
+    path = f"{URL}/{course}"
+    headers = {"X-Course-Protocol": "2"}
+    if mode == "handout":
+        assert run()
+    seen = asyncio.Event()
+    calls = []
+
+    async def fail(request):
+        calls.append(request)
+        seen.set()
+        raise temporary_refusal(301 if mode == "cooldown" else
+                                45 if mode == "restart" and len(calls) == 1 else 0)
+
+    adapter.generate_text = fail
+
+    async def interrupt(sessions):
+        task = asyncio.create_task(LimitedStepWorker(sessions, auth, fail).run())
+        await asyncio.wait_for(seen.wait(), 5)
+        async with asyncio.timeout(5):
+            while True:
+                async with sessions() as db:
+                    waiting = await db.scalar(text("""
+                        SELECT retry_count FROM om_run_steps WHERE job_id=:job
+                          AND state='retry_wait' AND next_at>clock_timestamp()+interval '40 sec'
+                    """), scope.params())
+                if waiting == 1:
+                    break
+                await asyncio.sleep(0.01)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        async with sessions.begin() as db:
+            await db.execute(text("UPDATE om_run_steps SET next_at=clock_timestamp() "
+                                  "WHERE job_id=:job AND state='retry_wait'"), scope.params())
+
+    if mode == "restart":
+        dbwork(interrupt)
+    if mode == "handout":
+        assert run("handout") and not run("handout")
+        assert len(calls) == 2
+        assert client.get(path + "/handout", headers=headers).json()["retry_available"]
+        assert client.get(path, headers=headers).json()["status"] == "succeeded"
+        return
+    assert run() and not run()
+    job = client.get(path, headers=headers).json()
+    assert job["status"] == "failed"
+    if mode == "restart":
+        assert len(calls) == 3 and job["resume_available"]
+        assert step_resume(client, course, session, job["revision"]).status_code == 202
+        assert step_resume(client, course, session, job["revision"]).status_code == 200
+        assert run() and not run() and len(calls) == 4
+    else:
+        assert not job["resume_available"] and len(calls) == 1
+        assert step_resume(client, course, session, job["revision"]).status_code == 409
