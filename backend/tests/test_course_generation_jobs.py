@@ -105,6 +105,9 @@ class ReplayAdapter:
             return TextResult("{}" if self.handout_failure else json.dumps(draft),
                               "fixed-response", TokenUsage(17, 9))
         self.scene_prompts.append((system.content, user.content))
+        # A shared replay adapter keeps global dispatch history across sequential courses.
+        if system.content.startswith("# Scene Outline Generator"):
+            self.call_offset = -len(self.calls)
         order = (len(self.calls) + 1 + self.call_offset) // 2
         if system.content.startswith("# Scene Outline Generator"):
             stage = "outline"
@@ -2475,3 +2478,80 @@ def test_step_output_size_limit_never_retries(setup, handout):
     job = client.get(path, headers={"X-Course-Protocol": "2"}).json()
     assert job["error" if handout else "error_code"] == "OUTPUT_SIZE_LIMIT"
     assert not job["retry_available" if handout else "resume_available"]
+
+
+@pytest.mark.parametrize("body", ["", " "])
+def test_completed_empty_response_keeps_usage(setup, monkeypatch, body):
+    import httpx
+    import test_deepseek_responses as deep
+
+    monkeypatch.setattr("app.services.course_step_retry.random.uniform", lambda *_: 0)
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    course, _, auth, run = prepare_step_fixture(client, guest(client), adapter)
+
+    def handler(request):
+        return httpx.Response(200, json=deep.response(body))
+
+    gateway = ProviderGateway(deep.adapter(httpx.MockTransport(handler)))
+    adapter.generate_text = gateway.generate_text
+    assert run() and not run()
+    job = client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()
+    assert job["error_code"] == "ENGINE_REJECTED_OUTPUT" and job["resume_available"]
+
+    async def verify(sessions):
+        async with sessions() as db:
+            receipts = (await db.execute(text("""
+                SELECT dispatch_state, released_at IS NOT NULL, tokens
+                FROM om_run_settlements WHERE grant_id=:grant
+            """), {"grant": auth.grant})).all()
+            assert receipts == [("returned", True, 17)] * 2
+
+    dbwork(verify)
+
+
+def test_full_pool_requeues_independent_job_after_late_receipt(setup):
+    from dataclasses import replace
+
+    from app.services.course_step_settlement import TerminalReceipt, settle_dispatch
+    from app.services.course_step_worker import LimitedStepWorker
+
+    adapter, _ = setup
+
+    def create():
+        client = TestClient(app, base_url="https://testserver")
+        course, scope, auth, _ = prepare_step_fixture(client, guest(client), adapter)
+        return client, course, scope, auth
+
+    _, _, owner, first = create()
+    client, course, _, second = create()
+    shared = replace(second, pools=first.pools[:2] + second.pools[2:])
+
+    async def lost(request):
+        raise ConnectionError
+
+    async def exercise(sessions):
+        assert await LimitedStepWorker(sessions, first, lost).run()
+        assert not await LimitedStepWorker(sessions, first, adapter.generate_text).run()
+        async with sessions.begin() as db:
+            await db.execute(text("DELETE FROM users WHERE id=:owner"), owner.params())
+            attempt, size = (await db.execute(text("""
+                SELECT attempt_id,reserved_bytes FROM om_run_settlements WHERE grant_id=:grant
+            """), {"grant": first.grant})).one()
+        for _ in range(2):
+            assert await LimitedStepWorker(sessions, shared, adapter.generate_text).run()
+            assert not adapter.calls
+        async with sessions.begin() as db:
+            assert not await db.scalar(text("""
+                SELECT count(*) FROM om_run_settlements WHERE grant_id=:grant
+            """), {"grant": second.grant})
+            receipt = TerminalReceipt("provider_terminal", 1, size, 12)
+            assert await settle_dispatch(db, attempt, receipt)
+            assert not await settle_dispatch(db, attempt, receipt)
+        assert await LimitedStepWorker(sessions, shared, adapter.generate_text).run()
+
+    dbwork(exercise)
+    assert len(adapter.calls) == 3
+    assert client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()[
+        "status"
+    ] == "succeeded"

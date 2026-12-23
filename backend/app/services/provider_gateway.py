@@ -154,6 +154,7 @@ _RETRYABLE_CODES = frozenset(
 class OutputFailureReason(StrEnum):
     """Content-free diagnostics; never carry vendor text or schema values."""
 
+    EMPTY_TEXT = "EMPTY_TEXT"
     RESPONSE_INCOMPLETE = "RESPONSE_INCOMPLETE"
     OUTPUT_TOKEN_LIMIT = "OUTPUT_TOKEN_LIMIT"
     RESPONSE_JSON_INVALID = "RESPONSE_JSON_INVALID"

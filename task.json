@@ -5711,7 +5711,8 @@
       "completed_at": "2026-12-23T19:02:21",
       "verification_results": [
         "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py -k \"shared_pool_unknown or interruption_either or terminal_evidence or missing_usage_does\" 9 passed；单独 tests/test_course_step_store.py 7 passed。见 /tmp/em152/{evidence,store}.log。首次先跑 jobs 后跑存储，34 passed，空库降级前提不满足，见 first.log。",
-        "backend 下 .venv/bin/python -m pytest -q tests/test_deepseek_responses.py 58 passed。Ruff 与 mypy --follow-imports=silent 通过。仅固定响应，覆盖 429 原因、未知单槽、双用户满池和迟到结算。"
+        "backend 下 .venv/bin/python -m pytest -q tests/test_deepseek_responses.py 58 passed。Ruff 与 mypy --follow-imports=silent 通过。仅固定响应，覆盖 429 原因、未知单槽、双用户满池和迟到结算。",
+        "T155 返工。backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py /tmp/edumind-r155.Q4IFoV/check.py -k \"full_pool or http_final or completed_empty or isolates_unknown or busy_branch\"，10 passed，/tmp/em155fix/152b.log。空正文与空格同样结算17 tokens。失联满池独立任务零派发，迟到回执释放后第三、四课均成功。"
       ]
     },
     {

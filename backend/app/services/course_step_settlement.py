@@ -82,19 +82,13 @@ async def reserve_dispatch(db: AsyncSession, reservation: Reservation) -> None:
         raise DispatchUnavailable("invalid reservation")
     busy = False
     for pool in pools:
+        # Unknown and detached attempts keep their slots. Full capacity is
+        # temporary for independent jobs, even when no live holder remains.
         count = await one(
-            db,
-            """
-            SELECT count(*) AS used, count(*) FILTER (
-                WHERE r.dispatch_state IN ('reserved','dispatching')
-                  AND r.detached_at IS NULL AND s.lease_until > clock_timestamp()
-            ) AS active
-            FROM om_run_slots s JOIN om_run_settlements r USING (attempt_id)
-            WHERE s.pool_id = :pool
-            """,
+            db, "SELECT count(*) AS used FROM om_run_slots WHERE pool_id=:pool",
             pool=pool["id"],
         )
-        if pool["paused"] or count is None or count["used"] - count["active"] >= pool["capacity"]:
+        if pool["paused"] or count is None:
             raise DispatchUnavailable("capacity unavailable")
         busy |= count["used"] >= pool["capacity"]
     if busy:

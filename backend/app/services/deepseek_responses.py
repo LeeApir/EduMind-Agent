@@ -271,7 +271,11 @@ def _result(payload: object) -> TextResult:
             parts.append(part["text"])
     text = "".join(parts)
     if not text:
-        raise ProviderError(ProviderErrorCode.INVALID_OUTPUT)
+        raise ProviderError(
+            ProviderErrorCode.INVALID_OUTPUT,
+            output_failure_reason=OutputFailureReason.EMPTY_TEXT,
+            usage=_usage(payload),
+        )
     return TextResult(
         text=text,
         model_id=model,

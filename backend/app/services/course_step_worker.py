@@ -204,6 +204,8 @@ def terminal_failure(error: ProviderError) -> Refusal | None:
     ):
         return Refusal(error.rejection.value, error.retry_after_seconds)
     if error.code == ProviderErrorCode.INVALID_OUTPUT:
+        if error.output_failure_reason == OutputFailureReason.EMPTY_TEXT:
+            return Refusal("ENGINE_REJECTED_OUTPUT")
         if error.output_failure_reason == OutputFailureReason.OUTPUT_TOKEN_LIMIT:
             return Refusal("OUTPUT_TRUNCATED")
         if error.output_failure_reason == OutputFailureReason.RESPONSE_INCOMPLETE:
@@ -874,6 +876,11 @@ class LimitedStepWorker:
             if current is None or current.user_id != self.scope.owner:
                 raise StepConflict("job unavailable")
             progress = current.progress
+            if await one(db, """
+                SELECT 1 FROM om_run_branches WHERE owner_id=:owner AND job_id=:job
+                  AND state='unknown' LIMIT 1
+            """, **self.scope.params()):
+                raise DispatchUnavailable("unresolved request")
         if lease.branch == "classroom":
             diagnostic = safe_diagnostic(progress.get("repair_diagnostic"))
             repair_code = progress.get("repair_code")
