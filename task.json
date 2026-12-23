@@ -4766,7 +4766,7 @@
       "id": "PHASE-2-T133",
       "phase": "Phase 2",
       "title": "提供 Python 与 JavaScript 浏览器本地运行和测试",
-      "status": "todo",
+      "status": "done",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T132"
@@ -4785,7 +4785,16 @@
         "在构建产物离线实测两种语言的正确、错误、超时、停止、输出超限、重跑和环境不可用。核对资源、网络、日志、存储、消息来源与清理，不用固定输出替代运行。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T133",
-      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。"
+      "execution_gate": "由开发对话按授权与依赖串行领取。仅离线和固定响应，不写真实课程，不调用真实 Provider。",
+      "started_at": "2026-12-23T09:41:47",
+      "completed_at": "2026-12-23T09:58:19",
+      "verification_results": [
+        {
+          "command": "pnpm --dir web typecheck; pnpm --dir web exec vite build tests/e2e/code-lab --config tests/e2e/code-lab/vite.config.ts --outDir /tmp/edumind-code-lab-dist --emptyOutDir; backend/.venv/bin/python web/tests/e2e/code-lab/check.py /tmp/edumind-code-lab-dist",
+          "result": "Chromium 离线验证两种语言真实执行、逐例隔离、错误、超时、停止、输出上限、清理与依赖缺失；浏览器无硬性 CPU/内存配额",
+          "evidence": "/tmp/em133-134/"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T134",
