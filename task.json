@@ -6023,7 +6023,8 @@
       "id": "PHASE-2-T160",
       "phase": "Phase 2",
       "title": "独立复验取消整课限额与历史课程兼容",
-      "status": "todo",
+      "status": "blocked",
+      "started_at": "2026-12-23T22:52:46",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T156",
@@ -6044,7 +6045,50 @@
         "以真实 Vue、隔离 PG 与固定响应复跑新旧策略，核对接口兼容、日志、派发与回退证据，记录未验证项。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T160",
-      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。",
+      "blocked_reason": "T159 四项 P1。旧课堂遇正常在途讲义停止且不可续，旧讲义失联重试阻塞其他用户，旧路径全局拒绝未暂停共享池，历史切换缺用量仍按零导入。交回 T159 返工，T161 暂停。",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python -u /tmp/edu160.9nIAnw/vue/live.py",
+          "result": "80157e54，隔离 PostgreSQL、真实 Vue 首页、FastAPI 生命周期 worker、固定 Gateway。12、14 幕操作课和 20 幕普通课首幕刷新、末幕、讲义刷新往返保留位置均通过。课堂+讲义派发分别为 25+1、29+1、41+2，20 幕讲义独立重试，课堂版本不变。后台日志逐尝试与实际派发、返回和 PG 对齐，product 次数及字节上限均 NULL。首次脚本从浏览器事件循环直接核账报错，独立线程重跑通过。",
+          "evidence": "/tmp/edu160.9nIAnw/vue/live.log:192、346、564，vue/last20.png、vue/handout20.png"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_protocol.py /tmp/edu160.9nIAnw/bank.py；shasum -a 256 -c /tmp/edu160.9nIAnw/before",
+          "result": "16 通过。旧成功课、只切讲义、旧键、重放、切换中断、回退、旧任务版本保持。银行家原副本余 3 需 4 被拒，隔离授权副本同 ID 从 C9 补 4 次，前八幕不变，10 幕完成。两份原样例摘要一致。",
+          "evidence": "/tmp/edu160.9nIAnw/history.log:151–183、bank.py"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s tests/test_course_generation_jobs.py -k \"step_trial or step_handout or shared_grant or step_resume_at_exact_limit\"",
+          "result": "定向 26 通过，119 未选。20 幕 41 次 845181 字节、加长教学上下文 14 幕 29 次 876507 字节，显式授权拒绝、恢复与讲义独立验证。",
+          "evidence": "/tmp/edu160.9nIAnw/trial.log:677、823、1583"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/edu160.9nIAnw/restart.py",
+          "result": "独立三进程通过。共享单槽下 v1 失联，第二进程 v2 零派发，第三进程核对迟到及重复回执，v2 课堂 3 次、讲义 1 次，最终零占槽。",
+          "evidence": "/tmp/edu160.9nIAnw/restart.log:59–82"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu160.9nIAnw/mixed.py",
+          "result": "1 通过、4 失败。P1 T159，course_runtime.py:251–264 把同课一切未释放的请求当未决，course_generation_jobs.py:709–712 直接失败。大纲后或首幕完成后让旧讲义先正常派发、稍后返回，课堂分别在 0/2、1/2 停止，DISPATCH_UNAVAILABLE 且不可续，讲义 ready。等讲义返回再派发则成功。区分正常在途与未知，容量不足时等待或重排，禁止重发未知。",
+          "evidence": "/tmp/edu160.9nIAnw/mixed.py、mixed.log:59–61"
+        },
+        {
+          "command": "mixed.py::test_legacy_refusal_pool",
+          "result": "P1 T159，course_generation_jobs.py:723–730、course_handouts.py:361–366、course_runtime.py:281–308。旧课堂明确认证拒绝、余额不足后共享池 paused 仍为 false，下一用户 v2 仍派发 3 次。统一两版本两分支全局拒绝处理，结算同时停止受影响池，保留临时限流对照。",
+          "evidence": "/tmp/edu160.9nIAnw/mixed.log:62–63"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu160.9nIAnw/additional.py",
+          "result": "1 通过、3 失败。P1 T159，course_handouts.py:185–192、201–227、271–280、349–350。激活共池后旧讲义超时 UNKNOWN_RESULT 仍可重试，POST 202 后 queued，占住队首，连续三次轮询均 False，另一用户正常旧课讲义零派发。未决时禁止接受新重试并跳过不可派发项，保留未知占槽。",
+          "evidence": "/tmp/edu160.9nIAnw/additional.py、additional.log:62"
+        },
+        {
+          "command": "additional.py::test_usage",
+          "result": "P1 T159，course_history.py:154–165、347–358。仅改隔离银行家副本，完整基线 22 次、411969 字节。去掉课堂 calls_used 或 prompt_bytes，仍分别以 1 次或 4528 字节通过不足以覆盖历史的授权并切到 v2。按 ADR0070 §D 核对历史证据，无法确认基线则拒绝，禁止缺失按零，补失败时无写入对照。",
+          "evidence": "/tmp/edu160.9nIAnw/additional.log:59–61"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T161",
