@@ -4679,7 +4679,7 @@
       "id": "PHASE-2-T132",
       "phase": "Phase 2",
       "title": "独立评审通用沙箱与原生图解",
-      "status": "todo",
+      "status": "blocked",
       "priority": "P0",
       "depends_on": [
         "PHASE-2-T131"
@@ -4696,7 +4696,31 @@
         "复跑两门图解课与新旧仿真，加入未用于开发的图解和错误消息样例，对照提交、依赖及浏览器结果。检查未支持类型在首幕内容派发前明确停止，普通课件无运行学生代码的入口。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T132",
-      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。"
+      "execution_gate": "仅用户指定的独立评审对话领取。开发对话到此停止并交接。P0/P1 阻止放行，开发按原任务返工后复验。仅离线验证。",
+      "started_at": "2026-12-23T08:29:09",
+      "blocked_reason": "P1 两项。T130/T131 课件初始化异常时整幕交互失效且无可见错误。T131 将合法局部变量 open 误判成外联，阻断整课。开发按原任务定向返工，T132 独立复验前不进入 T133。",
+      "verification_results": [
+        {
+          "command": "PYTHONPATH=web/tests/e2e backend/.venv/bin/python /tmp/edumind-r132.dzNmDU/review.py（8591/5491，隔离 PG、固定响应）",
+          "result": "P1 T130/T131。真实 Vue 水循环三节点环图正常版可断网点击、复位、接收教师动作并切幕。错误版初始化绑定不存在的 next-step，脚本在注册消息与点击前抛错。课堂已就绪 2/2，讲稿继续，等待 5 秒后点击显示降水无效，无错误提示，刷新复现，可进入下一幕。classroom-simulation-document.ts:38、widget-channel.ts:23 和 CourseClassroomPlayer.vue:291 缺少当前实例启动失败的反馈。按 ADR0069 A/B 提供可见的本幕加载失败原因与重试加载，保留目录和其他幕，不自动调用模型。只收当前实例的受限故障状态，不传原始异常，验证切幕迟到及正常恢复。",
+          "evidence": "/tmp/edumind-r132.dzNmDU/native_diagrams.py、review.log、review/water.png、review/broken.png"
+        },
+        {
+          "command": "node /tmp/edumind-r132.dzNmDU/cases.mjs；PYTHONPATH=web/tests/e2e backend/.venv/bin/python /tmp/edumind-r132.dzNmDU/rename/review.py",
+          "result": "P1 T131。widgets.mjs:243 对 JS 源码全文匹配。报名流程图用局部布尔变量 expanded 或 openFlag 通过，改名 open 即 INVALID_WIDGET/src。真实 Vue 水循环图也在第 1 幕 0/2 停止，只改 open 为 openFlag 后同 ID 续做可交互。请区分局部声明和受限全局调用，保留真实外部依赖拒绝与沙箱限制，补成对回归。",
+          "evidence": "/tmp/edumind-r132.dzNmDU/cases.log、rename/native_diagrams.py、rename/review.log、rename/review/open.png、rename/review/water.png"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --api-port 8587 --web-port 5487 --output /tmp/edumind-r132.dzNmDU/diagrams --diagrams；相同入口无模式输出 simulation，8589/5489 --widget-repair 输出 repair；backend/.venv/bin/python /tmp/edumind-r132.dzNmDU/history-run.py",
+          "result": "两门原生图解、错误连线同 ID 续做、教师动作、书签恢复、离线点击与重开通过。原生仿真网络与 Worker 拒绝、失效消息、身份隔离、错误动作续做通过。历史头插与数据仿真、合成旧图解通过固定接口回放重开。真实 Provider 0。",
+          "evidence": "/tmp/edumind-r132.dzNmDU/diagrams.log、simulation.log、repair.log、history.log 及截图"
+        },
+        {
+          "command": "cd backend/course-engine && node --test engine.test.mjs && node prompt-check.mjs；pnpm --dir web build；pnpm --dir web exec vitest run；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；python3 /tmp/em128/check.py；git diff --check b03dd801..ed46e5d1；python3 scripts/check_catalog_workflow.py",
+          "result": "Node 21、隔离 PG 91、Vitest 317、构建、未支持能力预检、模板及账本检查通过。37 份模板和片段与固定上游相同。构建包体提示和 Starlette 弃用警告。附加检查在 backend 下 PYTHONPATH=. .venv/bin/python course-engine/compare_requests.py baseline 因早于本批的 T115 锁文件差异停止，未验证历史 HTTP 字节一致性，不归因于本批。",
+          "evidence": "/tmp/edumind-r132.dzNmDU/node.log、pg.log、vitest.log、build.log"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T133",

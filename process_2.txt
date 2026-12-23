@@ -944,3 +944,9 @@ VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed
 
 [2026-12-22T23:24:50] [PHASE-2-T131] VERIFIED | executor=Codex
 改动摘要：新图解使用 OM 原生 HTML 互动 | 验证结果：Node 21、模板、隔离 PG 91（Starlette 废弃警告 1）、Ruff 与账本通过。两门固定响应课保留原生横纵 SVG，验证错误连线原 ID 续做、四种教师动作、讲稿书签后刷新重建展示与状态、断网点击重置、测验切换及首页重开。旧检查点沿用数据图解，旧课浏览器证据复用 T130。见 node131、prompts131、pg131、diagrams5.log 和 diagrams5/。首句书签前暂停不保证恢复。 | 遗留问题：固定响应，真实 Provider 0 | 下一步：交回 T132 独立评审
+
+[2026-12-23T08:29:09] [PHASE-2-T132] START | executor=Codex | branch=codex/phase-2-t132-review
+改动摘要：独立复验 T130–T131 b03dd801..ed46e5d1 | 验证结果：两项提交与依赖已核对 | 遗留问题：待核对跨课播放与旧课兼容 | 下一步：隔离回放和新样例，真实 Provider 0。
+
+[2026-12-23T08:36:30] [PHASE-2-T132] BLOCKED | executor=Codex
+改动摘要：独立复验 b03dd801..ed46e5d1 | 验证结果：图解两课及新增水循环环图、旧课、仿真、错误续做与隔离主路径通过，Node 21、PG 91、Vitest 317，模板 37 份一致，真实 Provider 0。历史 T115 HTTP 比对受旧锁文件差异阻断 | 遗留问题：P1 启动异常后按钮无效且无提示，P1 局部变量 open 被判 src 导致整课停止。位置、修复要求与证据见 task.json 和 /tmp/edumind-r132.dzNmDU | 下一步：开发按 T130/T131 定向返工，交回 T132 复验，T133 暂停。
