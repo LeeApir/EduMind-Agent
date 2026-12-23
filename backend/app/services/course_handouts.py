@@ -174,8 +174,18 @@ async def retry(db: AsyncSession, owner: UUID, course: UUID, key: str) -> Handou
     if key in keys:
         return state
     if not state.retry_available:
+        if state.status != "failed":
+            reason = "NOT_FAILED"
+        elif not course_generation_enabled():
+            reason = "GENERATION_DISABLED"
+        else:
+            reason = state.retry_blocker or (
+                "BUDGET" if state.error == "BUDGET" else "RESUME_LIMIT"
+            )
+        jobs.log_usage(db, job, "handout_retry", "rejected", reason, original=state.error)
         raise SnapshotError("OM_RESUME_UNAVAILABLE")
     save(job, {**branch, "status": "queued", "attempt": None, "keys": [*keys, key], "error": None})
+    jobs.log_usage(db, job, "handout_retry", "accepted", original=state.error)
     return view(job, now)
 
 
@@ -237,6 +247,7 @@ async def dispatch(sessions: Sessions) -> bool:
             prompt = await render(job)
         except (OSError, RuntimeError, ValueError, TimeoutError):
             save(job, {**branch, "status": "failed", "error": "TEMPLATE"})
+            jobs.log_usage(db, job, "handout", "failed", "TEMPLATE")
             return True
         outlines = p["plan"]["outlines"]
         remaining = jobs.remaining_scene_calls(job)
@@ -244,6 +255,8 @@ async def dispatch(sessions: Sessions) -> bool:
         calls, limit = jobs._effective_limits(p)
         if p["calls_used"] + max(0, remaining) + 1 > calls or p["prompt_bytes"] + size > limit:
             save(job, {**branch, "status": "failed", "error": "BUDGET"})
+            reason = "INPUT_BUDGET" if p["prompt_bytes"] + size > limit else "CALL_BUDGET"
+            jobs.log_usage(db, job, "handout", "blocked", reason, denied_bytes=size)
             return True
         attempt = str(uuid4())
         job_id = job.id
@@ -320,6 +333,7 @@ async def finish(
                 if value is not None:
                     result[field] = branch.get(field, 0) + value
         save(job, result)
+        jobs.log_usage(db, job, "handout", result["status"], error)
 
 
 async def worker(sessions: Sessions) -> None:

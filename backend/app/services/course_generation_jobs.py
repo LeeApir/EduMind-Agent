@@ -1,13 +1,14 @@
 """Queue and publish private classroom jobs without replaying an in-flight model call."""
 
 import asyncio
+import json
 import logging
 from datetime import datetime, timedelta
 from os import getenv
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, update
+from sqlalchemy import event, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -239,6 +240,70 @@ def shared_budget(job: CourseGenerationJob) -> dict[str, int] | None:
     }
 
 
+usage_logger = logging.getLogger(f"{__name__}.usage")
+usage_logger.setLevel(logging.INFO)
+if not usage_logger.hasHandlers():
+    usage_logger.addHandler(logging.StreamHandler())
+
+
+def log_usage(
+    db: AsyncSession,
+    job: CourseGenerationJob,
+    action: str,
+    outcome: str,
+    reason: str | None = None,
+    *,
+    original: str | None = None,
+    denied_bytes: int | None = None,
+) -> None:
+    """Snapshot only service codes and counters under the job lock. Never log payloads."""
+    progress = job.progress
+    branch = progress.get("handout", {})
+    handout = action.startswith("handout")
+    attempt = len(branch.get("keys", [])) if handout else len(progress.get("resume_keys", []))
+    data: dict[str, Any] = {
+        "job_id": str(job.id),
+        "course_id": str(job.course_id),
+        "action": action,
+        "stage": "handout" if handout else "outline" if action == "preflight" else job.stage,
+        "attempt": attempt + 1,
+        "outcome": outcome,
+        "reason": reason,
+        "original_failure": original,
+        "classroom_calls": progress.get("calls_used", 0),
+        "classroom_prompt_bytes": progress.get("prompt_bytes", 0),
+        "handout_calls": branch.get("calls", 0),
+        "handout_prompt_bytes": branch.get("bytes", 0),
+    }
+    for name, source in (("classroom", progress), ("handout", branch)):
+        for key in ("input_tokens", "output_tokens", "usage_reported_calls"):
+            if key in source:
+                data[f"{name}_{key}"] = source[key]
+    budget = shared_budget(job)
+    if budget is not None:
+        data.update(budget)
+        spare = budget["remaining_calls"] - budget["classroom_minimum_calls"]
+        data["classroom_call_gap"] = max(0, -spare)
+        data["combined_call_gap"] = max(0, budget["handout_minimum_calls"] - spare)
+        size = denied_bytes if handout else budget["last_denied_prompt_bytes"]
+        if size:
+            data["denied_bytes"] = size
+            data["prompt_byte_gap"] = max(0, size - budget["remaining_prompt_bytes"])
+
+    message = json.dumps(data, separators=(",", ":"))
+    if outcome == "rejected":  # Read-only refusal rolls the request transaction back.
+        usage_logger.info(message)
+        return
+
+    transaction = db.sync_session.get_transaction()
+
+    def committed(session: Any) -> None:
+        if session.get_transaction() is transaction:
+            usage_logger.info(message)
+
+    event.listen(db.sync_session, "after_commit", committed, once=True)
+
+
 def resume_blocker(job: CourseGenerationJob) -> str | None:
     progress = job.progress
     plan = progress.get("plan", {})
@@ -365,7 +430,9 @@ async def resume_job(
     keys = job.progress.get("resume_keys", [])
     if key in keys:
         return job, False
-    if not can_resume(job):
+    blocker = resume_blocker(job)
+    if blocker:
+        log_usage(db, job, "resume", "rejected", blocker, original=job.failure_code)
         raise SnapshotError("OM_RESUME_UNAVAILABLE")
     try:
         checkpoint = _checkpoint(job.progress, course_id)
@@ -395,6 +462,7 @@ async def resume_job(
         "diagnostic": None,
         "request_pending": False,
     }
+    log_usage(db, job, "resume", "accepted", original=job.failure_code)
     job.state = "queued"
     job.stage = "scene-content" if job.progress["scene_order"] is not None else "assembly"
     job.failure_code = None
@@ -402,13 +470,16 @@ async def resume_job(
 
 
 async def _claim(db: AsyncSession) -> CourseGenerationJob | None:
-    await db.execute(
+    expired = await db.scalars(
         update(CourseGenerationJob)
         .where(
             CourseGenerationJob.state == "running", CourseGenerationJob.deadline_at <= func.now()
         )
         .values(state="failed", deadline_at=None, failure_code="INTERRUPTED")
+        .returning(CourseGenerationJob)
     )
+    for interrupted in expired:
+        log_usage(db, interrupted, "classroom", "failed", "INTERRUPTED")
     job = await db.scalar(
         select(CourseGenerationJob)
         .where(CourseGenerationJob.state == "queued")
@@ -482,6 +553,7 @@ async def _fail(
                 progress["diagnostic"],
             )
         current.progress = progress
+        log_usage(db, current, "classroom", "failed", code)
 
 
 async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenerationJob) -> None:
@@ -624,6 +696,10 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                     and budget is not None
                     and budget["remaining_calls"] < budget["classroom_minimum_calls"]
                 )
+                reason = (
+                    "UNSUPPORTED_OUTLINE" if blocked else "CALL_BUDGET" if insufficient else None
+                )
+                log_usage(db, current, "preflight", "blocked" if reason else "passed", reason)
             if insufficient:
                 raise CourseEngineError("MODEL_BUDGET_EXHAUSTED", "scene-content")
 
@@ -696,6 +772,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 current.stage = "assembly"
                 current.published_course_id = job.course_id
                 current.deadline_at = None
+                log_usage(db, current, "classroom", "succeeded")
     except asyncio.CancelledError:
         try:
             await _fail(sessions, job, "INTERRUPTED")

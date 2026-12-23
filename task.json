@@ -5209,7 +5209,7 @@
       "id": "PHASE-2-T142",
       "phase": "Phase 2",
       "title": "后台记录课堂与讲义的实际用量和续做判定",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T141"
@@ -5227,7 +5227,21 @@
         "隔离 PG 与固定响应捕获日志，对照实际出站、旧策略原计数拒绝与恰好可续、讲义晚完成及重复回执。核对临界值、无额外派发及日志脱敏。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T142",
-      "execution_gate": "由开发对话按授权串行领取，T143 后交接 T144。仅固定响应和隔离副本，不写原课、不扩额、不调用真实模型。"
+      "execution_gate": "由开发对话按授权串行领取，T143 后交接 T144。仅固定响应和隔离副本，不写原课、不扩额、不调用真实模型。",
+      "started_at": "2026-12-23T14:19:11",
+      "completed_at": "2026-12-23T14:25:28",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py",
+          "result": "102 passed，固定响应隔离库，拒绝与零派发、重复回执和晚完成计数一致",
+          "evidence": "backend/tests/test_course_generation_jobs.py；/tmp/em142/pg.log"
+        },
+        {
+          "command": "cd backend && .venv/bin/ruff check app/services/course_{generation_jobs,handouts}.py tests/test_course_generation_jobs.py",
+          "result": "通过",
+          "evidence": "本任务改动文件"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T143",

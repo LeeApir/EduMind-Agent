@@ -424,7 +424,18 @@ def test_course_plan_and_checkpoints_survive_reload(
             assert dbwork(checkpoints) is None
 
 
-def test_input_budget_stops_before_any_provider_dispatch(setup, monkeypatch):
+def usage_events(caplog, action):
+    events = [json.loads(r.getMessage()) for r in caplog.records
+              if r.name.endswith("course_generation_jobs.usage")]
+    for event in events:
+        assert UUID(event["job_id"]) and UUID(event["course_id"])
+        assert all(value is None or type(value) is int or
+                   re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value) for value in event.values())
+        assert "resume-budget" not in event.values() and GOAL not in event.values()
+    return [event for event in events if event["action"] == action]
+
+
+def test_input_budget_stops_before_any_provider_dispatch(setup, monkeypatch, caplog):
     adapter, _ = setup
     monkeypatch.setenv("EDUMIND_OM_MAX_PROMPT_BYTES", "1")
     with TestClient(app, base_url="https://testserver") as client:
@@ -435,6 +446,9 @@ def test_input_budget_stops_before_any_provider_dispatch(setup, monkeypatch):
     assert failed["error_code"] == "MODEL_INPUT_BUDGET_EXHAUSTED"
     assert failed["stage"] == "outline" and failed["progress"]["calls_used"] == 0
     assert adapter.calls == []
+    event, = usage_events(caplog, "classroom")
+    assert event["classroom_calls"] == event["classroom_prompt_bytes"] == 0
+    assert event["prompt_byte_gap"] == event["denied_bytes"] - 1 > 0
 
 
 @pytest.mark.parametrize(
@@ -932,7 +946,7 @@ def test_handout_first_survives_classroom_failure_and_reopen(setup):
         assert len(adapter.handout_calls) == 1
 
 
-def test_handout_retry_after_publication_is_single_flight(setup):
+def test_handout_retry_after_publication_is_single_flight(setup, caplog):
     adapter, _ = setup
     adapter.handout_pause = adapter.handout_failure = True
     with TestClient(app, base_url="https://testserver") as client:
@@ -962,10 +976,17 @@ def test_handout_retry_after_publication_is_single_flight(setup):
 
     record = dbwork(usage)
     assert (record["input_tokens"], record["output_tokens"]) == (34, 18)
+    first, last = usage_events(caplog, "handout")
+    retry, = usage_events(caplog, "handout_retry")
+    assert first["reason"] == retry["original_failure"] == "DRAFT_STRUCTURE"
+    assert retry["outcome"] == "accepted" and retry["handout_calls"] == 1
+    assert last["attempt"] == last["handout_calls"] == 2 and last["classroom_calls"] == 3
+    assert last["handout_prompt_bytes"] == record["bytes"]
+    assert (last["handout_input_tokens"], last["handout_output_tokens"]) == (34, 18)
     assert record["bytes"] > 0 and record["template_digest"] and record["input_digest"]
 
 
-def test_handout_preserves_classroom_budget(setup, monkeypatch):
+def test_handout_preserves_classroom_budget(setup, monkeypatch, caplog):
     adapter, _ = setup
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "3")
     with TestClient(app, base_url="https://testserver") as client:
@@ -974,6 +995,9 @@ def test_handout_preserves_classroom_budget(setup, monkeypatch):
         branch = wait_for(client, path + "/handout", lambda b: b["status"] == "failed")
         assert branch["error"] == "BUDGET"
         assert not adapter.handout_calls and len(adapter.calls) == 3
+        event, = usage_events(caplog, "handout")
+        assert event["reason"] == "CALL_BUDGET" and event["combined_call_gap"] == 1
+        assert event["handout_calls"] == event["handout_prompt_bytes"] == 0
 
 
 def test_unknown_handout_is_not_replayed_on_restart(setup):
@@ -1203,7 +1227,7 @@ def test_action_repair_targets_actions_of_same_scene(setup):
 
 
 @pytest.mark.parametrize("limit", [23, 24, 25])
-def test_shared_budget_matches_classroom_and_handout_commands(setup, monkeypatch, limit):
+def test_shared_budget_matches_classroom_and_handout_commands(setup, monkeypatch, limit, caplog):
     adapter, _ = setup
     adapter.scene_types = ["slide"] * 9 + ["quiz"]
     adapter.fail_at, adapter.failure, adapter.handout_failure = 9, "missing-columns", True
@@ -1237,7 +1261,19 @@ def test_shared_budget_matches_classroom_and_handout_commands(setup, monkeypatch
         if limit < 25:
             assert handout["retry_blocker"] == "CALL_BUDGET"
             assert client.post(path + "/handout/retry", headers=headers).status_code == 409
+        preflight, = usage_events(caplog, "preflight")
+        assert preflight["classroom_calls"] == 1 and preflight["classroom_minimum_calls"] == 20
+        failure, = usage_events(caplog, "classroom")
+        assert failure["reason"] == failed["error_code"]
+        assert failure["course_id"] == failed["course_id"]
+        assert all(failure[key] == value for key, value in budget.items())
+        if limit < 25:
+            refusal, = usage_events(caplog, "handout_retry")
+            assert refusal["reason"] == "CALL_BUDGET" and refusal["combined_call_gap"] == 25 - limit
         if limit == 23:
+            denied, = usage_events(caplog, "resume")
+            assert denied["reason"] == "CALL_BUDGET" and denied["classroom_call_gap"] == 1
+            assert denied["original_failure"] == failed["error_code"]
             assert client.get(path).json() == failed
             assert len(adapter.calls) == 19 and len(adapter.handout_calls) == 1
             return
@@ -1263,6 +1299,12 @@ def test_shared_budget_matches_classroom_and_handout_commands(setup, monkeypatch
         if limit == 25:
             wait_for(client, path + "/handout", lambda job: job["status"] == "ready")
         complete = client.get(path).json()
+        accepted, = usage_events(caplog, "resume")
+        assert accepted["attempt"] == 2 and accepted["outcome"] == "accepted"
+        assert accepted["classroom_calls"] == 19 and accepted["classroom_call_gap"] == 0
+        assert accepted["original_failure"] == failed["error_code"]
+        _, success = usage_events(caplog, "classroom")
+        assert success["classroom_calls"] == 23 and success["attempt"] == 2
         assert complete["budget"]["remaining_calls"] == 0
         assert complete["budget"]["classroom_minimum_calls"] == 0
         assert complete["budget"]["classroom_calls"] == len(adapter.calls) == 23
@@ -1392,10 +1434,13 @@ def test_table_precision_diagnostic_is_saved_before_action_dispatch(setup, monke
         assert all("Repair this scene" not in user for _, user in adapter.scene_prompts[5:])
 
 
-@pytest.mark.parametrize("enabled, selected", [(False, False), (False, True), (True, False), (True, True)])
+@pytest.mark.parametrize(
+    "enabled, selected", [(False, False), (False, True), (True, False), (True, True)]
+)
 def test_skill_mode_requires_both_gates(setup, monkeypatch, enabled, selected):
     adapter, builds = setup
     monkeypatch.setenv("EDUMIND_OM_ENABLE_PROCEDURAL_SKILL", "1" if enabled else "0")
+
     # Keep this test at the actual HTTP reservation boundary.
     async def no_claim(db):
         return None
@@ -1404,22 +1449,32 @@ def test_skill_mode_requires_both_gates(setup, monkeypatch, enabled, selected):
     with TestClient(app, base_url="https://testserver") as client:
         assert bool(client.get("/api/runtime").json().get("procedural_skill_available")) == enabled
         headers = guest(client)
-        result = client.post(URL, headers=headers, json={"goal": GOAL, "task_engine_mode": selected})
+        result = client.post(
+            URL, headers=headers, json={"goal": GOAL, "task_engine_mode": selected}
+        )
         if selected and not enabled:
             assert result.status_code == 409
             assert result.json()["code"] == "SKILL_DISABLED"
         else:
             assert result.status_code == 202
             assert result.json()["task_engine_mode"] is selected
-            repeated = client.post(URL, headers=headers, json={"goal": GOAL, "task_engine_mode": selected})
+            repeated = client.post(
+                URL, headers=headers, json={"goal": GOAL, "task_engine_mode": selected}
+            )
             assert repeated.status_code == 200
             if enabled:
-                conflict = client.post(URL, headers=headers, json={"goal": GOAL, "task_engine_mode": not selected})
+                conflict = client.post(
+                    URL, headers=headers, json={"goal": GOAL, "task_engine_mode": not selected}
+                )
                 assert conflict.status_code == 409
+
             async def cleanup(sessions):
                 async with sessions.begin() as db:
-                    await db.execute(delete(CourseGenerationJob).where(
-                        CourseGenerationJob.id == UUID(result.json()["job_id"])
-                    ))
+                    await db.execute(
+                        delete(CourseGenerationJob).where(
+                            CourseGenerationJob.id == UUID(result.json()["job_id"])
+                        )
+                    )
+
             dbwork(cleanup)
     assert not builds and not adapter.calls
