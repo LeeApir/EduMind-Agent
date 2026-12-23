@@ -246,6 +246,7 @@ def validate_engine_plan(message: dict[str, Any]) -> dict[str, Any]:
 
 _STEP_STAGES = {
     "outline": "outline",
+    "preflight": "outline",
     "content": "scene-content",
     "actions": "scene-actions",
     "assemble": "assembly",
@@ -332,7 +333,7 @@ async def run_engine_step(
         return await process.wait()
 
     try:
-        if (ask is None) != (step.kind == "assemble"):
+        if (ask is None) != (step.kind in {"assemble", "preflight"}):
             raise protocol()
         await send_frame("step", 0, inputs=encoded.decode())
         result = await receive(1)

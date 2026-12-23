@@ -24,6 +24,7 @@ from app.services.course_engine import (
     run_engine_step,
     validate_engine_plan,
 )
+from app.services.course_runtime import DispatchScope, read_dispatch_scope
 from app.services.course_step_retry import HARD_STOP, remaining_wait, schedule_retry
 from app.services.course_step_settlement import (
     CapacityBusy,
@@ -312,12 +313,20 @@ async def step_deadline(kind: str) -> AsyncIterator[None]:
 
 class LimitedStepWorker:
     def __init__(
-        self, sessions: Sessions, authorization: IsolatedAuthorization, fixed_reply: FixedReply
+        self,
+        sessions: Sessions,
+        authorization: IsolatedAuthorization | DispatchScope,
+        fixed_reply: FixedReply,
+        *,
+        managed: bool = False,
+        check_provider: Callable[[], None] | None = None,
     ) -> None:
         self.sessions = sessions
         self.authorization = authorization
         self.scope = authorization.scope
         self.fixed_reply = fixed_reply
+        self.managed = managed
+        self.check_provider = check_provider
         self._stopped = False
         self._active: set[asyncio.Task[None]] = set()
 
@@ -388,9 +397,13 @@ class LimitedStepWorker:
         ):
             return False
         async with self.sessions.begin() as db:
-            name = await db.scalar(select(func.current_database()))
-            if not name or not name.startswith("edumind_catalog_p15_t020_"):
-                raise DispatchUnavailable("isolated test database required")
+            if self.managed:
+                if await read_dispatch_scope(db, self.scope) != self.authorization:
+                    raise DispatchUnavailable("persisted dispatch authorization required")
+            else:
+                name = await db.scalar(select(func.current_database()))
+                if not name or not name.startswith("edumind_catalog_p15_t020_"):
+                    raise DispatchUnavailable("isolated test database required")
             job = await _locked_job(db, self.scope)
             version = (
                 job.scheduler_version if branch == "classroom" else job.handout_scheduler_version
@@ -1039,6 +1052,11 @@ class LimitedStepWorker:
         user: str,
     ) -> str:
         self._check_permission(bool(job.progress.get("task_engine_mode")))
+        if self.check_provider is not None:
+            try:
+                self.check_provider()
+            except ProviderError as exc:
+                raise CourseEngineError(f"PROVIDER_{exc.code.value}") from None
         dependencies = document_digest(work.inputs)
         async with self.sessions() as db:
             current = await db.get(Job, self.scope.job)
@@ -1450,6 +1468,8 @@ class LimitedStepWorker:
                 "ARTIFACT_REJECTED",
                 "ENGINE_UNAVAILABLE",
                 "REQUIRED_TEMPLATE_UNAVAILABLE",
+                "PROVIDER_CONFIGURATION_MISSING",
+                "PROVIDER_INVALID_TARGET",
                 *SIMULATION_REPAIR_GUIDANCE,
             } or isinstance(error, DraftError)
             reusable = (

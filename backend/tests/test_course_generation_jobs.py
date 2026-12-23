@@ -625,6 +625,10 @@ def test_shutdown_keeps_its_cancellation_if_the_failure_cannot_be_stored(setup, 
         async def db_unavailable(*args):
             raise SQLAlchemyError("database unavailable")
 
+        async def inactive_dispatch(*args):
+            return None
+
+        monkeypatch.setattr(course_generation_jobs, "legacy_scope", inactive_dispatch)
         monkeypatch.setattr(course_generation_jobs, "run_engine", hold)
         monkeypatch.setattr(course_generation_jobs, "_fail", db_unavailable)
         job = CourseGenerationJob(id=uuid4(), course_id=uuid4(), goal=GOAL)

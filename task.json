@@ -5990,7 +5990,7 @@
       "id": "PHASE-2-T159",
       "phase": "Phase 2",
       "title": "按策略切换新课并兼容历史续做",
-      "status": "todo",
+      "status": "done",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T158"
@@ -6009,7 +6009,15 @@
         "隔离演练新建、旧成功课、旧失败课、无授权与已授权副本、切换中断及回退，对照原件摘要、持久化状态和模型派发。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T159",
-      "execution_gate": "开发对话按授权串行领取，交接 T160 前停止。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话按授权串行领取，交接 T160 前停止。仅隔离验证，不调用真实模型、不写原课。",
+      "started_at": "2026-12-23T22:20:26",
+      "completed_at": "2026-12-23T22:48:23",
+      "verification_results": [
+        "显式部署选择 step，新建固定课程和讲义策略，旧课保持原版本。共池绑定 v1/v2，未知跨重启占槽，删除后独立结算；只读预检、显式批准和无新事实回退",
+        "隔离 PG 仓库相关 274 通过 /tmp/edumind-t159/final-regression.log；迁移、共池、命令和银行家专验15通过 /tmp/edumind-t159/acceptance-final.log。银行家旧余3最低4拒绝，授权副本C9起4次、原前八幕保留、课堂25+讲义1，源摘要一致。真实 Vue + FastAPI 生命周期 Worker 新建 step、完成两幕、讲义刷新往返和章节位置保留，/tmp/edumind-t159/ui.log。Vitest320、Node33、模板、构建、Ruff、mypy和账本检查通过",
+        "仅隔离与固定响应，真实调用0、原课未写、实际部署及本地真实环境未切换。共享入口依赖部署先排空旧进程并显式激活，默认配置 legacy",
+        "停止在T160独立评审。复用 T158 真实 Vue 脚本、T159公开建课与银行家/跨版本回执定向测试；T161未领取"
+      ]
     },
     {
       "id": "PHASE-2-T160",

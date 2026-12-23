@@ -24,6 +24,20 @@ from app.services.course_engine import (
     CourseEngineError,
     run_engine,
 )
+from app.services.course_runtime import (
+    dispatch_next,
+    enter_legacy,
+    finish_legacy,
+    legacy_scope,
+    reserve_legacy,
+)
+from app.services.course_step_settlement import (
+    CapacityBusy,
+    DispatchUnavailable,
+    TerminalReceipt,
+    settle_dispatch,
+)
+from app.services.course_step_store import StepConflict
 from app.services.free_course_contract import validate
 from app.services.free_course_snapshots import SnapshotError
 from app.services.generated_classrooms import (
@@ -191,7 +205,7 @@ async def list_unfinished_jobs(
 
 
 def _effective_limits(progress: dict[str, Any]) -> tuple[int, int]:
-    branch = progress.get("handout", {})
+    branch = progress.get("legacy_handout_budget", progress.get("handout", {}))
     return (
         min(progress["call_limit"], _budget_limit("EDUMIND_OM_MAX_MODEL_CALLS", MAX_MODEL_CALLS))
         - branch.get("calls", 0),
@@ -231,7 +245,7 @@ def shared_budget(job: CourseGenerationJob) -> dict[str, int] | None:
         or type(progress.get("prompt_byte_limit")) is not int
     ):
         return None
-    branch = progress.get("handout", {})
+    branch = progress.get("legacy_handout_budget", progress.get("handout", {}))
     calls, byte_limit = _effective_limits(progress)
     classroom_calls = progress.get("calls_used", 0)
     handout_calls = branch.get("calls", 0)
@@ -593,6 +607,7 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
         )
         publish_only = checkpoint and checkpoint["startOrder"] > len(checkpoint["outlines"])
         gateway = None if publish_only else provider_factory.build_default_provider_gateway()
+        dispatch = None if publish_only else await legacy_scope(sessions, job)
 
         async def record_usage(usage: TokenUsage | None, *, settled: bool = False) -> None:
             reported = (
@@ -635,38 +650,66 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 )
             if checkpoint and order == checkpoint["startOrder"] and repair_diagnostic:
                 user += repair_instruction(repair_diagnostic, stage)
-            async with sessions.begin() as db:
-                current = await _running(db, job)
-                current.stage = stage
-                progress = current.progress
-                if progress.get("scene_order") != order:
-                    raise CourseEngineError("ENGINE_PROTOCOL_ERROR", stage)
-                simulation_content = (
-                    stage == "scene-content"
-                    and order is not None
-                    and progress["plan"]["outlines"][order - 1].get("widget_type") == "simulation"
-                )
-                calls = progress.get("calls_used", 0)
-                size = progress.get("prompt_bytes", 0) + len(system.encode()) + len(user.encode())
-                call_limit, byte_limit = _effective_limits(progress)
-                call_allowed = calls < call_limit
-                input_allowed = size <= byte_limit
-                if call_allowed and not input_allowed:
-                    current.progress = {
-                        **progress,
-                        "denied_prompt_bytes": len(system.encode()) + len(user.encode()),
-                        "denied_base_prompt_bytes": base_prompt_bytes,
-                    }
-                if call_allowed and input_allowed:
-                    current.progress = {
-                        **progress,
-                        "denied_prompt_bytes": None,
-                        "denied_base_prompt_bytes": 0,
-                        "calls_used": calls + 1,
-                        "prompt_bytes": size,
-                        "request_pending": True,
-                        "dispatched_stage": stage,
-                    }
+            request_size = len(system.encode()) + len(user.encode())
+            while True:
+                try:
+                    async with sessions.begin() as db:
+                        reservation = (
+                            await reserve_legacy(db, dispatch, request_size) if dispatch else None
+                        )
+                        current = await _running(db, job)
+                        current.stage = stage
+                        progress = current.progress
+                        if progress.get("scene_order") != order:
+                            raise CourseEngineError("ENGINE_PROTOCOL_ERROR", stage)
+                        simulation_content = (
+                            stage == "scene-content"
+                            and order is not None
+                            and progress["plan"]["outlines"][order - 1].get("widget_type")
+                            == "simulation"
+                        )
+                        calls = progress.get("calls_used", 0)
+                        size = progress.get("prompt_bytes", 0) + request_size
+                        call_limit, byte_limit = _effective_limits(progress)
+                        call_allowed = calls < call_limit
+                        input_allowed = size <= byte_limit
+                        if call_allowed and not input_allowed:
+                            current.progress = {
+                                **progress,
+                                "denied_prompt_bytes": request_size,
+                                "denied_base_prompt_bytes": base_prompt_bytes,
+                            }
+                        if reservation is not None:
+                            if call_allowed and input_allowed:
+                                await enter_legacy(
+                                    db,
+                                    current,
+                                    "classroom",
+                                    stage,
+                                    current.deadline_at,
+                                    reservation,
+                                )
+                            else:
+                                await settle_dispatch(
+                                    db,
+                                    reservation.attempt,
+                                    TerminalReceipt("cancelled_reservation", 0, 0, 0),
+                                )
+                        if call_allowed and input_allowed:
+                            current.progress = {
+                                **progress,
+                                "denied_prompt_bytes": None,
+                                "denied_base_prompt_bytes": 0,
+                                "calls_used": calls + 1,
+                                "prompt_bytes": size,
+                                "request_pending": True,
+                                "dispatched_stage": stage,
+                            }
+                    break
+                except CapacityBusy:
+                    await asyncio.sleep(POLL_SECONDS)
+                except DispatchUnavailable:
+                    raise CourseEngineError("DISPATCH_UNAVAILABLE", stage) from None
             if not call_allowed:
                 raise CourseEngineError("MODEL_BUDGET_EXHAUSTED", stage)
             if not input_allowed:
@@ -678,6 +721,12 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                     retry_safe=False,
                 )
             except ProviderError as error:
+                if dispatch:
+                    from app.services.course_step_worker import terminal_failure
+
+                    await finish_legacy(
+                        sessions, reservation, error.usage, unknown=terminal_failure(error) is None
+                    )
                 await record_usage(error.usage)
                 if (
                     simulation_content
@@ -685,6 +734,10 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                 ):
                     raise CourseEngineError("SIMULATION_OUTPUT_TRUNCATED", stage) from None
                 raise
+            except (Exception, asyncio.CancelledError):
+                await finish_legacy(sessions, reservation, None, unknown=True)
+                raise
+            await finish_legacy(sessions, reservation, answer.usage)
             await record_usage(answer.usage, settled=True)
             return answer.text
 
@@ -810,6 +863,8 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
         await _fail(sessions, job, error.code, error.stage, error.diagnostic)
     except PlaybackCheckError as error:
         await _fail(sessions, job, "ARTIFACT_REJECTED", "assembly", error.diagnostic)
+    except StepConflict:
+        await _fail(sessions, job, "DISPATCH_UNAVAILABLE")
     except SnapshotError:
         await _fail(
             sessions,
@@ -831,7 +886,9 @@ async def course_generation_worker(sessions: async_sessionmaker[AsyncSession]) -
                     job = await _claim(db)
                 if job is not None:
                     await _execute(sessions, job)
+                await dispatch_next(sessions, "classroom")
+                if job is not None:
                     continue
-            except SQLAlchemyError as error:
+            except (SQLAlchemyError, StepConflict) as error:
                 logger.warning("Course generation queue unavailable (%s)", type(error).__name__)
         await asyncio.sleep(POLL_SECONDS)

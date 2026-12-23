@@ -1,6 +1,7 @@
 """Owner-only commands and progress reads for private course generation."""
 
 from datetime import datetime, timezone
+from os import getenv
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -25,7 +26,9 @@ from app.services.course_generation_jobs import (
     shared_budget,
 )
 from app.services.course_protocol import require_protocol
+from app.services.course_runtime import attach_new_step_job
 from app.services.course_step_commands import queue_step_command
+from app.services.course_step_settlement import DispatchUnavailable
 from app.services.free_course_snapshots import SnapshotError
 from app.services.playback_diagnostics import PlaybackDiagnostic, safe_diagnostic
 
@@ -210,6 +213,14 @@ async def create(
     require_protocol(1, protocol)
     async with sessions.begin() as db:
         job, created = await reserve_job(db, current.user.id, key, body.goal, body.task_engine_mode)
+        if created and getenv("EDUMIND_OM_SCHEDULER", "legacy") == "step":
+            require_protocol(2, protocol)
+            try:
+                await attach_new_step_job(db, job)
+            except DispatchUnavailable:
+                raise AuthFailure(
+                    409, "OM_GENERATION_DISABLED", "Common course dispatch is not active."
+                ) from None
         require_protocol(job.scheduler_version, protocol)
         payload = _status(job, datetime.now(timezone.utc))
     response.status_code = 202 if created else 200

@@ -4,7 +4,7 @@ import asyncio
 import hashlib
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from shutil import which
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
@@ -19,6 +19,15 @@ from app.core.product_mode import course_generation_enabled
 from app.models.course_generation_job import CourseGenerationJob as Job
 from app.services import course_generation_jobs as jobs
 from app.services.course_engine import ENGINE_DIR
+from app.services.course_runtime import (
+    dispatch_next,
+    enter_legacy,
+    finish_legacy,
+    legacy_scope,
+    reserve_legacy,
+)
+from app.services.course_step_settlement import TerminalReceipt, settle_dispatch
+from app.services.course_step_store import StepConflict
 from app.services.free_course_snapshots import SnapshotError
 from app.services.handout_json import DraftError, parse_response
 from app.services.provider_gateway import OutputFailureReason, ProviderError, ProviderGateway
@@ -260,64 +269,101 @@ def handout_gateway() -> ProviderGateway:
 
 
 async def dispatch(sessions: Sessions) -> bool:
-    async with sessions.begin() as db:
-        job = await db.scalar(
-            select(Job)
-            .where(
-                Job.handout_scheduler_version == 1,
-                Job.progress["handout"]["status"].astext == "queued",
-            )
-            .order_by(Job.created_at)
-            .limit(1)
-            .with_for_update(skip_locked=True)
-        )
-        if job is None:
+    candidate_query = select(Job).where(
+        Job.handout_scheduler_version == 1,
+        Job.progress["handout"]["status"].astext == "queued",
+    )
+    async with sessions() as db:
+        candidate = await db.scalar(candidate_query.order_by(Job.created_at).limit(1))
+        if candidate is None:
             return False
-        p = job.progress
-        branch = p["handout"]
+    dispatch_scope = await legacy_scope(sessions, candidate)
+    prompt = None
+    try:
+        prompt = await render(candidate)
+    except (OSError, RuntimeError, ValueError, TimeoutError):
+        pass
+    size = len(prompt["system"].encode()) + len(prompt["user"].encode()) if prompt else 0
+    gateway = None
+    provider_error = None
+    if dispatch_scope and prompt:
         try:
-            prompt = await render(job)
-        except (OSError, RuntimeError, ValueError, TimeoutError):
-            save(job, {**branch, "status": "failed", "error": "TEMPLATE"})
-            jobs.log_usage(db, job, "handout", "failed", "TEMPLATE")
-            return True
-        outlines = p["plan"]["outlines"]
-        remaining = jobs.remaining_scene_calls(job)
-        size = len(prompt["system"].encode()) + len(prompt["user"].encode())
-        calls, limit = jobs._effective_limits(p)
-        if p["calls_used"] + max(0, remaining) + 1 > calls or p["prompt_bytes"] + size > limit:
-            save(job, {**branch, "status": "failed", "error": "BUDGET"})
-            reason = "INPUT_BUDGET" if p["prompt_bytes"] + size > limit else "CALL_BUDGET"
-            jobs.log_usage(db, job, "handout", "blocked", reason, denied_bytes=size)
-            return True
-        attempt = str(uuid4())
-        job_id = job.id
-        now = await db.scalar(select(func.clock_timestamp()))
-        assert now
-        save(
-            job,
-            {
-                **branch,
-                "status": "running",
-                "attempt": attempt,
-                "deadline": now.timestamp() + jobs.RUN_SECONDS + 5,
-                "calls": branch.get("calls", 0) + 1,
-                "bytes": branch.get("bytes", 0) + size,
-                "template_digest": prompt["template"],
-                "input_digest": prompt["input"],
-            },
-        )
+            gateway = handout_gateway()
+        except ProviderError as exc:
+            provider_error = exc.code.value
+
+    try:
+        async with sessions.begin() as db:
+            reservation = (
+                await reserve_legacy(db, dispatch_scope, size)
+                if dispatch_scope is not None and size and provider_error is None
+                else None
+            )
+            job = await db.scalar(
+                candidate_query.where(Job.id == candidate.id).with_for_update(skip_locked=True)
+            )
+            if job is None or job.progress.get("plan") != candidate.progress.get("plan"):
+                raise StepConflict("legacy handout changed before claim")
+            p = job.progress
+            branch = p["handout"]
+            if prompt is None:
+                save(job, {**branch, "status": "failed", "error": "TEMPLATE"})
+                jobs.log_usage(db, job, "handout", "failed", "TEMPLATE")
+                return True
+            if provider_error:
+                save(job, {**branch, "status": "failed", "error": provider_error})
+                jobs.log_usage(db, job, "handout", "failed", provider_error)
+                return True
+            outlines = p["plan"]["outlines"]
+            remaining = jobs.remaining_scene_calls(job)
+            calls, limit = jobs._effective_limits(p)
+            if p["calls_used"] + max(0, remaining) + 1 > calls or p["prompt_bytes"] + size > limit:
+                if reservation:
+                    await settle_dispatch(
+                        db, reservation.attempt, TerminalReceipt("cancelled_reservation", 0, 0, 0)
+                    )
+                save(job, {**branch, "status": "failed", "error": "BUDGET"})
+                reason = "INPUT_BUDGET" if p["prompt_bytes"] + size > limit else "CALL_BUDGET"
+                jobs.log_usage(db, job, "handout", "blocked", reason, denied_bytes=size)
+                return True
+            attempt = str(uuid4())
+            job_id = job.id
+            now = await db.scalar(select(func.clock_timestamp()))
+            assert now
+            deadline = now + timedelta(seconds=jobs.RUN_SECONDS + 5)
+            if reservation:
+                await enter_legacy(db, job, "handout", "handout", deadline, reservation)
+            save(
+                job,
+                {
+                    **branch,
+                    "status": "running",
+                    "attempt": attempt,
+                    "deadline": deadline.timestamp(),
+                    "calls": branch.get("calls", 0) + 1,
+                    "bytes": branch.get("bytes", 0) + size,
+                    "template_digest": prompt["template"],
+                    "input_digest": prompt["input"],
+                },
+            )
+    except StepConflict:
+        return False
 
     usage = draft = error = None
     try:
         async with asyncio.timeout(jobs.RUN_SECONDS):
-            answer = await handout_gateway().generate_text(
+            answer = await (gateway or handout_gateway()).generate_text(
                 jobs.course_text_request(prompt["system"], prompt["user"]), retry_safe=False
             )
             usage = answer.usage
+            await finish_legacy(sessions, reservation, usage)
             draft = await asyncio.to_thread(validate_draft, answer.text, outlines)
     except ProviderError as exc:
         usage, error = exc.usage, exc.code.value
+        if reservation:
+            from app.services.course_step_worker import terminal_failure
+
+            await finish_legacy(sessions, reservation, usage, unknown=terminal_failure(exc) is None)
         if exc.output_failure_reason in (
             OutputFailureReason.OUTPUT_TOKEN_LIMIT,
             OutputFailureReason.RESPONSE_INCOMPLETE,
@@ -328,10 +374,12 @@ async def dispatch(sessions: Sessions) -> bool:
         error = diagnose(job_id, attempt, exc, usage)
     except (TimeoutError, asyncio.CancelledError) as exc:
         error = "UNKNOWN_RESULT"
+        await finish_legacy(sessions, reservation, None, unknown=True)
         if isinstance(exc, asyncio.CancelledError):
             await finish(sessions, job_id, attempt, None, error, None)
             raise
     except Exception:
+        await finish_legacy(sessions, reservation, None, unknown=True)
         error = "GENERATION_FAILED"
     await finish(sessions, job_id, attempt, draft, error, usage)
     return True
@@ -371,8 +419,11 @@ async def finish(
 async def worker(sessions: Sessions) -> None:
     while True:
         try:
-            if course_generation_enabled() and await dispatch(sessions):
-                continue
+            if course_generation_enabled():
+                legacy = await dispatch(sessions)
+                await dispatch_next(sessions, "handout")
+                if legacy:
+                    continue
         except Exception as exc:
             logging.getLogger(__name__).warning(
                 "Handout queue unavailable (%s)", type(exc).__name__

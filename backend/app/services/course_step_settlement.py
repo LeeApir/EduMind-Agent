@@ -43,6 +43,10 @@ def check_grant(
         ("bytes", grant["byte_limit"], prompt_bytes, "TRIAL_INPUT_LIMIT"),
         ("tokens", grant["token_limit"], tokens, "TRIAL_TOKEN_LIMIT"),
     ):
+        if limit is None:
+            if grant["authorization_kind"] != "product":
+                raise GrantUnavailable("TRIAL_AUTHORIZATION_UNAVAILABLE")
+            continue
         if grant[f"used_{counter}"] + grant[f"reserved_{counter}"] + increment > limit:
             raise GrantUnavailable(code)
 
@@ -179,6 +183,16 @@ async def enter_dispatch(
         or not attempt["within_deadline"]
     ):
         raise StepConflict("reservation is no longer active")
+    await commit_dispatch_intent(db, reservation)
+    await query(
+        db,
+        "UPDATE om_run_attempts SET state = 'dispatching' WHERE id = :attempt",
+        attempt=reservation.attempt,
+    )
+
+
+async def commit_dispatch_intent(db: AsyncSession, reservation: Reservation) -> None:
+    """Caller holds capacity and the owner-scoped live execution fence."""
     transitioned = await one(
         db,
         """
@@ -198,11 +212,6 @@ async def enter_dispatch(
     )
     if transitioned is None:
         raise StepConflict("reservation already consumed or detached")
-    await query(
-        db,
-        "UPDATE om_run_attempts SET state = 'dispatching' WHERE id = :attempt",
-        attempt=reservation.attempt,
-    )
 
 
 @dataclass(frozen=True)

@@ -365,7 +365,7 @@ async function generate() {
 const bindingFields = ['v', 'job', 'stageId', 'epoch', 'plan', 'order', 'outlineId', 'kind',
   'revision', 'attempt', 'inputDigest'];
 const stepStages = {
-  outline: 'outline', content: 'scene-content', actions: 'scene-actions', assemble: 'assembly',
+  outline: 'outline', preflight: 'outline', content: 'scene-content', actions: 'scene-actions', assemble: 'assembly',
 };
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -381,6 +381,7 @@ async function runStep() {
     if (value === undefined || Buffer.byteLength(value) + 1 > wireLimit) throw new Error('Invalid frame size');
     return JSON.parse(value);
   };
+  const localSteps = new Set(['assemble', 'preflight']);
   let binding;
   let sent = 0;
   const state = { stage: 'input', sceneOrder: null, failure: 'generation_failed' };
@@ -391,7 +392,7 @@ async function runStep() {
   }
   const ask = async (system, user, images) => {
     try {
-      if (sent || binding.kind === 'assemble' || images?.length) throw new Error('Unexpected callback');
+      if (sent || localSteps.has(binding.kind) || images?.length) throw new Error('Unexpected callback');
       sent += 1;
       frame({ type: 'model_request', stage: state.stage, sceneOrder: state.sceneOrder, system, user }, 1);
       const reply = await read();
@@ -413,7 +414,7 @@ async function runStep() {
         || request.v !== 2 || ![request.job, request.stageId, request.attempt].every(id => uuid.test(id))
         || !integer(request.epoch, 0) || !integer(request.plan, 1) || !integer(request.revision, 1)
         || !integer(request.order, 0) || !Object.hasOwn(stepStages, request.kind)
-        || (request.kind === 'outline' ? request.order !== 0 || request.outlineId !== null
+        || (['outline', 'preflight'].includes(request.kind) ? request.order !== 0 || request.outlineId !== null
           : request.order < 1 || !hasText(request.outlineId))
         || typeof request.inputs !== 'string' || request.inputDigest !== digest(request.inputs)) {
       throw new Error('Invalid step binding');
@@ -426,7 +427,10 @@ async function runStep() {
       throw new Error('Invalid step inputs');
     }
     let artifact;
-    if (binding.kind === 'outline') {
+    if (['outline', 'preflight'].includes(binding.kind)) {
+      if (Boolean(inputs.checkpoint) !== (binding.kind === 'preflight')) {
+        throw new Error('Unexpected checkpoint');
+      }
       artifact = await makePlan(inputs, ask, state);
     } else {
       const plan = inputs.plan;
@@ -456,7 +460,7 @@ async function runStep() {
         });
       }
     }
-    if (sent !== Number(binding.kind !== 'assemble')
+    if (sent !== Number(!localSteps.has(binding.kind))
         || Buffer.byteLength(JSON.stringify(artifact)) > artifactLimit) {
       throw new Error('Invalid step result');
     }
