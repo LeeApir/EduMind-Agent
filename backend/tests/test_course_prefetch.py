@@ -24,6 +24,7 @@ from test_course_runtime import (
     submit,
 )
 
+from app.course_diagnostics import history
 from app.models.course_generation_job import CourseGenerationJob as Job
 from app.services.course_runtime import dispatch_next
 from app.services.provider_gateway import (
@@ -582,6 +583,20 @@ def test_content_correction_matches_serial_and_prefetch(
                 WHERE job_id=:job AND kind='content' AND scene_order=3
             """), scope.params())
             assert retries == (0 if blocked else 2 if failure == "mixed" else 1)
+            report = await history(db, (await db.get(Job, scope.job)).course_id)
+            events = report["failures"]
+            if prefetch:
+                assert events[0]["outcome"] == "prefetch_failed"
+                assert events[0]["scene_order"] == 3
+                if failure != "receipt":
+                    assert events[0]["attempt_id"] == events[1]["attempt_id"]
+            if failure == "grant":
+                assert events[-1]["stop_reason"] == "TRIAL_CALL_LIMIT"
+            if failure == "mixed":
+                assert events[-1]["stop_reason"] == "RETRY_LIMIT"
+            if failure == "table":
+                assert events[-1]["diagnostic"]["reason"] == "TABLE_MISSING_COLUMNS"
+                assert events[-1]["outcome"] == "retry_wait"
             assert not await db.scalar(text("""
                 SELECT count(*) FROM om_run_slots sl JOIN om_run_attempts a ON a.id=sl.attempt_id
                 WHERE a.job_id=:job

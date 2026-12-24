@@ -1385,3 +1385,9 @@ T164 格式纠正返工 | 基线 c616d36b，前轮冷却复验已通过 | 仅隔
 
 [2026-12-24T16:17:19] [PHASE-2-T169] VERIFIED | executor=Codex
 原 5217 首页开放操作练习且默认不勾选，移除旁边未开放文案；本地 0057 与共用派发已激活，新课采用 step，历史记录与课件摘要一致 | 本地 Chromium、隔离 5/12/14/20 幕、首页 10 项、构建通过，见 /tmp/edumind-t169.M6ANP8/ | 旧调度失败幕刷新位置在修改前同样复现；本次真实 Provider 调用 0 | 本地入口可用。
+
+[2026-12-24T16:54:11] [PHASE-2-T170] START | executor=Codex | branch=codex/phase-2-t170-diagnostics
+新版调度失败追踪 | 基线 57b9b55f | 保留已有操作练习改动 | 隔离库验证
+
+[2026-12-24T18:19:06] [PHASE-2-T170] VERIFIED | executor=Codex
+0058 新增逐次失败诊断，摘要日志按课程及事件 ID 关联，backend 下 python -m app.course_diagnostics <course_id> 只读查询 | 隔离副本固定响应 PG 146、引擎 8 通过，见 /tmp/em170/verified.log 和根账本 | 真实调用 0，未改运行库或部署，历史缺失信息不回填 | 启用前先升级 0058，见 ADR0071

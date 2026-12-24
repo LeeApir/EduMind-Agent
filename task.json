@@ -6625,6 +6625,43 @@
           "evidence": "/tmp/edumind-t169.M6ANP8/{legacy.log,legacy-base.log}"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T170",
+      "phase": "Phase 2",
+      "title": "统一新版调度失败诊断日志与按课程查询",
+      "status": "done",
+      "started_at": "2026-12-24T16:54:11",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T169"
+      ],
+      "scope": [
+        "按课程 ID 追溯课堂、预取和讲义失败，后台只记事件摘要，数据库单独保存脱敏校验位置。"
+      ],
+      "prd_source": "PRD §9.1；ADR0070 用量与日志",
+      "acceptance_criteria": [
+        "按课程 ID 关联分支、幕次、步骤、尝试和错误码，区分自动重试、等待及最终停止原因。",
+        "数据库按次保留校验原因、字段及位置，恢复成功后可追溯，缺失信息不猜测。",
+        "提供开发者只读查询入口。日志不含具体校验位置，诊断不含正文、模型原文、凭据，不改变生成、计费和学生接口。"
+      ],
+      "verification": [
+        "隔离 PostgreSQL 固定响应回放重试、停止与恢复，按课程查询并核对脱敏、隔离和迁移。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T170",
+      "completed_at": "2026-12-24T18:19:06",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_prefetch.py tests/test_course_step_recovery.py tests/test_course_protocol.py tests/test_course_generation_jobs.py -k \"step or prefetch or runtime or protocol\"",
+          "result": "基线 57b9b55f 加 T170 的独立副本，隔离 PostgreSQL 146 passed，72 未选。含 0058 升降、原任务回放、预取、讲义、拒绝、重试与接管。实际调用 python -m app.course_diagnostics 核对表格位置、讲义路径、恢复后历史、日志脱敏和未知 ID。",
+          "evidence": "/tmp/em170/verified.log，backend/tests/test_course_generation_jobs.py 与 test_course_prefetch.py"
+        },
+        {
+          "command": "backend 下 .venv/bin/python -m pytest -q tests/test_course_engine_steps.py --tb=short -x；.venv/bin/ruff check app/course_diagnostics.py app/services/course_{failures,step_worker,step_recovery,step_retry,generation_jobs}.py tests/test_course_{generation_jobs,prefetch}.py alembic/versions/0058*；.venv/bin/mypy --follow-imports=silent app/course_diagnostics.py app/services/course_{failures,step_worker,step_recovery,step_retry,generation_jobs}.py；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "引擎 8 passed，定向 Ruff、mypy 和账本检查通过。初次副本外链依赖被 Node 目录权限拒绝，改为复制锁定依赖后全量重跑选定用例，未改权限。真实调用 0，未对运行库执行迁移。",
+          "evidence": "docs/ADR/0071-course-failure-diagnostics.md"
+        }
+      ]
     }
   ],
   "retired_tasks": [

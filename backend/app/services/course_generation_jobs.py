@@ -330,7 +330,9 @@ def log_usage(
 
     if step is not None:
         for field in ("kind", "scene_order", "revision", "epoch", "attempt_no", "attempt_id",
-                      "reported_input", "reported_output", "pending_count", "missing_usage"):
+                      "reported_input", "reported_output", "pending_count", "missing_usage",
+                      "failure_id", "error_code", "stop_reason", "plan_revision", "retry_count",
+                      "retry_at_ms"):
             if field in step:
                 data[field] = step[field]
         data["attempt"] = step["attempt_no"]

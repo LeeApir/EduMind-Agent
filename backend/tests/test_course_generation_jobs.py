@@ -3195,3 +3195,78 @@ def test_step_handout_can_use_actual_last_grant_without_preallocating_classroom(
     assert client.get(f"{URL}/{course}/handout", headers={"X-Course-Protocol": "2"}).json()[
         "status"
     ] == "ready"
+
+
+def test_step_failure_history_survives_repair_and_separates_private_details(
+    setup, monkeypatch, caplog
+):
+    import subprocess
+    import sys
+
+    from app.course_diagnostics import history
+
+    monkeypatch.setattr("app.services.course_step_retry.random.uniform", lambda *_: 0)
+    adapter, _ = setup
+    client = TestClient(app, base_url="https://testserver")
+    session = guest(client)
+    course, _, _, run = prepare_step_fixture(client, session, adapter)
+    adapter.failure = "duplicate-cell"
+    adapter.handout_failure = True
+    reply = adapter.generate_text
+
+    async def reject_table(request):
+        response = await reply(request)
+        if request.messages[0].content.startswith("# Slide Content Generator"):
+            adapter.call_offset -= 1
+        return response
+
+    adapter.generate_text = reject_table
+    assert run() and run("handout")
+    path = f"{URL}/{course}"
+    headers = {"X-Course-Protocol": "2"}
+    job = client.get(path, headers=headers).json()
+    assert job["status"] == "failed"
+    assert step_resume(client, course, session, job["revision"]).status_code == 202
+    adapter.failure = ""
+    adapter.generate_text = reply
+    assert run()
+    assert client.get(path, headers=headers).json()["status"] == "succeeded"
+
+    async def inspect(sessions):
+        async with sessions() as db:
+            assert await history(db, uuid4()) is None
+            return await history(db, UUID(course))
+
+    report = dbwork(inspect)
+    assert report == dbwork(inspect)
+    cli = subprocess.run(
+        [sys.executable, "-m", "app.course_diagnostics", str(course)],
+        capture_output=True, text=True, timeout=15, check=True,
+    )
+    assert json.loads(cli.stdout) == json.loads(json.dumps(report, default=str))
+    assert report["branches"]["classroom"]["state"] == "succeeded"
+    retry, stopped, handout = report["failures"]
+    assert retry["outcome"] == "retry_wait" and retry["next_at"]
+    assert retry["stop_reason"] is None
+    assert stopped["stop_reason"] == "CORRECTION_LIMIT"
+    assert stopped["attempt_id"] != retry["attempt_id"]
+    for event in (retry, stopped):
+        assert event["kind"] == "content" and event["scene_order"] == 1
+        assert event["retry_count"] == 1
+        detail = event["diagnostic"]
+        assert detail["reason"] == "DUPLICATE_CELL_ID"
+        assert (detail["element"], detail["row"], detail["cell"]) == (2, 1, 2)
+    assert handout["kind"] == "handout" and handout["error_code"] == "DRAFT_STRUCTURE"
+    assert handout["diagnostic"]["reason"] == "missing"
+    assert handout["diagnostic"]["path"].startswith("$.")
+    logs = [event for branch in ("classroom", "handout") for event in usage_events(caplog, branch)
+            if event.get("failure_id")]
+    assert len(logs) == 3
+    for summary, event in zip(logs, report["failures"], strict=True):
+        assert summary["course_id"] == course
+        for key in ("failure_id", "error_code", "attempt_id", "retry_count", "stop_reason"):
+            assert summary[key] == event[key]
+    assert "DUPLICATE_CELL_ID" not in caplog.text
+    assert handout["diagnostic"]["path"] not in caplog.text
+    for private in ("REJECTED_PRIVATE_TEXT", "sensitive-cell", GOAL, session["Idempotency-Key"]):
+        assert private not in caplog.text and private not in str(report)

@@ -1,6 +1,7 @@
 """Fence expired managed branches and recover only durable, safe work."""
 
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.course_generation_job import CourseGenerationJob as Job
 from app.services import course_generation_jobs as jobs
 from app.services import course_handouts as handouts
+from app.services.course_failures import record_failure
 from app.services.course_protocol import Branch
 from app.services.course_runtime import DispatchScope
 from app.services.course_step_settlement import (
@@ -102,7 +104,11 @@ async def recover_expired(
         .mappings()
         .all()
     )
-    issues = {reason for attempt in attempts if (reason := await _recover_step(db, scope, attempt))}
+    issues: dict[str, UUID | None] = {}
+    for attempt in attempts:
+        issue = await _recover_step(db, scope, attempt)
+        if issue:
+            issues.setdefault(issue, attempt["id"])
     reason = next(
         (
             code
@@ -158,7 +164,12 @@ async def recover_expired(
         restored.pop("deadline", None)
         handouts.save(job, restored)
         job.handout_rev += 1
-    jobs.log_usage(db, job, branch, "takeover_paused" if reason else "takeover", reason)
+    if reason:
+        await record_failure(
+            db, job, branch, "takeover_paused", reason, attempt=issues.get(reason), stop=reason
+        )
+    else:
+        jobs.log_usage(db, job, branch, "takeover")
     return True
 
 

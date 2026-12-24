@@ -25,6 +25,7 @@ from app.services.course_engine import (
     run_engine_step,
     validate_engine_plan,
 )
+from app.services.course_failures import record_failure
 from app.services.course_runtime import (
     POOL_REFUSALS,
     DispatchScope,
@@ -958,7 +959,10 @@ class LimitedStepWorker:
                 state=attempt_state,
                 code=code,
             )
-            await audit(db, row, lease, attempt["id"], "prefetch_failed", code)
+            await record_failure(
+                db, row, lease.branch, "prefetch_failed", code,
+                attempt=attempt["id"], diagnostic=diagnostic,
+            )
             return code if code in PREFETCH_BRANCH_REFUSALS else None
 
     @staticmethod
@@ -1961,7 +1965,7 @@ class LimitedStepWorker:
                     )
                 except GrantUnavailable as denied:
                     retry, trial_blocker = False, denied.code
-            automatic, due = False, 0.0
+            automatic, due, stop = False, 0.0, None
             if active is not None and returned and (retry or trial_blocker is not None):
                 delay = error.delay if isinstance(error, Refusal) else None
                 if deferred:
@@ -1969,7 +1973,7 @@ class LimitedStepWorker:
                     delay = progress["prefetch_failure"].get("delay")
                     if delay is None and active["next_at"]:
                         delay = max(0, (active["next_at"] - active["finished_at"]).total_seconds())
-                automatic, due = await schedule_retry(
+                automatic, due, stop = await schedule_retry(
                     db,
                     lease,
                     active,
@@ -2007,7 +2011,10 @@ class LimitedStepWorker:
                     row.class_rev += 1
                 else:
                     row.handout_rev += 1
-                await audit(db, row, lease, active["attempt"], "retry_wait", code)
+                await record_failure(
+                    db, row, lease.branch, "retry_wait", code,
+                    attempt=active["attempt"], diagnostic=diagnostic,
+                )
                 if self.managed:
                     await self._requeue(db, lease, row)
                     return False
@@ -2088,9 +2095,12 @@ class LimitedStepWorker:
                         reason = "TRANSPORT_TIMEOUT"
                     elif isinstance(error, ConnectionError):
                         reason = "TRANSPORT_INTERRUPTED"
-                await audit(
-                    db, row, lease, active["attempt"], "failed", reason, pending_count=int(unknown)
-                )
             else:
-                jobs.log_usage(db, row, lease.branch, "failed", code)
+                reason = code
+            await record_failure(
+                db, row, lease.branch, "failed", code,
+                attempt=active["attempt"] if active is not None else None,
+                reason=reason, pending=int(unknown), stop=trial_blocker or stop or code,
+                diagnostic=error if isinstance(error, DraftError) else diagnostic,
+            )
             return False

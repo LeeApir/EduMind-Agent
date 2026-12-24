@@ -35,7 +35,7 @@ async def schedule_retry(
     delay: float | None,
     *,
     allow_automatic: bool,
-) -> tuple[bool, float]:
+) -> tuple[bool, float, str | None]:
     """Caller holds the branch and job locks. Only a confirmed return is eligible."""
     handout = lease.branch == "handout"
     correction = not handout and (
@@ -44,7 +44,7 @@ async def schedule_retry(
         or (code == "ARTIFACT_REJECTED" and diagnostic is not None)
     )
     if code not in TRANSIENT and not correction:
-        return False, 0
+        return False, 0, "NOT_AUTO_RETRYABLE"
     data = progress["handout"] if handout else progress
     history = await one(
         db,
@@ -68,16 +68,22 @@ async def schedule_retry(
     delay = delay or 0
     if not math.isfinite(delay) or not 0 <= delay <= 1e10:
         delay = 1e10
-    automatic = (
-        allow_automatic
-        and progress.get("automatic_retries") is True
-        and delay <= 300
-        and count < (1 if handout else 2)
-        and not (correction and history["corrected"])
-        and not data.get("manual_attempt")
-    )
+    stop = None
+    if not allow_automatic:
+        stop = "RETRY_BLOCKED"
+    elif progress.get("automatic_retries") is not True:
+        stop = "AUTO_RETRY_DISABLED"
+    elif delay > 300:
+        stop = "RETRY_AFTER"
+    elif count >= (1 if handout else 2):
+        stop = "RETRY_LIMIT"
+    elif correction and history["corrected"]:
+        stop = "CORRECTION_LIMIT"
+    elif data.get("manual_attempt"):
+        stop = "MANUAL_ATTEMPT"
+    automatic = stop is None
     if not automatic and not delay:
-        return False, 0
+        return False, 0, stop
     # A deferred return already has its provider deadline. Only the jitter
     # needs anchoring to the original failure, never to the promotion time.
     jitter = random.uniform(0, min(30, 2 ** (count + 1))) if automatic else 0
@@ -99,7 +105,7 @@ async def schedule_retry(
         fingerprint=document_digest([code, diagnostic.reason if diagnostic else None]),
     )
     assert scheduled is not None
-    return automatic, float(scheduled["due"])
+    return automatic, float(scheduled["due"]), stop
 
 
 async def remaining_wait(db: AsyncSession, lease: StepLease) -> float:
