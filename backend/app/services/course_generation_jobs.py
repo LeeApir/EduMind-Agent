@@ -25,7 +25,6 @@ from app.services.course_engine import (
     run_engine,
 )
 from app.services.course_runtime import (
-    dispatch_next,
     enter_legacy,
     finish_legacy,
     legacy_scope,
@@ -891,8 +890,6 @@ async def course_generation_worker(sessions: async_sessionmaker[AsyncSession]) -
                     job = await _claim(db)
                 if job is not None:
                     await _execute(sessions, job)
-                await dispatch_next(sessions, "classroom")
-                if job is not None:
                     continue
             except (SQLAlchemyError, StepConflict) as error:
                 logger.warning("Course generation queue unavailable (%s)", type(error).__name__)

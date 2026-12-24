@@ -1,5 +1,7 @@
-"""Exercise the T159 deployment selector, shared receipts and history controls."""
+"""Exercise managed scheduling, shared receipts and history controls."""
 
+import asyncio
+import json
 from uuid import UUID, uuid4
 
 import pytest
@@ -21,6 +23,7 @@ from app.services.course_history import (
 from app.services.course_runtime import activate_dispatch, dispatch_next
 from app.services.course_step_settlement import TerminalReceipt, settle_dispatch
 from app.services.course_step_store import JobScope, StepConflict, query
+from app.services.provider_gateway import TextResult, TokenUsage
 
 PROTOCOL = {"X-Course-Protocol": "2"}
 
@@ -38,6 +41,14 @@ def runtime(setup):  # noqa: F811
 def owner_scope(client, value):
     owner = client.get("/api/auth/session").json()["user"]["id"]
     return JobScope(UUID(owner), UUID(value["job_id"]))
+
+
+async def drain_classroom(sessions):
+    assert await dispatch_next(sessions, "classroom")
+    for _ in range(100):
+        if not await dispatch_next(sessions, "classroom"):
+            return True
+    pytest.fail("managed queue did not drain")
 
 
 def test_selector_and_activation_fail_closed_before_legacy_drain(setup, monkeypatch):  # noqa: F811
@@ -87,7 +98,7 @@ def test_new_course_flag_fixed_at_creation_and_shared_legacy_dispatch(runtime, m
             assert str(claim.id) == old["job_id"]
         await jobs._execute(sessions, claim)
         assert await course_handouts.dispatch(sessions)
-        assert await dispatch_next(sessions, "classroom")
+        assert await drain_classroom(sessions)
         assert await dispatch_next(sessions, "handout")
         async with sessions() as db:
             rows = (
@@ -198,7 +209,7 @@ def test_unknown_legacy_slot_blocks_step_after_worker_restart(runtime, monkeypat
                   (SELECT provider_pool FROM om_runtime_control)
             """,
             )
-        assert await dispatch_next(sessions, "classroom")
+        assert await drain_classroom(sessions)
         assert await dispatch_next(sessions, "handout")
 
     dbwork(exercise)
@@ -295,7 +306,7 @@ def test_missing_provider_config_has_no_dispatch_receipt(runtime, monkeypatch):
     async def exercise(sessions):
         with monkeypatch.context() as patch:
             patch.setattr(provider_factory, "build_default_provider_gateway", unavailable)
-            assert await dispatch_next(sessions, "classroom")
+            assert await drain_classroom(sessions)
         job = client.get(path, headers=PROTOCOL).json()
         assert job["error_code"] == "PROVIDER_CONFIGURATION_MISSING" and job["resume_available"]
         async with sessions() as db:
@@ -309,11 +320,11 @@ def test_missing_provider_config_has_no_dispatch_receipt(runtime, monkeypatch):
         assert (
             step_resume(client, created["course_id"], headers, job["revision"]).status_code == 202
         )
-        assert await dispatch_next(sessions, "classroom")
+        assert await drain_classroom(sessions)
         assert await dispatch_next(sessions, "handout")
 
     dbwork(exercise)
-    assert builds == [1, 1] and client.get(path, headers=PROTOCOL).json()["status"] == "succeeded"
+    assert len(builds) == 4 and client.get(path, headers=PROTOCOL).json()["status"] == "succeeded"
 
 
 def test_definite_legacy_outline_failure_can_start_under_approved_step_policy(runtime):
@@ -359,7 +370,7 @@ def test_definite_legacy_outline_failure_can_start_under_approved_step_policy(ru
     assert step_resume(client, old["course_id"], headers, job["revision"]).status_code == 202
 
     async def exercise(sessions):
-        assert await dispatch_next(sessions, "classroom")
+        assert await drain_classroom(sessions)
         assert await dispatch_next(sessions, "handout")
 
     dbwork(exercise)
@@ -478,7 +489,7 @@ def test_legacy_refusal_controls_shared_step_pool(runtime, monkeypatch, branch, 
                     ),
                     {"job": claim.id},
                 )
-            assert await dispatch_next(sessions, "classroom")
+            assert await drain_classroom(sessions)
             assert len(adapter.calls) - before == (3 if reason == "temporary" else 0)
             if reason == "temporary":
                 assert await dispatch_next(sessions, "handout")
@@ -754,3 +765,76 @@ def test_incomplete_legacy_queue_head_does_not_block_next_owner(runtime):
     dbwork(exercise)
     assert len(adapter.handout_calls) == 1
     assert second.get(f"{URL}/{healthy['course_id']}/handout").json()["status"] == "ready"
+
+
+def test_managed_turns_rotate_owners_and_do_not_claim_the_same_step(runtime, monkeypatch):
+    adapter, _ = runtime
+    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    submitted = []
+    for name in ("甲", "乙"):
+        client = TestClient(app, base_url="https://testserver")
+        value = submit(client, {**guest(client), **PROTOCOL}, f"学习队列轮转·{name}").json()
+        submitted.append(owner_scope(client, value))
+
+    started = asyncio.Event()
+    release = asyncio.Event()
+    owner_order = []
+    active = 0
+    peak = 0
+
+    async def reply(request):
+        nonlocal active, peak
+        system, user = (message.content for message in request.messages)
+        if not system.startswith("# Scene Outline Generator"):
+            pytest.fail("Only a single outline turn per course was requested")
+        name = next(name for name in ("甲", "乙") if f"学习队列轮转·{name}" in user)
+        owner_order.append(name)
+        active += 1
+        peak = max(peak, active)
+        if active == 2:
+            started.set()
+        await release.wait()
+        active -= 1
+        return TextResult(json.dumps({
+            "courseTitle": f"队列轮转·{name}",
+            "languageDirective": "中文",
+            "outlines": [{
+                "id": f"scene-{index}", "type": "slide", "title": f"章节 {index}",
+                "description": "学习如何轮转", "keyPoints": ["先来先服务"],
+            } for index in range(1, 4)],
+        }), "fixed-response", TokenUsage(13, 7))
+
+    monkeypatch.setattr(adapter, "generate_text", reply)
+
+    async def exercise(sessions):
+        tasks = [asyncio.create_task(dispatch_next(sessions)) for _ in submitted]
+        try:
+            await asyncio.wait_for(started.wait(), 15)
+            assert sorted(owner_order) == ["乙", "甲"]
+            assert not await dispatch_next(sessions, "classroom")
+            assert not await dispatch_next(sessions, "handout")
+            async with sessions() as db:
+                assert await db.scalar(text("""
+                    SELECT count(*) FROM om_run_slots WHERE pool_id IN
+                        (SELECT provider_pool FROM om_runtime_control)
+                """)) == 2
+        finally:
+            release.set()
+            assert all(await asyncio.gather(*tasks))
+        assert peak == 2
+        async with sessions() as db:
+            for scope in submitted:
+                job = await db.get(Job, scope.job)
+                assert job.user_id == scope.owner and job.state == "queued"
+                assert job.progress["calls_used"] == 1 and job.prefix_count == 0
+            assert not await db.scalar(text("SELECT count(*) FROM om_run_slots"))
+
+    async def cleanup(sessions):
+        async with sessions.begin() as db:
+            for scope in submitted:
+                await query(db, "DELETE FROM users WHERE id=:owner", owner=scope.owner)
+
+    try:
+        dbwork(exercise)
+    finally:
+        dbwork(cleanup)

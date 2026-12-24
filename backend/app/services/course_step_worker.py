@@ -1,4 +1,4 @@
-"""Serial step execution for explicitly provisioned isolated jobs."""
+"""Fenced step execution for managed and isolated classroom jobs."""
 
 import asyncio
 import logging
@@ -390,30 +390,34 @@ class LimitedStepWorker:
             await asyncio.gather(task, return_exceptions=True)
 
     async def run(self, branch: str = "classroom") -> bool:
+        async with self.sessions.begin() as db:
+            lease = await self.claim(db, branch)
+        return await self.run_claimed(lease)
+
+    async def claim(self, db: AsyncSession, branch: str) -> StepLease | None:
         if (
             self._stopped
             or branch not in {"classroom", "handout"}
             or not course_generation_enabled()
         ):
-            return False
-        async with self.sessions.begin() as db:
-            if self.managed:
-                if await read_dispatch_scope(db, self.scope) != self.authorization:
-                    raise DispatchUnavailable("persisted dispatch authorization required")
-            else:
-                name = await db.scalar(select(func.current_database()))
-                if not name or not name.startswith("edumind_catalog_p15_t020_"):
-                    raise DispatchUnavailable("isolated test database required")
-            job = await _locked_job(db, self.scope)
-            version = (
-                job.scheduler_version if branch == "classroom" else job.handout_scheduler_version
-            )
-            policy = job.class_policy if branch == "classroom" else job.handout_policy
-            if version != 2 or policy not in {"limited", "step"}:
-                return False
-            if branch == "handout" and policy == "limited" and job.class_policy == "step":
-                return False
-            lease = await self._claim(db, job, branch)
+            return None
+        if self.managed:
+            if await read_dispatch_scope(db, self.scope) != self.authorization:
+                raise DispatchUnavailable("persisted dispatch authorization required")
+        else:
+            name = await db.scalar(select(func.current_database()))
+            if not name or not name.startswith("edumind_catalog_p15_t020_"):
+                raise DispatchUnavailable("isolated test database required")
+        job = await _locked_job(db, self.scope)
+        version = job.scheduler_version if branch == "classroom" else job.handout_scheduler_version
+        policy = job.class_policy if branch == "classroom" else job.handout_policy
+        if version != 2 or policy not in {"limited", "step"}:
+            return None
+        if branch == "handout" and policy == "limited" and job.class_policy == "step":
+            return None
+        return await self._claim(db, job, branch)
+
+    async def run_claimed(self, lease: StepLease | None) -> bool:
         if lease is None:
             return False
         current = asyncio.current_task()
@@ -425,18 +429,7 @@ class LimitedStepWorker:
             await self._guard(lease)
         except (CapacityBusy, PendingAdmission):
             # Reservation rolled back before begin_attempt. Yield to the next queue poll.
-            async with self.sessions.begin() as db:
-                row = await _locked_job(db, self.scope)
-                await lock_lease(db, lease)
-                await self._branch_status(db, lease, "queued")
-                if branch == "classroom":
-                    row.state, row.deadline_at = "queued", None
-                    row.class_rev += 1
-                else:
-                    handout = {**row.progress["handout"], "status": "queued"}
-                    handout.pop("deadline", None)
-                    handouts.save(row, handout)
-                    row.handout_rev += 1
+            await self._yield_turn(lease)
         except asyncio.CancelledError:
             await self._pause(lease, CourseEngineError("INTERRUPTED"))
             raise
@@ -459,6 +452,23 @@ class LimitedStepWorker:
             self._active.discard(current)
         return True
 
+    async def _yield_turn(self, lease: StepLease) -> None:
+        async with self.sessions.begin() as db:
+            row = await _locked_job(db, self.scope)
+            await lock_lease(db, lease)
+            await self._requeue(db, lease, row)
+
+    async def _requeue(self, db: AsyncSession, lease: StepLease, row: Job) -> None:
+        await self._branch_status(db, lease, "queued")
+        if lease.branch == "classroom":
+            row.state, row.deadline_at = "queued", None
+            row.class_rev += 1
+        else:
+            handout = {**row.progress["handout"], "status": "queued"}
+            handout.pop("deadline", None)
+            handouts.save(row, handout)
+            row.handout_rev += 1
+
     async def _drive(self, lease: StepLease) -> None:
         while True:
             async with self.sessions.begin() as db:
@@ -479,6 +489,9 @@ class LimitedStepWorker:
                     )
                     check_grant(grant)
             if delay:
+                if self.managed:
+                    await self._yield_turn(lease)
+                    return
                 await asyncio.sleep(min(delay, RENEW_SECONDS))
                 continue
             try:
@@ -518,7 +531,7 @@ class LimitedStepWorker:
             db,
             """
             UPDATE om_run_branches SET state='running', holder=:holder, epoch=epoch+1,
-              lease_until=clock_timestamp()+interval '45 seconds'
+              lease_until=clock_timestamp()+interval '45 seconds', last_turn_at=clock_timestamp()
             WHERE owner_id=:owner AND job_id=:job AND branch=:branch AND state='queued'
               AND grant_id=:grant
             RETURNING epoch, lease_until
@@ -559,9 +572,15 @@ class LimitedStepWorker:
                 await self._accept_outline(lease, job, outline, artifact, plan)
         if plan["issues"]:
             raise CourseEngineError("UNSUPPORTED_SCENE_TYPE", "outline")
+        if self.managed and job.progress.get("plan") is None:
+            await self._yield_turn(lease)
+            return
         plan_wire = self._wire_plan(plan)
         for item in plan["outlines"][job.prefix_count :]:
             await self._scene(lease, job, item, base, plan_wire)
+            if self.managed:
+                await self._yield_turn(lease)
+                return
         async with step_deadline("publish"):
             await self._publish(lease)
 
@@ -654,6 +673,8 @@ class LimitedStepWorker:
                 )
                 self._admit(job, item, probe)
                 await self._commit(lease, job, key, raw)
+                if self.managed:
+                    return
         async with self.sessions() as db:
             row = await _locked_job(db, self.scope)
             previous = row.progress.get("scenes", [])[-1:] if order > 1 else []
@@ -1569,6 +1590,9 @@ class LimitedStepWorker:
                 else:
                     row.handout_rev += 1
                 await audit(db, row, lease, active["attempt"], "retry_wait", code)
+                if self.managed:
+                    await self._requeue(db, lease, row)
+                    return False
                 return True
             await query(
                 db,

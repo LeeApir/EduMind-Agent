@@ -20,7 +20,6 @@ from app.models.course_generation_job import CourseGenerationJob as Job
 from app.services import course_generation_jobs as jobs
 from app.services.course_engine import ENGINE_DIR
 from app.services.course_runtime import (
-    dispatch_next,
     enter_legacy,
     finish_legacy,
     legacy_blocked,
@@ -472,11 +471,8 @@ async def finish(
 async def worker(sessions: Sessions) -> None:
     while True:
         try:
-            if course_generation_enabled():
-                legacy = await dispatch(sessions)
-                await dispatch_next(sessions, "handout")
-                if legacy:
-                    continue
+            if course_generation_enabled() and await dispatch(sessions):
+                continue
         except Exception as exc:
             logging.getLogger(__name__).warning(
                 "Handout queue unavailable (%s)", type(exc).__name__

@@ -1,10 +1,13 @@
 """Deployment-wide capacity and the dispatch bridge for pre-step jobs."""
 
+import asyncio
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import RowMapping
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.product_mode import course_generation_enabled
@@ -324,45 +327,74 @@ async def finish_legacy(
         await pause_refused_pool(db, reservation.pools[1], reason)
 
 
-async def dispatch_next(sessions: async_sessionmaker[AsyncSession], branch: Branch) -> bool:
-    """Claim persisted work by branch, independently of the new-task setting."""
+async def dispatch_next(
+    sessions: async_sessionmaker[AsyncSession], branch: Branch | None = None
+) -> bool:
+    """Select and claim one turn. Only the settlement store can grant model capacity."""
     from app.core import provider_factory
     from app.services.course_step_worker import LimitedStepWorker
 
-    async with sessions() as db:
+    async with sessions.begin() as db:
         item = await one(
             db,
             """
-            SELECT b.owner_id,b.job_id FROM om_run_branches b
+            SELECT b.owner_id,b.job_id,b.branch FROM om_run_branches b
             JOIN om_runtime_jobs j USING (owner_id,job_id)
             JOIN om_course_jobs c ON c.id=b.job_id
-            WHERE b.state='queued' AND b.branch=:branch
-            ORDER BY c.created_at,c.id LIMIT 1
+            WHERE b.state='queued' AND (CAST(:branch AS text) IS NULL OR b.branch=:branch)
+              AND NOT EXISTS (SELECT 1 FROM om_run_steps s
+                WHERE s.job_id=b.job_id AND s.owner_id=b.owner_id
+                  AND (s.kind='handout')=(b.branch='handout') AND s.state='retry_wait'
+                  AND s.next_at > clock_timestamp())
+              AND (b.branch='classroom' OR c.handout_policy<>'step'
+                OR c.prefix_count>0 OR c.state NOT IN ('queued','running')
+                OR EXISTS (SELECT 1 FROM om_run_steps s
+                  JOIN om_run_attempts a ON a.step_id=s.id
+                  JOIN om_run_settlements r ON r.attempt_id=a.settlement_ref
+                  WHERE s.job_id=b.job_id AND s.owner_id=b.owner_id AND s.kind='content'
+                    AND s.scene_order=1 AND r.dispatched_at IS NOT NULL))
+            ORDER BY
+              (SELECT max(owner_branch.last_turn_at) FROM om_run_branches owner_branch
+                WHERE owner_branch.owner_id=b.owner_id) NULLS FIRST,
+              (SELECT max(course_branch.last_turn_at) FROM om_run_branches course_branch
+                WHERE course_branch.owner_id=b.owner_id AND course_branch.job_id=b.job_id)
+                NULLS FIRST,
+              c.created_at,c.id,b.last_turn_at NULLS FIRST,b.branch
+            LIMIT 1 FOR UPDATE OF c SKIP LOCKED
         """,
             branch=branch,
         )
         if item is None:
             return False
         dispatch = await read_dispatch_scope(db, JobScope(item["owner_id"], item["job_id"]))
-    if dispatch is None:
-        return False
+        if dispatch is None:
+            return False
 
-    gateway = None
+        gateway = None
 
-    def check_provider() -> None:
-        nonlocal gateway
-        if gateway is None:
-            gateway = provider_factory.build_default_provider_gateway()
+        def check_provider() -> None:
+            nonlocal gateway
+            if gateway is None:
+                gateway = provider_factory.build_default_provider_gateway()
 
-    async def reply(request: TextRequest) -> TextResult:
-        assert gateway is not None
-        return await gateway.generate_text(request, retry_safe=False)
+        async def reply(request: TextRequest) -> TextResult:
+            assert gateway is not None
+            return await gateway.generate_text(request, retry_safe=False)
 
-    runner = LimitedStepWorker(
-        sessions,
-        dispatch,
-        reply,
-        managed=True,
-        check_provider=check_provider,
-    )
-    return await runner.run(branch)
+        runner = LimitedStepWorker(
+            sessions, dispatch, reply, managed=True, check_provider=check_provider
+        )
+        lease = await runner.claim(db, item["branch"])
+    return await runner.run_claimed(lease)
+
+
+async def step_queue_worker(sessions: async_sessionmaker[AsyncSession]) -> None:
+    while True:
+        if course_generation_enabled():
+            try:
+                await dispatch_next(sessions)
+            except (SQLAlchemyError, StepConflict) as error:
+                logging.getLogger(__name__).warning(
+                    "Step queue unavailable (%s)", type(error).__name__
+                )
+        await asyncio.sleep(0.5)

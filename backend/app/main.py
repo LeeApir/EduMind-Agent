@@ -44,6 +44,7 @@ from app.core.product_mode import (
 )
 from app.services.course_generation_jobs import course_generation_worker
 from app.services.course_handouts import worker as handout_worker
+from app.services.course_runtime import step_queue_worker
 from app.services.free_course_contract import public_openapi
 from app.services.free_course_snapshots import SnapshotError
 from app.services.knowledge_graph import KnowledgeGraphValidationError
@@ -56,8 +57,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, DatabaseRuntime]]:
         if course_generation_enabled():
             sessions = state["database_runtime"].session_factory()
             workers = [
-                asyncio.create_task(run(sessions))
-                for run in (course_generation_worker, handout_worker)
+                asyncio.create_task(course_generation_worker(sessions)),
+                asyncio.create_task(handout_worker(sessions)),
+                asyncio.create_task(step_queue_worker(sessions)),
+                asyncio.create_task(step_queue_worker(sessions)),
             ]
         try:
             yield state

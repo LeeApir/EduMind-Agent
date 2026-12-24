@@ -6149,7 +6149,8 @@
       "id": "PHASE-2-T161",
       "phase": "Phase 2",
       "title": "统一控制课堂与讲义的并发容量",
-      "status": "todo",
+      "status": "done",
+      "started_at": "2026-12-24T09:23:26",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T160"
@@ -6167,7 +6168,24 @@
         "隔离 PG 以多个执行者和阻塞式固定响应记录峰值、领取顺序、释放和重获容量，核对串行回退及身份隔离。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T161",
-      "execution_gate": "开发对话按授权串行领取，交接 T164 前停止。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话按授权串行领取，交接 T164 前停止。仅隔离验证，不调用真实模型、不写原课。",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_runtime.py",
+          "result": "20 passed。两执行者并发领取两用户不同大纲，Provider 峰值 2，未重复领取。首个课堂请求前讲义等待，历史兼容、共池和限流回归通过。",
+          "evidence": "/tmp/edumind-t161/runtime-final.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/edumind-t161/restart.py",
+          "result": "4 个进程验证 v1 失联仍占槽、v2 使用安全槽、满池零派发、可信回执重放不重复释放，最终课堂和讲义完成。",
+          "evidence": "/tmp/edumind-t161/restart.log"
+        },
+        {
+          "command": "Ruff 定向检查；backend/.venv/bin/mypy --follow-imports=silent（五个变更业务文件）；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "均通过。隔离固定响应，真实请求 0。全库 mypy 另有历史模块类型与依赖错误，范围检查通过。"
+        }
+      ],
+      "completed_at": "2026-12-24T09:33:17"
     },
     {
       "id": "PHASE-2-T162",
