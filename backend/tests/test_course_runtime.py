@@ -78,6 +78,7 @@ def test_new_course_flag_fixed_at_creation_and_shared_legacy_dispatch(runtime, m
     adapter, _ = runtime
     client = TestClient(app, base_url="https://testserver")
     headers = guest(client)
+    monkeypatch.setenv("EDUMIND_OM_ENABLE_PROCEDURAL_SKILL", "1")
     old = submit(client, headers).json()
     assert old["scheduler_version"] == 1
     monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
@@ -96,8 +97,14 @@ def test_new_course_flag_fixed_at_creation_and_shared_legacy_dispatch(runtime, m
         async with sessions.begin() as db:
             claim = await jobs._claim(db)
             assert str(claim.id) == old["job_id"]
+            assert not claim.progress.get("auto_procedural_skill")
+            managed = await db.get(Job, UUID(new["job_id"]))
+            assert managed.progress["auto_procedural_skill"] is True
         await jobs._execute(sessions, claim)
         assert await course_handouts.dispatch(sessions)
+        assert await dispatch_next(sessions, "classroom")
+        assert "EduMind procedural practice is available." in adapter.scene_prompts[-1][1]
+        monkeypatch.setenv("EDUMIND_OM_ENABLE_PROCEDURAL_SKILL", "0")
         assert await drain_classroom(sessions)
         assert await dispatch_next(sessions, "handout")
         async with sessions() as db:

@@ -8,7 +8,7 @@ import { skillContract, skillActionContract, nativeSkill } from './native-skill.
 import { threeAssetSet, threeContract, threeActionContract, nativeThree } from './native-three.mjs';
 import { gameContentContract, gameActionContract, nativeGame } from './native-game.mjs';
 import { codeLabContract, codeLabProfile, readCodeLab } from './code-lab.mjs';
-import { preflight, summarizeOutline, planningContext } from './capabilities.mjs';
+import { autoSkillPlanningContext, preflight, summarizeOutline, planningContext } from './capabilities.mjs';
 import { preserveTableResponse, TableResponseError } from './table-response.mjs';
 import { readSimulationResponse, simulationContract, SimulationOutputError } from './simulation.mjs';
 import { checkWidgetActions, checkWidgetItems, diagramContract, nativeDiagram, dataOnlyWidget, widgetActionInput, widgetData, WidgetActionError } from './widgets.mjs';
@@ -27,7 +27,7 @@ const {
 const diagramActionContract = '\nOnly use listed #IDs. widget_setState maps up to eight node IDs to boolean visibility.';
 const templateRevision = '959909c5e20f22c85b759312b29d53135a0c59c6';
 
-function checkInstallation(skillMode = false) {
+function checkInstallation(skillMode = false, autoSkill = false) {
   const packageUrl = new URL('../package.json', import.meta.resolve('@openmaic/generation'));
   const { name, version } = JSON.parse(readFileSync(packageUrl, 'utf8'));
   const templates = [
@@ -35,7 +35,8 @@ function checkInstallation(skillMode = false) {
     'code-content', 'simulation-content', 'diagram-content', 'game-content', 'visualization3d-content', 'interactive-actions',
   ];
 
-  if (skillMode) templates.push('task-engine-outlines', 'procedural-skill-content');
+  if (skillMode) templates.push('task-engine-outlines');
+  if (skillMode || autoSkill) templates.push('procedural-skill-content');
   for (const id of templates) {
     const prompt = loadPrompt(id);
     if (!prompt?.systemPrompt || !prompt.userPromptTemplate) {
@@ -62,8 +63,9 @@ async function makePlan(request, askModel, state) {
   state.stage = 'outline';
   const checkpoint = request.checkpoint;
   const skillMode = request.taskEngineMode === true;
-  if (checkpoint && Boolean(checkpoint.skillProfile) !== skillMode) throw new Error('Skill mode mismatch');
-  try { checkInstallation(skillMode); } catch {
+  const autoSkill = !skillMode && request.autoProceduralSkill === true;
+  if (checkpoint && !autoSkill && Boolean(checkpoint.skillProfile) !== skillMode) throw new Error('Skill mode mismatch');
+  try { checkInstallation(skillMode, autoSkill); } catch {
     state.failure = 'required_template_unavailable';
     throw new Error('Required template unavailable');
   }
@@ -77,7 +79,7 @@ async function makePlan(request, askModel, state) {
     undefined,
     (system, user, images) => vocational
       ? askModel(vocational.system, vocational.user + planningContext.replace('No procedural-skill,', 'Procedural-skill is enabled for operational practice. No'), images)
-      : askModel(system, user + planningContext, images),
+      : askModel(system, user + (autoSkill ? autoSkillPlanningContext : planningContext), images),
   );
   if (!checkpoint && (!result.success || !result.data)) throw new Error('Outline generation failed');
   const { outlines, languageDirective, courseTitle } = checkpoint ?? result.data;
@@ -111,13 +113,16 @@ async function makePlan(request, askModel, state) {
       loadPrompt('visualization3d-content'), loadPrompt('interactive-actions'),
     ])).digest('hex') : undefined;
   if (checkpoint && checkpoint.threeProfile !== threeProfile) throw new Error('3D profile unavailable');
-  const skillProfile = skillMode ? createHash('sha256').update(JSON.stringify([
+  const hasSkillScene = outlines.some(o => o.type === 'interactive' && o.widgetType === 'procedural-skill');
+  const skillProfile = skillMode || (autoSkill && hasSkillScene) ? createHash('sha256').update(JSON.stringify([
     templateRevision, 'skill-v1', skillContract, skillActionContract,
-    loadPrompt('task-engine-outlines'), loadPrompt('procedural-skill-content'), loadPrompt('interactive-actions'),
+    loadPrompt(skillMode ? 'task-engine-outlines' : 'requirements-to-outlines'),
+    loadPrompt('procedural-skill-content'), loadPrompt('interactive-actions'),
+    ...(autoSkill ? [autoSkillPlanningContext] : []),
   ])).digest('hex') : undefined;
   if (checkpoint && checkpoint.skillProfile !== skillProfile) throw new Error('Skill profile unavailable');
   const issues = preflight(outlines, request.goal, Boolean(checkpoint && !codeProfile), gameProfile, threeProfile, skillProfile);
-  if (skillMode && !outlines.some(o => o.type === 'interactive' && o.widgetType === 'procedural-skill')) {
+  if (skillMode && !hasSkillScene) {
     issues.push({ order: 1, capability: 'procedural-skill-required' });
   } else if (skillMode && (outlines.length < 10 || outlines.length > 14 || outlines[0].type !== 'slide')) {
     issues.push({ order: 1, capability: 'procedural-skill-outline-shape' });
@@ -153,10 +158,9 @@ function profileFlags(outline, plan) {
   return { simulationScene, diagramScene, codeScene, gameScene, threeScene, skillScene };
 }
 
-async function makeContent(outline, plan, goal, taskEngineMode, askModel, state) {
+async function makeContent(outline, plan, goal, askModel, state) {
   state.stage = 'scene-content';
   const { languageDirective } = plan;
-  const skillMode = taskEngineMode === true;
   const { simulationScene, diagramScene, codeScene, gameScene, threeScene, skillScene } =
     profileFlags(outline, plan);
   let native;
@@ -196,7 +200,7 @@ async function makeContent(outline, plan, goal, taskEngineMode, askModel, state)
       if (error instanceof TableResponseError) state.diagnostic = error.diagnostic;
       throw error;
     }
-  }, { languageDirective, allowProceduralSkill: skillMode });
+  }, { languageDirective, allowProceduralSkill: Boolean(plan.skillProfile) });
   if (state.diagnostic) throw new Error('Rejected scene content');
   // The upstream normalizer can drop a malformed element or replace its
   // type. Refuse partial slides rather than silently losing teaching data.
@@ -348,7 +352,7 @@ async function generate() {
     let previousSpeeches = request.checkpoint?.previousSpeeches ?? [];
     for (const outline of plan.generationOutlines.slice(startOrder - 1)) {
       state.sceneOrder = outline.order;
-      const content = await makeContent(outline, plan, request.goal, request.taskEngineMode, askModel, state);
+      const content = await makeContent(outline, plan, request.goal, askModel, state);
       const actions = await makeActions(outline, plan, content, previousSpeeches, askModel, state);
       send({ type: 'scene', ...assemble(outline, content, actions, request.stageId, state) });
       previousSpeeches = actions.filter(({ type }) => type === 'speech').map(({ text }) => text);
@@ -442,7 +446,7 @@ async function runStep() {
           || outlines[binding.order - 1]?.id !== binding.outlineId) throw new Error('Invalid step outline');
       const outline = outlines[binding.order - 1];
       if (binding.kind === 'content') {
-        artifact = await makeContent(outline, plan, inputs.goal, inputs.taskEngineMode, ask, state);
+        artifact = await makeContent(outline, plan, inputs.goal, ask, state);
       } else if (binding.kind === 'actions') {
         const previous = inputs.previousSpeeches;
         if (!Array.isArray(previous) || !previous.every(hasText) ||

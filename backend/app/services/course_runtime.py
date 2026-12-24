@@ -11,7 +11,7 @@ from sqlalchemy import RowMapping
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.product_mode import course_generation_enabled
+from app.core.product_mode import course_generation_enabled, procedural_skill_enabled
 from app.models.course_generation_job import CourseGenerationJob as Job
 from app.services.course_protocol import Branch
 from app.services.course_step_settlement import (
@@ -213,6 +213,8 @@ async def attach_new_step_job(db: AsyncSession, job: Job) -> None:
         "remaining_step_calls": 1,
         "handout": {"status": "waiting"},
     }
+    if procedural_skill_enabled() and not job.progress.get("task_engine_mode"):
+        job.progress = {**job.progress, "auto_procedural_skill": True}
     for branch in ("classroom", "handout"):
         await query(
             db,

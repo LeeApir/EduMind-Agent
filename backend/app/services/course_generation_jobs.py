@@ -348,6 +348,15 @@ def log_usage(
     event.listen(db.sync_session, "after_commit", committed, once=True)
 
 
+def requires_procedural_skill(progress: dict[str, Any]) -> bool:
+    if progress.get("task_engine_mode"):
+        return True
+    if not progress.get("auto_procedural_skill"):
+        return False
+    plan = progress.get("plan")
+    return plan is None or bool(plan.get("skill_profile"))
+
+
 def resume_blocker(job: CourseGenerationJob) -> str | None:
     progress = job.progress
     plan = progress.get("plan", {})

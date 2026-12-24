@@ -1,12 +1,19 @@
 """Fixed vocational outline and HTML responses, reused by the classroom harness."""
 
 import json
+from uuid import uuid4
 
 from playwright.sync_api import expect
 
 import native_games
 
-from app.services.provider_gateway import TextResult, TokenUsage
+from app.services.provider_gateway import (
+    ProviderError,
+    ProviderErrorCode,
+    RejectionEvidence,
+    TextResult,
+    TokenUsage,
+)
 
 EXAMPLES = [
     (
@@ -123,6 +130,7 @@ class SkillAdapter:
         self.fail_handout = False
         self.invalid = False
         self.unsuitable = False
+        self.refusals = 0
         self.calls = []
 
     async def generate_text(self, request):
@@ -152,7 +160,10 @@ class SkillAdapter:
             if self.fail_handout:
                 value = {}
         elif system.startswith(("# Task Engine Outline Generator", "# Scene Outline Generator")):
-            practice = system.startswith("# Task Engine Outline Generator") and not self.unsuitable
+            practice = not self.unsuitable and (
+                system.startswith("# Task Engine Outline Generator")
+                or "EduMind procedural practice is available." in user
+            )
             count = self.length if practice else 1
             outlines = [
                 dict(
@@ -182,6 +193,10 @@ class SkillAdapter:
             value = dict(courseTitle=title, languageDirective="中文", outlines=outlines)
         elif system.startswith("# Procedural Skill Widget Content Generator"):
             assert title in user
+            if self.refusals:
+                self.refusals -= 1
+                self.calls.append(system.splitlines()[0])
+                raise ProviderError(ProviderErrorCode.RATE_LIMITED, rejection=RejectionEvidence.RATE_LIMIT)
             value = document(self.index)
             if self.invalid:
                 self.invalid = False
@@ -246,18 +261,34 @@ def replay(page, args, adapter, base):
     def create(goal, skill=True):
         page.goto(base)
         page.wait_for_load_state("networkidle")
+        expect(page.get_by_role("checkbox", name="操作练习")).to_have_count(0)
+        if not args.step and skill:
+            issued = page.evaluate(
+                """async ({goal, key}) => {
+                    const {csrf_token} = await (await fetch('/api/auth/session')).json();
+                    const response = await fetch('/api/om-course-jobs', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json',
+                            'X-CSRF-Token': csrf_token, 'Idempotency-Key': key},
+                        body: JSON.stringify({goal, task_engine_mode:true}),
+                    });
+                    return {status: response.status, job: await response.json()};
+                }""",
+                {"goal": goal, "key": str(uuid4())},
+            )
+            assert issued["status"] == 202, issued
+            result = issued["job"]
+            assert result["task_engine_mode"] is True
+            page.goto(f"{base}/courses/{result['course_id']}/classroom")
+            return result["course_id"]
         page.get_by_label("这次学习的目标").fill(goal)
-        practice = page.get_by_role("checkbox", name="操作练习")
-        expect(practice).to_be_enabled()
-        expect(practice).not_to_be_checked()
-        if skill:
-            practice.check()
         with page.expect_response(
             lambda r: r.url.endswith("/om-course-jobs") and r.request.method == "POST"
         ) as created:
             button("生成我的课程").click()
         cid = created.value.json()["course_id"]
-        assert created.value.json()["task_engine_mode"] == skill
+        assert created.value.request.post_data_json == {"goal": goal}
+        assert created.value.json()["task_engine_mode"] is False
         return cid
 
     def finish_course(cid, saved):
@@ -287,15 +318,26 @@ def replay(page, args, adapter, base):
 
     for index, (title, tools, steps, initial, error, success) in enumerate(EXAMPLES):
         adapter.index = index
-        adapter.length = (12 + 2 * index) if args.step else (11 + index)
+        adapter.length = (7 + 7 * index) if args.step else (11 + index)
         before = len(adapter.calls)
+        refusals = 3 if args.step and index == 0 else 0
+        adapter.refusals = refusals
         cid = create(title)
+        if refusals:
+            expect(page.locator(".generation-notice")).to_contain_text("生成服务正忙", timeout=20000)
+            failed = read(cid)
+            assert len(failed["classroom"]["scenes"]) == 1
+            page.reload()
+            button("继续生成").click()
         expect(page.locator(".progressive-header")).to_contain_text("课堂已就绪", timeout=60000)
         saved = read(cid)
         assert len(saved["classroom"]["scenes"]) == adapter.length
+        if refusals:
+            assert saved["job"]["job_id"] == failed["job"]["job_id"]
+            assert saved["classroom"]["scenes"][:1] == failed["classroom"]["scenes"]
         if args.step:
             assert saved["job"]["budget"] is None and saved["job"]["policy"] == "step"
-            assert saved["job"]["progress"]["calls_used"] == 1 + 2 * adapter.length
+            assert saved["job"]["progress"]["calls_used"] == 1 + 2 * adapter.length + refusals
         else:
             assert saved["job"]["budget"]["classroom_calls"] == 1 + 2 * adapter.length
         assert saved["classroom"]["scenes"][1]["content"]["data"]["html"] == document(index)
@@ -343,7 +385,8 @@ def replay(page, args, adapter, base):
             from om_course_checkpoint import verify_reopened_course
 
             verify_reopened_course(
-                page, snapshot["job"], adapter.length, len(adapter.calls) - before
+                page, snapshot["job"], adapter.length, len(adapter.calls) - before,
+                rejected_calls=refusals,
             )
         else:
             assert len(adapter.calls) - before == sum(

@@ -162,9 +162,9 @@ export async function listUnfinishedGenerationJobs(signal?: AbortSignal): Promis
   return value.map(parseJob);
 }
 
-export async function submitCourseGenerationJob(goal: string, csrf: string, key: string, taskEngineMode = false) {
-  const job = await request('', command(csrf, key, { goal, ...(taskEngineMode ? { task_engine_mode: true } : {}) }));
-  if (job.goal !== goal || Boolean(job.task_engine_mode) !== taskEngineMode) throw new FreeCourseError(502, 'INVALID_RESPONSE');
+export async function submitCourseGenerationJob(goal: string, csrf: string, key: string) {
+  const job = await request('', command(csrf, key, { goal }));
+  if (job.goal !== goal || job.task_engine_mode) throw new FreeCourseError(502, 'INVALID_RESPONSE');
   return job;
 }
 

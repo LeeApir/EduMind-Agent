@@ -605,11 +605,13 @@ class LimitedStepWorker:
 
     async def _classroom(self, lease: StepLease, job: Job) -> None:
         mode = bool(job.progress.get("task_engine_mode"))
-        self._check_permission(mode)
+        auto_skill = job.progress.get("auto_procedural_skill") is True
+        self._check_permission(jobs.requires_procedural_skill(job.progress))
         base = {"goal": job.goal, "taskEngineMode": mode}
         plan = job.progress.get("plan")
         if plan is None:
-            outline = Work("outline", 0, None, base)
+            inputs = {**base, "autoProceduralSkill": True} if auto_skill else base
+            outline = Work("outline", 0, None, inputs)
             async with step_deadline("outline"):
                 artifact = await self._step(lease, job, outline)
                 plan = validate_engine_plan(artifact)
@@ -621,7 +623,11 @@ class LimitedStepWorker:
             return
         plan_wire = self._wire_plan(plan)
         remaining = plan["outlines"][job.prefix_count :]
-        frozen = {**base, "plan": plan_wire}
+        frozen = {
+            **base,
+            "taskEngineMode": mode or (auto_skill and bool(plan.get("skill_profile"))),
+            "plan": plan_wire,
+        }
         if self.managed and remaining:
             if (
                 job.class_policy == "step"
@@ -1201,7 +1207,9 @@ class LimitedStepWorker:
             return row is not None and row["state"] == "accepted"
 
     async def _prepare(self, lease: StepLease, work: Work) -> UUID:
-        self._check_permission(bool(work.inputs.get("taskEngineMode")))
+        self._check_permission(
+            bool(work.inputs.get("taskEngineMode") or work.inputs.get("autoProceduralSkill"))
+        )
         async with self.sessions.begin() as db:
             row = await _locked_job(db, self.scope)
             await lock_lease(db, lease)
@@ -1354,7 +1362,7 @@ class LimitedStepWorker:
         system: str,
         user: str,
     ) -> str:
-        self._check_permission(bool(job.progress.get("task_engine_mode")))
+        self._check_permission(jobs.requires_procedural_skill(job.progress))
         if self.check_provider is not None:
             try:
                 self.check_provider()
@@ -1574,7 +1582,7 @@ class LimitedStepWorker:
     ) -> None:
         size = reservation.input_bytes
         async with self.sessions.begin() as db:
-            self._check_permission(bool(job.progress.get("task_engine_mode")))
+            self._check_permission(jobs.requires_procedural_skill(job.progress))
             await enter_dispatch(db, lease, step, dependencies, reservation)
             if work.anchor is not None:
                 # Locking and the dispatch intent are still within the same transaction.

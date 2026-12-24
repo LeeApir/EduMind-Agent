@@ -1385,3 +1385,6 @@ T164 格式纠正返工 | 基线 c616d36b，前轮冷却复验已通过 | 仅隔
 
 [2026-12-24T16:17:19] [PHASE-2-T169] VERIFIED | executor=Codex
 原 5217 首页开放操作练习且默认不勾选，移除旁边未开放文案；本地 0057 与共用派发已激活，新课采用 step，历史记录与课件摘要一致 | 本地 Chromium、隔离 5/12/14/20 幕、首页 10 项、构建通过，见 /tmp/edumind-t169.M6ANP8/ | 旧调度失败幕刷新位置在修改前同样复现；本次真实 Provider 调用 0 | 本地入口可用。
+
+[2026-12-24T16:54:48] [PHASE-2] VERIFIED | executor=Codex | branch=codex/default-procedural-practice
+按用户确认首页仅收目标。新版调度在服务端启用时通过同一份大纲选择操作幕，保留原版模板和历史策略 | 5217 真实首页重启复验；固定响应 7/14 幕自动操作课、20 幕普通课、关闭开关及显式旧 API 回放通过；前端 323、引擎 33、隔离 PG 21，见 /tmp/edumind-auto-practice.zA87od/、/tmp/edumind-concept-course.9AMDW1/、/tmp/edumind-practice-disabled.ZWaDuQ/ | 真实模型调用 0，尚未检验真实模型的场景选择质量 | 本地首页已生效；按用户要求未新建编号任务。

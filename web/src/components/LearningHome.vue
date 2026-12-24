@@ -10,9 +10,8 @@ import { bindClassroom, planFor } from '../lessons/registry';
 import { illustrationFor, illustrationOrder, normalizeCourseSearch } from '../lessons/courseCards';
 import CourseCardIllustration from './CourseCardIllustration.vue';
 import WorkspaceState from './WorkspaceState.vue';
-const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string; courseGenerationAvailable?: boolean; proceduralSkillAvailable?: boolean; testCourseCatalog?: boolean }>(), {active:true,suggestedGoal:'',courseGenerationAvailable:false});
+const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string; courseGenerationAvailable?: boolean; testCourseCatalog?: boolean }>(), {active:true,suggestedGoal:'',courseGenerationAvailable:false});
 const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [course: string, operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: []; history: []; clearSuggestion:[]; generationJob: [courseId: string] }>();
-const taskEngineMode = ref(false);
 const goal = ref(''); const owner = ref('');
 const loading = ref(true); const busy = ref(false); const error = ref(''); const listError = ref('');
 const courses = ref<CourseSummary[]>([]); const cursor = ref<string | null>(null);
@@ -195,14 +194,12 @@ async function start(): Promise<void> {
   try {
     const session = await ensureCatalogSession(); if (token !== epoch) return;
     if (session.owner !== owner.value) { error.value = '学习身份已变化，请重新读取后提交。'; courses.value = []; return; }
-    const skill = taskEngineMode.value;
-    const slot = `edumind:om:${skill ? "skill-submit" : "submit"}:${session.owner}:${target}`;
+    const slot = `edumind:om:submit:${session.owner}:${target}`;
     const saved = pendingOm.get(slot) ?? readStored<string>(slot);
     const requestKey = typeof saved === 'string' && saved ? saved : crypto.randomUUID();
     pendingOm.set(slot, requestKey);
     writeStored(slot, requestKey);
-    const job = skill ? await submitCourseGenerationJob(target, session.csrf, requestKey, true)
-      : await submitCourseGenerationJob(target, session.csrf, requestKey);
+    const job = await submitCourseGenerationJob(target, session.csrf, requestKey);
     pendingOm.delete(slot);
     try { sessionStorage.removeItem(slot); } catch { /* The acknowledged request is already durable. */ }
     if (token === epoch && props.active) emit('generationJob', job.course_id);
@@ -210,9 +207,7 @@ async function start(): Promise<void> {
     if (token === epoch) {
       error.value = failure instanceof FreeCourseError && failure.code === 'OM_GENERATION_DISABLED'
         ? '当前未开放课程生成，目标已保留。'
-        : failure instanceof FreeCourseError && failure.code === 'SKILL_DISABLED'
-          ? '当前服务未开放操作练习，目标已保留。'
-          : '暂时无法确认提交。可以保留目标，重试同一请求。';
+        : '暂时无法确认提交。可以保留目标，重试同一请求。';
     }
   }
   finally { if (token === epoch) busy.value = false; }
@@ -305,17 +300,6 @@ onBeforeUnmount(() => {
           :readonly="busy"
           placeholder="例如：我懂 C 的基础语法，想看明白链表头插法的指针变化"
         />
-        <label
-          v-if="generationEnabled"
-          class="skill-mode"
-        >
-          <input
-            v-model="taskEngineMode"
-            type="checkbox"
-            :disabled="busy || !proceduralSkillAvailable"
-          >
-          操作练习
-        </label>
         <div class="goal-footer">
           <button
             class="primary"
@@ -598,5 +582,4 @@ onBeforeUnmount(() => {
 @media (max-width:480px) {
   .course-details button { padding-inline:9px; }
 }
-.skill-mode { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 </style>

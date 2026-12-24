@@ -333,9 +333,7 @@ def replay_long_course(page, args, adapter, url):
         return page.get_by_role("button", name=name, exact=True)
 
     page.goto(url)
-    practice = page.get_by_role("checkbox", name="操作练习")
-    expect(practice).to_be_enabled()
-    expect(practice).not_to_be_checked()
+    expect(page.get_by_role("checkbox", name="操作练习")).to_have_count(0)
     expect(page.get_by_text("当前服务未开放", exact=True)).to_have_count(0)
     page.get_by_label("这次学习的目标").fill("用二十幕学习任务排队与恢复顺序。")
     with page.expect_response(lambda r: r.url.endswith("/om-course-jobs")
@@ -648,7 +646,7 @@ def run(args):
                 replay_checkpoint(page, args, adapter, url, source)
                 return
             page.goto(url)
-            expect(page.get_by_role("checkbox", name="操作练习")).to_be_disabled()
+            expect(page.get_by_role("checkbox", name="操作练习")).to_have_count(0)
             expect(page.get_by_text("当前服务未开放", exact=True)).to_have_count(0)
             page.get_by_label("这次学习的目标").fill(GOAL)
             with page.expect_response(lambda r: r.url.endswith("/api/om-course-jobs") and r.request.method == "POST") as created:

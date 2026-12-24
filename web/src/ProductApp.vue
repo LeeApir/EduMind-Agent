@@ -37,7 +37,6 @@ watch(page, value => opened.value.add(value), { immediate: true });
 const owner = ref('');
 const mode = ref<'' | 'catalog_only' | 'dynamic'>('');
 const courseGenerationAvailable = ref(false);
-const proceduralSkillAvailable = ref(false);
 const testCourseCatalog = ref(false);
 const error = ref('');
 const goalSuggestion = ref('');
@@ -65,7 +64,6 @@ async function load() {
       settingsReturn.value = returnPath;
     }
     courseGenerationAvailable.value = runtime.courseGenerationAvailable;
-    proceduralSkillAvailable.value = runtime.proceduralSkillAvailable;
     testCourseCatalog.value = runtime.testCourseCatalog;
     mode.value = runtime.mode;
   } catch { error.value = '无法读取课程入口，请重试。'; }
@@ -248,7 +246,6 @@ watch([access, page, lessonView], () => {
           :active="page === 'learning'"
           :mode="mode"
           :course-generation-available="courseGenerationAvailable"
-          :procedural-skill-available="proceduralSkillAvailable"
           :test-course-catalog="testCourseCatalog"
           :suggested-goal="goalSuggestion"
           @clear-suggestion="goalSuggestion = ''"

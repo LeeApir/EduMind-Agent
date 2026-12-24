@@ -118,15 +118,16 @@ baseline=$(mktemp)
 
 在已构建 web 的环境，从仓库根目录执行 `backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --diagrams --output /tmp/edumind-diagrams`，使用隔离 PostgreSQL 和固定响应核对两种布局、错误续做、教师动作、断网点击及重开。静态检查不能保证任意生成脚本的教学行为正确。
 
-## 操作练习模式
+## 操作练习
 
-普通课继续使用 requirements-to-outlines。用户选择操作练习且服务端
-`EDUMIND_OM_ENABLE_PROCEDURAL_SKILL=1`（同时启用课程生成）时，私有任务记录
-`task_engine_mode` 并使用 task-engine-outlines；操作幕使用 procedural-skill-content
-及 interactive-actions。职业大纲的两个原件来自固定提交 959909c5 的
+首页只收学习目标。服务端设置 `EDUMIND_OM_ENABLE_PROCEDURAL_SKILL=1` 且启用新版
+分步调度时，新课从 requirements-to-outlines 根据教学需要选择操作练习，和其他场景
+共用同一份大纲。操作幕使用 procedural-skill-content 及 interactive-actions。
+显式 `task_engine_mode` 任务使用 task-engine-outlines。职业大纲的两个原件来自固定提交 959909c5 的
 `lib/prompts/templates/task-engine-outlines/`，SHA-256：
 
 - system.md `50daa6985473d7a673a19e4260fb8dcc8619bfb76638071cd1d8c809f739131c`
 - user.md `0a1db1973ef2ada66e06f40eaf56e087fb792c32dcf23696ed512348f6629810`
 
-`node engine.mjs check --task-engine` 额外自检这两类模板。课堂与讲义请求共享每课 25 次上限，续做沿用任务保存的模式和累计消耗。
+`node engine.mjs check --task-engine` 额外自检这两类模板。新版分步调度按已保存大纲生成，
+续做复用原课程和大纲。旧调度和兼容限额任务沿用各自策略。
