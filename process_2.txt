@@ -1412,3 +1412,6 @@ T164 格式纠正返工 | 基线 c616d36b，前轮冷却复验已通过 | 仅隔
 
 [2026-12-24T21:57:25] [PHASE-2] VERIFIED | executor=Codex | branch=codex/phase-2-closeout
 按用户要求归档本地验收后的 Phase 2 最终账本，同步阶段索引、PRD 和交接入口 | docs/tasks/phase-2.json 与 f87b6301:task.json 逐字节一致，167 项完成标记均唯一，保留 3 项退役记录。归档前后 python3 scripts/check_catalog_workflow.py 通过，python3 scripts/verify_catalog_release.py 和本地链接检查通过 | 保留前次独立复验的共库测试与历史冻结包限制，本次无新增真实调用、部署或合并 | 根账本仅作 Phase 3 待规划入口，队列为空，按授权提 PR 后停止。
+
+[2026-12-24T22:10:23] [PHASE-2] VERIFIED | executor=Codex | branch=codex/readme-local-settings
+PR #8 已合并至 7e4b7cc1，更新 README 的目录版和本地工作区入口，移除 .claude/ 和 .codex/ 的 Git 跟踪并加入忽略规则 | git check-ignore、git ls-files 和文件逐字节比对确认 3 份本地配置保留，README 本地链接、标题锚点和 Bash 语法通过，python3 scripts/check_catalog_workflow.py 与 python3 scripts/verify_catalog_release.py 通过，Phase 2 归档与 f87b6301:task.json 一致 | 不改写既有提交历史，未启动服务或调用模型 | 提交后续 PR，Phase 3 继续待规划
