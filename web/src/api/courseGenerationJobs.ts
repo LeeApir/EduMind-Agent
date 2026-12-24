@@ -229,7 +229,8 @@ export interface Handout extends CourseBranchProtocol {
   status: 'waiting' | 'queued' | 'running' | 'failed' | 'unavailable' | 'ready';
   retry_available: boolean;
   retry_blocker?: "CALL_BUDGET" | "INPUT_BUDGET" | "BUDGET"
-    | "TRIAL_AUTHORIZATION_UNAVAILABLE" | "TRIAL_CALL_LIMIT" | "TRIAL_INPUT_LIMIT" | "TRIAL_TOKEN_LIMIT" | null;
+    | "TRIAL_AUTHORIZATION_UNAVAILABLE" | "TRIAL_CALL_LIMIT" | "TRIAL_INPUT_LIMIT" | "TRIAL_TOKEN_LIMIT"
+    | "RETRY_AFTER" | null;
   error: string | null;
   draft: HandoutDraft | null;
 }

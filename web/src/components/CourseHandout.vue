@@ -5,11 +5,15 @@ import { ensureCatalogSession } from '../api/catalog';
 import CourseClassroomPlayer from './CourseClassroomPlayer.vue';
 import type { coursePositions } from '../lessons/bookmark';
 import { caseFor } from '../lessons/handoutCases';
+import { fixedHandout, followSnapshot, watchSnapshotReconnect } from '../lessons/courseSnapshots';
 import { FreeCourseError, readStored, writeStored, type GeneratedClassroom } from '../api/freeCourses';
 
 const failureMessages: Record<string, string> = {
   BUDGET: '本次未能完成讲义。',
   UNKNOWN_RESULT: '讲义生成中断，结果尚未确认。',
+  RESULT_MISSING: '讲义生成已返回，但结果未能保存。',
+  TAKEOVER_LIMIT: '讲义多次中断，已暂停生成。',
+  RETRY_AFTER: '请稍后再重试讲义。',
   JSON_PARSE: '没有识别出可读取的讲义。',
   JSON_REPAIR: '讲义格式有误，无法自动修复。',
   DRAFT_STRUCTURE: '讲义内容缺失或格式不符合要求。',
@@ -33,6 +37,9 @@ const busy = ref(false);
 const problem = ref('');
 const abort = new AbortController();
 let timer: ReturnType<typeof setTimeout>;
+let stopReconnect: (() => void) | undefined;
+let inaccessible = false;
+let acknowledgedRevision: number | undefined;
 const slot = 'edumind:handout:retry:' + props.owner + ':' + props.course;
 let pendingCommand = savedCourseCommand(readStored(slot));
 const chapters = computed(() => ['一、核心知识', '二、详细案例', '三、小结与思考',
@@ -83,7 +90,7 @@ function track() {
   });
 }
 async function load(retry = false) {
-  if (busy.value) return;
+  if (busy.value || inaccessible || abort.signal.aborted) return;
   clearTimeout(timer);
   busy.value = true;
   problem.value = '';
@@ -96,15 +103,34 @@ async function load(retry = false) {
       writeStored(slot, pendingCommand);
       command = { csrf: identity.csrf, ...pendingCommand };
     }
-    const latest = await requestHandout(props.course, abort.signal, command);
+    const read = () => requestHandout(props.course,
+      AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]));
+    if (command) {
+      const accepted = await requestHandout(props.course,
+        AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]), command);
+      if (abort.signal.aborted) return;
+      acknowledgedRevision = accepted.revision ?? undefined;
+      pendingCommand = undefined;
+      writeStored(slot, null);
+    }
+    const latest = await followSnapshot(response.value, read, value => value, fixedHandout);
     if (abort.signal.aborted) return;
+    if (!latest || (acknowledgedRevision !== undefined
+      && (latest.revision ?? -1) < acknowledgedRevision)) {
+      throw new FreeCourseError(502, 'STALE_RESPONSE');
+    }
+    acknowledgedRevision = undefined;
     response.value = latest;
     if (retry || latest.status !== 'failed') {
       pendingCommand = undefined;
       writeStored(slot, null);
     }
-    if (['waiting', 'queued', 'running'].includes(latest.status)) timer = setTimeout(load, 1200);
   } catch (error) {
+    if (abort.signal.aborted) return;
+    if (error instanceof FreeCourseError && [401, 403, 404].includes(error.status)) {
+      inaccessible = true;
+      response.value = undefined;
+    }
     if (error instanceof FreeCourseError && error.code === 'COURSE_REVISION_CONFLICT') {
       pendingCommand = undefined;
       writeStored(slot, null);
@@ -113,10 +139,20 @@ async function load(retry = false) {
       ? '请重新打开页面以更新讲义。' : retry ? '未能确认讲义重试结果，请重新读取讲义。' : '无法读取讲义，请检查连接或登录身份。';
   } finally {
     busy.value = false;
+    if (!abort.signal.aborted && !inaccessible) {
+      const cooling = response.value?.retry_blocker === 'RETRY_AFTER';
+      const active = ['waiting', 'queued', 'running'].includes(response.value?.status ?? '');
+      if (cooling || active || problem.value) {
+        timer = setTimeout(() => load(), cooling ? 10000 : problem.value ? 3000 : 1200);
+      }
+    }
   }
 }
-onMounted(() => load());
-onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
+onMounted(() => {
+  stopReconnect = watchSnapshotReconnect(() => { void load(); });
+  void load();
+});
+onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); stopReconnect?.(); });
 </script>
 
 <template>
@@ -278,7 +314,10 @@ onBeforeUnmount(() => { clearTimeout(timer); abort.abort(); });
     class="pending"
     role="status"
   >
-    <template v-if="problem">
+    <template v-if="busy && response?.status === 'failed' && pendingCommand">
+      正在确认讲义重试…
+    </template>
+    <template v-else-if="problem">
       {{ problem }}
       <button
         class="secondary"

@@ -8,6 +8,7 @@ import CourseHandout from './CourseHandout.vue';
 import WorkspaceState from './WorkspaceState.vue';
 import { ensureCatalogSession } from '../api/catalog';
 import { coursePositions, readGeneratedPosition, saveGeneratedPosition, saveBookmark } from '../lessons/bookmark';
+import { fixedClassroomJob, followSnapshot, watchSnapshotReconnect } from '../lessons/courseSnapshots';
 
 const props = defineProps<{ reading?: boolean; initial: ClassroomProgress; owner: string }>();
 const emit = defineEmits<{ home: []; view: [view: 'classroom' | 'reading'] }>();
@@ -43,10 +44,12 @@ const feedback = ref('');
 const refreshing = ref(false);
 const needsConfirmation = ref(false);
 let pendingRead: Promise<void> | undefined;
+let acknowledgedRevision: number | undefined;
 const resumeSlot = `edumind:classroom:resume:${props.owner}:${initialJob.job_id}`;
 let pendingCommand = savedCourseCommand(readStored(resumeSlot));
 const abort = new AbortController();
 let timer: ReturnType<typeof setTimeout> | undefined;
+let stopReconnect: (() => void) | undefined;
 
 const job = computed(() => current.value.job);
 const artifact = computed(() => current.value.classroom);
@@ -165,7 +168,7 @@ function requestSignal() {
 function scheduleRefresh() {
   if (abort.signal.aborted || resuming.value || forbidden.value) return;
   const cooling = job.value.status === 'failed' && job.value.resume_blocker === 'RETRY_AFTER';
-  if (active.value || cooling) {
+  if (active.value || cooling || readError.value) {
     timer = setTimeout(() => refresh(), cooling ? 10000 : readError.value ? 3000 : 1000);
   }
 }
@@ -181,9 +184,16 @@ async function loadProgress(manual: boolean) {
   feedback.value = '';
   readError.value = '';
   try {
-    const latest = await readClassroomProgress(job.value.course_id, requestSignal());
+    const latest = await followSnapshot(current.value,
+      () => readClassroomProgress(job.value.course_id, requestSignal()),
+      value => value.job, value => [fixedClassroomJob(value.job), value.classroom]);
     if (abort.signal.aborted) return;
+    if (!latest || (acknowledgedRevision !== undefined
+      && (latest.job.revision ?? -1) < acknowledgedRevision)) {
+      throw new FreeCourseError(502, 'STALE_RESPONSE');
+    }
     acceptProgress(latest);
+    acknowledgedRevision = undefined;
     needsConfirmation.value = false;
     if (manual && !resuming.value) feedback.value = '已读取最新进度。';
   } catch (error) {
@@ -221,7 +231,9 @@ async function resume() {
     );
     if (abort.signal.aborted) return;
     if (latest.job_id !== job.value.job_id) throw new FreeCourseError(502, 'INVALID_RESPONSE');
+    acknowledgedRevision = latest.revision ?? undefined;
     needsConfirmation.value = true;
+    feedback.value = '已提交续做，正在读取最新进度。';
     pendingCommand = undefined;
     try { sessionStorage.removeItem(resumeSlot); } catch { /* Optional browser storage. */ }
   } catch (error) {
@@ -239,6 +251,7 @@ async function resume() {
     readError.value = error instanceof FreeCourseError && error.status === 409
       ? '当前未能继续生成，请重新读取进度。'
       : '无法确认是否已提交，请检查连接并重新读取进度。';
+    timer = setTimeout(() => refresh(), 3000);
     return;
   } finally {
     resuming.value = false;
@@ -263,7 +276,7 @@ function closeDirectoryOnFrameFocus() {
 }
 onMounted(() => {
   saveBookmark(props.owner, { course: job.value.course_id });
-  window.addEventListener('online', reconnect);
+  stopReconnect = watchSnapshotReconnect(reconnect);
   window.addEventListener('keydown', handleKeyboard);
   window.addEventListener('blur', closeDirectoryOnFrameFocus);
   document.addEventListener('fullscreenchange', syncFullscreen);
@@ -273,7 +286,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   clearTimeout(timer);
   abort.abort();
-  window.removeEventListener('online', reconnect);
+  stopReconnect?.();
   window.removeEventListener('keydown', handleKeyboard);
   window.removeEventListener('blur', closeDirectoryOnFrameFocus);
   document.removeEventListener('fullscreenchange', syncFullscreen);

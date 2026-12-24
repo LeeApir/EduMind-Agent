@@ -6430,7 +6430,8 @@
       "id": "PHASE-2-T166",
       "phase": "Phase 2",
       "title": "刷新与断线后恢复课堂和讲义进度",
-      "status": "todo",
+      "status": "done",
+      "started_at": "2026-12-24T12:45:53",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T165"
@@ -6448,7 +6449,25 @@
         "真实 Vue 在生成、暂停和发布时断网、回首页、刷新、重连及切课，检查讲义晚到、重复更新和后台零额外派发。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T166",
-      "execution_gate": "开发对话按授权串行领取，交接 T168 前停止。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话按授权串行领取，交接 T168 前停止。仅隔离验证，不调用真实模型、不写原课。",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_step_recovery.py tests/test_course_protocol.py tests/test_course_prefetch.py",
+          "result": "72 passed。隔离 PG 验证 GET 快照、授权、冷却和接管兼容。",
+          "evidence": "/tmp/em-t166/pg.log"
+        },
+        {
+          "command": "pnpm --dir web test；pnpm --dir web build；pnpm --dir web exec vitest run tests/learning-home.spec.ts tests/course-generation-progress.spec.ts",
+          "result": "323 项通过，最终首页和进度定向 20 项及类型构建通过。",
+          "evidence": "/tmp/em-t166/web-final.log、build-final.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/em-t166/vite.mjs --host 127.0.0.1 --port 5694 --strictPort' --port 5694 --timeout 45 -- backend/.venv/bin/python -u /tmp/em-t166/reconnect.py",
+          "result": "实际 Vue、FastAPI 和 Chromium，注入断线以及旧修订响应，首幕保持可学，暂停刷新后手动续做一次，返回首页等待课程卡更新，课堂先完成而讲义重连后独立就绪。末幕、切课和其他身份拒绝通过，首门固定派发课堂 9、讲义 1，只有显式建课和续做 POST。",
+          "evidence": "/tmp/em-t166/browser-acceptance.log、reconnected.png"
+        }
+      ],
+      "completed_at": "2026-12-24T13:24:24"
     },
     {
       "id": "PHASE-2-T167",

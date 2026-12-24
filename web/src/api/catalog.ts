@@ -48,6 +48,9 @@ export async function loadProductMode(fetchImpl: FetchLike = fetch): Promise<"ca
   return (await loadRuntimeScope(fetchImpl)).mode;
 }
 const pendingSessions = new WeakMap<FetchLike, Promise<{ owner: string; csrf: string }>>();
+export async function readCatalogIdentity(signal?: AbortSignal, fetchImpl: FetchLike = fetch) {
+  return catalogIdentity(await request("/api/auth/session", { signal }, fetchImpl));
+}
 export function ensureCatalogSession(fetchImpl: FetchLike = fetch): Promise<{ owner: string; csrf: string }> {
   const pending = pendingSessions.get(fetchImpl);
   if (pending) return pending;
@@ -62,6 +65,9 @@ async function readCatalogSession(fetchImpl: FetchLike): Promise<{ owner: string
     if (!(error instanceof CatalogRequestError) || error.status !== 401) throw error;
     data = await request("/api/auth/guest", { method: "POST" }, fetchImpl);
   }
+  return catalogIdentity(data);
+}
+function catalogIdentity(data: unknown) {
   if (!object(data) || !object(data.user) || typeof data.user.id !== "string"
     || typeof data.csrf_token !== "string" || !data.csrf_token) invalid();
   return { owner: data.user.id, csrf: data.csrf_token };

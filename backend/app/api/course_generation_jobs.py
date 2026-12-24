@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticated_session
@@ -130,7 +130,7 @@ class CourseClassroomProgress(BaseModel):
 
 
 async def _status(db: AsyncSession, job: CourseGenerationJob, now: datetime) -> OmJobStatus:
-    expired = job.deadline_at is not None and job.deadline_at <= now
+    expired = job.scheduler_version == 1 and job.deadline_at is not None and job.deadline_at <= now
     progress = job.progress
     version = job.scheduler_version
     policy = job.class_policy
@@ -239,6 +239,7 @@ async def list_unfinished(
 ) -> list[OmJobStatus]:
     """Return the current learner's recent tasks that have no playable classroom yet."""
     async with sessions() as db:
+        await db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
         jobs = await list_unfinished_jobs(db, current.user.id)
         require_protocol(1, protocol)
         for job, _ in jobs:
@@ -257,6 +258,7 @@ async def read(
     protocol: Protocol = None,
 ) -> OmJobStatus:
     async with sessions() as db:
+        await db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
         job, now = await read_job(db, current.user.id, course_id)
         require_protocol(job.scheduler_version, protocol)
         payload = await _status(db, job, now)
@@ -278,6 +280,7 @@ async def read_classroom(
     committed scenes while generating, and is the published artifact on success.
     """
     async with sessions() as db:
+        await db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
         job, now, classroom = await read_job_classroom(db, current.user.id, course_id)
         require_protocol(job.scheduler_version, protocol)
         payload = CourseClassroomProgress(job=await _status(db, job, now), classroom=classroom)

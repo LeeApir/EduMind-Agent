@@ -132,3 +132,37 @@ it('keeps completed scenes available while waiting for server permission to resu
   expect(continuationHint(job, 2)).toContain('前 2 幕');
   expect(canContinue({ ...job, resume_available: true, resume_blocker: null })).toBe(true);
 });
+
+it('drops older branch snapshots and confirms changed permissions with a full reread', async () => {
+  const { followSnapshot, fixedClassroomJob } = await import('../src/lessons/courseSnapshots');
+  const current = { ...running, status: 'failed' as const, stage: 'scene-content' as const,
+    scheduler_version: 2 as const, revision: 44, policy: 'step' as const,
+    resume_available: false, resume_blocker: 'RETRY_AFTER' };
+  const read = vi.fn().mockResolvedValue({ ...current, revision: 42 });
+  expect(await followSnapshot(current, read, item => item, fixedClassroomJob)).toBeUndefined();
+  expect(read).toHaveBeenCalledTimes(1);
+
+  const ready = { ...current, resume_available: true, resume_blocker: null };
+  read.mockReset().mockResolvedValue(ready);
+  expect(await followSnapshot(current, read, item => item, fixedClassroomJob)).toEqual(ready);
+  expect(read).toHaveBeenCalledTimes(2);
+
+  read.mockReset().mockResolvedValue({ ...ready, stage: 'scene-actions' });
+  await expect(followSnapshot(current, read, item => item, fixedClassroomJob))
+    .rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+it('uses a newer full snapshot across a revision gap and preserves legacy GET playback', async () => {
+  const { followSnapshot, fixedHandout } = await import('../src/lessons/courseSnapshots');
+  const handout = { course_id: course, scheduler_version: 2 as const, policy: 'step' as const,
+    revision: 3, calls_used: 1, status: 'running' as const, retry_available: false,
+    error: null, draft: null };
+  const read = vi.fn().mockResolvedValue({ ...handout, revision: 12, calls_used: 2 });
+  expect((await followSnapshot(handout, read, item => item, fixedHandout))?.revision).toBe(12);
+  expect(read).toHaveBeenCalledTimes(1);
+  const legacy = { ...handout, scheduler_version: 1 as const, policy: null, revision: null };
+  read.mockReset().mockResolvedValue({ ...legacy, status: 'failed' });
+  expect((await followSnapshot(legacy, read, item => item, fixedHandout))?.status).toBe('failed');
+  expect(read).toHaveBeenCalledTimes(1);
+});

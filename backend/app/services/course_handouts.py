@@ -74,6 +74,7 @@ HandoutBlocker = Literal[
     "TRIAL_CALL_LIMIT",
     "TRIAL_INPUT_LIMIT",
     "TRIAL_TOKEN_LIMIT",
+    "RETRY_AFTER",
 ]
 
 
@@ -157,7 +158,9 @@ def view(job: Job, now: datetime) -> Handout:
     branch = job.progress.get("handout", {})
     state = branch.get("status", "waiting" if job.state in ("running", "queued") else "unavailable")
     error = branch.get("error")
-    if state == "running" and branch["deadline"] <= now.timestamp():
+    if job.handout_scheduler_version == 1 and state == "running" and (
+        branch["deadline"] <= now.timestamp()
+    ):
         state, error = "failed", "UNKNOWN_RESULT"
     budget = None if job.handout_policy == "step" else jobs.shared_budget(job)
     retry_blocker: HandoutBlocker | None = (
@@ -171,6 +174,14 @@ def view(job: Job, now: datetime) -> Handout:
             retry_blocker = "INPUT_BUDGET"
         elif error == "BUDGET":
             retry_blocker = "BUDGET"
+    if (
+        job.handout_scheduler_version == 2
+        and state == "failed"
+        and branch.get("retry_allowed") is True
+        and retry_blocker is None
+        and branch.get("retry_after", 0) > now.timestamp()
+    ):
+        retry_blocker = "RETRY_AFTER"
     return Handout.model_validate(
         dict(
             scheduler_version=job.handout_scheduler_version,

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { ensureCatalogSession } from '../api/catalog';
+import { CatalogRequestError, ensureCatalogSession, readCatalogIdentity } from '../api/catalog';
 import { listCourses, readCourse, readScene, FreeCourseError, readStored, writeStored, type CourseSummary } from '../api/freeCourses';
 import { listUnfinishedGenerationJobs, readCourseGenerationJob, submitCourseGenerationJob, type CourseGenerationJob } from '../api/courseGenerationJobs';
 import { continuationHint, generationFailure } from '../lessons/generationStatus';
+import { fixedClassroomJob, followSnapshot, watchSnapshotReconnect } from '../lessons/courseSnapshots';
 import { bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
 import { bindClassroom, planFor } from '../lessons/registry';
 import { illustrationFor, illustrationOrder, normalizeCourseSearch } from '../lessons/courseCards';
@@ -73,20 +74,99 @@ function resumeRecent() {
   if (entry.canOpenLesson) emit('classroom',entry.course,op,entry.cue >= 0);
   else emit('classroom', entry.course, op, true);
 }
-let epoch = 0; const controller = new AbortController();
+let epoch = 0;
+let controller = new AbortController();
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+let stopReconnect: (() => void) | undefined;
+function scheduleJobsRefresh() {
+  clearTimeout(refreshTimer);
+  if (props.active && (jobsError.value || unfinished.value.some(job =>
+    job.status === 'running' || job.status === 'queued' || job.resume_blocker === 'RETRY_AFTER'))) {
+    refreshTimer = setTimeout(() => void observeHome(), 3000);
+  }
+}
+async function observeHome(reloadCatalog = false) {
+  if (!props.active) return;
+  clearTimeout(refreshTimer);
+  if (busy.value || loading.value) {
+    refreshTimer = setTimeout(() => void observeHome(reloadCatalog), 1000);
+    return;
+  }
+  const token = epoch;
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+  loading.value = true;
+  try {
+    const identity = await readCatalogIdentity(signal);
+    if (token !== epoch) return;
+    if (identity.owner !== owner.value) {
+      await initialize();
+      return;
+    }
+    if (!props.courseGenerationAvailable && !props.testCourseCatalog) return;
+    const incoming = await listUnfinishedGenerationJobs(signal);
+    const previous = new Map(unfinished.value.map(job => [job.job_id, job]));
+    const merged = await Promise.all(incoming.map(async latest => {
+      const current = previous.get(latest.job_id);
+      let initial = true;
+      return await followSnapshot(current, () => {
+        if (!initial) return readCourseGenerationJob(latest.course_id, signal);
+        initial = false;
+        return Promise.resolve(latest);
+      }, value => value, fixedClassroomJob) ?? current ?? latest;
+    }));
+    if (token !== epoch) return;
+    if (reloadCatalog || merged.some(job => job.status === 'succeeded')
+      || unfinished.value.some(job => !merged.some(value => value.job_id === job.job_id))) {
+      // A published job leaves the unfinished page. Read its course card before dropping the job.
+      const drafts = await listCourses('', signal);
+      if (token !== epoch) return;
+      courses.value = drafts.items;
+      cursor.value = drafts.next_cursor;
+    }
+    unfinished.value = merged.filter(job => job.status !== 'succeeded');
+    jobsError.value = false;
+  } catch (failure) {
+    if (token !== epoch) return;
+    if (failure instanceof CatalogRequestError && [401, 403].includes(failure.status)) {
+      courses.value = [];
+      unfinished.value = [];
+      recent.value = undefined;
+      owner.value = '';
+    }
+    jobsError.value = true;
+  } finally {
+    if (token === epoch) {
+      loading.value = false;
+      scheduleJobsRefresh();
+    }
+  }
+}
 watch(goal, () => { if (owner.value) writeStored(`edumind:free:goal:${owner.value}`, { goal: goal.value }); });
 async function initialize(): Promise<void> {
+  clearTimeout(refreshTimer);
+  controller.abort();
+  controller = new AbortController();
   const token = ++epoch; loading.value = true; listError.value = ''; jobsError.value = false; recent.value = undefined; recentError.value = '';
   try {
     const session = await ensureCatalogSession(); if (token !== epoch) return;
     if (owner.value !== session.owner) { unfinished.value = []; courses.value = []; cursor.value = null; goal.value = ''; owner.value = session.owner; const saved = readStored<{goal: string; language: string}>(`edumind:free:goal:${owner.value}`); if (saved && typeof saved.goal === 'string') { goal.value = saved.goal; } }
-    const [drafts, , jobs] = await Promise.allSettled([
-      listCourses('', controller.signal),
-      loadRecent(token),
-      props.courseGenerationAvailable || props.testCourseCatalog ? listUnfinishedGenerationJobs(controller.signal) : [],
+    const signal = controller.signal;
+    const jobsRead = Promise.allSettled([
+      props.courseGenerationAvailable || props.testCourseCatalog
+        ? listUnfinishedGenerationJobs(signal) : [],
+    ] as const);
+    // Read courses after unfinished jobs so a concurrent publication appears in at least one.
+    const [[jobs], [drafts]] = await Promise.all([
+      jobsRead,
+      jobsRead.then(() => Promise.allSettled([listCourses('', signal), loadRecent(token)] as const)),
     ]);
     if (token !== epoch) return;
-    if (jobs.status === 'fulfilled') unfinished.value = jobs.value;
+    if (jobs.status === 'fulfilled') {
+      const published = new Set(drafts.status === 'fulfilled'
+        ? drafts.value.items.filter(course => course.om_classroom_title).map(course => course.course_id)
+        : []);
+      unfinished.value = jobs.value.filter(job => !published.has(job.course_id));
+    }
     else jobsError.value = true;
     if (drafts.status === 'fulfilled') {
       courses.value = drafts.value.items;
@@ -95,7 +175,7 @@ async function initialize(): Promise<void> {
       listError.value = '暂时无法读取个人课程，请重新读取。';
     }
   } catch { if (token === epoch) listError.value = '无法读取当前学习身份，请重试。'; }
-  finally { if (token === epoch) loading.value = false; }
+  finally { if (token === epoch) { loading.value = false; scheduleJobsRefresh(); } }
 }
 async function more(): Promise<void> {
   if (loading.value || !cursor.value) return; const token = epoch; loading.value = true;
@@ -165,8 +245,20 @@ function openCard(card: typeof cards.value[number]): void {
   if (card.illustration || course.om_classroom_title) emit('classroom', course.course_id, operation);
   else emit('open', course.course_id, operation);
 }
-watch(() => props.active, value => { if (value) void initialize(); });
-onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); });
+watch(() => props.active, value => {
+  if (value) void initialize();
+  else { epoch += 1; controller.abort(); clearTimeout(refreshTimer); loading.value = false; busy.value = false; }
+});
+onMounted(() => {
+  stopReconnect = watchSnapshotReconnect(() => { void observeHome(true); });
+  if (props.active) void initialize();
+});
+onBeforeUnmount(() => {
+  epoch += 1;
+  controller.abort();
+  clearTimeout(refreshTimer);
+  stopReconnect?.();
+});
 </script>
 <template>
   <main class="learning-home">

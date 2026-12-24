@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
-import { ensureCatalogSession, loadRuntimeScope } from "./api/catalog";
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { CatalogRequestError, ensureCatalogSession, loadRuntimeScope, readCatalogIdentity } from "./api/catalog";
 import WorkspaceShell from "./components/WorkspaceShell.vue";
 import WorkspaceState from "./components/WorkspaceState.vue";
 import { FreeCourseError, readStored, writeStored, type Course } from "./api/freeCourses";
@@ -10,6 +10,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { courseLocation } from './router';
 import type { LessonView } from './components/LessonTabs.vue';
 import { saveBookmark } from './lessons/bookmark';
+import { watchSnapshotReconnect } from './lessons/courseSnapshots';
 import CourseOutline from "./components/CourseOutline.vue";
 const ProgressiveClassroom = defineAsyncComponent(() => import('./components/ProgressiveClassroom.vue'));
 import DemoCourse from "./components/DemoCourse.vue";
@@ -69,7 +70,21 @@ async function load() {
     mode.value = runtime.mode;
   } catch { error.value = '无法读取课程入口，请重试。'; }
 }
-onMounted(load);
+let stopReconnect: (() => void) | undefined;
+const reconnectSignal = new AbortController();
+onMounted(() => {
+  void load();
+  stopReconnect = watchSnapshotReconnect(() => {
+    if (!courseId.value) return;
+    void readCatalogIdentity(AbortSignal.any([reconnectSignal.signal, AbortSignal.timeout(15000)]))
+      .then(session => { if (!reconnectSignal.signal.aborted) owner.value = session.owner; })
+      .catch(cause => {
+        if (!reconnectSignal.signal.aborted && cause instanceof CatalogRequestError
+          && [401, 403].includes(cause.status)) owner.value = '';
+      });
+  });
+});
+onBeforeUnmount(() => { reconnectSignal.abort(); stopReconnect?.(); });
 
 type Selection = { version: number; scene: string };
 type Entry = { id: string; operation?: string; resume?: boolean; autoEnter?: boolean; historical?: Selection };
@@ -120,10 +135,11 @@ function learn(version: number, scene: string) {
 }
 function selectView(view: LessonView) { void router.push(courseLocation(courseId.value, view)); }
 
-watch([courseId, mode, retry, outlinePage], async ([id, runtime, , outline], [oldId, oldMode], onCleanup) => {
+watch([courseId, mode, retry, outlinePage, owner], async ([id, runtime, , , learner], [oldId, oldMode], onCleanup) => {
   access.value = undefined;
   failure.value = '';
   if (!id || !runtime) return;
+  if (!learner) { failure.value = 'forbidden'; return; }
   const intent = pendingEntry?.id === id ? pendingEntry : undefined;
   pendingEntry = undefined;
   const controller = new AbortController();
@@ -260,7 +276,7 @@ watch([access, page, lessonView], () => {
         />
         <ProgressiveClassroom
           v-else-if="generation && page === 'course'"
-          :key="courseId"
+          :key="owner + ':' + courseId + ':' + generation.job.job_id"
           :initial="generation"
           :reading="lessonView === 'reading'"
           :owner="owner"
