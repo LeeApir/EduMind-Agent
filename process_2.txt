@@ -1403,3 +1403,9 @@ T164 格式纠正返工 | 基线 c616d36b，前轮冷却复验已通过 | 仅隔
 
 [2026-12-24T21:17:28] [PHASE-2] VERIFIED | executor=Codex
 整合 7070b93f 与 f36d1101。5217 从「课程生成记录」进入历史失败课的已保存部分，从「课程」打开已保存课堂，可播放、暂停、打开讲义及同 ID 刷新。宿主 API 8197 使用新版调度，共用派发已启用，诊断 CLI 可读取 0058。备份经 pg_restore 实际恢复到 edumind-postgres 的新卷，97 张原表在升级及重启前后行数和摘要一致，历史课程和生成策略原样保留。三组旧容器和空项目网络已清理，原卷全保留，三个独立项目容器 ID 一致 | 证据及私有备份在 local-materials/dev-run/phase-2-closeout-20261224/。docker compose config --quiet、真实 Chromium、0058 迁移与库重启、学习库和测试库双向保护通过。scripts/run_catalog_db_tests.py 用独立数据库分别验证调度、预取、接管与诊断 65 项，以及 test_course_generation_jobs.py -k 'not test_step' 73 项。progressive_classroom.py --step --skills 的 7/14 幕自动操作课通过纠错、复位及重开，前端 323、引擎 33、构建通过。临时测试容器已移除 | PostgreSQL 四文件共库混跑 184 通过、26 项旧用例等待超时，f36d1101 同条件出现同类等待超时，完成复现后停止对照。旧用例拆开单跑通过。Phase 1.5 T127 冻结包回归因基线原绑定文件摘要及缺失文件失败，未重签旧包。生成相关验收使用固定响应，真实调用 0，API 和 Web 继续作为宿主进程运行 | 交回独立评审复验 5217、0058、历史数据及容器清单，后续功能和阶段开发暂停
+
+[2026-12-24T21:26:13] [PHASE-2] RESUME | executor=Codex | branch=codex/phase-2-t170-diagnostics
+独立复验 85fb2e09，接手本地收尾交接 | 确认合入 7070b93f 和 f36d1101，167 项活动任务逐项有唯一完成标记 | 仅复验本地交付，不生成真实课程或变更历史策略 | 核对 5217、0058、数据与测试隔离。
+
+[2026-12-24T21:26:13] [PHASE-2] VERIFIED | executor=Codex | reviewer=Codex
+5217 旧任务前 8 幕仍可打开，另一门完整银行家课程可播放、暂停、读讲义及同 ID 重开。0058 诊断可查，旧任务不回填。仅 edumind-postgres 常驻，原卷和其他项目容器保留 | 复验脚本及结果 /tmp/edu-final-review.58D1vW/（saved.py、diagnostics.py、isolated.sh、mix.sh、post-review.digest）。97 张原表恢复重启时摘要一致，浏览后仅 auth_sessions 变化，18 课程和 6 条 v1 任务不变。独立 PG 6+2、固定回放操作课 7/14 幕、首页和进度 20 项通过。学习库未决占用与派发结算均 0 | P2 共库混跑交接有 26 项超时。独立组合前 4 项通过后两个 unknown 占满并发，后续旧预检等待超时，干净库同例通过，建议按调度状态隔离测试。旧 Phase 1.5 T127 冻结包 3 项仍失败，合入前后均 1 个文件缺失、17 个摘要不符，未改原包 | 解除本地收尾阻塞，放行 Phase 2 本地交付。真实模型质量、费用和吞吐未验，未启动阶段切换或后续开发。
