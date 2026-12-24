@@ -6521,7 +6521,8 @@
       "id": "PHASE-2-T168",
       "phase": "Phase 2",
       "title": "独立验收整课调度迁移与重启恢复",
-      "status": "todo",
+      "status": "done",
+      "started_at": "2026-12-24T14:45:14",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T165",
@@ -6541,7 +6542,45 @@
         "独立复跑代表性隔离 PG、真实子进程、Vue 学习流程和异常路径，核对每阶段的提交、评审及回归证据。结论与未验证项追加至 process_2.txt。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T168",
-      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅作隔离验收，结束后停止，不启动真实生成或部署。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅作隔离验收，结束后停止，不启动真实生成或部署。仅隔离验证，不调用真实模型、不写原课。",
+      "completed_at": "2026-12-24T14:56:20",
+      "verification_results": [
+        {
+          "command": "git log --pretty=%h%x09%B 对照 task.json T145–T167；git diff 3bad70b8..f999a19d；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "23 项均有唯一完成标记。核对 ADR0070 第 1–26 项及 T146/151/155/160/164 独立结论。新建入口按激活状态和 EDUMIND_OM_SCHEDULER=step 固定双分支策略，未配置默认 legacy。受控预取另有开关。未切换实际环境。",
+          "evidence": "docs/ADR/0070-course-step-scheduling.md:187；backend/app/api/course_generation_jobs.py:220；process_2.txt:1131,1206,1260,1308,1356"
+        },
+        {
+          "command": "backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/edu168.zBQboW/reconnect/vite.mjs --host 127.0.0.1 --port 5694 --strictPort' --port 5694 --timeout 45 -- backend/.venv/bin/python -u /tmp/edu168.zBQboW/reconnect/reconnect.py；backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/edu168.zBQboW/vite.mjs --host 127.0.0.1 --port 5693 --strictPort' --port 5693 --timeout 45 -- backend/.venv/bin/python -u /tmp/edu168.zBQboW/live.py",
+          "result": "真实 Vue 首页建课，断线保留首幕，旧响应被拒，手动续做一次，首页发布更新，讲义晚到后刷新可读。返回第 3 幕、切课回原位和另一身份拒绝通过。十幕乱序在缺第 9 幕时只开放前八幕，补缺后同 ID 完成，复用第 10 幕课件，未重发讲义。",
+          "evidence": "/tmp/edu168.zBQboW/{rec.log,reconnect/reconnected.png,live.log,waiting.png,complete.png}"
+        },
+        {
+          "command": "backend/.venv/bin/python -u /tmp/edu168.zBQboW/long/live.py",
+          "result": "12/14 幕操作课和 20 幕普通课从首幕刷新至末幕，同 ID 重开和独立讲义通过。固定派发分别 26/30/43 次，逐项结算匹配，20 幕累计 855485 字节，学生端无次数或额度。",
+          "evidence": "/tmp/edu168.zBQboW/long.log"
+        },
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --step --<mode> --api-port 8476 --web-port 5376 --output /tmp/edu168.zBQboW/<mode>（mode 依次为 element-compatibility、skills、diagrams、games、three、code-labs；另跑 widget-repair 不加 --step）",
+          "result": "七组浏览器固定回放通过，覆盖幻灯片、测验、仿真、操作练习、图解、游戏、三维、编程及旧课读取和修复。",
+          "evidence": "/tmp/edu168.zBQboW/e2e.txt 及同目录各模式的 .log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_step_recovery.py tests/test_course_protocol.py tests/test_course_prefetch.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py /tmp/edumind-t163/bank.py；backend/.venv/bin/python /tmp/edu168.zBQboW/restart.py；shasum -a 256 -c /tmp/edu160.9nIAnw/before",
+          "result": "隔离 PG 112 passed。实际终止子进程覆盖九个时点，隔离库提前到期，四执行者竞争接管，未派发释放、候选重放、结果未知保留占用、缺结果暂停、拒绝旧写。另四进程验证旧请求失联和共池恢复。银行家副本保留前八幕，授权切换后仅补四次，原件和后缀摘要一致。",
+          "evidence": "/tmp/edu168.zBQboW/{suite,restart}.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s tests/test_course_prefetch.py /tmp/edu168.zBQboW/combo.py -k lost_after_prefetch",
+          "result": "附加隔离故障注入 1 passed。P2：预取已记 unknown、整支暂停落库前中断，接管只查 running，分支先 queued 一轮，下一轮转 UNKNOWN_RESULT 并禁止续做。无新增派发或越序发布。仅观察服务状态，未确认浏览器可见。建议后续接管时一并核对未决步骤。",
+          "evidence": "/tmp/edu168.zBQboW/combo.log:86–90；backend/app/services/course_step_worker.py:915；backend/app/services/course_step_recovery.py:94"
+        },
+        {
+          "command": "pnpm --dir web build；pnpm --dir web test；node --test backend/course-engine/engine.test.mjs；node backend/course-engine/prompt-check.mjs",
+          "result": "前端类型与构建通过，保留体积告警。Vitest 323、Node 33 和模板校验通过。未调用真实模型，质量、成本和吞吐待真实验证。",
+          "evidence": "/tmp/edu168.zBQboW/{build,vitest,engine,templates}.log"
+        }
+      ]
     }
   ],
   "retired_tasks": [
