@@ -6310,7 +6310,7 @@
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T164",
       "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。",
-      "blocked_reason": "P1 T162。预取课件收到明确临时限流后，轮到该幕时丢失重试时点与自动重试资格。1 秒冷却到期仍停课，400 秒冷却中 Vue 允许续做，重读后两次 POST 都返回 409。交回 T162 修复，暂停 T165。",
+      "blocked_reason": "e6f8b610 已修复上轮限流。新 P1 T162，同一可纠正的第 3 幕首次格式错误，串行自动纠正后完成，预取绕过纠正直接停在 2/3，刷新后仍需学生主动续做。按 ADR0070 B 和 T153 修复后复验，暂停 T165。",
       "verification_results": [
         {
           "command": "backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/edu164.D4KxSJ/vite.mjs --host 127.0.0.1 --port 5693 --strictPort' --port 5693 --timeout 45 -- backend/.venv/bin/python -u /tmp/edu164.D4KxSJ/live.py",
@@ -6331,6 +6331,31 @@
           "command": "backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/edu164.D4KxSJ/vite.mjs --host 127.0.0.1 --port 5693 --strictPort' --port 5693 --timeout 45 -- backend/.venv/bin/python -u /tmp/edu164.D4KxSJ/rate.py",
           "result": "P1 真实 Vue 复现。预取第 3 幕被要求等待 400 秒，第 2 幕已可学。GET 显示可继续，点击、重新读取再点击均为 409 OM_RESUME_UNAVAILABLE，未发生额外派发。api/course_generation_jobs.py:146 与 course_step_commands.py:68–73 判断依据不一致。复验要求冷却期读写一致、到期可恢复、短限流按剩余次数自动补齐，重复操作不重复派发。初次页面断言等候 5 秒未到目标状态，改为等待失败状态后复现。",
           "evidence": "/tmp/edu164.D4KxSJ/rate-ui.log:93–111、rate-before.png、rate-after.png"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_prefetch.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_course_generation_jobs.py::test_step_retry_wait_bound_and_manual_command tests/test_course_generation_jobs.py::test_step_auto_retry_only_failed_step；backend/.venv/bin/python /tmp/edu164-review.gXuywT/restart.py；backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu164-review.gXuywT/edge.py /tmp/edu164-review.gXuywT/control.py /tmp/edu164-review.gXuywT/mixed.py",
+          "result": "e6f8b610 仓库 89 项通过，四进程重启与回执通过。另起隔离库原反例及竞争 9 通过，1 秒自动恢复、400 秒拒绝提前续做，四执行者两用户 16 步各一次，峰值 2，零残留。串并行幕次和讲稿摘要一致。",
+          "evidence": "/tmp/edu164-review.gXuywT/suite.log、restart.log、edge.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/edu164-review.gXuywT/vite.mjs --host 127.0.0.1 --port 5693 --strictPort' --port 5693 --timeout 45 -- backend/.venv/bin/python -u /tmp/edu164-review.gXuywT/rate.py short；同入口 live.py；backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/edu164-review.gXuywT/preview.mjs --host 127.0.0.1 --port 5694 --strictPort' --port 5694 --timeout 45 -- backend/.venv/bin/python -u /tmp/edu164-review.gXuywT/browser.py long 和 browser.py expiry",
+          "result": "真实 Vue 固定响应。短限流自动完成，400 秒冷却期刷新和重读无继续按钮。另用两次自动重试耗尽后的 6 秒冷却实测，到期页面自动复查，手动一次 202 后同 ID 完成。初次定位到隐藏的首页同文案，改为检查可见课堂提示再跑通过。十幕回放保留前八幕与预取第十幕，串行补缺、讲义往返及末幕重开通过。",
+          "evidence": "/tmp/edu164-review.gXuywT/short.log、long-visible.log、expiry-visible.log、live.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu164-review.gXuywT/format_check.py tests/test_course_step_store.py::test_shared_pool_unknown_requires_bound_end_evidence /tmp/edu164-review.gXuywT/baseline.py",
+          "result": "独立检查 3 通过 1 失败。复现旧夹具单独留下 reserved 和 unknown 各一个尝试、各四层占槽，独立回放分库。另对照同一课件第 3 幕首次仅返回 {}，第二次有效。串行进入 retry_wait 并成功，预取直接失败。course_step_worker.py:1800–1807 仅给 TRANSIENT 查回已结算的失败尝试，1904 因 active 为空跳过 course_step_retry.py:39–45 的格式纠正。",
+          "evidence": "/tmp/edu164-review.gXuywT/format.log:90–137、format_check.py"
+        },
+        {
+          "command": "backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/edu164-review.gXuywT/vite.mjs --host 127.0.0.1 --port 5693 --strictPort' --port 5693 --timeout 45 -- backend/.venv/bin/python -u /tmp/edu164-review.gXuywT/ui_format.py serial 和 ui_format.py parallel",
+          "result": "P1 T162，真实 Vue 复现。串行第 3 幕二次派发后自动完成。预取仅一次即 ENGINE_REJECTED_OUTPUT，页面停在 2/3，刷新后仍需手动，点击继续生成 202 后同 ID 完成。按原步骤核实失败证据并复用现有纠正规则与脱敏诊断，禁止对所有错误一律重发。验收首次可纠正时只补责任幕一次，再次同因失败须暂停，既有冷却、总次数和禁止重发规则不变。",
+          "evidence": "/tmp/edu164-review.gXuywT/serial-format.log:90–106、parallel-format.log:81–109、format-pause.png"
+        },
+        {
+          "command": "web 下 pnpm build、pnpm exec vitest run tests/course-generation-progress.spec.ts；backend 下 .venv/bin/ruff check app/api/course_generation_jobs.py app/services/course_step_{worker,retry,commands}.py tests/test_course_prefetch.py；git diff --check e2ab366e..HEAD；python3 scripts/check_catalog_workflow.py",
+          "result": "构建通过，已有大包提示。前端定向 8 项、Ruff、差异及账本检查通过。真实调用 0，不写原课或实际部署。",
+          "evidence": "/tmp/edu164-review.gXuywT/build.log、vitest.log"
         }
       ]
     },
