@@ -247,7 +247,11 @@ def replay(page, args, adapter, base):
         page.goto(base)
         page.wait_for_load_state("networkidle")
         page.get_by_label("这次学习的目标").fill(goal)
-        page.get_by_role("checkbox", name="操作练习").set_checked(skill)
+        practice = page.get_by_role("checkbox", name="操作练习")
+        expect(practice).to_be_enabled()
+        expect(practice).not_to_be_checked()
+        if skill:
+            practice.check()
         with page.expect_response(
             lambda r: r.url.endswith("/om-course-jobs") and r.request.method == "POST"
         ) as created:

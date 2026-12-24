@@ -315,7 +315,6 @@ onBeforeUnmount(() => {
             :disabled="busy || !proceduralSkillAvailable"
           >
           操作练习
-          <small v-if="!proceduralSkillAvailable">当前服务未开放</small>
         </label>
         <div class="goal-footer">
           <button

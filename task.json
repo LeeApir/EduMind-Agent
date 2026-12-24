@@ -6581,6 +6581,50 @@
           "evidence": "/tmp/edu168.zBQboW/{build,vitest,engine,templates}.log"
         }
       ]
+    },
+    {
+      "id": "PHASE-2-T169",
+      "phase": "Phase 2",
+      "title": "开放本地首页操作练习并切换新课程调度",
+      "status": "done",
+      "started_at": "2026-12-24T16:03:33",
+      "priority": "P1",
+      "depends_on": [
+        "PHASE-2-T168"
+      ],
+      "scope": [
+        "5217 本地学习入口开放操作练习，首页默认普通课程。",
+        "依据独立验收结果在当前学习库启用共用派发，新课使用分步调度。"
+      ],
+      "prd_source": "PRD §9.1；ADR0070 整课调度与部署开关",
+      "acceptance_criteria": [
+        "首页无未开放提示，操作练习可手动勾选且默认未勾选。",
+        "本地课程库升级并激活共用派发，新课程采用 step，已有课程保留历史策略。",
+        "用隔离固定响应核对普通课和操作课，切换操作不提交真实生成请求。"
+      ],
+      "verification": [
+        "用 Chromium 核对本地首页和隔离环境提交请求，回放超过旧上限的长课与操作课。",
+        "检查本地 Alembic 版本、共用派发、启用参数及历史生成记录。"
+      ],
+      "commit_lookup": "Task-Completed: PHASE-2-T169",
+      "completed_at": "2026-12-24T16:17:19",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python tmp/local-dev/restart_api.py --activate-step；curl -fsS http://127.0.0.1:5217/api/runtime；diff before.txt after.txt",
+          "result": "本地库升级 0054→0057，确认无排队和在途后启用共用派发，原 5217 API 重启。私有环境设置操作练习为 1、新课调度为 step，默认部署配置未改。六项历史任务仍为 v1，历史任务及课件摘要一致；共用派发 1 条控制记录，0 条出站结算。",
+          "evidence": "/tmp/edumind-t169.M6ANP8/{before.txt,after.txt}；本地 API 日志"
+        },
+        {
+          "command": "Chromium 打开 5217；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --step [--long-course 或 --skills]（分配不同端口和输出目录）",
+          "result": "本地首页操作练习可手动勾选、刷新后默认不选、未开放提示消失。隔离回放验证新版调度 20 幕普通课（43 次固定响应，约 855 KB 提示词），12/14 幕操作课从原课程 ID 重开，显式关闭操作练习的 5 幕回放也通过。",
+          "evidence": "/tmp/edumind-t169.M6ANP8/{home.png,long.log,skills.log,disabled-step.log}"
+        },
+        {
+          "command": "pnpm --dir web build；pnpm --dir web test --run tests/learning-home.spec.ts；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "构建、10 项首页测试、账本和差异校验通过。额外旧调度回放的失败幕刷新位置断言在修改前 094a69bd 上同样失败。",
+          "evidence": "/tmp/edumind-t169.M6ANP8/{legacy.log,legacy-base.log}"
+        }
+      ]
     }
   ],
   "retired_tasks": [

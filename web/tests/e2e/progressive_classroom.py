@@ -333,11 +333,16 @@ def replay_long_course(page, args, adapter, url):
         return page.get_by_role("button", name=name, exact=True)
 
     page.goto(url)
+    practice = page.get_by_role("checkbox", name="操作练习")
+    expect(practice).to_be_enabled()
+    expect(practice).not_to_be_checked()
+    expect(page.get_by_text("当前服务未开放", exact=True)).to_have_count(0)
     page.get_by_label("这次学习的目标").fill("用二十幕学习任务排队与恢复顺序。")
     with page.expect_response(lambda r: r.url.endswith("/om-course-jobs")
                               and r.request.method == "POST") as created:
         button("生成我的课程").click()
     receipt = created.value.json()
+    assert receipt["task_engine_mode"] is False
     assert receipt["scheduler_version"] == 2 and receipt["progress"]["call_limit"] is None
     header = page.locator(".progressive-header")
     expect(header).to_contain_text("已完成 1 / 20 幕", timeout=25000)
@@ -385,7 +390,7 @@ def run(args):
         EDUMIND_PRODUCT_MODE="dynamic",
         EDUMIND_OM_GENERATION_DEV="1",
     )
-    if args.skills:
+    if args.skills or args.long_course:
         os.environ["EDUMIND_OM_ENABLE_PROCEDURAL_SKILL"] = "1"
     os.chdir(ROOT / "backend")
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True)
@@ -610,6 +615,9 @@ def run(args):
                         if (typeof input !== 'string' || !input.startsWith('/api/om-course-jobs')) {
                             return original(input, init);
                         }
+                        if (input === '/api/om-course-jobs' && init.method === 'POST') {
+                            return original(input, init);
+                        }
                         const headers = new Headers(init.headers);
                         headers.set('X-Course-Protocol', '2');
                         return original(input, {...init, headers});
@@ -641,7 +649,7 @@ def run(args):
                 return
             page.goto(url)
             expect(page.get_by_role("checkbox", name="操作练习")).to_be_disabled()
-            expect(page.locator(".skill-mode")).to_contain_text("当前服务未开放")
+            expect(page.get_by_text("当前服务未开放", exact=True)).to_have_count(0)
             page.get_by_label("这次学习的目标").fill(GOAL)
             with page.expect_response(lambda r: r.url.endswith("/api/om-course-jobs") and r.request.method == "POST") as created:
                 page.get_by_role("button", name="生成我的课程", exact=True).click()
