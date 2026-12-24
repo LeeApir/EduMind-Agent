@@ -382,6 +382,26 @@ async def read_accepted(db: AsyncSession, scope: JobScope, step: UUID) -> RowMap
     )
 
 
+async def invalidate_content_dependents(
+    db: AsyncSession, scope: JobScope, plan: int, order: int
+) -> None:
+    """Invalidate only unpublished actions/assembly that depend on replaced content."""
+    params = {**scope.params(), "plan": plan, "order": order}
+    targets = """
+        owner_id=:owner AND job_id=:job AND plan_revision=:plan
+        AND kind IN ('actions','assemble') AND scene_order>=:order
+    """
+    if await one(
+        db, f"SELECT 1 FROM om_run_steps WHERE {targets} AND state IN ('running','unknown')",
+        **params,
+    ):
+        raise StepConflict("dependent step is unresolved")
+    await query(
+        db, f"UPDATE om_run_steps SET state='invalidated' WHERE {targets} AND state<>'invalidated'",
+        **params,
+    )
+
+
 async def purge_expired_candidates(db: AsyncSession, scope: JobScope) -> int:
     job = await one(
         db,

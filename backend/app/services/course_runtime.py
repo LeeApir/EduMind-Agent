@@ -4,6 +4,7 @@ import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import datetime
+from os import getenv
 from uuid import UUID, uuid4
 
 from sqlalchemy import RowMapping
@@ -35,6 +36,18 @@ class DispatchScope:
     scope: JobScope
     grant: UUID
     pools: tuple[UUID, UUID, UUID, UUID]
+
+
+POOL_REFUSALS = {
+    "PROVIDER_AUTH_FAILED",
+    "PROVIDER_BALANCE_INSUFFICIENT",
+    "PROVIDER_429_UNCLASSIFIED",
+    "PROVIDER_CAPABILITY_UNAVAILABLE",
+}
+
+
+def course_content_prefetch_enabled() -> bool:
+    return getenv("EDUMIND_OM_CONTENT_PREFETCH") == "1"
 
 
 async def activate_dispatch(db: AsyncSession, *, drained: bool) -> None:
@@ -262,7 +275,7 @@ async def legacy_blocked(db: AsyncSession, job: Job, branch: Branch) -> bool:
 
 
 async def pause_refused_pool(db: AsyncSession, provider: UUID, reason: str | None) -> None:
-    if reason in {"PROVIDER_BALANCE_INSUFFICIENT", "PROVIDER_AUTH_FAILED"}:
+    if reason in POOL_REFUSALS:
         await query(db, "UPDATE om_run_pools SET paused=true WHERE id=:pool", pool=provider)
 
 

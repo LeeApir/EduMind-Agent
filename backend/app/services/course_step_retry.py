@@ -8,7 +8,13 @@ from sqlalchemy import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.course_engine import SIMULATION_REPAIR_GUIDANCE
-from app.services.course_step_store import StepLease, document_digest, one, query
+from app.services.course_step_store import (
+    StepLease,
+    document_digest,
+    invalidate_content_dependents,
+    one,
+    query,
+)
 from app.services.playback_diagnostics import PlaybackDiagnostic
 
 TRANSIENT = {"PROVIDER_RATE_LIMITED", "PROVIDER_NOT_ACCEPTED"}
@@ -93,7 +99,8 @@ async def remaining_wait(db: AsyncSession, lease: StepLease) -> float:
     waiting = await one(
         db,
         """
-        SELECT id, kind, extract(epoch FROM next_at-clock_timestamp()) AS remaining
+        SELECT id, kind, plan_revision, scene_order,
+          extract(epoch FROM next_at-clock_timestamp()) AS remaining
         FROM om_run_steps WHERE owner_id=:owner AND job_id=:job
           AND (kind='handout')=:handout AND state='retry_wait' FOR UPDATE
     """,
@@ -104,6 +111,10 @@ async def remaining_wait(db: AsyncSession, lease: StepLease) -> float:
         return 0
     if waiting["remaining"] > 0:
         return float(waiting["remaining"])
+    if waiting["kind"] == "content":
+        await invalidate_content_dependents(
+            db, lease.scope, waiting["plan_revision"], waiting["scene_order"]
+        )
     await query(
         db,
         """

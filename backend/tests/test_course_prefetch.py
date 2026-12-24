@@ -1,0 +1,272 @@
+"""Exercise controlled classroom lookahead through the real Node protocol."""
+
+import asyncio
+import json
+import re
+from collections import Counter
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import text
+from test_course_generation_jobs import ReplayAdapter, step_resume
+from test_course_runtime import (
+    PROTOCOL,
+    URL,
+    TestClient,
+    app,
+    dbwork,
+    guest,
+    migrate,  # noqa: F401
+    owner_scope,
+    runtime,  # noqa: F401
+    setup,  # noqa: F401
+    submit,
+)
+
+from app.models.course_generation_job import CourseGenerationJob as Job
+from app.services.course_runtime import dispatch_next
+from app.services.provider_gateway import ProviderError, ProviderErrorCode, TextResult, TokenUsage
+
+GOAL = "用十个有编号的场景学习任务排队与恢复顺序。"
+
+
+class OrderedReplay(ReplayAdapter):
+    def __init__(self, count=10):
+        super().__init__()
+        self.count = count
+        self.visits = Counter()
+        self.action_inputs = {}
+        self.on_request = None
+
+    async def generate_text(self, request):
+        system, user = (message.content for message in request.messages)
+        if "edumind.course-handout.v1" in system:
+            return await super().generate_text(request)
+        if system.startswith("# Scene Outline Generator"):
+            stage, order = "outline", 0
+            payload = {
+                "courseTitle": "队列与恢复",
+                "languageDirective": "中文",
+                "outlines": [{
+                    "id": f"order-{index}", "type": "slide", "title": f"队列步骤 {index:02}",
+                    "description": "依次处理等待中的任务。", "keyPoints": ["每个任务执行一次"],
+                } for index in range(1, self.count + 1)],
+            }
+        elif system.startswith("# Slide Content Generator"):
+            stage = "content"
+            order = int(re.search(r"\*\*Title\*\*: 队列步骤 (\d+)", user)[1])
+            payload = {"elements": [{
+                "id": f"content-{order}",
+                "type": "text", "left": 60, "top": 70, "width": 720, "height": 80,
+                "content": f"<p>任务进度 {order:02}</p>", "defaultFontName": "Arial",
+                "defaultColor": "#243853",
+            }]}
+        else:
+            assert system.startswith("# Slide Action Generator")
+            stage = "actions"
+            order = int(re.search(r"^Title: 队列步骤 (\d+)", user, re.M)[1])
+            self.action_inputs[order] = user
+            payload = [{"type": "text", "content": f"已讲解任务编号 {order:02}。"}]
+        self.visits[stage, order] += 1
+        if self.on_request is not None:
+            payload = await self.on_request(stage, order, payload)
+        return TextResult(json.dumps(payload, ensure_ascii=False), "fixed", TokenUsage(11, 7))
+
+
+async def stored_content(db, job, order):
+    return (await db.execute(text("""
+        SELECT a.digest, a.body FROM om_run_steps s
+        JOIN om_run_artifacts a ON a.id=s.accepted_artifact
+        WHERE s.job_id=:job AND s.kind='content' AND s.scene_order=:scene AND s.state='accepted'
+    """), {"job": job, "scene": order})).one_or_none()
+
+
+@pytest.mark.parametrize("mode", ["serial", "parallel", "global", "late", "unknown"])
+def test_bounded_lookahead_reuses_only_admitted_content(runtime, monkeypatch, mode):  # noqa: F811
+    adapter, _ = runtime
+    replay = OrderedReplay()
+    monkeypatch.setattr(adapter, "generate_text", replay.generate_text)
+    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    monkeypatch.setenv("EDUMIND_OM_CONTENT_PREFETCH", "0")
+    client = TestClient(app, base_url="https://testserver")
+    headers = {**guest(client), **PROTOCOL}
+    value = submit(client, headers, GOAL).json()
+    scope = owner_scope(client, value)
+    course = value["course_id"]
+    path = f"{URL}/{course}/classroom"
+    front_release = asyncio.Event()
+    ahead_seen = asyncio.Event()
+    front_failed = mode in {"serial", "parallel"}
+    before = {}
+
+    async def respond(stage, order, payload):
+        if stage == "content" and order == 9:
+            if mode == "global":
+                raise ProviderError(ProviderErrorCode.AUTHENTICATION_FAILED)
+            if mode in {"parallel", "late", "unknown"}:
+                await front_release.wait()
+            if front_failed:
+                return {}
+        if stage == "content" and order == 10:
+            ahead_seen.set()
+            if mode == "late":
+                return {}
+            if mode == "unknown":
+                raise ConnectionError()
+        return payload
+
+    replay.on_request = respond
+
+    async def to_boundary(sessions):
+        async with sessions.begin() as db:
+            job = await db.get(Job, scope.job)
+            job.progress = {**job.progress, "automatic_retries": False}
+
+        task = None
+        for _ in range(26):
+            async with sessions() as db:
+                job = await db.get(Job, scope.job)
+                if job.prefix_count == 8:
+                    break
+            assert await dispatch_next(sessions)
+        else:
+            pytest.fail("fixture did not publish eight scenes")
+        before["scenes"] = client.get(path, headers=PROTOCOL).json()["classroom"]["scenes"]
+
+        if mode != "serial":
+            monkeypatch.setenv("EDUMIND_OM_CONTENT_PREFETCH", "1")
+        if mode in {"parallel", "late", "unknown"}:
+            task = asyncio.create_task(dispatch_next(sessions))
+            try:
+                await asyncio.wait_for(ahead_seen.wait(), 15)
+                if mode == "parallel":
+                    async with asyncio.timeout(15):
+                        while True:
+                            async with sessions() as db:
+                                ahead = await stored_content(db, scope.job, 10)
+                            if ahead:
+                                before["ahead"] = ahead
+                                break
+                            await asyncio.sleep(0.02)
+                at_eight = client.get(path, headers=PROTOCOL).json()
+                assert at_eight["job"]["progress"]["completed"] == 8
+                assert at_eight["classroom"]["scenes"] == before["scenes"]
+                assert replay.visits["actions", 10] == 0
+            finally:
+                front_release.set()
+                assert await task
+        else:
+            assert await dispatch_next(sessions)
+
+        if mode == "late":
+            assert await dispatch_next(sessions)
+            assert await dispatch_next(sessions)
+        stopped = client.get(path, headers=PROTOCOL).json()["job"]
+        assert stopped["status"] == "failed", stopped
+        assert stopped["progress"]["scene_order"] == (10 if mode == "late" else 9)
+        assert replay.visits["actions", 10] == 0
+
+    async def finish(sessions):
+        if mode in {"global", "unknown"}:
+            assert not await dispatch_next(sessions)
+            async with sessions() as db:
+                slots = await db.scalar(text("""
+                    SELECT count(*) FROM om_run_slots WHERE pool_id IN
+                        (SELECT provider_pool FROM om_runtime_control)
+                """))
+                assert slots == int(mode == "unknown")
+            assert replay.visits["content", 10] == int(mode == "unknown")
+            return
+        replay.on_request = None
+        state = client.get(path, headers=PROTOCOL).json()["job"]
+        command = {**headers, "Idempotency-Key": str(uuid4())}
+        assert step_resume(client, course, command, state["revision"]).status_code == 202
+        assert step_resume(client, course, command, state["revision"]).status_code == 200
+        for _ in range(12):
+            if not await dispatch_next(sessions):
+                break
+        result = client.get(path, headers=PROTOCOL).json()
+        assert result["job"]["course_id"] == course and result["job"]["status"] == "succeeded"
+        assert result["classroom"]["scenes"][:8] == before["scenes"]
+        assert replay.visits["content", 10] == (2 if mode == "late" else 1)
+        assert replay.visits["actions", 10] == 1
+        async with sessions() as db:
+            if mode == "parallel":
+                assert await stored_content(db, scope.job, 10) == before["ahead"]
+            assert await db.scalar(text("""
+                SELECT count(*) FROM om_run_attempts a JOIN om_run_steps s ON s.id=a.step_id
+                WHERE a.job_id=:job AND s.kind='content' AND s.scene_order=10
+                  AND a.settlement_ref IS NOT NULL AND a.state <> 'committed'
+            """), {"job": scope.job}) == int(mode == "late")
+
+    async def cleanup(sessions):
+        async with sessions.begin() as db:
+            if mode == "unknown":
+                from app.services.course_step_settlement import TerminalReceipt, settle_dispatch
+
+                receipt = (await db.execute(text("""
+                    SELECT r.attempt_id,r.reserved_bytes
+                    FROM om_run_attempts a JOIN om_run_settlements r ON r.attempt_id=a.id
+                    WHERE a.job_id=:job AND r.dispatch_state='unknown'
+                """), {
+                    "job": scope.job
+                })).one_or_none()
+                if receipt:
+                    await settle_dispatch(
+                        db, receipt[0], TerminalReceipt("provider_terminal", 1, receipt[1], 18)
+                    )
+            await db.execute(text("DELETE FROM users WHERE id=:owner"), {"owner": scope.owner})
+            await db.execute(text("""
+                UPDATE om_run_pools SET paused=false WHERE scope='provider'
+            """))
+
+    try:
+        dbwork(to_boundary)
+        dbwork(finish)
+    finally:
+        dbwork(cleanup)
+
+
+def test_first_content_turn_allows_handout_but_no_classroom_lookahead(runtime, monkeypatch):  # noqa: F811
+    adapter, _ = runtime
+    replay = OrderedReplay(3)
+    monkeypatch.setattr(adapter, "generate_text", replay.generate_text)
+    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    monkeypatch.setenv("EDUMIND_OM_CONTENT_PREFETCH", "1")
+    client = TestClient(app, base_url="https://testserver")
+    value = submit(client, {**guest(client), **PROTOCOL}, GOAL).json()
+    scope = owner_scope(client, value)
+    sent, release = asyncio.Event(), asyncio.Event()
+
+    async def respond(stage, order, payload):
+        if stage == "content" and order == 1:
+            sent.set()
+            await release.wait()
+        return payload
+
+    replay.on_request = respond
+
+    async def exercise(sessions):
+        assert await dispatch_next(sessions)  # O
+        assert not replay.handout_calls
+        first = asyncio.create_task(dispatch_next(sessions))
+        try:
+            await asyncio.wait_for(sent.wait(), 15)
+            assert await dispatch_next(sessions)  # H
+            assert not await dispatch_next(sessions)
+            assert replay.visits == {("outline", 0): 1, ("content", 1): 1}
+            assert len(replay.handout_calls) == 1
+        finally:
+            release.set()
+            assert await first
+        try:
+            assert await dispatch_next(sessions)  # A1 and W1
+            async with sessions() as db:
+                job = await db.get(Job, scope.job)
+                assert job.prefix_count == 1
+                assert not (await stored_content(db, scope.job, 2))
+        finally:
+            async with sessions.begin() as db:
+                await db.execute(text("DELETE FROM users WHERE id=:owner"), {"owner": scope.owner})
+
+    dbwork(exercise)

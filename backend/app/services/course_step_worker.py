@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import math
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -24,7 +25,13 @@ from app.services.course_engine import (
     run_engine_step,
     validate_engine_plan,
 )
-from app.services.course_runtime import DispatchScope, pause_refused_pool, read_dispatch_scope
+from app.services.course_runtime import (
+    POOL_REFUSALS,
+    DispatchScope,
+    course_content_prefetch_enabled,
+    pause_refused_pool,
+    read_dispatch_scope,
+)
 from app.services.course_step_retry import HARD_STOP, remaining_wait, schedule_retry
 from app.services.course_step_settlement import (
     CapacityBusy,
@@ -49,6 +56,7 @@ from app.services.course_step_store import (
     add_step,
     begin_attempt,
     document_digest,
+    invalidate_content_dependents,
     lock_attempt,
     lock_lease,
     one,
@@ -231,6 +239,7 @@ class Work:
     order: int
     outline: str | None
     inputs: dict[str, Any]
+    anchor: UUID | None = None
 
 
 class Refusal(CourseEngineError):
@@ -289,6 +298,10 @@ class PendingAdmission(Exception):
     """A settled classroom step can still change the handout call allowance."""
 
 
+class PrefetchYield(Exception):
+    """The optional content turn lost priority before its dispatch."""
+
+
 RENEW_SECONDS = 10
 _deadline: ContextVar[float] = ContextVar("course_step_deadline")
 
@@ -329,6 +342,8 @@ class LimitedStepWorker:
         self.check_provider = check_provider
         self._stopped = False
         self._active: set[asyncio.Task[None]] = set()
+        self._lookahead: tuple[dict[str, Any], Work] | None = None
+        self._ahead_task: asyncio.Task[str | None] | None = None
 
     async def shutdown(self) -> None:
         self._stopped = True
@@ -576,11 +591,39 @@ class LimitedStepWorker:
             await self._yield_turn(lease)
             return
         plan_wire = self._wire_plan(plan)
-        for item in plan["outlines"][job.prefix_count :]:
-            await self._scene(lease, job, item, base, plan_wire)
-            if self.managed:
-                await self._yield_turn(lease)
-                return
+        remaining = plan["outlines"][job.prefix_count :]
+        frozen = {**base, "plan": plan_wire}
+        if self.managed and remaining:
+            if (
+                job.class_policy == "step"
+                and job.prefix_count > 0
+                and len(remaining) > 1
+                and course_content_prefetch_enabled()
+                and not job.progress.get("repair_code")
+                and not job.progress.get("manual_attempt")
+            ):
+                following = remaining[1]
+                self._lookahead = (
+                    following, Work("content", following["order"], following["id"], frozen)
+                )
+            try:
+                await self._scene(lease, job, remaining[0], frozen)
+            except asyncio.CancelledError:
+                if self._ahead_task is not None:
+                    self._ahead_task.cancel()
+                raise
+            finally:
+                try:
+                    if self._ahead_task is not None:
+                        refusal = await self._ahead_task
+                        if refusal is not None:
+                            raise CourseEngineError(refusal)
+                finally:
+                    self._lookahead = self._ahead_task = None
+            await self._yield_turn(lease)
+            return
+        for item in remaining:
+            await self._scene(lease, job, item, frozen)
         async with step_deadline("publish"):
             await self._publish(lease)
 
@@ -645,36 +688,19 @@ class LimitedStepWorker:
         lease: StepLease,
         job: Job,
         item: dict[str, Any],
-        base: dict[str, Any],
-        plan: dict[str, Any],
+        frozen: dict[str, Any],
     ) -> None:
         order, outline = item["order"], item["id"]
-        frozen = {**base, "plan": plan}
         key = Work("content", order, outline, frozen)
-        async with step_deadline("content"):
-            raw = await self._step(lease, job, key)
-            assembly = {
-                **frozen,
-                "content": raw,
-                "timestamp": int(job.created_at.timestamp() * 1000),
-            }
-            if not await self._accepted(key):
-                provisional = Work(
-                    "assemble",
-                    order,
-                    outline,
-                    {
-                        **assembly,
-                        "actions": [{"id": "check", "type": "speech", "text": "课件校验"}],
-                    },
-                )
-                probe = await run_engine_step(
-                    self._binding(lease, job, provisional, uuid4()), provisional.inputs, None
-                )
-                self._admit(job, item, probe)
-                await self._commit(lease, job, key, raw)
-                if self.managed:
-                    return
+        failed = job.progress.get("prefetch_failure")
+        if isinstance(failed, dict) and failed.get("order") == order:
+            raise CourseEngineError(
+                failed["code"], "scene-content", safe_diagnostic(failed.get("diagnostic"))
+            )
+        raw, prepared = await self._content(lease, job, item, key)
+        if self.managed and prepared:
+            return
+        assembly = self._content_inputs(job, key, raw)
         async with self.sessions() as db:
             row = await _locked_job(db, self.scope)
             previous = row.progress.get("scenes", [])[-1:] if order > 1 else []
@@ -708,7 +734,7 @@ class LimitedStepWorker:
                     sources[scene["id"]] = source
                 artifact = generated_classroom_prefix(job.course_id, progress["plan"], prefix)
                 check_generated_course_size(artifact, sources)
-                following = order + 1 if order < len(plan["generationOutlines"]) else None
+                following = order + 1 if order < len(progress["plan"]["outlines"]) else None
                 row.prefix_count = order
                 row.progress = {
                     **progress,
@@ -722,6 +748,135 @@ class LimitedStepWorker:
                 row.stage = "scene-content" if following else "assembly"
 
             await self._commit(lease, job, work, candidate, append)
+
+    @staticmethod
+    def _content_inputs(job: Job, work: Work, raw: dict[str, Any]) -> dict[str, Any]:
+        return {**work.inputs, "content": raw, "timestamp": int(job.created_at.timestamp() * 1000)}
+
+    async def _content(
+        self, lease: StepLease, job: Job, item: dict[str, Any], work: Work
+    ) -> tuple[dict[str, Any], bool]:
+        async with step_deadline("content"):
+            raw = await self._step(lease, job, work)
+            if await self._accepted(work):
+                return raw, False
+            provisional = Work(
+                "assemble",
+                work.order,
+                work.outline,
+                {
+                    **self._content_inputs(job, work, raw),
+                    "actions": [{"id": "check", "type": "speech", "text": "课件校验"}],
+                },
+            )
+            probe = await run_engine_step(
+                self._binding(lease, job, provisional, uuid4()), provisional.inputs, None
+            )
+            self._admit(job, item, probe)
+            await self._commit(lease, job, work, raw)
+            return raw, True
+
+    async def _prefetch(
+        self, lease: StepLease, job: Job, item: dict[str, Any], work: Work
+    ) -> str | None:
+        failed = job.progress.get("prefetch_failure") or {}
+        if failed.get("order") == work.order or await self._accepted(work):
+            return None
+        try:
+            await self._content(lease, job, item, work)
+        except CapacityBusy:
+            return None
+        except Exception as error:
+            return await self._finish_prefetch_error(lease, work, error)
+        return None
+
+    async def _finish_prefetch_error(
+        self, lease: StepLease, work: Work, error: Exception
+    ) -> str | None:
+        async with self.sessions.begin() as db:
+            row = await _locked_job(db, self.scope)
+            await lock_lease(db, lease)
+            attempt = await one(
+                db,
+                """
+                SELECT a.id, a.state, s.id AS step FROM om_run_attempts a
+                JOIN om_run_steps s ON s.id=a.step_id
+                WHERE a.owner_id=:owner AND a.job_id=:job AND a.epoch=:epoch
+                  AND s.kind='content' AND s.scene_order=:scene AND s.plan_revision=:plan
+                  AND a.state IN ('reserved','dispatching','returned')
+                """,
+                **self.scope.params(),
+                epoch=lease.epoch,
+                scene=work.order,
+                plan=row.plan_revision,
+            )
+            if attempt is None:
+                # No attempt exists if another course, safety gate or slot won the turn.
+                return None
+            state = attempt["state"]
+            diagnostic = (
+                error.diagnostic
+                if isinstance(error, (CourseEngineError, PlaybackCheckError))
+                else None
+            )
+            if state == "reserved":
+                # _ask has already reconciled the known unsent reservation.
+                code, attempt_state, step_state = "PREFETCH_YIELDED", "unsent", "ready"
+            elif state == "dispatching":
+                code, attempt_state, step_state = "UNKNOWN_RESULT", "unknown", "unknown"
+                await query(
+                    db,
+                    """
+                    UPDATE om_run_settlements SET dispatch_state='unknown'
+                    WHERE attempt_id=:id AND dispatch_state='dispatching'
+                    """,
+                    id=attempt["id"],
+                )
+            else:
+                code = (
+                    error.code
+                    if isinstance(error, CourseEngineError)
+                    else "GENERATION_TIMEOUT" if isinstance(error, TimeoutError)
+                    else "ARTIFACT_REJECTED"
+                )
+                attempt_state, step_state = "failed", "paused"
+                row.progress = {
+                    **row.progress,
+                    "prefetch_failure": {
+                        "order": work.order,
+                        "code": code,
+                        "diagnostic": (
+                            diagnostic.model_dump(exclude_none=True) if diagnostic else None
+                        ),
+                    },
+                }
+            delay = error.delay if isinstance(error, Refusal) and error.delay is not None else 0
+            if not math.isfinite(delay) or not 0 <= delay <= 1e10:
+                delay = 1e10
+            await query(
+                db,
+                """
+                UPDATE om_run_steps SET state=:state,
+                  next_at=CASE WHEN CAST(:delay AS double precision)>0 THEN
+                    clock_timestamp()+make_interval(secs=>:delay) ELSE NULL END
+                WHERE id=:id
+                """,
+                id=attempt["step"],
+                state=step_state,
+                delay=float(delay),
+            )
+            await query(
+                db,
+                """
+                UPDATE om_run_attempts SET state=:state, result_code=:code,
+                  finished_at=clock_timestamp() WHERE id=:id
+                """,
+                id=attempt["id"],
+                state=attempt_state,
+                code=code,
+            )
+            await audit(db, row, lease, attempt["id"], "prefetch_failed", code)
+            return code if code == "UNKNOWN_RESULT" or code in POOL_REFUSALS else None
 
     @staticmethod
     def _admit(
@@ -887,6 +1042,31 @@ class LimitedStepWorker:
     @staticmethod
     async def _ensure_step(db: AsyncSession, lease: StepLease, work: Work) -> UUID:
         row, _ = await lock_lease(db, lease)
+        plan = max(1, row["plan_revision"])
+        dependencies = document_digest(work.inputs)
+        if work.kind == "content":
+            active = await one(
+                db,
+                """
+                SELECT id, outline_id, dependency_digest, state FROM om_run_steps
+                WHERE owner_id=:owner AND job_id=:job AND plan_revision=:plan
+                  AND kind='content' AND scene_order=:order AND state<>'invalidated'
+                """,
+                **lease.scope.params(),
+                plan=plan,
+                order=work.order,
+            )
+            if active is not None and active["dependency_digest"] != dependencies:
+                if (
+                    active["outline_id"] != work.outline
+                    or row["prefix_count"] >= work.order
+                    or active["state"] in {"running", "unknown"}
+                ):
+                    raise StepConflict("content input changed while fenced")
+                await invalidate_content_dependents(db, lease.scope, plan, work.order)
+                await query(
+                    db, "UPDATE om_run_steps SET state='invalidated' WHERE id=:id", id=active["id"]
+                )
         newest = await one(
             db,
             """
@@ -897,7 +1077,7 @@ class LimitedStepWorker:
               AND kind=:kind AND scene_order=:order
         """,
             **lease.scope.params(),
-            plan=max(1, row["plan_revision"]),
+            plan=plan,
             kind=work.kind,
             order=work.order,
         )
@@ -906,12 +1086,12 @@ class LimitedStepWorker:
             db,
             lease,
             StepKey(
-                max(1, row["plan_revision"]),
+                plan,
                 work.kind,
                 work.order,
                 newest["active"] or (newest["version"] or 0) + 1,
                 work.outline,
-                document_digest(work.inputs),
+                dependencies,
             ),
         )
 
@@ -919,9 +1099,11 @@ class LimitedStepWorker:
         return await one(
             db,
             """
-            SELECT id, state, dependency_digest FROM om_run_steps
-            WHERE owner_id=:owner AND job_id=:job AND kind=:kind AND scene_order=:order
-              AND dependency_digest=:digest AND state <> 'invalidated'
+            SELECT s.id, s.state, s.dependency_digest FROM om_run_steps s
+            JOIN om_course_jobs j ON j.user_id=s.owner_id AND j.id=s.job_id
+            WHERE s.owner_id=:owner AND s.job_id=:job AND s.kind=:kind AND s.scene_order=:order
+              AND s.plan_revision=greatest(j.plan_revision,1)
+              AND s.dependency_digest=:digest AND s.state <> 'invalidated'
         """,
             **self.scope.params(),
             kind=work.kind,
@@ -942,6 +1124,7 @@ class LimitedStepWorker:
             step = await self._ensure_step(db, lease, work)
             if (
                 lease.branch == "classroom"
+                and work.anchor is None
                 and row.stage != STAGES[work.kind]
                 and (await read_accepted(db, lease.scope, step)) is None
             ):
@@ -964,6 +1147,8 @@ class LimitedStepWorker:
             await lock_lease(db, lease)
             accepted = await read_accepted(db, self.scope, step)
             if accepted is not None:
+                if document_digest(accepted["body"]) != accepted["digest"]:
+                    raise StepConflict("accepted checkpoint digest mismatch")
                 return dict(accepted["body"])
             checkpoint = await one(
                 db,
@@ -1108,47 +1293,51 @@ class LimitedStepWorker:
             size,
             size + P0_DEFAULT_MAX_OUTPUT_TOKENS,
         )
-        async with self.sessions.begin() as db:
-            await reserve_dispatch(db, reservation)
-            if lease.branch == "handout" and current.handout_policy == "limited":
-                # Hold capacity before locking the job. A classroom return releases
-                # its slot before admission decrements remaining_step_calls.
-                row = await _locked_job(db, self.scope)
-                budget = jobs.shared_budget(row)
-                if (
-                    row.state == "running"
-                    and budget is not None
-                    and budget["remaining_calls"] == budget["classroom_minimum_calls"]
-                    and await one(
-                        db,
-                        """
-                        SELECT 1 FROM om_run_steps s
-                        JOIN om_run_branches b USING (owner_id, job_id)
-                        WHERE s.owner_id=:owner AND s.job_id=:job
-                          AND s.plan_revision=:plan AND s.kind IN ('content','actions')
-                          AND s.state='running' AND b.branch='classroom'
-                          AND b.state='running' AND b.lease_until > clock_timestamp()
-                        LIMIT 1
-                        """,
-                        **self.scope.params(),
-                        plan=row.plan_revision,
-                    )
-                ):
-                    # Roll back the reservation before creating any handout attempt.
-                    raise PendingAdmission
-            await begin_attempt(
-                db,
-                lease,
-                step,
-                dependencies,
-                attempt=attempt,
-                input_digest=document_digest([dependencies, system, user]),
-                seconds=remaining_seconds(),
-                reserved=True,
-            )
         try:
+            async with self.sessions.begin() as db:
+                await reserve_dispatch(db, reservation)
+                if work.anchor is not None:
+                    await self._check_prefetch(db, lease, work)
+                if lease.branch == "handout" and current.handout_policy == "limited":
+                    # Hold capacity before locking the job. A classroom return releases
+                    # its slot before admission decrements remaining_step_calls.
+                    row = await _locked_job(db, self.scope)
+                    budget = jobs.shared_budget(row)
+                    if (
+                        row.state == "running"
+                        and budget is not None
+                        and budget["remaining_calls"] == budget["classroom_minimum_calls"]
+                        and await one(
+                            db,
+                            """
+                            SELECT 1 FROM om_run_steps s
+                            JOIN om_run_branches b USING (owner_id, job_id)
+                            WHERE s.owner_id=:owner AND s.job_id=:job
+                              AND s.plan_revision=:plan AND s.kind IN ('content','actions')
+                              AND s.state='running' AND b.branch='classroom'
+                              AND b.state='running' AND b.lease_until > clock_timestamp()
+                            LIMIT 1
+                            """,
+                            **self.scope.params(),
+                            plan=row.plan_revision,
+                        )
+                    ):
+                        # Roll back the reservation before creating any handout attempt.
+                        raise PendingAdmission
+                await begin_attempt(
+                    db,
+                    lease,
+                    step,
+                    dependencies,
+                    attempt=attempt,
+                    input_digest=document_digest([dependencies, system, user]),
+                    seconds=remaining_seconds(),
+                    reserved=True,
+                )
             remaining_seconds()
-            await self._dispatch_intent(lease, job, step, dependencies, reservation)
+            await self._dispatch_intent(lease, job, work, step, dependencies, reservation)
+        except (CapacityBusy, PendingAdmission):
+            raise
         except (Exception, asyncio.CancelledError):
             # A committed intent cannot be cancelled by this path. The
             # settlement row distinguishes that case from an untouched reservation.
@@ -1168,6 +1357,11 @@ class LimitedStepWorker:
                     pass
             raise
 
+        if work.anchor is None and self._lookahead is not None and self._ahead_task is None:
+            item, ahead = self._lookahead
+            self._ahead_task = asyncio.create_task(
+                self._prefetch(lease, job, item, replace(ahead, anchor=attempt))
+            )
         failure = None
         try:
             request = replace(
@@ -1214,7 +1408,8 @@ class LimitedStepWorker:
                 return
             row = await _locked_job(db, self.scope)
             counters = dict(row.progress["handout"] if is_h else row.progress)
-            counters["pending" if is_h else "request_pending"] = False
+            remaining = await self._pending(db, lease)
+            counters["pending" if is_h else "request_pending"] = remaining > 0
             for key, count in (("input_tokens", reported_in), ("output_tokens", reported_out)):
                 if count is not None:
                     counters[key] = counters.get(key, 0) + count
@@ -1236,6 +1431,7 @@ class LimitedStepWorker:
                 reported_input=reported_in,
                 reported_output=reported_out,
                 missing_usage=counters.get("missing_usage", 0),
+                pending_count=remaining,
             )
 
         try:
@@ -1276,12 +1472,16 @@ class LimitedStepWorker:
                     raise
 
     async def _dispatch_intent(
-        self, lease: StepLease, job: Job, step: UUID, dependencies: str, reservation: Reservation
+        self, lease: StepLease, job: Job, work: Work, step: UUID, dependencies: str,
+        reservation: Reservation,
     ) -> None:
         size = reservation.input_bytes
         async with self.sessions.begin() as db:
             self._check_permission(bool(job.progress.get("task_engine_mode")))
             await enter_dispatch(db, lease, step, dependencies, reservation)
+            if work.anchor is not None:
+                # Locking and the dispatch intent are still within the same transaction.
+                await self._check_prefetch(db, lease, work)
             row = await _locked_job(db, self.scope)
             policy = row.class_policy if lease.branch == "classroom" else row.handout_policy
             if policy == "limited":
@@ -1318,7 +1518,64 @@ class LimitedStepWorker:
                     "request_pending": True,
                 }
                 row.class_rev += 1
-            await audit(db, row, lease, reservation.attempt, "dispatch", pending_count=1)
+            await audit(
+                db, row, lease, reservation.attempt, "dispatch",
+                pending_count=await self._pending(db, lease),
+            )
+
+    async def _pending(self, db: AsyncSession, lease: StepLease) -> int:
+        result = await one(
+            db,
+            """
+            SELECT count(*) AS pending FROM om_run_attempts a JOIN om_run_steps s ON s.id=a.step_id
+            WHERE a.owner_id=:owner AND a.job_id=:job AND (s.kind='handout')=:handout
+              AND a.state IN ('dispatching','unknown')
+            """,
+            **self.scope.params(),
+            handout=lease.branch == "handout",
+        )
+        assert result is not None
+        return int(result["pending"])
+
+    async def _check_prefetch(self, db: AsyncSession, lease: StepLease, work: Work) -> None:
+        row, _ = await lock_lease(db, lease)
+        if (
+            not course_content_prefetch_enabled()
+            or row["prefix_count"] < 1
+            or row["prefix_count"] + 2 != work.order
+            or not await one(
+                db,
+                """
+                SELECT 1 FROM om_run_attempts a JOIN om_run_steps s ON s.id=a.step_id
+                JOIN om_run_settlements r ON r.attempt_id=a.settlement_ref
+                WHERE a.id=:anchor AND a.owner_id=:owner AND a.job_id=:job AND a.epoch=:epoch
+                  AND s.plan_revision=:plan AND s.scene_order=:front
+                  AND s.kind IN ('content','actions') AND a.state='dispatching'
+                  AND r.dispatch_state='dispatching'
+                """,
+                **self.scope.params(),
+                anchor=work.anchor,
+                epoch=lease.epoch,
+                plan=row["plan_revision"],
+                front=work.order - 1,
+            )
+        ):
+            raise PrefetchYield
+        if await one(
+            db,
+            """
+            SELECT 1 FROM om_run_branches b JOIN om_runtime_jobs j USING (owner_id,job_id)
+            JOIN om_course_jobs c ON c.id=b.job_id
+            WHERE b.state='queued' AND (b.branch='classroom' OR c.prefix_count>0
+                  OR c.state NOT IN ('queued','running') OR c.progress->'request_pending'='true')
+              AND NOT EXISTS (SELECT 1 FROM om_run_steps s
+                WHERE s.job_id=b.job_id AND s.owner_id=b.owner_id
+                  AND (s.kind='handout')=(b.branch='handout') AND s.state='retry_wait'
+                  AND s.next_at>clock_timestamp())
+            LIMIT 1
+            """,
+        ):
+            raise PrefetchYield
 
     async def _commit(
         self,
@@ -1368,7 +1625,7 @@ class LimitedStepWorker:
             if accepted:
                 await audit(db, row, lease, attempt["id"], "committed")
                 if lease.branch == "classroom":
-                    if work.kind in {"outline", "content", "actions"}:
+                    if work.kind in {"outline", "content", "actions"} and work.anchor is None:
                         row.progress = {
                             **row.progress,
                             "manual_attempt": False,
@@ -1432,11 +1689,8 @@ class LimitedStepWorker:
                 return False
             progress = row.progress
             handout = progress.get("handout", {})
-            unknown = bool(
-                handout.get("pending")
-                if lease.branch == "handout"
-                else progress.get("request_pending")
-            )
+            pending = await self._pending(db, lease)
+            unknown = pending > 0
             policy = row.class_policy if lease.branch == "classroom" else row.handout_policy
             if unknown:
                 code = "UNKNOWN_RESULT"
@@ -1470,6 +1724,7 @@ class LimitedStepWorker:
                 WHERE s.owner_id=:owner AND s.job_id=:job AND (s.kind='handout')=:handout
                   AND s.state='running' AND t.epoch=:epoch
                   AND t.state IN ('local','returned','dispatching','reserved')
+                ORDER BY s.scene_order, t.attempt_no DESC LIMIT 1
             """,
                 **self.scope.params(),
                 handout=lease.branch == "handout",

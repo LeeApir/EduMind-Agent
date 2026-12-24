@@ -6191,7 +6191,8 @@
       "id": "PHASE-2-T162",
       "phase": "Phase 2",
       "title": "在首幕后并行预生成独立课件",
-      "status": "todo",
+      "status": "done",
+      "started_at": "2026-12-24T09:33:40",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T161"
@@ -6208,7 +6209,19 @@
         "在真实引擎协议上控制返回顺序，验证第 10 幕先返回、局部失败、重复回执、全局拒绝、重启和串行模式下的产物摘要及请求数。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T162",
-      "execution_gate": "开发对话按授权串行领取，交接 T164 前停止。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话按授权串行领取，交接 T164 前停止。仅隔离验证，不调用真实模型、不写原课。",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_prefetch.py tests/test_course_protocol.py",
+          "result": "34 passed。真实 Node 协议在固定响应中完成串行、乱序、早幕失败续做、晚幕错误延后、全局拒绝、未知隔离和首幕优先。第 10 幕内容摘要保持相同，跨连接重开不重复派发。",
+          "evidence": "/tmp/edumind-t162/final-scoped.log"
+        },
+        {
+          "command": "Ruff 与 mypy 定向检查；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "均通过，真实调用 0，原课程数据未写。"
+        }
+      ],
+      "completed_at": "2026-12-24T09:50:22"
     },
     {
       "id": "PHASE-2-T163",

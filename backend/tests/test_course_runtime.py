@@ -827,7 +827,10 @@ def test_managed_turns_rotate_owners_and_do_not_claim_the_same_step(runtime, mon
                 job = await db.get(Job, scope.job)
                 assert job.user_id == scope.owner and job.state == "queued"
                 assert job.progress["calls_used"] == 1 and job.prefix_count == 0
-            assert not await db.scalar(text("SELECT count(*) FROM om_run_slots"))
+            assert not await db.scalar(text("""
+                SELECT count(*) FROM om_run_slots WHERE pool_id IN
+                    (SELECT provider_pool FROM om_runtime_control)
+            """))
 
     async def cleanup(sessions):
         async with sessions.begin() as db:

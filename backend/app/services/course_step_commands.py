@@ -9,7 +9,13 @@ from app.services import course_generation_jobs as jobs
 from app.services import course_handouts as handouts
 from app.services.course_protocol import Branch, check_step_command
 from app.services.course_step_settlement import GrantUnavailable, check_grant
-from app.services.course_step_store import document_digest, one, query
+from app.services.course_step_store import (
+    JobScope,
+    document_digest,
+    invalidate_content_dependents,
+    one,
+    query,
+)
 from app.services.provider_gateway import P0_DEFAULT_MAX_OUTPUT_TOKENS
 
 
@@ -24,6 +30,7 @@ async def queue_step_command(
     handout = progress.get("handout", {})
     budget = jobs.shared_budget(job)
     operation = "resume" if is_classroom else "handout_retry"
+    order = job.prefix_count + 1
     policy = job.class_policy if is_classroom else job.handout_policy
     eligible = (
         job.state == "failed"
@@ -61,6 +68,7 @@ async def queue_step_command(
         WHERE b.owner_id=:owner AND b.job_id=:job AND b.branch=:branch AND b.state='paused'
           AND NOT EXISTS (SELECT 1 FROM om_run_steps s WHERE s.owner_id=b.owner_id
             AND s.job_id=b.job_id AND (s.kind='handout')=(b.branch='handout')
+            AND s.scene_order IN (0,:scene)
             AND s.state='paused' AND s.next_at > clock_timestamp())
           AND NOT g.revoked AND g.expires_at > clock_timestamp()
           AND NOT EXISTS (SELECT 1 FROM om_run_settlements r
@@ -68,6 +76,7 @@ async def queue_step_command(
         FOR UPDATE OF b
         """,
             **scope,
+            scene=order,
         )
     )
     if branch_row is None:
@@ -83,11 +92,13 @@ async def queue_step_command(
             SELECT 1 FROM om_run_steps WHERE owner_id=:owner AND job_id=:job
               AND kind IN ('outline','content','actions','handout')
               AND (kind='handout')=:handout AND state IN ('ready','paused')
+              AND scene_order IN (0,:scene)
             LIMIT 1
             """,
             owner=job.user_id,
             job=job.id,
             handout=not is_classroom,
+            scene=order,
         )
         try:
             if fresh_request:
@@ -111,6 +122,8 @@ async def queue_step_command(
             "repair_diagnostic": progress.get("diagnostic"),
             "diagnostic": None,
         }
+        if (progress.get("prefetch_failure") or {}).get("order") == order:
+            job.progress = {**job.progress, "prefetch_failure": None}
     else:
         job.handout_rev += 1
         handouts.save(
@@ -133,16 +146,19 @@ async def queue_step_command(
     """,
         **scope,
     )
-    await query(
+    changed = await query(
         db,
         """
         UPDATE om_run_steps SET state=CASE
             WHEN kind='content' AND :replace_content THEN 'invalidated' ELSE 'ready' END
         WHERE owner_id=:owner AND job_id=:job AND (kind='handout')=:handout AND state='paused'
+          AND scene_order IN (0,:scene)
+        RETURNING state
     """,
         owner=job.user_id,
         job=job.id,
         handout=not is_classroom,
+        scene=order,
         replace_content=is_classroom
         and progress.get("last_failure_code")
         not in {
@@ -151,6 +167,10 @@ async def queue_step_command(
             "INTERRUPTED",
         },
     )
+    if "invalidated" in changed.scalars():
+        await invalidate_content_dependents(
+            db, JobScope(job.user_id, job.id), job.plan_revision, order
+        )
     await query(
         db,
         """
