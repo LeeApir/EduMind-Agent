@@ -1409,3 +1409,6 @@ T164 格式纠正返工 | 基线 c616d36b，前轮冷却复验已通过 | 仅隔
 
 [2026-12-24T21:26:13] [PHASE-2] VERIFIED | executor=Codex | reviewer=Codex
 5217 旧任务前 8 幕仍可打开，另一门完整银行家课程可播放、暂停、读讲义及同 ID 重开。0058 诊断可查，旧任务不回填。仅 edumind-postgres 常驻，原卷和其他项目容器保留 | 复验脚本及结果 /tmp/edu-final-review.58D1vW/（saved.py、diagnostics.py、isolated.sh、mix.sh、post-review.digest）。97 张原表恢复重启时摘要一致，浏览后仅 auth_sessions 变化，18 课程和 6 条 v1 任务不变。独立 PG 6+2、固定回放操作课 7/14 幕、首页和进度 20 项通过。学习库未决占用与派发结算均 0 | P2 共库混跑交接有 26 项超时。独立组合前 4 项通过后两个 unknown 占满并发，后续旧预检等待超时，干净库同例通过，建议按调度状态隔离测试。旧 Phase 1.5 T127 冻结包 3 项仍失败，合入前后均 1 个文件缺失、17 个摘要不符，未改原包 | 解除本地收尾阻塞，放行 Phase 2 本地交付。真实模型质量、费用和吞吐未验，未启动阶段切换或后续开发。
+
+[2026-12-24T21:57:25] [PHASE-2] VERIFIED | executor=Codex | branch=codex/phase-2-closeout
+按用户要求归档本地验收后的 Phase 2 最终账本，同步阶段索引、PRD 和交接入口 | docs/tasks/phase-2.json 与 f87b6301:task.json 逐字节一致，167 项完成标记均唯一，保留 3 项退役记录。归档前后 python3 scripts/check_catalog_workflow.py 通过，python3 scripts/verify_catalog_release.py 和本地链接检查通过 | 保留前次独立复验的共库测试与历史冻结包限制，本次无新增真实调用、部署或合并 | 根账本仅作 Phase 3 待规划入口，队列为空，按授权提 PR 后停止。

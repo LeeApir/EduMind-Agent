@@ -7,7 +7,7 @@
 ## 证据与判据
 
 - 固定上游从目标和可选材料生成大纲，再按场景分派内容，使用上幕讲稿及全课标题生成动作，组装并保存。上游支持准备材料、角色和媒体，也有场景失败后继续及按条件降级；当前 EduMind 在首个未承接的场景停止，按原序保存已准入前缀，整份大纲通过后才开放同一课程 ID。[上游生成运行器](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/lib/server/generation/run/engine.ts) · [上游大纲降级](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/packages/@openmaic/generation/src/outline-generator.ts#L208) · [EduMind 引擎](../../../backend/course-engine/engine.mjs) · [持久任务](../../../backend/app/services/course_generation_jobs.py)
-- 表里的「端到端已验证」限所列样例。T068 固定响应走实际 Vue、FastAPI、PostgreSQL 和 Node，三幕按 `slide → quiz → slide` 保存并从头播放到最后，刷新和首页重开通过。Node 另有 1、2、4 幕回放。T069 真实模型请求 7 次，保存前三幕，第 4 幕在内容出站前停止。一幕历史真生成与旧示范播放只作为各自范围的证据。完整真实多幕课程仍待验证。[引擎回归](../../../backend/course-engine/engine.test.mjs) · [持久任务回归](../../../backend/tests/test_course_generation_jobs.py) · [旧示范浏览器回归](../../../web/tests/e2e/t131_classroom.py) · [T068、T069 账本](../../../task.json)
+- 表里的「端到端已验证」限所列样例。T068 固定响应走实际 Vue、FastAPI、PostgreSQL 和 Node，三幕按 `slide → quiz → slide` 保存并从头播放到最后，刷新和首页重开通过。Node 另有 1、2、4 幕回放。T069 真实模型请求 7 次，保存前三幕，第 4 幕在内容出站前停止。一幕历史真生成与旧示范播放只作为各自范围的证据。完整真实多幕课程仍待验证。[引擎回归](../../../backend/course-engine/engine.test.mjs) · [持久任务回归](../../../backend/tests/test_course_generation_jobs.py) · [旧示范浏览器回归](../../../web/tests/e2e/t131_classroom.py) · [T068、T069 账本](../../tasks/phase-2.json)
 - Vue 按课程 ID 读入 `OmClassroom`，检查新课与大纲的身份、类型、顺序，再注入已有独立播放器。新生成课的内嵌播放器使用独立原点和 CSP，仅放行打包脚本及内联图片与字体。当前清空 `agents` 和 `mediaIndex`。旧示范使用预先导出的专用文档。后端的元素、动作和场景白名单是新课重开的前一道门槛。[后端课件契约](../../../backend/app/contracts/free_course.openapi.json) · [准入](../../../backend/app/services/generated_classrooms.py) · [Vue 读取](../../../web/src/api/freeCourses.ts) · [Vue 注入](../../../web/src/components/CourseClassroomPlayer.vue)
 - 上游源只使用固定提交。场景和控件取自大纲与 DSL，元素取自画布类型与渲染分派，动作以 DSL 和独立播放器执行器交叉核对。[大纲定义](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/packages/@openmaic/generation/src/outline-types.ts#L69) · [场景生成器](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/packages/@openmaic/generation/src/scene-generator.ts) · [场景 DSL](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/packages/@openmaic/dsl/src/stage.ts#L22) · [元素 DSL](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/packages/@openmaic/dsl/src/slides.ts#L862) · [渲染分派](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/packages/@openmaic/renderer/src/SlideElement.tsx#L105) · [动作 DSL](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/packages/@openmaic/dsl/src/action.ts#L235) · [独立播放器执行器](https://github.com/THU-MAIC/OpenMAIC/blob/959909c5e20f22c85b759312b29d53135a0c59c6/lib/standalone-player/playback/sequencer.ts#L140)
 - 本轮重新核对 41 个打包提示词、片段、项目提示词和许可文件，均与固定提交字节一致。Node 固定响应 9 项通过，并重跑了三幕课堂、互动第 2 幕和预算第 4 幕的浏览器回放。数目随大纲变化。当前幻灯片和测验各需一次内容和一次动作回调，其他类型的调用量以后续实现实测为准。[模板与回放说明](../../../backend/course-engine/README.md)
@@ -33,12 +33,12 @@
 | 原生 `code` 代码块 | 上游 DSL、渲染器均定义；固定 `slide-content` 未列为标准元素，课堂现有代码片段走 `text` | 元素白名单拒绝原生 `code` | 无可读取的准入样本 | 上游代码元素用于显示，和可运行的互动代码控件分开 | **缺生成形态的验证及保存、重开回归**。候选 T073 |
 | 原生 `table` 表格 | 原版幻灯片模板明确 | 白名单拒绝；富文本清理也不保留表格结构 | 无可读取的准入样本 | 上游有表格组件；EduMind 未验新课 | **缺保存及端到端**。候选 T074 |
 | 原生 `chart` 图表 | 原版幻灯片模板明确；DSL 列八种图表 | 白名单拒绝，数据、维度和渲染资源未接 | 无可读取的准入样本 | 上游有图表组件；EduMind 未验新课 | **缺保存及端到端**。候选 T075 |
-| `image` 内联栅格图片 | 原版可用已有/生成图片；本地任务未传材料映射或图片生成配置，T060 用过断网引擎产物 | 仅接受 PNG、JPEG、GIF、WebP 的内联 data URI；远程图有拒绝回归 | [T060 离线导入](../../../task.json#L2074)中的两个课程各自读回对应图片 | T060 浏览器验证两份图片切课、刷新与重开 | **端到端已验证**。限断网生成后离线导入；缺从学习目标自动生成图片的任务链证据 |
+| `image` 内联栅格图片 | 原版可用已有/生成图片；本地任务未传材料映射或图片生成配置，T060 用过断网引擎产物 | 仅接受 PNG、JPEG、GIF、WebP 的内联 data URI；远程图有拒绝回归 | [T060 离线导入](../../tasks/phase-2.json#L2074)中的两个课程各自读回对应图片 | T060 浏览器验证两份图片切课、刷新与重开 | **端到端已验证**。限断网生成后离线导入；缺从学习目标自动生成图片的任务链证据 |
 | 图片背景、材料图/生成图 | 上游有材料索引、生成图占位与资产回填 | 背景仅准入纯色、渐变；无 `assetId` 关联 | 无资源索引 | 私有播放器只放行内联图片；无资源绑定验证 | **建议延期**。由用户决定是否接材料图、AI 生图或图片背景 |
 | `audio` 音频元素 | 上游 DSL/渲染器有音频元素；现有生成路径没有音频素材供给 | 白名单拒绝音频类型 | 无音频资源索引 | 私有 CSP 无 `media-src` 例外；单独音频元素未接 | **建议延期**，与教师语音分别决策 |
 | `video` 视频及 `play_video` | 上游可申请视频资源；EduMind 校验目标类型，错误绑到文字框有回归 | 两者分别被元素、动作白名单拒绝 | 无 `mediaRef` 对应索引 | 上游独立播放器可播已嵌入视频或显示占位；EduMind 新课未接媒体 | **建议延期**。若选中，需同课资源和播放行为一起验 |
 | 教师 `speech` 讲稿、字幕及播放节奏 | 原版动作模板接入；下一幕带上一幕讲稿 | 保存文本，移除 `audioRef` | 已接通 | 固定混合课可播放字幕；T063 一幕真实课可重开 | **端到端已验证**。限文本讲稿和字幕 |
-| `spotlight` 聚焦 | 原版动作可生成，校验元素存在 | 幻灯片白名单准入 | 已接通 | [T062 历史浏览器验收](../../../task.json#L2159)记录文字聚焦动作通过 | **端到端已验证**。限固定文字目标 |
+| `spotlight` 聚焦 | 原版动作可生成，校验元素存在 | 幻灯片白名单准入 | 已接通 | [T062 历史浏览器验收](../../tasks/phase-2.json#L2159)记录文字聚焦动作通过 | **端到端已验证**。限固定文字目标 |
 | `laser` 激光 | 原版动作可生成，跟聚焦共用目标校验 | 幻灯片白名单准入，测验只收讲稿 | 已接通 | 上游执行器及旧示范含该动作，未见新生成课的独立浏览器断言 | **缺新生成课的动作执行证据** |
 | `widget_highlight`、`widget_setState`、`widget_annotation`、`widget_reveal` | 上游互动动作利用 HTML 元素清单选目标，EduMind 尚无互动回调 | 动作白名单和互动契约均未接 | 无生成互动课重开样本 | 上游以消息分派给隔离 iframe，旧示范含高亮和批注；四类消息未端到端验证 | **缺全链**。按获准动作及控件范围实施，候选 T080 |
 | 白板 `wb_*` 与讨论 `discussion` | 上游 DSL 有开关白板、绘制文本/形状/图/表/公式/线/代码、编辑代码、清理/删除，以及讨论 | 当前动作白名单均拒绝 | 无准入课件 | 上游独立播放器忽略白板动作；讨论显示可跳过的提示卡，在线多角色另接 | **建议延期**。白板和在线讨论分别决策 |
@@ -88,7 +88,7 @@
 | T078、T079 | T076 | 暂未纳入首版的通用互动仿真与图解 |
 | T080 | T077 | 按头插法教学需求另行确认的教师控件动作 |
 
-第二、第三阶段各自的独立复验安排由 T081 登记。复验从真实 Vue 路由逐幕核对同 ID、顺序、最后一幕、刷新和重开，并按实际获准的能力验证。真实 Provider 复验以本批明确授权为前提。[根任务账本](../../../task.json)
+第二、第三阶段各自的独立复验安排由 T081 登记。复验从真实 Vue 路由逐幕核对同 ID、顺序、最后一幕、刷新和重开，并按实际获准的能力验证。真实 Provider 复验以本批明确授权为前提。[Phase 2 归档账本](../../tasks/phase-2.json)
 
 ## 第二阶段的续做入口
 
@@ -212,7 +212,7 @@ EduMind 默认普通课。服务端启用 `EDUMIND_OM_ENABLE_PROCEDURAL_SKILL` �
 | `--skills` 排障续做、订单复核、打印机排障 | 10、11、12 | 22 + 1、23 + 1、25 + 0 | 10 幕第二幕失败后保留首幕。三课均经过讲义页、同课游戏、末幕、刷新与首页重开。12 幕讲义提示额度不足 |
 | `--skills` 超额对照 | 13、14 | 各 1 + 0 | 保留完整大纲，首幕内容前停止。课堂总需 27、29 次 |
 
-**银行家算法十幕**　原课 `5a0d4f5b-65d5-4ffa-87e2-f684a2973523` 只读比对与 T126 副本一致。历史记录只证明前八幕已保存、第九幕失败，细项未知。隔离回放逐幕打开前八幕并对照已存表格。使用 `--checkpoint-source` 指向本机历史副本，`--checkpoint-suffix` 指向 T126 构造的两幕四份固定响应（矩阵、教师动作、末幕测验及动作）。路径和摘要见 [任务账本](../../../task.json) T140。三种 `--checkpoint-mode` 均保留 25 次上限。
+**银行家算法十幕**　原课 `5a0d4f5b-65d5-4ffa-87e2-f684a2973523` 只读比对与 T126 副本一致。历史记录只证明前八幕已保存、第九幕失败，细项未知。隔离回放逐幕打开前八幕并对照已存表格。使用 `--checkpoint-source` 指向本机历史副本，`--checkpoint-suffix` 指向 T126 构造的两幕四份固定响应（矩阵、教师动作、末幕测验及动作）。路径和摘要见 [任务账本](../../tasks/phase-2.json) T140。三种 `--checkpoint-mode` 均保留 25 次上限。
 
 - `historical` 保留 21 + 1，余 3，课堂至少还需 4。课堂和讲义重试均返回 409，零派发。
 - `sufficient` 假设 19 + 1 起步，四次固定回调到达末幕。

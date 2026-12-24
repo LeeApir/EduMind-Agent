@@ -8,7 +8,7 @@
 
 **动态生成、重解释、实时AI互动及动态辩论仍暂缓**；服务端默认 `catalog_only`，在构建模型依赖前拒绝动态入口。T033 保持 blocked，原模型质量/延迟成绩不变，目录静态性能不作为动态生成通过。固定题由服务端确定性计分，首次完整作答形成掌握度证据，重复练习有反馈但不刷掌握度；做完课程不等于已掌握。
 
-**Phase 2 本地工作区已进入收尾。** 5217 提供已有课程、课堂与讲义，新课使用分步调度并由大纲按需选择操作练习。范围见 [PRD §9.1](docs/PRD.md#91-阶段路线图)，交接见 [执行日志](process_2.txt)。正式目录版仍默认使用 `catalog_only`。Phase 1.5 的收敛结论与证据见 [ADR0066](docs/ADR/0066-phase-1.5-contracted-closeout.md)。
+**Phase 2 本地交付已通过独立验收，[任务账本](docs/tasks/phase-2.json)已归档。Phase 3 待规划。** 5217 提供已有课程、课堂与讲义，新课使用分步调度并由大纲按需选择操作练习。范围见 [PRD §9.1](docs/PRD.md#91-阶段路线图)，交接见 [执行日志](process_2.txt)。正式目录版仍默认使用 `catalog_only`。Phase 1.5 的收敛结论与证据见 [ADR0066](docs/ADR/0066-phase-1.5-contracted-closeout.md)。
 
 开发从[根账本](task.json)、[PRD](docs/PRD.md)及[项目规则](AGENTS.md)开始。已有能力、限制和阶段历史按需查[验收入口](docs/acceptance/README.md)，退役文件查[恢复索引](docs/acceptance/ARCHIVE.md)。
 
