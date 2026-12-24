@@ -1,16 +1,22 @@
-# EduMind Agent
+# EduMind Agent · 启智学伴
 
-启智学伴：面向数据结构学习的个性化学习系统。
+启智学伴是一个以数据结构为起点的 Web 学习系统。学生可以从首页进入已有课程，也可以在配置好的本地工作区输入学习目标，边生成边学习。第一幕就绪后即可播放，后续各幕按大纲加入课堂。
 
-当前交付：**MVP 0.3 课程目录版**，范围依据 [PRD §0](docs/PRD.md) 与 [ADR-0007](docs/ADR/0007-curated-course-catalog.md)。从10节固定课程选择节点，阅读讲解/完整C示例、完成每节3道固定练习，查看进度与路径推荐；保留两个链表动画模板、预设数组 vs 链表演示及 Markdown/MP4/SRT 导出。核心学习流程无需 Provider key，模型调用为0。
+| 想做什么 | 从哪里开始 | 需要准备 |
+| --- | --- | --- |
+| 首次启动，体验已签核的固定课程 | [Compose 目录版](#compose-开发启动) · Web `5173`，API `8000` | Docker Compose，按部署说明登记课程，无需模型密钥 |
+| 继续学习或生成私有课程 | [本地学习工作区](#5217-本地学习工作区) · Web `5217`，API `8197` | 已恢复的学习库、固定学习身份和服务端模型配置 |
+| 参与开发 | [后端](#后端) · [Web](#web) · [浏览器 E2E](#浏览器-e2e) | Python 3.11、uv、Node.js、pnpm |
 
-`linear-course v0.1.0` 已由 Lee 实际审阅并签核具体摘要；[签核记录](docs/acceptance/mvp-0.3-catalog-human-signoff-20261003.json)与[受信发布清单](data/course_catalog/release-allowlist.json)独立保存。当前通过的是目录版阶段退出，见[退出报告](docs/acceptance/mvp-0.3-catalog-exit-20261003.md)；课程只在隔离测试库核验登记/撤回，尚未部署。
+## 课堂与讲义
 
-**动态生成、重解释、实时AI互动及动态辩论仍暂缓**；服务端默认 `catalog_only`，在构建模型依赖前拒绝动态入口。T033 保持 blocked，原模型质量/延迟成绩不变，目录静态性能不作为动态生成通过。固定题由服务端确定性计分，首次完整作答形成掌握度证据，重复练习有反馈但不刷掌握度；做完课程不等于已掌握。
+- **课堂**　[内置课程引擎](backend/course-engine/README.md)基于 OpenMAIC，按大纲组织幻灯片、测验和互动演示。启用操作练习后，引擎会根据学习目标选择是否加入练习。
+- **讲义**　在课堂打开「课程讲义」，阅读核心知识、详细案例、小结与思考及拓展阅读。讲义生成失败时可以单独重试，已完成的课堂仍可学习。
+- **进度**　从首页「课程生成记录」打开未完成的课程。新课按[步骤保存进度](docs/ADR/0070-course-step-scheduling.md)，可恢复的任务会提供继续入口。旧课保留原有进度，不自动迁移。
 
-**Phase 2 本地交付已通过独立验收，[任务账本](docs/tasks/phase-2.json)已归档。Phase 3 待规划。** 5217 提供已有课程、课堂与讲义，新课使用分步调度并由大纲按需选择操作练习。范围见 [PRD §9.1](docs/PRD.md#91-阶段路线图)，交接见 [执行日志](process_2.txt)。正式目录版仍默认使用 `catalog_only`。Phase 1.5 的收敛结论与证据见 [ADR0066](docs/ADR/0066-phase-1.5-contracted-closeout.md)。
+**项目进度**　Phase 2 已通过本地独立验收，[任务账本](docs/tasks/phase-2.json)已归档。Phase 3 待规划。真实模型的整课质量、费用和吞吐尚未验收，正式环境默认使用 `catalog_only`。
 
-开发从[根账本](task.json)、[PRD](docs/PRD.md)及[项目规则](AGENTS.md)开始。已有能力、限制和阶段历史按需查[验收入口](docs/acceptance/README.md)，退役文件查[恢复索引](docs/acceptance/ARCHIVE.md)。
+[产品路线图](docs/PRD.md#91-阶段路线图) · [当前任务](task.json) · [贡献约定](AGENTS.md) · [执行日志](process_2.txt) · [验收记录](docs/acceptance/README.md) · [历史材料恢复索引](docs/acceptance/ARCHIVE.md)
 
 ## 后端
 
@@ -53,10 +59,12 @@ pnpm --dir web build
 
 ## Compose 开发启动
 
+默认目录版提供 10 节固定课程，每节包含讲解、C 示例和 3 道练习。首次完整作答计入掌握度，重复练习仍有反馈。课程版本见[签核记录](docs/acceptance/mvp-0.3-catalog-human-signoff-20261003.json)和[受信发布清单](data/course_catalog/release-allowlist.json)，验收范围见[目录版退出报告](docs/acceptance/mvp-0.3-catalog-exit-20261003.md)。
+
 需要 Docker Compose（OrbStack 兼容）。项目名为 `edumind`。PostgreSQL 容器为 `edumind-postgres`，可选的 API 和 Web 容器分别为 `edumind-backend` 和 `edumind-web`。目录版启动、签核登记、Worker 和撤回步骤见[部署说明](docs/DEPLOYMENT.md)。首次启动目录版时准备私有环境文件。
 
 ```bash
-cp .env.example .env
+test -e .env || cp .env.example .env
 # 编辑 .env，替换 EDUMIND_POSTGRES_PASSWORD；目录版不填 Provider 凭据
 EDUMIND_PRODUCT_MODE=catalog_only EDUMIND_PROVIDER_BASE_URL= \
 EDUMIND_PROVIDER_API_KEY= EDUMIND_PROVIDER_MODEL= docker compose up --build -d
@@ -76,8 +84,6 @@ uv run --env-file ../.env.worker python scripts/run_animation_worker.py
 
 Worker 不接收 Provider 密钥；渲染时启动的固定 Manim 容器不挂 Docker socket、数据库或媒体库。只启动 API 而不启动 Worker 时，缓存命中仍可读，但新动画 Job 会保持排队。Worker 重启先回收过期租约，最多自动尝试两次；取消或旧尝试的迟到结果不能重新发布。历史验证按[恢复索引](docs/acceptance/ARCHIVE.md)追溯。
 
-仅保留用于历史动态开发的仓库示例配置使用 DeepSeek Responses API、`https://api.deepseek.com` 和 `deepseek-flash`；实际模型以服务端配置及验收记录为准，示例不代表该模型通过所有质量指标。API Key 只留在服务端 `.env`，不要提交或放入浏览器。支持的传输与安全边界见 [Provider 说明](docs/PROVIDERS.md)。
-
 开发停止但保留数据卷：
 
 ```bash
@@ -93,16 +99,27 @@ docker compose build
 
 ## 5217 本地学习工作区
 
-已恢复课程的单用户工作区使用 `edumind-postgres`、宿主 API 8197 和 Vite 5217。私有 `.env` 的 `EDUMIND_POSTGRES_DB` 指向 `edumind_catalog_p15_t127_reuse`，PostgreSQL 使用固定回环端口 15432。启动前确认学习库已恢复并升级至 0058，且已启用共用派发。私有 `.env` 使用 `EDUMIND_OM_SCHEDULER=step` 和 `EDUMIND_OM_ENABLE_PROCEDURAL_SKILL=1`。固定学习身份保存在 `tmp/local-dev/local-owner-id`。服务端 Provider 配置沿用该工作区的既有设置。
+此入口用于恢复已有的单用户开发环境。首次克隆仓库时请先使用[目录版](#compose-开发启动)。两个入口共用 PostgreSQL 服务，启动前核对目标数据库，保留已有的私有 `.env`。
+
+1. 确认 `edumind-postgres` 在 `127.0.0.1:15432` 提供已恢复的学习库，`EDUMIND_POSTGRES_DB=edumind_catalog_p15_t127_reuse`，迁移已到 `0058` 并启用共用派发。固定学习身份文件为 `tmp/local-dev/local-owner-id`。
+2. 在服务端 `.env` 设置 `EDUMIND_OM_SCHEDULER=step` 和 `EDUMIND_OM_ENABLE_PROCEDURAL_SKILL=1`。[本地启动脚本](scripts/run_local_workspace.py)会校验 DeepSeek 地址、`deepseek-flash` 模型和密钥。密钥仅保存在服务端，真实生成可能产生费用。详见 [Provider 说明](docs/PROVIDERS.md)。
+3. 从仓库根目录安装依赖并启动数据库。课程引擎需要 Node.js 22.19.0 或更高版本。
 
 ```bash
+(cd backend && uv sync --frozen --python 3.11 --all-groups)
+npm --prefix backend/course-engine ci
+pnpm --dir web install --frozen-lockfile
 docker compose up -d --wait postgres
-# 在两个终端分别运行
+```
+
+再从仓库根目录打开两个终端，分别执行以下两条命令。
+
+```bash
 backend/.venv/bin/python scripts/run_local_workspace.py
 EDUMIND_API_PROXY_TARGET=http://127.0.0.1:8197 pnpm --dir web dev --host 127.0.0.1 --port 5217 --strictPort
 ```
 
-打开 [本地学习首页](http://127.0.0.1:5217/)。「课程」进入已保存课堂，课堂内可打开「课程讲义」。「课程生成记录」可打开历史未完成任务。按课程 ID 查询后台诊断见 [ADR0071](docs/ADR/0071-course-failure-diagnostics.md)。
+打开[本地学习首页](http://127.0.0.1:5217/)。「课程」进入已保存课堂，课堂内可打开「课程讲义」。「课程生成记录」可打开历史未完成任务。按课程 ID 查询后台诊断见 [ADR0071](docs/ADR/0071-course-failure-diagnostics.md)。
 
 ## 本地数据备份与恢复
 

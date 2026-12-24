@@ -29,10 +29,11 @@ Thumbs.db
 *.swo
 *~
 .cursor/
+.claude/
+.codex/
 
-# Keep project-level Codex/agent instructions trackable.
+# Keep shared agent instructions trackable.
 !.agents/
-!.codex/
 
 # --- Logs and temporary files -------------------------------------------------
 *.log
