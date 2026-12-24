@@ -6473,7 +6473,8 @@
       "id": "PHASE-2-T167",
       "phase": "Phase 2",
       "title": "跨课程回放调度迁移全流程",
-      "status": "todo",
+      "status": "done",
+      "started_at": "2026-12-24T13:24:40",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T166"
@@ -6491,7 +6492,30 @@
         "复用 web/tests/e2e/progressive_classroom.py、native_skills.py 和隔离后端测试，运行相关引擎、模板、前端类型检查与构建。记录实际命令及证据。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T167",
-      "execution_gate": "开发对话按授权串行领取，交接 T168 前停止。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话按授权串行领取，交接 T168 前停止。仅隔离验证，不调用真实模型、不写原课。",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --step --element-compatibility --api-port 8470 --web-port 5370 --output /tmp/em-t167/ordinary；同入口分别使用 --skills（8471/5371），--three（8472/5372），--games（8473/5373），--diagrams（8474/5374），--code-labs（8475/5375），--long-course（8476/5376）及各自日志目录。",
+          "result": "真实 Vue、FastAPI、隔离 PG 固定响应。首页建课、首幕渐进、播放与讲稿位置、幻灯片和测验、讲义及末幕。仿真滑块与按钮、图解离线及错误恢复、游戏排序与单位配对、3D 旋转与降级、本地 Python/JavaScript 编程及旧 C、操作练习纠错与复位通过。12/14 幕操作课 26/30 次，20 幕普通课逐幕检查和讲义单独重试 43 次，同课程 ID 重开。",
+          "evidence": "/tmp/em-t167/ordinary.log、skill.log、three.log、game.log、diagram-final.log、code.log、long-course.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_step_recovery.py tests/test_course_protocol.py tests/test_course_prefetch.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py /tmp/edumind-t163/bank.py；shasum -a 256 -c /tmp/edu160.9nIAnw/before；backend/.venv/bin/python /tmp/edu164-retest.Iku8wL/restart.py",
+          "result": "112 passed，9 个实际工作进程终止点与四执行者接管通过。银行家原副本余 3 需 4，旧策略拒绝；经隔离授权同 ID 保留前八幕，从第 9 幕补四次后完成十幕，课堂 25、讲义 1，原件摘要一致。跨进程旧请求未知占槽、安全槽使用和一次结算通过。",
+          "evidence": "/tmp/em-t167/integration.log:1889–1921、pool.log"
+        },
+        {
+          "command": "复用 /tmp/edu164-retest.Iku8wL/live.py、vite.mjs 至 /tmp/em-t167/parallel/，以 webapp-testing with_server.py 转发 5693；backend/.venv/bin/python -u /tmp/em-t167/long/live.py（复用 /tmp/edumind-t163/lengths/live.py）；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --widget-repair --api-port 8477 --web-port 5377 --output /tmp/em-t167/legacy",
+          "result": "真实 Chrome 十幕第 10 幕内容先保存，第 9 幕失败后保持前八幕，同 ID 补缺、复用课件、相邻讲稿及首页重开。12/14/20 幕额外按授权、字节和回执逐项核账，20 幕含 855485 字节及 43 次固定派发。旧课堂表格纯文本精度、仿真动作失败续做保持兼容。",
+          "evidence": "/tmp/em-t167/parallel.log:154–179、long.log:565–566、legacy.log"
+        },
+        {
+          "command": "node --test backend/course-engine/engine.test.mjs；node backend/course-engine/prompt-check.mjs；pnpm --dir web build；python3 -m py_compile web/tests/e2e/{progressive_classroom,om_course_checkpoint,native_games,native_diagrams,native_skills,code_labs}.py；git diff --check；python3 scripts/check_catalog_workflow.py",
+          "result": "Node 33、模板、前端类型和构建、回放脚本语法和账本检查通过。引擎及提示词对 3bad70b8 无差异。真实调用、实际质量/费用/吞吐及生产切换均未验。",
+          "evidence": "/tmp/em-t167/engine.log、templates.log、build.log"
+        }
+      ],
+      "completed_at": "2026-12-24T13:32:09"
     },
     {
       "id": "PHASE-2-T168",

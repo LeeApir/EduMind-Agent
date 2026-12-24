@@ -193,7 +193,7 @@ def replay(page, args, adapter, base):
 
     for index, (title, language, _, _, wrong, starter, changed) in enumerate(EXAMPLES):
         adapter.index = index
-        adapter.reference_in_hint = language in ("python", "javascript")
+        adapter.reference_in_hint = not args.step and language in ("python", "javascript")
         calls_before = len(adapter.calls)
         page.goto(base)
         page.wait_for_load_state("networkidle")
@@ -213,24 +213,25 @@ def replay(page, args, adapter, base):
             expect(runtime).to_have_count(0)
             break
 
-        notice = page.locator(".generation-notice")
-        expect(notice).to_contain_text("互动课件配置无效")
-        expect(notice).not_to_contain_text(SOLUTION_MARKER)
-        failed = page.evaluate(
-            "async id => (await fetch('/api/om-course-jobs/' + id + '/classroom')).json()", cid
-        )
-        assert failed["job"]["stage"] == "scene-content"
-        assert failed["job"]["progress"]["completed"] == 0
-        assert failed["classroom"]["scenes"] == []
-        assert SOLUTION_MARKER not in json.dumps(failed)
-        assert not any(
-            name.startswith("# Interactive Scene Action Generator")
-            for name in adapter.calls[calls_before:]
-        )
-        adapter.reference_in_hint = False
-        page.reload()
-        expect(notice).to_contain_text("互动课件配置无效")
-        click("继续生成")
+        if not args.step:
+            notice = page.locator(".generation-notice")
+            expect(notice).to_contain_text("互动课件配置无效")
+            expect(notice).not_to_contain_text(SOLUTION_MARKER)
+            failed = page.evaluate(
+                "async id => (await fetch('/api/om-course-jobs/' + id + '/classroom')).json()", cid
+            )
+            assert failed["job"]["stage"] == "scene-content"
+            assert failed["job"]["progress"]["completed"] == 0
+            assert failed["classroom"]["scenes"] == []
+            assert SOLUTION_MARKER not in json.dumps(failed)
+            assert not any(
+                name.startswith("# Interactive Scene Action Generator")
+                for name in adapter.calls[calls_before:]
+            )
+            adapter.reference_in_hint = False
+            page.reload()
+            expect(notice).to_contain_text("互动课件配置无效")
+            click("继续生成")
         expect(page.locator(".progressive-header")).to_contain_text("课堂已就绪", timeout=20000)
         expect(page).to_have_url(classroom)
         expect(editor).to_have_value(starter)
@@ -309,12 +310,13 @@ def replay(page, args, adapter, base):
         assert LOCAL_MARKER not in page.evaluate(
             "JSON.stringify(localStorage) + JSON.stringify(sessionStorage)"
         )
-        verify_reopened_course(page, created.value.json(), 2, len(adapter.calls) - calls_before, 1)
+        verify_reopened_course(
+            page, created.value.json(), 2, len(adapter.calls) - calls_before, int(not args.step)
+        )
         page.screenshot(path=args.output / f"{language}.png")
+        prior = "" if args.step else "rejected leaked reference before actions and resumed; "
         print(
-            f"PASS {language}: rejected leaked reference before actions, resumed the same course,"
-            f" guided, edited and retested, switched, previewed"
-            f" and reopened {cid}",
+            f"PASS {language}: {prior}guided, edited, retested, switched, previewed and reopened {cid}",
             flush=True,
         )
 

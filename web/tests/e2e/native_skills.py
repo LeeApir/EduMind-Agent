@@ -283,13 +283,17 @@ def replay(page, args, adapter, base):
 
     for index, (title, tools, steps, initial, error, success) in enumerate(EXAMPLES):
         adapter.index = index
-        adapter.length = 11 + index
+        adapter.length = (12 + 2 * index) if args.step else (11 + index)
         before = len(adapter.calls)
         cid = create(title)
         expect(page.locator(".progressive-header")).to_contain_text("课堂已就绪", timeout=60000)
         saved = read(cid)
         assert len(saved["classroom"]["scenes"]) == adapter.length
-        assert saved["job"]["budget"]["classroom_calls"] == 1 + 2 * adapter.length
+        if args.step:
+            assert saved["job"]["budget"] is None and saved["job"]["policy"] == "step"
+            assert saved["job"]["progress"]["calls_used"] == 1 + 2 * adapter.length
+        else:
+            assert saved["job"]["budget"]["classroom_calls"] == 1 + 2 * adapter.length
         assert saved["classroom"]["scenes"][1]["content"]["data"]["html"] == document(index)
         button("下一页").click()
         expect(widget.locator("#progress-display")).to_have_text("0/2")
@@ -321,7 +325,9 @@ def replay(page, args, adapter, base):
         page.reload()
         expect(widget.locator("#progress-display")).to_have_text("0/2")
         button("课程讲义").click()
-        if index == 0:
+        if args.step:
+            expect(page.get_by_role("button", name="二、详细案例")).to_be_visible(timeout=15000)
+        elif index == 0:
             expect(page.get_by_role("button", name="二、详细案例")).to_be_visible(timeout=15000)
             assert read(cid)["job"]["budget"]["handout_calls"] == 1
         else:
@@ -329,14 +335,25 @@ def replay(page, args, adapter, base):
             assert read(cid)["job"]["budget"]["handout_calls"] == 0
         snapshot = read(cid)
         finish_course(cid, snapshot)
-        assert len(adapter.calls) - before == sum(
-            snapshot["job"]["budget"][key] for key in ("classroom_calls", "handout_calls")
-        )
+        if args.step:
+            from om_course_checkpoint import verify_reopened_course
+
+            verify_reopened_course(
+                page, snapshot["job"], adapter.length, len(adapter.calls) - before
+            )
+        else:
+            assert len(adapter.calls) - before == sum(
+                snapshot["job"]["budget"][key] for key in ("classroom_calls", "handout_calls")
+            )
         print(
-            f"PASS {title}: {adapter.length} scenes, shared budget, error correction, "
+            f"PASS {title}: {adapter.length} scenes, error correction, "
             "reset, game, last scene and same-ID reopen",
             flush=True,
         )
+
+    if args.step:
+        assert all(url.startswith(base + "/") for url in requests)
+        return
 
     for count in (13, 14):
         adapter.length = count

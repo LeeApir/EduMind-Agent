@@ -100,20 +100,30 @@ def blob(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
 
-def verify_reopened_course(page, receipt, scenes, callbacks, rejected_calls=0):
+def verify_reopened_course(page, receipt, scenes, callbacks, rejected_calls=0, *, handouts=1):
     """Match the reloaded classroom and its shared ledger to the creation receipt."""
     cid = receipt["course_id"]
     assert page.url.endswith(f"/courses/{cid}/classroom")
     saved = page.evaluate(
-        "async id => (await fetch('/api/om-course-jobs/' + id + '/classroom')).json()", cid
+        """async id => (await fetch('/api/om-course-jobs/' + id + '/classroom',
+        {headers:{'X-Course-Protocol':'2'}})).json()""", cid
     )
     job = saved["job"]
     assert job["course_id"] == cid and job["job_id"] == receipt["job_id"]
     assert len(saved["classroom"]["scenes"]) == len(saved["classroom"]["outlines"]) == scenes
-    budget = job["budget"]
-    assert budget["classroom_calls"] == 1 + 2 * scenes + rejected_calls
-    assert budget["handout_calls"] == 1
-    assert callbacks == budget["classroom_calls"] + budget["handout_calls"]
+    assert [scene["order"] for scene in saved["classroom"]["scenes"]] == list(range(1, scenes + 1))
+    expected = 1 + 2 * scenes + rejected_calls
+    if job["scheduler_version"] == 2:
+        assert job["policy"] == "step" and job["budget"] is None
+        assert job["progress"]["calls_used"] == expected
+        handout_calls = page.evaluate(
+            """async id => (await fetch('/api/om-course-jobs/' + id + '/handout',
+            {headers:{'X-Course-Protocol':'2'}})).json().then(h=>h.calls_used)""", cid
+        )
+    else:
+        assert job["budget"]["classroom_calls"] == expected
+        handout_calls = job["budget"]["handout_calls"]
+    assert handout_calls == handouts and callbacks == expected + handout_calls
     print(f"PASS {cid}: {scenes} scenes, {callbacks} fixed callbacks, same job", flush=True)
 
 

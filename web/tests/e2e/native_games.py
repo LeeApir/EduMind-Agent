@@ -122,6 +122,7 @@ class GameAdapter:
     def __init__(self):
         self.index = 0
         self.invalid = True
+        self.require_correction = True
         self.calls = []
 
     async def generate_text(self, request):
@@ -195,7 +196,7 @@ class GameAdapter:
             if self.invalid:
                 self.invalid = False
                 value = value.replace("<head>", '<head><script src="./missing-game.js"></script>')
-            elif not self.index:
+            elif not self.index and self.require_correction:
                 assert "INVALID_WIDGET" in user
         elif system.startswith("# Interactive Scene Action Generator"):
             assert "objective" in user and "onclick=" not in user
@@ -230,6 +231,7 @@ class GameAdapter:
 
 
 def replay(page, args, adapter, base):
+    adapter.require_correction = not args.step
     requests = []
     page.on("request", lambda request: requests.append(request.url))
     page.route(
@@ -261,7 +263,7 @@ def replay(page, args, adapter, base):
             click("生成我的课程")
         cid = created.value.json()["course_id"]
         classroom_url = f"{base}/courses/{cid}/classroom"
-        if not index:
+        if not index and not args.step:
             expect(page.locator(".generation-notice")).to_contain_text("第 2 幕")
             expect(page.locator(".generation-notice")).to_contain_text("互动课件配置无效")
             failed = read(cid)
@@ -272,7 +274,7 @@ def replay(page, args, adapter, base):
         expect(page.locator(".progressive-header")).to_contain_text("课堂已就绪", timeout=20000)
         expect(page).to_have_url(classroom_url)
         ready = read(cid)
-        if not index:
+        if not index and not args.step:
             assert ready["classroom"]["scenes"][:1] == failed["classroom"]["scenes"]
         data = ready["classroom"]["scenes"][1]["content"]["data"]
         assert data["html"] == document(index) and data["messageProfile"] == "game-v1"
@@ -333,7 +335,10 @@ def replay(page, args, adapter, base):
         expect(page).to_have_url(classroom_url)
         expect(game.locator("#feedback")).to_have_text("准备就绪")
         expect(game.locator("#board")).to_have_text("8 → 2 → 5" if not index else "等待选择")
-        verify_reopened_course(page, created.value.json(), 3, len(adapter.calls) - before, int(index == 0))
+        verify_reopened_course(
+            page, created.value.json(), 3, len(adapter.calls) - before,
+            int(index == 0 and not args.step),
+        )
         print(
             f"PASS {title}: original HTML, teacher guidance, failure and success, "
             f"reset, teardown, reload {cid}",

@@ -14,7 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from om_course_checkpoint import ready
+from om_course_checkpoint import ready, verify_reopened_course
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -326,6 +326,48 @@ def replay_widget_repair(page, args, adapter, url):
     print("PASS table literals and decimal notation, safe HTML, target/state diagnostics, same-ID repair, student simulation and reload.", flush=True)
 
 
+def replay_long_course(page, args, adapter, url):
+    from playwright.sync_api import expect
+
+    def button(name):
+        return page.get_by_role("button", name=name, exact=True)
+
+    page.goto(url)
+    page.get_by_label("这次学习的目标").fill("用二十幕学习任务排队与恢复顺序。")
+    with page.expect_response(lambda r: r.url.endswith("/om-course-jobs")
+                              and r.request.method == "POST") as created:
+        button("生成我的课程").click()
+    receipt = created.value.json()
+    assert receipt["scheduler_version"] == 2 and receipt["progress"]["call_limit"] is None
+    header = page.locator(".progressive-header")
+    expect(header).to_contain_text("已完成 1 / 20 幕", timeout=25000)
+    page.reload()
+    frame = page.frame_locator("iframe.course-classroom-player")
+    expect(frame.get_by_text("任务进度 01", exact=True)).to_be_visible()
+    adapter.gates[0].set()
+    expect(header).to_contain_text("课堂已就绪", timeout=90000)
+    for number in range(2, 21):
+        button("下一页").click()
+        expect(frame.get_by_text(f"任务进度 {number:02}", exact=True)).to_be_visible()
+    expect(button("下一页")).to_be_disabled()
+    button("课程讲义").click()
+    expect(button("重试讲义")).to_be_enabled(timeout=15000)
+    adapter.handout_failure = False
+    button("重试讲义").click()
+    expect(page.get_by_role("button", name="二、详细案例")).to_be_visible(timeout=15000)
+    button("返回课堂").click()
+    expect(page.get_by_test_id("counter")).to_have_text("20 / 20")
+    page.reload()
+    expect(frame.get_by_text("任务进度 20", exact=True)).to_be_visible()
+    button("返回我的学习").click()
+    page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
+    expect(frame.get_by_text("任务进度 20", exact=True)).to_be_visible()
+    verify_reopened_course(
+        page, receipt, 20, sum(adapter.visits.values()) + len(adapter.handout_calls), handouts=2
+    )
+    page.screenshot(path=args.output / "last-20.png")
+
+
 def run(args):
     sys.path[:0] = [str(ROOT), str(ROOT / "backend"), str(ROOT / "backend/tests")]
     from scripts import run_catalog_db_tests
@@ -354,6 +396,22 @@ def run(args):
     from app.main import app
     from app.core import provider_factory
     from app.services.provider_gateway import ProviderGateway, TextResult, TokenUsage
+
+    if args.step:
+        from app.core.database import create_database_engine
+        from app.services.course_runtime import activate_dispatch
+        from sqlalchemy.ext.asyncio import async_sessionmaker
+
+        async def activate():
+            engine = create_database_engine()
+            try:
+                async with async_sessionmaker(engine).begin() as db:
+                    await activate_dispatch(db, drained=True)
+            finally:
+                await engine.dispose()
+
+        asyncio.run(activate())
+        os.environ["EDUMIND_OM_SCHEDULER"] = "step"
 
     first_line = "初始条件为进程模式。"
     teacher_line = "现在切换到线程，共享量为 64 KB，八个任务对应的示意总量为 2400 ns。"
@@ -489,7 +547,21 @@ def run(args):
             self.calls.append(item["system_prefix"])
             return TextResult(json.dumps(response, ensure_ascii=False), "fixed", TokenUsage(13, 7))
 
-    if args.skills:
+    if args.long_course:
+        from test_course_prefetch import OrderedReplay
+
+        adapter = OrderedReplay(20)
+        adapter.handout_failure = True
+        adapter.gates = [threading.Event()]
+
+        async def wait_for_first_read(stage, order, payload):
+            if (stage, order) == ("content", 2):
+                while not adapter.gates[0].is_set():
+                    await asyncio.sleep(0.02)
+            return payload
+
+        adapter.on_request = wait_for_first_read
+    elif args.skills:
         import native_skills
         adapter = native_skills.SkillAdapter()
     elif args.three:
@@ -509,6 +581,8 @@ def run(args):
         configure_widget_repair(adapter)
     else:
         adapter = CheckpointAdapter() if source else GatedAdapter()
+    if args.step and (args.diagrams or args.games):
+        adapter.invalid = False
     provider_factory.build_default_provider_gateway = lambda: ProviderGateway(adapter)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=args.api_port, log_level="error"))
     thread = threading.Thread(target=server.run, daemon=True)
@@ -529,8 +603,23 @@ def run(args):
         with sync_playwright() as playwright, playwright.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if args.three else []) as browser:
             page = browser.new_page(viewport={"width": 1440, "height": 940})
             page.set_default_timeout(10000)
+            if args.step:
+                page.add_init_script("""(() => {
+                    const original = window.fetch.bind(window);
+                    window.fetch = (input, init = {}) => {
+                        if (typeof input !== 'string' || !input.startsWith('/api/om-course-jobs')) {
+                            return original(input, init);
+                        }
+                        const headers = new Headers(init.headers);
+                        headers.set('X-Course-Protocol', '2');
+                        return original(input, {...init, headers});
+                    };
+                })()""")
             if args.skills:
                 native_skills.replay(page, args, adapter, url)
+                return
+            if args.long_course:
+                replay_long_course(page, args, adapter, url)
                 return
             if args.three:
                 native_three.replay(page, args, adapter, url)
@@ -832,6 +921,9 @@ def run(args):
                 check_matrix()
             assert len(adapter.handout_calls) == 1 and len(adapter.calls) == 11
             print("PASS native teacher steps, caption, paused offset, parameters and total after reload and reopen.", flush=True)
+            if args.step:
+                verify_reopened_course(page, created.value.json(), 5, len(adapter.calls) + 1)
+                return
 
             # Induce a genuine rejected scene on a new job, rather than only
             # seeding an already-failed checkpoint.
@@ -965,9 +1057,15 @@ if __name__ == "__main__":
     parser.add_argument("--code-labs", action="store_true")
     parser.add_argument("--diagrams", action="store_true")
     parser.add_argument("--widget-repair", action="store_true")
+    parser.add_argument("--step", action="store_true", help="Replay on the managed step scheduler")
+    parser.add_argument("--long-course", action="store_true", help="Replay the 20-scene step course")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--api-port", type=int, default=8430)
     parser.add_argument("--web-port", type=int, default=5330)
     args = parser.parse_args()
+    if args.step and (args.checkpoint_source or args.widget_repair):
+        parser.error("Use the separate history and per-step repair tests for these legacy fixtures.")
+    if args.long_course and not args.step:
+        parser.error("--long-course requires --step")
     args.output = args.output.resolve()
     run(args)

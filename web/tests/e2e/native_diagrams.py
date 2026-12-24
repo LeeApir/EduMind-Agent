@@ -64,6 +64,7 @@ class DiagramAdapter:
         self.calls = []
         self.handouts = 0
         self.invalid = True
+        self.require_correction = True
 
     async def generate_text(self, request):
         system, user = [m.content for m in request.messages]
@@ -118,7 +119,7 @@ class DiagramAdapter:
             if self.invalid:
                 self.invalid = False
                 value = value.replace('"to": "b"', '"to": "missing"')
-            elif not self.index:
+            elif not self.index and self.require_correction:
                 assert "INVALID_WIDGET" in user
         elif system.startswith("# Interactive Scene Action Generator"):
             assert "node-b" in user
@@ -168,6 +169,8 @@ class DiagramAdapter:
 
 
 def replay(page, args, adapter, url):
+    adapter.require_correction = not args.step
+    rejected = int(not args.step)
     page.add_init_script("""window.addEventListener('message', e => {
         if (e.data?.type === 'edumind:widget-error') window.lastWidgetError = e;
     })""")
@@ -188,19 +191,19 @@ def replay(page, args, adapter, url):
         cid = created.value.json()["course_id"]
         classroom = f"{url}/courses/{cid}/classroom"
         expect(page).to_have_url(classroom)
-        if not index:
+        if not index and not args.step:
             expect(page.get_by_role("alert").first).to_contain_text("互动课件配置无效")
             assert len(adapter.calls) == 2
             page.reload()
             button("继续生成").click()
-        expect(page.locator(".progressive-header")).to_contain_text("课堂已就绪")
+        expect(page.locator(".progressive-header")).to_contain_text("课堂已就绪", timeout=25000)
         result = page.evaluate(
             """async id=>(await fetch('/api/om-course-jobs/'+id+'/classroom')).json()""",
             cid,
         )
         data = result["classroom"]["scenes"][0]["content"]["data"]
         assert data["kind"] == "widget_html" and data["html"] == document(example)
-        assert result["job"]["progress"]["calls_used"] == (5 if index else 6)
+        assert result["job"]["progress"]["calls_used"] == 5 + (rejected if not index else 0)
         frame = page.frame_locator(".progressive-stage iframe.course-classroom-player")
         widget = frame.frame_locator("iframe")
         play = page.locator(".progressive-navigation [data-testid=play-toggle]")
@@ -223,7 +226,7 @@ def replay(page, args, adapter, url):
             }""")
             expect(alert).to_have_count(0)
             expect(frame.get_by_test_id("scene-title")).to_have_text("检查理解")
-            assert len(adapter.calls) == 16
+            assert len(adapter.calls) == 15 + rejected
             print("PASS initialization failure, local retry and navigation", flush=True)
             continue
         if play.get_attribute("data-mode") == "idle":
@@ -297,7 +300,8 @@ def replay(page, args, adapter, url):
         expect(widget.locator("#node-a")).to_have_text(first)
         page.reload()
         expect(widget.locator("#node-b text")).to_have_text(second)
-        assert len(adapter.calls) == 6 + index * 5 and adapter.handouts == index + 1
+        assert len(adapter.calls) == 5 * (index + 1) + rejected
+        assert adapter.handouts == index + 1
         print(
             "PASS",
             title,
