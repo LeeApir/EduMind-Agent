@@ -33,6 +33,8 @@ async def schedule_retry(
     code: str,
     diagnostic: PlaybackDiagnostic | None,
     delay: float | None,
+    *,
+    allow_automatic: bool,
 ) -> tuple[bool, float]:
     """Caller holds the branch and job locks. Only a confirmed return is eligible."""
     handout = lease.branch == "handout"
@@ -67,7 +69,8 @@ async def schedule_retry(
     if not math.isfinite(delay) or not 0 <= delay <= 1e10:
         delay = 1e10
     automatic = (
-        progress.get("automatic_retries") is True
+        allow_automatic
+        and progress.get("automatic_retries") is True
         and delay <= 300
         and count < (1 if handout else 2)
         and not (correction and history["corrected"])

@@ -4,6 +4,7 @@ import asyncio
 import json
 import re
 from collections import Counter
+from html import unescape
 from uuid import uuid4
 
 import pytest
@@ -25,16 +26,24 @@ from test_course_runtime import (
 
 from app.models.course_generation_job import CourseGenerationJob as Job
 from app.services.course_runtime import dispatch_next
-from app.services.provider_gateway import ProviderError, ProviderErrorCode, TextResult, TokenUsage
+from app.services.provider_gateway import (
+    OutputFailureReason,
+    ProviderError,
+    ProviderErrorCode,
+    TextResult,
+    TokenUsage,
+)
 
 GOAL = "用十个有编号的场景学习任务排队与恢复顺序。"
 
 
 class OrderedReplay(ReplayAdapter):
-    def __init__(self, count=10):
+    def __init__(self, count=10, *, simulation=False):
         super().__init__()
         self.count = count
+        self.simulation = simulation
         self.visits = Counter()
+        self.content_inputs = {}
         self.action_inputs = {}
         self.on_request = None
 
@@ -50,6 +59,10 @@ class OrderedReplay(ReplayAdapter):
                 "outlines": [{
                     "id": f"order-{index}", "type": "slide", "title": f"队列步骤 {index:02}",
                     "description": "依次处理等待中的任务。", "keyPoints": ["每个任务执行一次"],
+                    **({
+                        "type": "interactive", "widgetType": "simulation",
+                        "widgetOutline": {"concept": "比较等待次序"},
+                    } if self.simulation and index == self.count else {}),
                 } for index in range(1, self.count + 1)],
             }
         elif system.startswith("# Slide Content Generator"):
@@ -61,16 +74,22 @@ class OrderedReplay(ReplayAdapter):
                 "content": f"<p>任务进度 {order:02}</p>", "defaultFontName": "Arial",
                 "defaultColor": "#243853",
             }]}
+        elif system.startswith("# Simulation Widget Content Generator"):
+            stage, order = "content", self.count
+            payload = '<main><button id="step" onclick="this.textContent=2">1</button></main>'
         else:
-            assert system.startswith("# Slide Action Generator")
+            assert system.startswith(("# Slide Action Generator", "# Interactive Scene Action"))
             stage = "actions"
             order = int(re.search(r"^Title: 队列步骤 (\d+)", user, re.M)[1])
             self.action_inputs[order] = user
             payload = [{"type": "text", "content": f"已讲解任务编号 {order:02}。"}]
+        if stage == "content":
+            self.content_inputs.setdefault(order, []).append(user)
         self.visits[stage, order] += 1
         if self.on_request is not None:
             payload = await self.on_request(stage, order, payload)
-        return TextResult(json.dumps(payload, ensure_ascii=False), "fixed", TokenUsage(11, 7))
+        body = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
+        return TextResult(body, "fixed", TokenUsage(11, 7))
 
 
 async def stored_content(db, job, order):
@@ -426,6 +445,147 @@ def test_content_rate_limit_preserves_deadline_and_attempts(
         assert read()["status"] == "succeeded"
         assert replay.visits["content", 3] == len(delays) + 1
         assert replay.visits["actions", 2] == replay.visits["actions", 3] == 1
+
+    async def cleanup(sessions):
+        async with sessions.begin() as db:
+            await db.execute(text("DELETE FROM users WHERE id=:owner"), scope.params())
+
+    try:
+        dbwork(exercise)
+    finally:
+        dbwork(cleanup)
+
+
+@pytest.mark.parametrize(("prefetch", "failure"), [
+    (prefetch, failure)
+    for prefetch in (False, True)
+    for failure in (
+        "format", "repeat", "mixed", "table", "simulation", "truncated", "image", "grant",
+    )
+] + [(True, "receipt")])
+def test_content_correction_matches_serial_and_prefetch(
+    runtime, monkeypatch, prefetch, failure  # noqa: F811
+):
+    adapter, _ = runtime
+    replay = OrderedReplay(3, simulation=failure == "simulation")
+    monkeypatch.setattr(adapter, "generate_text", replay.generate_text)
+    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    monkeypatch.setenv("EDUMIND_OM_CONTENT_PREFETCH", str(int(prefetch)))
+    monkeypatch.setattr("app.services.course_step_retry.random.uniform", lambda *_: 0)
+    client = TestClient(app, base_url="https://testserver")
+    headers = {**guest(client), **PROTOCOL}
+    made = submit(client, headers, GOAL).json()
+    scope = owner_scope(client, made)
+    path = f"{URL}/{made['course_id']}/classroom"
+    seen = asyncio.Event()
+    table_values = ["x<y && y<z", "1.2300"]
+
+    async def respond(stage, order, payload):
+        if (stage, order) == ("content", 2) and prefetch:
+            await asyncio.wait_for(seen.wait(), 10)
+        if (stage, order) != ("content", 3):
+            return payload
+        seen.set()
+        visit = replay.visits[stage, order]
+        if failure == "mixed" and visit == 1:
+            raise temporary_refusal()
+        if failure == "repeat" or (failure == "mixed" and visit > 1):
+            return {}
+        if visit == 1 and failure in {"format", "grant", "receipt"}:
+            return {}
+        if visit == 1 and failure == "simulation":
+            return '<main>PRIVATE_SIMULATION</main><script>function (</script>'
+        if failure == "table":
+            cells = [{"id": "cell-a", "text": table_values[0]}]
+            cells += [{"id": "cell-b", "text": table_values[1]}] if visit > 1 else []
+            payload["elements"].append({
+                "id": "comparison-table", "type": "table", "left": 60, "top": 180,
+                "width": 700, "height": 240, "colWidths": [.5, .5], "data": [cells],
+                "outline": {"color": "#333", "width": 1, "style": "solid"},
+            })
+        if failure == "truncated":
+            raise ProviderError(
+                ProviderErrorCode.INVALID_OUTPUT,
+                output_failure_reason=OutputFailureReason.OUTPUT_TOKEN_LIMIT,
+            )
+        if failure == "image":
+            payload["elements"].append({
+                "id": "image", "type": "image", "left": 60, "top": 180, "width": 280,
+                "height": 180, "src": "https://private.invalid/rejected.png", "fixedRatio": True,
+            })
+        return payload
+
+    replay.on_request = respond
+
+    async def exercise(sessions):
+        if failure == "grant":
+            async with sessions.begin() as db:
+                await db.execute(text("""
+                    UPDATE om_run_grants SET authorization_kind='trial',call_limit=7,
+                        byte_limit=2097152,token_limit=2097152
+                    WHERE id IN (SELECT grant_id FROM om_runtime_jobs WHERE job_id=:job)
+                """), scope.params())
+        deferred_checked = not prefetch
+        for _ in range(20):
+            if not await dispatch_next(sessions):
+                break
+            if prefetch and seen.is_set() and not deferred_checked:
+                async with sessions.begin() as db:
+                    pending = await db.get(Job, scope.job)
+                    assert pending.prefix_count == 1
+                    assert pending.progress["prefetch_failure"]["order"] == 3
+                    assert replay.visits["content", 3] == 1 and replay.visits["actions", 3] == 0
+                    if failure == "receipt":
+                        wrong_attempt = await db.scalar(text("""
+                            SELECT a.id FROM om_run_attempts a JOIN om_run_steps s ON s.id=a.step_id
+                            WHERE a.job_id=:job AND s.kind='content' AND s.scene_order=2
+                        """), scope.params())
+                        marker = {**pending.progress["prefetch_failure"],
+                                  "attempt": str(wrong_attempt)}
+                        pending.progress = {**pending.progress, "prefetch_failure": marker}
+                    deferred_checked = True
+
+        response = client.get(path, headers=PROTOCOL).json()
+        status = response["job"]
+        assert deferred_checked
+        blocked = failure in {"truncated", "image", "grant", "receipt"}
+        exhausted = failure in {"repeat", "mixed"}
+        assert status["status"] == ("failed" if blocked or exhausted else "succeeded"), status
+        assert status["progress"]["completed"] == (2 if blocked or exhausted else 3)
+        assert replay.visits["content", 3] == (1 if blocked else 3 if failure == "mixed" else 2)
+        assert replay.visits["actions", 3] == int(not blocked and not exhausted)
+        assert all(n == 1 for key, n in replay.visits.items() if key != ("content", 3))
+        assert len(replay.handout_calls) == 1
+        if failure == "receipt":
+            assert status["error_code"] == "CHECKPOINT_INVALID" and not status["resume_available"]
+        elif blocked or exhausted:
+            assert status["resume_available"] is exhausted
+            assert status["stage"] == "scene-content"
+            assert status["error_code"] in {
+                "OUTPUT_TRUNCATED", "ARTIFACT_REJECTED", "ENGINE_REJECTED_OUTPUT",
+            }
+        if failure == "table":
+            slide = response["classroom"]["scenes"][2]
+            table = next(item for item in slide["content"]["canvas"]["elements"]
+                         if item["type"] == "table")
+            assert [unescape(cell["text"]) for cell in table["data"][0]] == table_values
+            assert "TABLE_MISSING_COLUMNS" in replay.content_inputs[3][1]
+        if failure == "simulation":
+            correction = replay.content_inputs[3][1]
+            assert "The previous inline JavaScript had a syntax error." in correction
+            assert "PRIVATE_SIMULATION" not in correction
+        if failure in {"format", "repeat", "mixed"}:
+            assert "EMPTY_CONTENT" in replay.content_inputs[3][-1]
+        async with sessions() as db:
+            retries = await db.scalar(text("""
+                SELECT sum(retry_count) FROM om_run_steps
+                WHERE job_id=:job AND kind='content' AND scene_order=3
+            """), scope.params())
+            assert retries == (0 if blocked else 2 if failure == "mixed" else 1)
+            assert not await db.scalar(text("""
+                SELECT count(*) FROM om_run_slots sl JOIN om_run_attempts a ON a.id=sl.attempt_id
+                WHERE a.job_id=:job
+            """), scope.params())
 
     async def cleanup(sessions):
         async with sessions.begin() as db:

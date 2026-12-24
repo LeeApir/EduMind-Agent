@@ -78,6 +78,7 @@ from app.services.handout_json import MAX_BYTES as MAX_HANDOUT_BYTES
 from app.services.handout_json import DraftError
 from app.services.playback_diagnostics import (
     PlaybackCheckError,
+    PlaybackDiagnostic,
     repair_instruction,
     safe_diagnostic,
 )
@@ -251,6 +252,28 @@ class Refusal(CourseEngineError):
     def __init__(self, code: str, delay: float | None = None):
         super().__init__(code)
         self.delay = delay
+
+
+class DeferredContentFailure(CourseEngineError):
+    def __init__(self, work: Work, code: str, diagnostic: PlaybackDiagnostic | None):
+        super().__init__(code, "scene-content", diagnostic)
+        self.work = work
+
+
+def failure_code(error: Exception, policy: str | None) -> str:
+    if isinstance(error, (CourseEngineError, DraftError)):
+        return error.code
+    if isinstance(error, GrantUnavailable) and policy == "step":
+        return error.code
+    if isinstance(error, DispatchUnavailable):
+        return "DISPATCH_UNAVAILABLE"
+    if isinstance(error, TimeoutError):
+        return "GENERATION_TIMEOUT"
+    if isinstance(error, StepConflict):
+        return "CHECKPOINT_INVALID"
+    if isinstance(error, (SnapshotError, ProviderError, ConnectionError)):
+        return "ARTIFACT_REJECTED"
+    return "GENERATION_FAILED"
 
 
 def terminal_failure(error: ProviderError) -> Refusal | None:
@@ -699,8 +722,8 @@ class LimitedStepWorker:
         key = Work("content", order, outline, frozen)
         failed = job.progress.get("prefetch_failure")
         if isinstance(failed, dict) and failed.get("order") == order:
-            raise CourseEngineError(
-                failed["code"], "scene-content", safe_diagnostic(failed.get("diagnostic"))
+            raise DeferredContentFailure(
+                key, failed["code"], safe_diagnostic(failed.get("diagnostic"))
             )
         raw, prepared = await self._content(lease, job, item, key)
         if self.managed and prepared:
@@ -898,12 +921,7 @@ class LimitedStepWorker:
                     id=attempt["id"],
                 )
             else:
-                code = (
-                    error.code
-                    if isinstance(error, CourseEngineError)
-                    else "GENERATION_TIMEOUT" if isinstance(error, TimeoutError)
-                    else "ARTIFACT_REJECTED"
-                )
+                code = failure_code(error, row.class_policy)
                 attempt_state, step_state = "failed", "paused"
                 row.progress = {
                     **row.progress,
@@ -1745,6 +1763,56 @@ class LimitedStepWorker:
             reason=reason,
         )
 
+    async def _deferred_content_attempt(
+        self, db: AsyncSession, lease: StepLease, row: Job, error: DeferredContentFailure
+    ) -> RowMapping | None:
+        """Recover the original return for the current scene without reopening its attempt."""
+        work = error.work
+        failed = row.progress.get("prefetch_failure") or {}
+        if (
+            lease.branch != "classroom"
+            or work.order != row.prefix_count + 1
+            or failed.get("order") != work.order
+            or failed.get("code") != error.code
+        ):
+            return None
+        active = await one(
+            db,
+            """
+            SELECT s.id, s.kind, s.scene_order, s.plan_revision, s.next_at,
+                   t.id AS attempt, t.state, t.result_code, t.finished_at, t.epoch,
+                   a.body, a.digest, r.dispatch_state, r.released_at
+            FROM om_run_steps s JOIN om_run_attempts t ON t.step_id=s.id
+            LEFT JOIN om_run_settlements r ON r.attempt_id=t.settlement_ref
+              AND r.grant_id=:grant AND r.detached_at IS NULL
+            LEFT JOIN om_run_artifacts a ON a.attempt_id=t.id AND a.step_id=s.id
+              AND a.owner_id=s.owner_id AND a.job_id=s.job_id AND a.role='candidate'
+              AND a.dependency_digest=s.dependency_digest
+            WHERE s.owner_id=:owner AND s.job_id=:job AND s.kind='content' AND s.state='paused'
+              AND s.plan_revision=:plan AND s.scene_order=:scene AND s.outline_id=:outline
+              AND s.dependency_digest=:dependencies
+            ORDER BY t.attempt_no DESC LIMIT 1
+            """,
+            **self.scope.params(),
+            grant=self.authorization.grant,
+            plan=row.plan_revision,
+            scene=work.order,
+            outline=work.outline,
+            dependencies=document_digest(work.inputs),
+        )
+        if (
+            active is None
+            or active["state"] != "failed"
+            or active["result_code"] != error.code
+            or active["finished_at"] is None
+            or active["epoch"] >= lease.epoch
+            or active["dispatch_state"] != "returned"
+            or active["released_at"] is None
+            or (failed.get("attempt") and failed["attempt"] != str(active["attempt"]))
+        ):
+            return None
+        return active
+
     async def _pause(self, lease: StepLease, error: Exception) -> bool:
         async with self.sessions.begin() as db:
             try:
@@ -1757,26 +1825,12 @@ class LimitedStepWorker:
             pending = await self._pending(db, lease)
             unknown = pending > 0
             policy = row.class_policy if lease.branch == "classroom" else row.handout_policy
-            if unknown:
-                code = "UNKNOWN_RESULT"
-            elif isinstance(error, (CourseEngineError, DraftError)):
-                code = error.code
-            elif isinstance(error, GrantUnavailable) and policy == "step":
-                code = error.code
-            elif isinstance(error, DispatchUnavailable):
-                code = "DISPATCH_UNAVAILABLE"
-            elif isinstance(error, TimeoutError):
-                code = "GENERATION_TIMEOUT"
-            elif isinstance(error, StepConflict):
-                code = "CHECKPOINT_INVALID"
-            else:
-                code = "ARTIFACT_REJECTED"
+            code = "UNKNOWN_RESULT" if unknown else failure_code(error, policy)
             diagnostic = (
                 error.diagnostic
                 if isinstance(error, (CourseEngineError, PlaybackCheckError))
                 else None
             )
-            local_failure = code in {"GENERATION_FAILED", "GENERATION_TIMEOUT", "INTERRUPTED"}
             active = await one(
                 db,
                 """
@@ -1795,36 +1849,19 @@ class LimitedStepWorker:
                 handout=lease.branch == "handout",
                 epoch=lease.epoch,
             )
-            # A prefetch return was already settled in a previous turn. Only promote
-            # the failure for the current scene, without reopening its attempt.
-            failed = progress.get("prefetch_failure") or {}
-            if (
-                active is None
-                and lease.branch == "classroom"
-                and failed.get("order") == row.prefix_count + 1
-                and failed.get("code") == code
-                and code in TRANSIENT
-            ):
-                active = await one(
-                    db,
-                    """
-                    SELECT s.id, s.kind, s.scene_order, s.plan_revision, s.next_at,
-                           t.id AS attempt, t.state, t.finished_at
-                    FROM om_run_steps s JOIN om_run_attempts t ON t.step_id=s.id
-                    WHERE s.owner_id=:owner AND s.job_id=:job AND s.kind='content'
-                      AND s.scene_order=:scene AND s.plan_revision=:plan AND s.state='paused'
-                      AND t.state='failed' AND t.result_code=:code
-                      AND (CAST(:attempt AS uuid) IS NULL OR t.id=:attempt)
-                    ORDER BY s.revision DESC, t.attempt_no DESC LIMIT 1
-                    """,
-                    **self.scope.params(),
-                    scene=row.prefix_count + 1,
-                    plan=row.plan_revision,
-                    code=code,
-                    attempt=UUID(failed["attempt"]) if failed.get("attempt") else None,
+            deferred = False
+            if not unknown and isinstance(error, DeferredContentFailure):
+                active = (
+                    await self._deferred_content_attempt(db, lease, row, error)
+                    if active is None else None
                 )
                 if active is None:
-                    code = "CHECKPOINT_INVALID"
+                    code, diagnostic = "CHECKPOINT_INVALID", None
+                else:
+                    deferred = True
+                    row.stage = "scene-content"
+            returned = active is not None and (deferred or active["state"] == "returned")
+            local_failure = code in {"GENERATION_FAILED", "GENERATION_TIMEOUT", "INTERRUPTED"}
             retry = code in TRANSIENT or code in {
                 "ENGINE_REJECTED_OUTPUT",
                 "ARTIFACT_REJECTED",
@@ -1837,7 +1874,7 @@ class LimitedStepWorker:
             reusable = (
                 local_failure
                 and active is not None
-                and active["state"] in {"local", "returned"}
+                and (returned or active["state"] == "local")
                 and active["body"] is not None
                 and document_digest(active["body"]) == active["digest"]
             )
@@ -1846,7 +1883,7 @@ class LimitedStepWorker:
                 retry = (active is None and lease.branch == "classroom") or (
                     active is not None and (active["state"] in {"local", "reserved"} or reusable)
                 )
-                if not retry and active is not None and active["state"] == "returned":
+                if not retry and returned:
                     code = "RESULT_MISSING"
             if code in HARD_STOP or (
                 diagnostic
@@ -1881,7 +1918,7 @@ class LimitedStepWorker:
                 policy == "step"
                 and retry
                 and active is not None
-                and active["state"] in {"returned", "failed"}
+                and returned
                 and not reusable
             ):
                 # A rejected response needs another actual call. Check only the
@@ -1901,11 +1938,11 @@ class LimitedStepWorker:
                 except GrantUnavailable as denied:
                     retry, trial_blocker = False, denied.code
             automatic, due = False, 0.0
-            if retry and active is not None and active["state"] in {"returned", "failed"}:
+            if active is not None and returned and (retry or trial_blocker is not None):
                 delay = error.delay if isinstance(error, Refusal) else None
-                if active["state"] == "failed":
+                if deferred:
                     # Older checkpoints only recorded the absolute provider deadline.
-                    delay = failed.get("delay")
+                    delay = progress["prefetch_failure"].get("delay")
                     if delay is None and active["next_at"]:
                         delay = max(0, (active["next_at"] - active["finished_at"]).total_seconds())
                 automatic, due = await schedule_retry(
@@ -1916,8 +1953,9 @@ class LimitedStepWorker:
                     code,
                     diagnostic,
                     delay,
+                    allow_automatic=retry,
                 )
-                if automatic and active["state"] == "failed":
+                if automatic and deferred:
                     progress = {**progress, "prefetch_failure": None}
             await query(
                 db,

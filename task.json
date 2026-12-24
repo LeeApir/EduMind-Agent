@@ -6234,6 +6234,21 @@
           "command": "backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/edu164.D4KxSJ/vite.mjs --host 127.0.0.1 --port 5693 --strictPort' --port 5693 --timeout 45 -- backend/.venv/bin/python -u /tmp/em162rate/rate.py，同命令换 expiry.py。web 下 pnpm exec vitest run、pnpm build、pnpm exec eslint src/lessons/generationStatus.ts src/components/ProgressiveClassroom.vue tests/course-generation-progress.spec.ts。backend 下 .venv/bin/ruff check app/api/course_generation_jobs.py app/services/course_step_{worker,retry,commands}.py tests/test_course_prefetch.py 和 .venv/bin/mypy --follow-imports=silent app/api/course_generation_jobs.py app/services/course_step_{worker,retry,commands}.py",
           "result": "Chromium 固定响应，2/3 幕冷却刷新不可续做，课堂每 10 秒复查许可，到期按钮恢复，手动一次完成 3/3。Vitest 321 passed，构建和定向静态检查通过。真实调用 0，未改原课程，交 T164 复验，暂停 T165。",
           "evidence": "/tmp/em162rate/ui-final.log、cooldown.png、expiry.log、exhausted.png、vitest.log、build2.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_prefetch.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_course_generation_jobs.py::test_step_retry_wait_bound_and_manual_command tests/test_course_generation_jobs.py::test_step_auto_retry_only_failed_step tests/test_course_generation_jobs.py::test_step_one_correction_preserves_content_binding",
+          "result": "T164 格式纠正返工 109 passed。串行与预取共用分类和次数，首次空格式、表格缺列及仿真 JS 语法错误自动纠正一次；重复格式错误和限额耗尽暂停。截断、外链图片及尝试凭据不符零补发。短长限流、旧冷却、未知占槽及拒绝分级回归通过。",
+          "evidence": "/tmp/em162-correction/repository.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu164-review.gXuywT/format_check.py /tmp/edu164-review.gXuywT/edge.py /tmp/edu164-review.gXuywT/control.py /tmp/edu164-review.gXuywT/mixed.py",
+          "result": "单独隔离库 11 passed。T164 原格式反例串行和并行均补一次后完成，幕次及讲稿摘要一致。冷却、落后结果、跨用户峰值 2、16 次无重复和零残留通过。",
+          "evidence": "/tmp/em162-correction/replay.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/em162-correction/vite.mjs --host 127.0.0.1 --port 5693 --strictPort' --port 5693 --timeout 45 -- backend/.venv/bin/python -u /tmp/em162-correction/ui_format.py serial；同入口 parallel、repeat。Ruff、mypy 定向检查，python3 scripts/check_catalog_workflow.py，git diff --check。",
+          "result": "Chromium 与真实 Vue、FastAPI 使用固定响应。串行及预取首次错误均自动补发一次，完成 3/3 并可刷新回末幕。两次同因失败停在 2/3，刷新后仍只有两次派发。静态与账本检查通过。真实调用为零，原课及实际部署未写，交 T164，暂停 T165。",
+          "evidence": "/tmp/em162-correction/ui-serial.log、ui-parallel.log、ui-repeat.log"
         }
       ],
       "completed_at": "2026-12-24T09:50:22"
