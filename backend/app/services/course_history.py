@@ -86,6 +86,33 @@ def _snapshot(job: Job) -> dict[str, Any]:
     }
 
 
+async def _handout_baseline(
+    db: AsyncSession, job: Job, handout: dict[str, Any]
+) -> dict[str, Any]:
+    """Normalize only the v1 first pre-dispatch refusal, never the source snapshot."""
+    if handout.get("status") != "failed" or handout.get("error") not in {"BUDGET", "TEMPLATE"}:
+        return handout
+    if handout.get("calls") or handout.get("bytes"):
+        return handout  # Earlier charged attempts still require both original counters.
+    # The first refusal wrote only status/error. Retries retain keys and dispatch
+    # metadata even if both usage fields were subsequently lost.
+    if handout.keys() - {"status", "error", "calls", "bytes"}:
+        raise StepConflict("legacy handout usage evidence is ambiguous")
+    if await one(
+        db,
+        """
+        SELECT 1 FROM om_legacy_dispatches
+        WHERE owner_id=:owner AND job_id=:job AND branch='handout' LIMIT 1
+        """,
+        owner=job.user_id,
+        job=job.id,
+    ):
+        raise StepConflict("legacy handout usage evidence contradicts dispatch history")
+    if "calls" not in handout and "bytes" not in handout:
+        return {**handout, "calls": 0, "bytes": 0}
+    return handout  # Strict validation below also rejects partial or malformed zeroes.
+
+
 def _historical_usage(p: dict[str, Any], handout: dict[str, Any]) -> tuple[int, int, int, int]:
     """Keep reported usage distinct from the conservative bound for unreported tokens."""
     calls = size = tokens = held = 0
@@ -130,11 +157,13 @@ def _historical_usage(p: dict[str, Any], handout: dict[str, Any]) -> tuple[int, 
 
 async def _preflight(
     db: AsyncSession, job: Job, branch: Branch
-) -> tuple[str, list[dict[str, Any]]]:
+) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
     if job.scheduler_version != 1 or job.handout_scheduler_version != 1:
         raise StepConflict("legacy version required")
     p = job.progress
     handout = p.get("handout", {})
+    if not isinstance(handout, dict):
+        raise StepConflict("invalid legacy handout usage evidence")
     if (
         job.deadline_at is not None
         or p.get("request_pending") is True
@@ -195,6 +224,7 @@ async def _preflight(
         "snapshot": _snapshot(job),
         "published": published,
     }
+    handout = await _handout_baseline(db, job, handout)
     _historical_usage(p, handout)
     if not p.get("plan"):
         if (
@@ -205,7 +235,7 @@ async def _preflight(
             and p.get("scene_order") is None
             and not handout
         ):
-            return document_digest(evidence), []
+            return document_digest(evidence), [], handout
         raise StepConflict("legacy outline is unavailable")
     if p.get("preflight_revision") != jobs.PREFLIGHT_REVISION:
         raise StepConflict("capability provenance unavailable")
@@ -233,11 +263,11 @@ async def _preflight(
         )
     if rebuilt != plan or rebuilt["issues"]:
         raise StepConflict("pinned engine cannot reproduce the plan")
-    return document_digest(evidence), scenes
+    return document_digest(evidence), scenes, handout
 
 
 async def preflight_history(db: AsyncSession, scope: JobScope, branch: Branch) -> str:
-    digest, _ = await _preflight(db, await _job(db, scope), branch)
+    digest, _, _ = await _preflight(db, await _job(db, scope), branch)
     return digest
 
 
@@ -353,13 +383,12 @@ async def switch_history(db: AsyncSession, approval: HistoryApproval) -> UUID:
         ):
             raise StepConflict("conflicting transition receipt")
         return transition
-    source_digest, scenes = await _preflight(db, job, approval.branch)
+    source_digest, scenes, handout = await _preflight(db, job, approval.branch)
     if source_digest != approval.source_digest:
         raise StepConflict("legacy job changed after approval")
     p = job.progress
     if p.get("task_engine_mode") and not procedural_skill_enabled():
         raise StepConflict("procedural skill unavailable")
-    handout = p.get("handout", {})
     grant = await one(
         db,
         """

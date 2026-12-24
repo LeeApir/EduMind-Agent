@@ -560,6 +560,107 @@ def test_unknown_legacy_retry_is_rejected_and_stale_queue_head_skipped(runtime, 
     assert len(adapter.handout_calls) == 1
 
 
+@pytest.mark.parametrize("failure", ["BUDGET", "TEMPLATE"])
+def test_history_imports_only_proven_first_handout_refusals(runtime, monkeypatch, failure):
+    adapter, _ = runtime
+    monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "3")
+    client = TestClient(app, base_url="https://testserver")
+    headers = guest(client)
+    made = submit(client, headers).json()
+    scope = owner_scope(client, made)
+    path = f"{URL}/{made['course_id']}"
+    grant = uuid4()
+
+    async def missing_template(job):
+        raise OSError("missing template")
+
+    async def prepare(sessions):
+        async with sessions.begin() as db:
+            claim = await jobs._claim(db)
+        await jobs._execute(sessions, claim)
+        with monkeypatch.context() as patch:
+            if failure == "TEMPLATE":
+                patch.setattr(course_handouts, "render", missing_template)
+            assert await course_handouts.dispatch(sessions)
+        async with sessions.begin() as db:
+            row = await db.get(Job, scope.job)
+            assert row.progress["handout"] == {"status": "failed", "error": failure}
+            await query(
+                db,
+                """
+                INSERT INTO om_run_grants(id,expires_at,call_limit,byte_limit,token_limit)
+                VALUES (:id,now()+interval '1 hour',4,1048576,2097152)
+                """,
+                id=grant,
+            )
+            return row.progress
+
+    original = dbwork(prepare)
+    before = client.get(path + "/classroom").json()
+
+    async def migrate_refusal(sessions):
+        async with sessions() as db:
+            digest = await preflight_history(db, scope, "handout")
+            assert (await db.get(Job, scope.job)).progress == original
+        approval = HistoryApproval(scope, "handout", digest, "review", "zero", grant)
+        for extra in (
+            {"calls": 0},
+            {"bytes": 0},
+            {"calls": None, "bytes": 0},
+            {"attempt": str(uuid4())},
+            {"keys": [str(uuid4())]},
+            {"input_tokens": 1},
+            {"calls": 0, "bytes": 0, "keys": [str(uuid4())]},
+        ):
+            async with sessions.begin() as db:
+                row = await db.get(Job, scope.job)
+                row.progress = {**original, "handout": {**original["handout"], **extra}}
+                await db.flush()
+                with pytest.raises(StepConflict, match="usage evidence"):
+                    await preflight_history(db, scope, "handout")
+                with pytest.raises(StepConflict, match="usage evidence"):
+                    await switch_history(db, approval)
+                await db.rollback()  # Preserve the approved timestamp as well as progress.
+        async with sessions.begin() as db:
+            transition = await switch_history(db, approval)
+            assert await switch_history(db, approval) == transition
+            handout = (await db.get(Job, scope.job)).progress["handout"]
+            assert handout["calls"] == handout["bytes"] == 0
+            assert (
+                await db.execute(
+                    text("SELECT used_calls,used_bytes FROM om_run_grants WHERE id=:id"),
+                    {"id": grant},
+                )
+            ).one() == (3, original["prompt_bytes"])
+        if failure == "TEMPLATE":
+            async with sessions.begin() as db:
+                await rollback_history(db, scope, transition)
+            async with sessions() as db:
+                assert (await db.get(Job, scope.job)).progress == original
+
+    dbwork(migrate_refusal)
+    assert not adapter.handout_calls
+    if failure == "BUDGET":
+        h = client.get(path + "/handout", headers=PROTOCOL).json()
+        assert h["retry_available"] and h["calls_used"] == 0
+        assert (
+            step_resume(
+                client, made["course_id"], headers, h["revision"], "handout/retry"
+            ).status_code
+            == 202
+        )
+
+        async def retry(sessions):
+            assert await dispatch_next(sessions, "handout")
+
+        dbwork(retry)
+        h = client.get(path + "/handout", headers=PROTOCOL).json()
+        assert h["status"] == "ready" and h["calls_used"] == 1
+        assert len(adapter.handout_calls) == 1
+    assert len(adapter.calls) == 3
+    assert client.get(path + "/classroom").json() == before
+
+
 def test_history_requires_both_usage_ledgers_before_writing(runtime):
     adapter, _ = runtime
     client = TestClient(app, base_url="https://testserver")
@@ -585,13 +686,19 @@ def test_history_requires_both_usage_ledgers_before_writing(runtime):
             )
             digest = await preflight_history(db, scope, "handout")
         approval = HistoryApproval(scope, "handout", digest, "review", "missing-counter", grant)
-        for field in ("calls_used", "prompt_bytes", "calls", "bytes"):
+        for field in ("calls_used", "prompt_bytes", "calls", "bytes", "stripped", "zeroed"):
             async with sessions.begin() as db:
                 row = await db.get(Job, scope.job)
                 broken = {**original, "handout": dict(original["handout"])}
-                del (broken if field in {"calls_used", "prompt_bytes"} else broken["handout"])[
-                    field
-                ]
+                if field in {"stripped", "zeroed"}:
+                    # A settled dispatch contradicts even an apparent first refusal.
+                    broken["handout"] = {"status": "failed", "error": "BUDGET"}
+                    if field == "zeroed":
+                        broken["handout"].update(calls=0, bytes=0)
+                elif field in {"calls_used", "prompt_bytes"}:
+                    del broken[field]
+                else:
+                    del broken["handout"][field]
                 row.progress = broken
             async with sessions.begin() as db:
                 with pytest.raises(StepConflict, match="usage evidence"):

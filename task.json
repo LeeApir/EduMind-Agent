@@ -6019,7 +6019,9 @@
         "停止在T160独立评审。复用 T158 真实 Vue 脚本、T159公开建课与银行家/跨版本回执定向测试；T161未领取",
         "T160 返工。backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_protocol.py /tmp/edu160.9nIAnw/bank.py /tmp/edu160.9nIAnw/additional.py /tmp/edu160.9nIAnw/mixed.py，36 passed，/tmp/em159fix/final.log。原脚本未改，全局暂停测试置末以免污染其他样例。历史课堂及讲义次数、字节缺失拒绝且无写入，缺报 token 保留上界。shasum -a 256 -c /tmp/edu160.9nIAnw/before 两项 OK。",
         "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py tests/test_deepseek_responses.py tests/test_provider_gateway.py 274 passed，/tmp/em159fix/full.log。随后补旧队首缺纲防护并跑上述36项。backend/.venv/bin/python /tmp/edu160.9nIAnw/restart.py 三进程通过，/tmp/em159fix/restart.log。Ruff、定向 mypy、账本和 diff 检查通过。",
-        "backend/.venv/bin/python -u /tmp/em159fix/live.py，隔离库固定 Gateway，真实 Vue 首页新建操作课12/14幕和普通课20幕，刷新、讲义及返回位置保持。派发25+1、29+1、41+2，零预留，见 /tmp/em159fix/vue.log、last20.png、handout20.png。真实调用0，原课未写。"
+        "backend/.venv/bin/python -u /tmp/em159fix/live.py，隔离库固定 Gateway，真实 Vue 首页新建操作课12/14幕和普通课20幕，刷新、讲义及返回位置保持。派发25+1、29+1、41+2，零预留，见 /tmp/em159fix/vue.log、last20.png、handout20.png。真实调用0，原课未写。",
+        "T160 零派发返工。backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_protocol.py /tmp/edu160.9nIAnw/bank.py /tmp/edu160.9nIAnw/additional.py，33 passed，见 /tmp/em159zero/full.log。覆盖实际首次拦截、回退、单独重试、缺单项或有重试痕迹、已派发后双计数丢失或清零拒绝。shasum -a 256 -c /tmp/edu160.9nIAnw/before 两份一致。backend 下 .venv/bin/ruff check app/services/course_history.py tests/test_course_runtime.py 和 .venv/bin/mypy --follow-imports=silent app/services/course_history.py 通过。",
+        "backend/.venv/bin/python /tmp/em120/pg.py /tmp/edu160-check.y9wLgm/zero.py /tmp/edu160-check.y9wLgm/control.py，6 passed，见 /tmp/em159zero/final.log。1/12 幕只切讲义、14 幕整课及显式零对照，隔离固定响应，真实调用 0。交回 T160。"
       ]
     },
     {
