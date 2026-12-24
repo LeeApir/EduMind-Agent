@@ -62,7 +62,7 @@ async def queue_step_command(
         or policy not in {"limited", "step"}
         or (policy == "limited" and budget is None)
         or (not is_classroom and policy == "limited" and job.class_policy == "step")
-        or (progress.get("task_engine_mode") and not procedural_skill_enabled())
+        or (jobs.requires_procedural_skill(progress) and not procedural_skill_enabled())
     )
     if not blocked and policy == "limited" and budget is not None:
         minimum = budget["classroom_minimum_calls"] + int(not is_classroom)

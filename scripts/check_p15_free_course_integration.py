@@ -132,7 +132,6 @@ def run(run_id, output):
     output.mkdir(exist_ok=False)
     import run_catalog_db_tests
 
-    run_catalog_db_tests.CONTAINER = "edumind-phase1-t037-pg"
     result = {
         "run_id": run_id,
         "real_provider_calls": 0,

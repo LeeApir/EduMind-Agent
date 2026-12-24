@@ -1,16 +1,16 @@
 # 课程目录版部署说明
 
-## 当前运行边界（2026-11-18）
+## 运行范围
 
-当前阶段和授权见 [PRD](PRD.md)及[ADR0066](ADR/0066-phase-1.5-contracted-closeout.md)：Phase 1.5已收敛退出，Phase 2设计待启动。正式产品保持`catalog_only`及原签核清单；无新Provider、部署或动态开放授权。
+Phase 2 的 5217 本地工作区按 [README](../README.md#5217-本地学习工作区) 运行，收尾和核验见[执行日志](../process_2.txt)。以下目录版步骤沿用 `catalog_only` 和原签核清单。阶段范围见 [PRD](PRD.md)。
 
-以下是获授权后的本地运行步骤，不是部署完成记录。本次仅静态核对配置和源码，未启动Compose、执行数据库迁移、登记/撤回课程或部署。历史隔离环境结果只适用于记录的版本与范围。当前Compose使用Vite开发服务器和回环端口，不是公网生产部署方案。
+以下步骤用于本地目录版开发。Compose 使用 Vite 开发服务器和回环端口。历史隔离环境结果适用于各次记录的版本与范围。
 
 ## 配置与启动
 
 后端依赖使用 `backend/uv.lock`，前端使用 `web/pnpm-lock.yaml`。安装和Compose启动见[README](../README.md)。私有 `.env` 只配置本地数据库密码；目录版显式设置 `EDUMIND_PRODUCT_MODE=catalog_only` 并将三项 `EDUMIND_PROVIDER_*` 连接凭据置空。缺少或无效产品模式也关闭动态能力；`dynamic` 只保留给另行授权的历史开发回归，不用于目录交付。
 
-Compose的API启动先执行 `alembic upgrade head`；目录版退出时的 `0017_catalog_immutability` 与Phase 1的 `0025_animation_dsl_media` 是历史节点。2026-11-18源码迁移末端为 `0050_head_goal_generation`；实际运行应从锁定发布版本执行 `alembic heads` 核对，再对获准目标库升级，不能把源码head当成目标库已迁移。API、Web、PostgreSQL只绑定 `127.0.0.1` 的8000、5173、15432，可用配置覆盖端口。数据目录和媒体只读挂给API；学生无上传课程或在线发布接口。健康检查只表示服务活着，不表示已登记课程。
+Compose 项目为 `edumind`。目录版默认通过 `edumind-backend`、`edumind-web` 和 `edumind-postgres` 监听回环端口 8000、5173、15432。API 启动时执行 `alembic upgrade head`。运行前执行 `alembic heads` 核对源码版本，升级后对目标库执行 `alembic current`。数据目录和媒体只读挂给 API，课程需单独核验登记状态。
 
 ## 批准附件回归的 Git 历史前提
 

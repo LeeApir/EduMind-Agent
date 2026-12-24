@@ -245,9 +245,9 @@ def serve_saved_courses(port=8197):
 
     from app.core import provider_factory
     from app.main import app
-    from app.services.course_trial_publication import LIVE_REUSE, require_database
+    from scripts.local_om_workspace import require_local_workspace_database
 
-    require_database(profile=LIVE_REUSE["head"])
+    require_local_workspace_database()
 
     def forbidden(*args, **kwargs):
         raise RuntimeError("Saved course workspace cannot construct a Provider")

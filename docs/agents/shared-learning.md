@@ -11,10 +11,10 @@ SHA256 digests. Planned candidates cannot be rewritten or attached retrospective
 Downgrade with existing plan data fails before removing columns. Plans grant no
 publication qualification and no new API response fields are exposed at this step.
 
-Actual PG validation (isolated `edumind_catalog_phase1_om44b`):
+Actual PG validation (isolated `edumind_catalog_phase1_om44b`). To rerun, start the [test PostgreSQL](../../README.md#浏览器-e2e):
 
 ```
-EDUMIND_CATALOG_TEST_PG_CONTAINER=edumind-phase1-t037-pg backend/.venv/bin/python scripts/run_provider_storage_tests.py edumind_catalog_phase1_om44b tests/test_learning_plan_persistence.py tests/test_learning_persistence.py tests/test_catalog_sessions.py
+backend/.venv/bin/python scripts/run_provider_storage_tests.py edumind_catalog_phase1_om44b tests/test_learning_plan_persistence.py tests/test_learning_persistence.py tests/test_catalog_sessions.py
 ```
 
 Upgrade/empty downgrade/upgrade passed; 11 tests passed with zero skips, including

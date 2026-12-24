@@ -149,7 +149,6 @@ def main():
 
                 with ledger.transaction():
                     ledger.guard(execution.batch, package)
-                run_catalog_db_tests.CONTAINER = "edumind-phase1-t037-pg"
                 env = run_catalog_db_tests.test_environment(
                     "edumind_catalog_p15_t038_r03"
                 )

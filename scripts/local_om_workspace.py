@@ -3,27 +3,63 @@
 import argparse
 import asyncio
 import json
+import subprocess
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import FastAPI
 from sqlalchemy import select, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.database import create_database_engine
+from app.core.database import create_database_engine, get_database_url
 from app.models.auth import User
 from app.models.free_course import FreeCourse
 from app.models.course_generation_job import CourseGenerationJob
-from app.services.course_trial_publication import LIVE_REUSE, require_database
+from app.services.course_trial_publication import LIVE_REUSE
 
 OWNER_FILE = Path(__file__).resolve().parents[1] / "tmp/local-dev/local-owner-id"
+WORKSPACE_DATABASE = LIVE_REUSE["head"].database
+WORKSPACE_PORT = 15432
+
+
+def require_local_workspace_database() -> None:
+    value = make_url(get_database_url())
+    if (
+        value.drivername != "postgresql+asyncpg"
+        or value.host != "127.0.0.1"
+        or value.port != WORKSPACE_PORT
+        or value.database != WORKSPACE_DATABASE
+    ):
+        raise RuntimeError("The local learning workspace database is required.")
+
+
+def local_workspace_database_url() -> str:
+    """Discover only the active Compose workspace database on loopback."""
+    info = json.loads(subprocess.check_output(
+        ["docker", "inspect", "edumind-postgres"], text=True, timeout=10,
+    ))[0]
+    labels = info["Config"].get("Labels") or {}
+    ports = info["NetworkSettings"]["Ports"].get("5432/tcp")
+    if (
+        labels.get("com.docker.compose.project") != "edumind"
+        or labels.get("com.docker.compose.service") != "postgres"
+        or ports != [{"HostIp": "127.0.0.1", "HostPort": str(WORKSPACE_PORT)}]
+    ):
+        raise RuntimeError("Expected the edumind Compose PostgreSQL on loopback.")
+    settings = dict(line.split("=", 1) for line in info["Config"]["Env"] if "=" in line)
+    if settings.get("POSTGRES_DB") != WORKSPACE_DATABASE:
+        raise RuntimeError("Compose PostgreSQL does not contain the configured learning workspace.")
+    user, password = (quote(settings[key], safe="") for key in ("POSTGRES_USER", "POSTGRES_PASSWORD"))
+    return f"postgresql+asyncpg://{user}:{password}@127.0.0.1:{WORKSPACE_PORT}/{WORKSPACE_DATABASE}"
 
 
 def enable_on_loopback(app: FastAPI) -> None:
     """Load the persisted owner in the dedicated loopback launcher only."""
     if OWNER_FILE.is_file():
-        require_database(profile=LIVE_REUSE["head"])
+        require_local_workspace_database()
         app.state.local_workspace_owner = UUID(OWNER_FILE.read_text().strip())
 
 
@@ -83,7 +119,7 @@ async def merge_saved_om_courses(
 
 
 async def run(owner_course: UUID, course_ids: list[UUID], *, apply: bool) -> dict:
-    require_database(profile=LIVE_REUSE["head"])
+    require_local_workspace_database()
     engine = create_database_engine()
     try:
         async with async_sessionmaker(engine).begin() as db:

@@ -6,6 +6,6 @@
 
 在仓库根目录使用现有本地开发数据库环境运行 `PYTHONPATH=backend:. backend/.venv/bin/python -m scripts.local_om_workspace --owner-course <课程ID> <课程ID>...`，预览指定课程的归属变更。课程列表须包含用来确定所有者的课程 ID。该命令只在现有本地开发库运行，检查课程和生成任务都已完成且准确关联。增加 `--apply` 在事务内追加审计，在同一条 SQL 语句中更新课件、任务的所有者，然后写入本地身份配置。课程原件约束仅在同一事务内存在准确审计、原课程未分版本且已完成 OM 发布时放行所有者变更。课件、任务 ID、课程 URL、生成用量及历史状态沿用原值。已迁移的批次可再次执行。
 
-当前 `tmp/local-dev/start.py` 已接入 `enable_on_loopback(app)`。重建本地启动器时，在 API 监听 `127.0.0.1` 前调用该函数，并设置 `proxy_headers=False`。
+当前 [本地工作区启动器](../../scripts/run_local_workspace.py) 从 `edumind-postgres` 读取既有学习库配置，接入 `enable_on_loopback(app)` 后在 `127.0.0.1:8197` 启动 API，并设置 `proxy_headers=False`。
 
 本批选取最新生成课的现有访客作为固定用户，只迁移三门已确认的进程与线程课程。未来接入登录时，可将固定用户绑定到正式账号并继承课程。

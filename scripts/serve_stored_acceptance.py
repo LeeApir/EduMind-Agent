@@ -30,7 +30,6 @@ def main():
     )
     parser.add_argument("--attempt", default="r01", choices=["r01", "r02"])
     args = parser.parse_args()
-    isolated.CONTAINER = "edumind-phase1-t037-pg"
     database = (
         "edumind_catalog_a01_a02_fix_r01"
         if args.case == "published"

@@ -59,3 +59,16 @@ widgetOutline.language to python or javascript. For C and other languages use
 slide code blocks or algorithm demonstrations without real execution.
 No procedural-skill, PBL or external media.
 Never present static examples as execution or silently substitute a requested activity.`;
+
+export const autoSkillPlanningContext = planningContext.replace(
+  'No procedural-skill, PBL or external media.',
+  `EduMind procedural practice is available. Use widgetType "procedural-skill"
+when the learning goal benefits from performing a procedure with observable
+state changes, meaningful decisions, and feedback for incorrect actions.
+Set widgetOutline.procedureType to repair, assembly, inspection, operation, or
+custom. Include task and arrays of tools, ordered steps, observable
+successCriteria, and realistic errorConsequences.
+Choose the number and mix of scenes for the goal. Omit procedural-skill for
+conceptual goals or where a simulation, code lab, or another scene fits better.
+No PBL or external media.`,
+);

@@ -166,25 +166,16 @@ def open_saved_courses(env, *, headless=False, verify_classroom=False, catalog_o
             browser.close()
 
 
-def environment(database_name="edumind_catalog_p15_t127_reuse", api_port=8197):
-    from scripts import run_catalog_db_tests as database
+def environment(api_port=8197):
+    import os
 
-    database.CONTAINER = "edumind-phase1-t037-pg"
-    raw = database.test_environment(database_name)
+    from scripts.local_om_workspace import local_workspace_database_url
+
     env = {
-        k: raw[k]
-        for k in (
-            "PATH",
-            "HOME",
-            "USER",
-            "LANG",
-            "TMPDIR",
-            "EDUMIND_DATABASE_URL",
-            "EDUMIND_TEST_DATABASE_URL",
-        )
-        if k in raw
+        k: os.environ[k] for k in ("PATH", "HOME", "USER", "LANG", "TMPDIR") if k in os.environ
     }
     env.update(
+        EDUMIND_DATABASE_URL=local_workspace_database_url(),
         PYTHONPATH=str(ROOT / "backend") + ":" + str(ROOT),
         EDUMIND_PRODUCT_MODE="dynamic",
         EDUMIND_API_PROXY_TARGET=f"http://127.0.0.1:{api_port}",
@@ -201,7 +192,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--profile", choices=["live-reuse"], default="live-reuse")
     p.add_argument(
-        "--prepare", action="store_true", help="Apply migrations to the local test catalog"
+        "--prepare", action="store_true", help="Apply migrations to the local learning workspace"
     )
     p.add_argument("--start", action="store_true", help="Start the saved-course reader and Vue")
     p.add_argument(

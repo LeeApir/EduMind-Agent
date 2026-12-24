@@ -1389,5 +1389,17 @@ T164 格式纠正返工 | 基线 c616d36b，前轮冷却复验已通过 | 仅隔
 [2026-12-24T16:54:11] [PHASE-2-T170] START | executor=Codex | branch=codex/phase-2-t170-diagnostics
 新版调度失败追踪 | 基线 57b9b55f | 保留已有操作练习改动 | 隔离库验证
 
+[2026-12-24T16:54:48] [PHASE-2] VERIFIED | executor=Codex | branch=codex/default-procedural-practice
+按用户确认首页仅收目标。新版调度在服务端启用时通过同一份大纲选择操作幕，保留原版模板和历史策略 | 5217 真实首页重启复验；固定响应 7/14 幕自动操作课、20 幕普通课、关闭开关及显式旧 API 回放通过；前端 323、引擎 33、隔离 PG 21，见 /tmp/edumind-auto-practice.zA87od/、/tmp/edumind-concept-course.9AMDW1/、/tmp/edumind-practice-disabled.ZWaDuQ/ | 真实模型调用 0，尚未检验真实模型的场景选择质量 | 本地首页已生效；按用户要求未新建编号任务。
+
 [2026-12-24T18:19:06] [PHASE-2-T170] VERIFIED | executor=Codex
 0058 新增逐次失败诊断，摘要日志按课程及事件 ID 关联，backend 下 python -m app.course_diagnostics <course_id> 只读查询 | 隔离副本固定响应 PG 146、引擎 8 通过，见 /tmp/em170/verified.log 和根账本 | 真实调用 0，未改运行库或部署，历史缺失信息不回填 | 启用前先升级 0058，见 ADR0071
+
+[2026-12-24T20:15:34] [PHASE-2] BLOCKED | executor=Codex | branch=codex/phase-2-t170-diagnostics
+独立收尾核查。5217 首页只收目标且操作练习开启，167 项活动任务均有唯一完成提交 | 当前工作区合并效果在隔离 0058 库通过 PG 65 项、Vue 固定响应 7/14 幕自动操作课纠错复位与重开，前端 20 项。证据 /tmp/edu-close.ZDp8AG/，命令 backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_runtime.py tests/test_course_prefetch.py tests/test_course_step_recovery.py tests/test_course_generation_jobs.py::test_step_failure_history_survives_repair_and_separates_private_details 及 backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --step --skills --api-port 8482 --web-port 5382 --output /tmp/edu-close.ZDp8AG/skills | 本地运行库仍为 0057，缺 om_run_failures，T170 未生效。自动选幕 7070b93f 与日志 f36d1101 分属两支，工作区包含两者但当前 HEAD 未包含前者 | 由开发对话统一交付并按 ADR0071 先升 0058 再重启后端，复核后收尾。未迁移原课、未真实调用、未切换阶段。
+
+[2026-12-24T20:50:00] [PHASE-2] RESUME | executor=Codex | branch=codex/phase-2-t170-diagnostics
+按用户授权继续最终收尾，整合 7070b93f 与 f36d1101 | 核对 5217 使用旧容器中 0057 的 edumind_catalog_p15_t127_reuse，18 条课程、6 条生成任务、0 在途 | 旧容器同实例还有历史测试库，另有两个已停止的历史 Compose 项目 | 备份实际学习库，恢复到独立运行卷并升级，先验证再清理旧容器
+
+[2026-12-24T21:17:28] [PHASE-2] VERIFIED | executor=Codex
+整合 7070b93f 与 f36d1101。5217 从「课程生成记录」进入历史失败课的已保存部分，从「课程」打开已保存课堂，可播放、暂停、打开讲义及同 ID 刷新。宿主 API 8197 使用新版调度，共用派发已启用，诊断 CLI 可读取 0058。备份经 pg_restore 实际恢复到 edumind-postgres 的新卷，97 张原表在升级及重启前后行数和摘要一致，历史课程和生成策略原样保留。三组旧容器和空项目网络已清理，原卷全保留，三个独立项目容器 ID 一致 | 证据及私有备份在 local-materials/dev-run/phase-2-closeout-20261224/。docker compose config --quiet、真实 Chromium、0058 迁移与库重启、学习库和测试库双向保护通过。scripts/run_catalog_db_tests.py 用独立数据库分别验证调度、预取、接管与诊断 65 项，以及 test_course_generation_jobs.py -k 'not test_step' 73 项。progressive_classroom.py --step --skills 的 7/14 幕自动操作课通过纠错、复位及重开，前端 323、引擎 33、构建通过。临时测试容器已移除 | PostgreSQL 四文件共库混跑 184 通过、26 项旧用例等待超时，f36d1101 同条件出现同类等待超时，完成复现后停止对照。旧用例拆开单跑通过。Phase 1.5 T127 冻结包回归因基线原绑定文件摘要及缺失文件失败，未重签旧包。生成相关验收使用固定响应，真实调用 0，API 和 Web 继续作为宿主进程运行 | 交回独立评审复验 5217、0058、历史数据及容器清单，后续功能和阶段开发暂停

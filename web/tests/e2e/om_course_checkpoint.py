@@ -639,7 +639,6 @@ def main():
     sys.path.insert(0, str(ROOT))
     from scripts import run_catalog_db_tests
 
-    run_catalog_db_tests.CONTAINER = "edumind-phase1-t037-pg"
     settings = run_catalog_db_tests.test_environment(args.database)
     settings.update(
         EDUMIND_PRODUCT_MODE="dynamic",

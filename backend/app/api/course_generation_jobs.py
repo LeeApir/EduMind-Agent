@@ -20,6 +20,7 @@ from app.services.course_generation_jobs import (
     log_usage,
     read_job,
     read_job_classroom,
+    requires_procedural_skill,
     reserve_job,
     resume_blocker,
     resume_job,
@@ -141,7 +142,7 @@ async def _status(db: AsyncSession, job: CourseGenerationJob, now: datetime) -> 
             blocker = "NOT_FAILED"
         elif progress.get("request_pending"):
             blocker = "UNKNOWN_RESULT"
-        elif progress.get("task_engine_mode") and not procedural_skill_enabled():
+        elif requires_procedural_skill(progress) and not procedural_skill_enabled():
             blocker = "SKILL_DISABLED"
         elif (
             await classroom_cooling(db, job)

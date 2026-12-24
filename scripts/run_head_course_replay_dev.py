@@ -17,7 +17,6 @@ WORK = Path("/tmp/edumind-t107")
 def environment():
     import run_catalog_db_tests as database
 
-    database.CONTAINER = "edumind-phase1-t037-pg"
     raw = database.test_environment("edumind_catalog_p15_t107_dev")
     env = {
         key: raw[key]
