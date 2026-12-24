@@ -32,7 +32,7 @@ from app.services.course_runtime import (
     pause_refused_pool,
     read_dispatch_scope,
 )
-from app.services.course_step_retry import HARD_STOP, remaining_wait, schedule_retry
+from app.services.course_step_retry import HARD_STOP, TRANSIENT, remaining_wait, schedule_retry
 from app.services.course_step_settlement import (
     CapacityBusy,
     DispatchUnavailable,
@@ -881,6 +881,9 @@ class LimitedStepWorker:
                 if isinstance(error, (CourseEngineError, PlaybackCheckError))
                 else None
             )
+            delay = error.delay if isinstance(error, Refusal) and error.delay is not None else 0
+            if not math.isfinite(delay) or not 0 <= delay <= 1e10:
+                delay = 1e10
             if state == "reserved":
                 # _ask has already reconciled the known unsent reservation.
                 code, attempt_state, step_state = "PREFETCH_YIELDED", "unsent", "ready"
@@ -906,15 +909,14 @@ class LimitedStepWorker:
                     **row.progress,
                     "prefetch_failure": {
                         "order": work.order,
+                        "attempt": str(attempt["id"]),
+                        "delay": delay,
                         "code": code,
                         "diagnostic": (
                             diagnostic.model_dump(exclude_none=True) if diagnostic else None
                         ),
                     },
                 }
-            delay = error.delay if isinstance(error, Refusal) and error.delay is not None else 0
-            if not math.isfinite(delay) or not 0 <= delay <= 1e10:
-                delay = 1e10
             await query(
                 db,
                 """
@@ -1793,9 +1795,37 @@ class LimitedStepWorker:
                 handout=lease.branch == "handout",
                 epoch=lease.epoch,
             )
-            retry = code in {
-                "PROVIDER_RATE_LIMITED",
-                "PROVIDER_NOT_ACCEPTED",
+            # A prefetch return was already settled in a previous turn. Only promote
+            # the failure for the current scene, without reopening its attempt.
+            failed = progress.get("prefetch_failure") or {}
+            if (
+                active is None
+                and lease.branch == "classroom"
+                and failed.get("order") == row.prefix_count + 1
+                and failed.get("code") == code
+                and code in TRANSIENT
+            ):
+                active = await one(
+                    db,
+                    """
+                    SELECT s.id, s.kind, s.scene_order, s.plan_revision, s.next_at,
+                           t.id AS attempt, t.state, t.finished_at
+                    FROM om_run_steps s JOIN om_run_attempts t ON t.step_id=s.id
+                    WHERE s.owner_id=:owner AND s.job_id=:job AND s.kind='content'
+                      AND s.scene_order=:scene AND s.plan_revision=:plan AND s.state='paused'
+                      AND t.state='failed' AND t.result_code=:code
+                      AND (CAST(:attempt AS uuid) IS NULL OR t.id=:attempt)
+                    ORDER BY s.revision DESC, t.attempt_no DESC LIMIT 1
+                    """,
+                    **self.scope.params(),
+                    scene=row.prefix_count + 1,
+                    plan=row.plan_revision,
+                    code=code,
+                    attempt=UUID(failed["attempt"]) if failed.get("attempt") else None,
+                )
+                if active is None:
+                    code = "CHECKPOINT_INVALID"
+            retry = code in TRANSIENT or code in {
                 "ENGINE_REJECTED_OUTPUT",
                 "ARTIFACT_REJECTED",
                 "ENGINE_UNAVAILABLE",
@@ -1851,7 +1881,7 @@ class LimitedStepWorker:
                 policy == "step"
                 and retry
                 and active is not None
-                and active["state"] == "returned"
+                and active["state"] in {"returned", "failed"}
                 and not reusable
             ):
                 # A rejected response needs another actual call. Check only the
@@ -1871,7 +1901,13 @@ class LimitedStepWorker:
                 except GrantUnavailable as denied:
                     retry, trial_blocker = False, denied.code
             automatic, due = False, 0.0
-            if retry and active is not None and active["state"] == "returned":
+            if retry and active is not None and active["state"] in {"returned", "failed"}:
+                delay = error.delay if isinstance(error, Refusal) else None
+                if active["state"] == "failed":
+                    # Older checkpoints only recorded the absolute provider deadline.
+                    delay = failed.get("delay")
+                    if delay is None and active["next_at"]:
+                        delay = max(0, (active["next_at"] - active["finished_at"]).total_seconds())
                 automatic, due = await schedule_retry(
                     db,
                     lease,
@@ -1879,8 +1915,10 @@ class LimitedStepWorker:
                     progress,
                     code,
                     diagnostic,
-                    error.delay if isinstance(error, Refusal) else None,
+                    delay,
                 )
+                if automatic and active["state"] == "failed":
+                    progress = {**progress, "prefetch_failure": None}
             await query(
                 db,
                 """

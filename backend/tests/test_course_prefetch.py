@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
-from test_course_generation_jobs import ReplayAdapter, step_resume
+from test_course_generation_jobs import ReplayAdapter, step_resume, temporary_refusal
 from test_course_runtime import (
     PROTOCOL,
     URL,
@@ -331,3 +331,107 @@ def test_missing_write_checkpoint_stops_actions_or_publication(runtime, monkeypa
                 await db.execute(text("DELETE FROM users WHERE id=:owner"), {"owner": scope.owner})
 
     dbwork(exercise)
+
+
+@pytest.mark.parametrize("prefetch", [False, True])
+@pytest.mark.parametrize("delays", [(1,), (400,), (0, 0, 2)])
+def test_content_rate_limit_preserves_deadline_and_attempts(
+    runtime, monkeypatch, prefetch, delays  # noqa: F811
+):
+    adapter, _ = runtime
+    replay = OrderedReplay(3)
+    monkeypatch.setattr(adapter, "generate_text", replay.generate_text)
+    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    monkeypatch.setenv("EDUMIND_OM_CONTENT_PREFETCH", str(int(prefetch)))
+    monkeypatch.setattr("app.services.course_step_retry.random.uniform", lambda *_: 0)
+    client = TestClient(app, base_url="https://testserver")
+    headers = {**guest(client), **PROTOCOL}
+    made = submit(client, headers, GOAL).json()
+    scope = owner_scope(client, made)
+    course = made["course_id"]
+    seen = asyncio.Event()
+
+    async def respond(stage, order, payload):
+        if (stage, order) == ("content", 2) and prefetch:
+            await asyncio.wait_for(seen.wait(), 10)
+        if (stage, order) == ("content", 3):
+            seen.set()
+            visit = replay.visits[stage, order]
+            if visit <= len(delays):
+                raise temporary_refusal(delays[visit - 1])
+        return payload
+
+    replay.on_request = respond
+
+    def read():
+        return client.get(f"{URL}/{course}/classroom", headers=PROTOCOL).json()["job"]
+
+    async def exercise(sessions):
+        captured = False
+        first_due = None
+        async with asyncio.timeout(30):
+            while read()["status"] not in {"failed", "succeeded"}:
+                if not await dispatch_next(sessions):
+                    await asyncio.sleep(0.05)
+                if prefetch and seen.is_set() and not captured:
+                    captured = True
+                    async with sessions() as db:
+                        row = await db.get(Job, scope.job)
+                        assert row.prefix_count == 1
+                        assert row.progress["prefetch_failure"]["order"] == 3
+                        first_due = await db.scalar(text("""
+                            SELECT next_at FROM om_run_steps WHERE job_id=:job
+                            AND kind='content' AND scene_order=3 AND state='paused'
+                        """), scope.params())
+        status = read()
+        async with sessions() as db:
+            retries, due = (await db.execute(text("""
+                SELECT sum(retry_count),max(next_at) FROM om_run_steps
+                WHERE job_id=:job AND kind='content' AND scene_order=3
+            """), scope.params())).one()
+            assert retries == (0 if delays == (400,) else min(2, len(delays)))
+            if prefetch and len(delays) == 1:
+                assert due == first_due and due is not None
+        if delays != (1,):
+            assert status["progress"]["completed"] == 2
+            assert status["resume_blocker"] == "RETRY_AFTER" and not status["resume_available"]
+            assert status["error_code"] == "PROVIDER_RATE_LIMITED"
+            for _ in range(2):
+                cmd = {**headers, "Idempotency-Key": str(uuid4())}
+                assert step_resume(client, course, cmd, status["revision"]).status_code == 409
+            assert not await dispatch_next(sessions, "classroom")
+            assert replay.visits["content", 3] == len(delays)
+            if delays == (400,):
+                async with sessions.begin() as db:
+                    row = await db.get(Job, scope.job)
+                    assert row.progress["retry_after"] == due.timestamp()
+                    if prefetch:
+                        # Reproduce the old projection without changing the step receipt.
+                        row.progress = {**row.progress, "retry_after": 0, "prefetch_failure": {
+                            "order": 3, "code": "PROVIDER_RATE_LIMITED", "diagnostic": None,
+                        }}
+                assert read()["resume_blocker"] == "RETRY_AFTER"
+                detail = client.get(f"{URL}/{course}", headers=PROTOCOL).json()
+                assert not detail["resume_available"]
+                return
+            async with asyncio.timeout(5):
+                while not read()["resume_available"]:
+                    await asyncio.sleep(0.1)
+            cmd = {**headers, "Idempotency-Key": str(uuid4())}
+            assert step_resume(client, course, cmd, status["revision"]).status_code == 202
+            assert step_resume(client, course, cmd, status["revision"]).status_code == 200
+            for _ in range(5):
+                if not await dispatch_next(sessions, "classroom"):
+                    break
+        assert read()["status"] == "succeeded"
+        assert replay.visits["content", 3] == len(delays) + 1
+        assert replay.visits["actions", 2] == replay.visits["actions", 3] == 1
+
+    async def cleanup(sessions):
+        async with sessions.begin() as db:
+            await db.execute(text("DELETE FROM users WHERE id=:owner"), scope.params())
+
+    try:
+        dbwork(exercise)
+    finally:
+        dbwork(cleanup)

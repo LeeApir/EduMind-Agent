@@ -18,6 +18,20 @@ from app.services.course_step_store import (
 )
 from app.services.provider_gateway import P0_DEFAULT_MAX_OUTPUT_TOKENS
 
+_COOLING = """
+    SELECT 1 FROM om_run_steps s WHERE s.owner_id=:owner AND s.job_id=:job
+      AND (s.kind='handout')=(:branch='handout') AND s.scene_order IN (0,:scene)
+      AND s.state='paused' AND s.next_at > clock_timestamp()
+"""
+
+
+async def classroom_cooling(db: AsyncSession, job: Job) -> bool:
+    """Older paused prefetch failures have a deadline only on the step."""
+    return await one(
+        db, _COOLING + " LIMIT 1", owner=job.user_id, job=job.id,
+        branch="classroom", scene=job.prefix_count + 1,
+    ) is not None
+
 
 async def queue_step_command(
     db: AsyncSession, job: Job, branch: Branch, key: str, revision: int | None
@@ -62,14 +76,11 @@ async def queue_step_command(
         if blocked
         else await one(
             db,
-            """
+            f"""
         SELECT b.grant_id, g.*, g.expires_at > clock_timestamp() AS current
         FROM om_run_branches b JOIN om_run_grants g ON g.id=b.grant_id
         WHERE b.owner_id=:owner AND b.job_id=:job AND b.branch=:branch AND b.state='paused'
-          AND NOT EXISTS (SELECT 1 FROM om_run_steps s WHERE s.owner_id=b.owner_id
-            AND s.job_id=b.job_id AND (s.kind='handout')=(b.branch='handout')
-            AND s.scene_order IN (0,:scene)
-            AND s.state='paused' AND s.next_at > clock_timestamp())
+          AND NOT EXISTS ({_COOLING})
           AND NOT g.revoked AND g.expires_at > clock_timestamp()
           AND NOT EXISTS (SELECT 1 FROM om_run_settlements r
             WHERE r.grant_id=g.id AND r.dispatch_state='unknown' AND r.settled_at IS NULL)

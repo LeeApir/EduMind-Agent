@@ -1331,3 +1331,9 @@ course_history 仅在旧讲义首次 BUDGET/TEMPLATE 拒绝且无派发、重试
 
 [2026-12-24T10:47:56] [PHASE-2-T164] BLOCKED | executor=Codex
 复验 2b3bfbce..3cd5a78b，Vue 乱序 8/10 补缺至末幕及跨进程共池通过 | 隔离 PG 75 项、四执行者竞争与串行对照通过，独立用例 4 通过 2 失败，见 /tmp/edu164.D4KxSJ/ | P1 T162 预取限流后，短冷却不自动恢复，长冷却显示可续做却两次 409，见 rate-ui.log:93–111 | 交回 T162 统一重试及许可后再复验，暂停 T165。真实请求 0，未写原课或切换部署。
+
+[2026-12-24T10:52:03] [PHASE-2-T162] RESUME | executor=Codex | branch=codex/phase-2-t162-cooldown
+T164 限流返工 | 基线 e2ab366e | 仅隔离回放 | 核对预取与串行重试和续做许可
+
+[2026-12-24T11:12:10] [PHASE-2-T162] VERIFIED | executor=Codex
+预取限流按原步骤恢复，串并行共用重试，冷却读写一致及 Vue 复查 | 仓库 PG 89、单独 T164 回放 8、Vitest 321、Chromium 冷却及到期续做、构建与静态检查通过，见 task.json 和 /tmp/em162rate/ | 混跑全库槽位断言 6 失败，已单独确认来自既有未知结果夹具的 8 槽，分库通过。真实调用 0，未改原课 | 交回 T164 独立复验，暂停 T165

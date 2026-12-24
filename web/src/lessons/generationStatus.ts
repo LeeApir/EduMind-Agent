@@ -75,6 +75,7 @@ export function canContinue(job: CourseGenerationJob): boolean {
 export function continuationHint(job: CourseGenerationJob, completed: number): string {
   const range = completed ? `可以先学习已完成的前 ${completed} 幕。` : '目前还没有可学习的课堂内容。';
   if (canContinue(job)) return '可从中断处继续生成。' + range;
+  if (job.resume_blocker === 'RETRY_AFTER') return '请稍后再继续生成。' + range;
   const reason = job.resume_blocker === 'UNKNOWN_RESULT' ? '上次生成结果尚未确认。'
     : job.resume_blocker === 'CHECKPOINT_INVALID' || job.resume_blocker === 'CHECKPOINT_MISSING'
       ? '保存的进度不完整。'

@@ -122,3 +122,13 @@ it('describes an explicit trial limit without hiding the original playback failu
   expect(continuationHint(job, 19)).toContain('前 19 幕');
   expect(canContinue(job)).toBe(false);
 });
+
+it('keeps completed scenes available while waiting for server permission to resume', async () => {
+  const { continuationHint, canContinue } = await import('../src/lessons/generationStatus');
+  const job = { ...running, status: 'failed' as const, error_code: 'PROVIDER_RATE_LIMITED',
+    resume_available: false, resume_blocker: 'RETRY_AFTER' };
+  expect(canContinue(job)).toBe(false);
+  expect(continuationHint(job, 2)).toContain('稍后再继续生成');
+  expect(continuationHint(job, 2)).toContain('前 2 幕');
+  expect(canContinue({ ...job, resume_available: true, resume_blocker: null })).toBe(true);
+});

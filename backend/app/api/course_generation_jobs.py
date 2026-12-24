@@ -27,7 +27,7 @@ from app.services.course_generation_jobs import (
 )
 from app.services.course_protocol import require_protocol
 from app.services.course_runtime import attach_new_step_job
-from app.services.course_step_commands import queue_step_command
+from app.services.course_step_commands import classroom_cooling, queue_step_command
 from app.services.course_step_settlement import DispatchUnavailable
 from app.services.free_course_snapshots import SnapshotError
 from app.services.playback_diagnostics import PlaybackDiagnostic, safe_diagnostic
@@ -129,7 +129,7 @@ class CourseClassroomProgress(BaseModel):
     classroom: dict[str, Any] | None
 
 
-def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
+async def _status(db: AsyncSession, job: CourseGenerationJob, now: datetime) -> OmJobStatus:
     expired = job.deadline_at is not None and job.deadline_at <= now
     progress = job.progress
     version = job.scheduler_version
@@ -143,7 +143,11 @@ def _status(job: CourseGenerationJob, now: datetime) -> OmJobStatus:
             blocker = "UNKNOWN_RESULT"
         elif progress.get("task_engine_mode") and not procedural_skill_enabled():
             blocker = "SKILL_DISABLED"
-        elif progress.get("retry_after", 0) > now.timestamp():
+        elif (
+            await classroom_cooling(db, job)
+            if progress.get("prefetch_failure")
+            else progress.get("retry_after", 0) > now.timestamp()
+        ):
             blocker = "RETRY_AFTER"
         elif blocker is None and policy == "limited":
             if budget is None:
@@ -222,7 +226,7 @@ async def create(
                     409, "OM_GENERATION_DISABLED", "Common course dispatch is not active."
                 ) from None
         require_protocol(job.scheduler_version, protocol)
-        payload = _status(job, datetime.now(timezone.utc))
+        payload = await _status(db, job, datetime.now(timezone.utc))
     response.status_code = 202 if created else 200
     response.headers["Cache-Control"] = "no-store"
     response.headers["Location"] = f"/api/om-course-jobs/{payload.course_id}"
@@ -239,7 +243,7 @@ async def list_unfinished(
         require_protocol(1, protocol)
         for job, _ in jobs:
             require_protocol(job.scheduler_version, protocol)
-        payload = [_status(job, now) for job, now in jobs]
+        payload = [await _status(db, job, now) for job, now in jobs]
     response.headers["Cache-Control"] = "no-store"
     return payload
 
@@ -255,7 +259,7 @@ async def read(
     async with sessions() as db:
         job, now = await read_job(db, current.user.id, course_id)
         require_protocol(job.scheduler_version, protocol)
-        payload = _status(job, now)
+        payload = await _status(db, job, now)
     response.headers["Cache-Control"] = "no-store"
     return payload
 
@@ -276,7 +280,7 @@ async def read_classroom(
     async with sessions() as db:
         job, now, classroom = await read_job_classroom(db, current.user.id, course_id)
         require_protocol(job.scheduler_version, protocol)
-        payload = CourseClassroomProgress(job=_status(job, now), classroom=classroom)
+        payload = CourseClassroomProgress(job=await _status(db, job, now), classroom=classroom)
     response.headers["Cache-Control"] = "no-store"
     return payload
 
@@ -322,7 +326,7 @@ async def resume(
         if queued:
             await db.flush()
             await db.refresh(job, attribute_names=["updated_at"])
-        payload = _status(job, datetime.now(timezone.utc))
+        payload = await _status(db, job, datetime.now(timezone.utc))
     response.status_code = 202 if queued else 200
     response.headers["Cache-Control"] = "no-store"
     response.headers["Location"] = f"/api/om-course-jobs/{payload.course_id}"

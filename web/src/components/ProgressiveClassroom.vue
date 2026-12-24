@@ -162,6 +162,13 @@ function acceptProgress(latest: ClassroomProgress) {
 function requestSignal() {
   return AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]);
 }
+function scheduleRefresh() {
+  if (abort.signal.aborted || resuming.value || forbidden.value) return;
+  const cooling = job.value.status === 'failed' && job.value.resume_blocker === 'RETRY_AFTER';
+  if (active.value || cooling) {
+    timer = setTimeout(() => refresh(), cooling ? 10000 : readError.value ? 3000 : 1000);
+  }
+}
 function refresh(manual = false) {
   if (resuming.value || abort.signal.aborted || forbidden.value) return;
   if (pendingRead) return pendingRead;
@@ -187,7 +194,7 @@ async function loadProgress(manual: boolean) {
       ? '请重新打开页面以更新课堂。' : forbidden.value ? '课程不存在，或当前身份无权访问。' : '暂时无法刷新生成进度。';
   } finally {
     refreshing.value = false;
-    if (!abort.signal.aborted && !resuming.value && active.value && !forbidden.value) timer = setTimeout(() => refresh(), readError.value ? 3000 : 1000);
+    scheduleRefresh();
   }
 }
 async function resume() {
@@ -200,7 +207,7 @@ async function resume() {
   if (abort.signal.aborted || readError.value || !canContinue(job.value)) {
     resuming.value = false;
     feedback.value = '进度已变化或无法确认，本次没有提交。';
-    if (active.value && !forbidden.value && !abort.signal.aborted) timer = setTimeout(() => refresh(), 1000);
+    scheduleRefresh();
     return;
   }
   try {
@@ -261,7 +268,7 @@ onMounted(() => {
   window.addEventListener('blur', closeDirectoryOnFrameFocus);
   document.addEventListener('fullscreenchange', syncFullscreen);
   document.addEventListener('pointerdown', closeDirectoryOutside, true);
-  if (active.value) timer = setTimeout(() => refresh(), 1000);
+  scheduleRefresh();
 });
 onBeforeUnmount(() => {
   clearTimeout(timer);

@@ -75,17 +75,21 @@ async def schedule_retry(
     )
     if not automatic and not delay:
         return False, 0
-    if automatic:
-        delay = max(delay, random.uniform(0, min(30, 2 ** (count + 1))))
+    # A deferred return already has its provider deadline. Only the jitter
+    # needs anchoring to the original failure, never to the promotion time.
+    jitter = random.uniform(0, min(30, 2 ** (count + 1))) if automatic else 0
+    delay = jitter if active.get("finished_at") else max(delay, jitter)
     scheduled = await one(
         db,
         """
-        UPDATE om_run_steps SET next_at=clock_timestamp()+make_interval(secs=>:delay),
+        UPDATE om_run_steps SET next_at=greatest(next_at,
+          coalesce(CAST(:origin AS timestamptz),clock_timestamp())+make_interval(secs=>:delay)),
           retry_count=retry_count+:inc, failure_fingerprint=:fingerprint,
           state=CASE WHEN :auto THEN 'retry_wait' ELSE state END
         WHERE id=:step RETURNING extract(epoch FROM next_at) AS due
     """,
         step=active["id"],
+        origin=active.get("finished_at"),
         delay=delay,
         inc=int(automatic),
         auto=automatic,
