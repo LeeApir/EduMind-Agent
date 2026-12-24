@@ -81,7 +81,7 @@ async def stored_content(db, job, order):
     """), {"job": job, "scene": order})).one_or_none()
 
 
-@pytest.mark.parametrize("mode", ["serial", "parallel", "global", "late", "unknown"])
+@pytest.mark.parametrize("mode", ["serial", "parallel", "global", "late", "unknown", "429"])
 def test_bounded_lookahead_reuses_only_admitted_content(runtime, monkeypatch, mode):  # noqa: F811
     adapter, _ = runtime
     replay = OrderedReplay()
@@ -103,7 +103,7 @@ def test_bounded_lookahead_reuses_only_admitted_content(runtime, monkeypatch, mo
         if stage == "content" and order == 9:
             if mode == "global":
                 raise ProviderError(ProviderErrorCode.AUTHENTICATION_FAILED)
-            if mode in {"parallel", "late", "unknown"}:
+            if mode in {"parallel", "late", "unknown", "429"}:
                 await front_release.wait()
             if front_failed:
                 return {}
@@ -113,6 +113,8 @@ def test_bounded_lookahead_reuses_only_admitted_content(runtime, monkeypatch, mo
                 return {}
             if mode == "unknown":
                 raise ConnectionError()
+            if mode == "429":
+                raise ProviderError(ProviderErrorCode.RATE_LIMITED)
         return payload
 
     replay.on_request = respond
@@ -135,7 +137,7 @@ def test_bounded_lookahead_reuses_only_admitted_content(runtime, monkeypatch, mo
 
         if mode != "serial":
             monkeypatch.setenv("EDUMIND_OM_CONTENT_PREFETCH", "1")
-        if mode in {"parallel", "late", "unknown"}:
+        if mode in {"parallel", "late", "unknown", "429"}:
             task = asyncio.create_task(dispatch_next(sessions))
             try:
                 await asyncio.wait_for(ahead_seen.wait(), 15)
@@ -167,7 +169,7 @@ def test_bounded_lookahead_reuses_only_admitted_content(runtime, monkeypatch, mo
         assert replay.visits["actions", 10] == 0
 
     async def finish(sessions):
-        if mode in {"global", "unknown"}:
+        if mode in {"global", "unknown", "429"}:
             assert not await dispatch_next(sessions)
             async with sessions() as db:
                 slots = await db.scalar(text("""
@@ -175,7 +177,15 @@ def test_bounded_lookahead_reuses_only_admitted_content(runtime, monkeypatch, mo
                         (SELECT provider_pool FROM om_runtime_control)
                 """))
                 assert slots == int(mode == "unknown")
-            assert replay.visits["content", 10] == int(mode == "unknown")
+                paused = await db.scalar(text("""
+                    SELECT paused FROM om_run_pools WHERE id IN
+                        (SELECT provider_pool FROM om_runtime_control)
+                """))
+                assert paused == (mode == "global")
+                if mode == "429":
+                    job = await db.get(Job, scope.job)
+                    assert job.failure_code == "PROVIDER_429_UNCLASSIFIED"
+            assert replay.visits["content", 10] == int(mode != "global")
             return
         replay.on_request = None
         state = client.get(path, headers=PROTOCOL).json()["job"]
@@ -190,6 +200,11 @@ def test_bounded_lookahead_reuses_only_admitted_content(runtime, monkeypatch, mo
         assert result["classroom"]["scenes"][:8] == before["scenes"]
         assert replay.visits["content", 10] == (2 if mode == "late" else 1)
         assert replay.visits["actions", 10] == 1
+        for order in (9, 10):
+            assert re.search(
+                rf'Previous page speech[^\n]+\n\s*"\.\.\.已讲解任务编号 {order - 1:02}。"',
+                replay.action_inputs[order],
+            )
         async with sessions() as db:
             if mode == "parallel":
                 assert await stored_content(db, scope.job, 10) == before["ahead"]
@@ -265,6 +280,52 @@ def test_first_content_turn_allows_handout_but_no_classroom_lookahead(runtime, m
                 job = await db.get(Job, scope.job)
                 assert job.prefix_count == 1
                 assert not (await stored_content(db, scope.job, 2))
+        finally:
+            async with sessions.begin() as db:
+                await db.execute(text("DELETE FROM users WHERE id=:owner"), {"owner": scope.owner})
+
+    dbwork(exercise)
+
+
+@pytest.mark.parametrize("missing_at", [1, 2])
+def test_missing_write_checkpoint_stops_actions_or_publication(runtime, monkeypatch, missing_at):  # noqa: F811
+    adapter, _ = runtime
+    replay = OrderedReplay(2)
+    monkeypatch.setattr(adapter, "generate_text", replay.generate_text)
+    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    client = TestClient(app, base_url="https://testserver")
+    headers = {**guest(client), **PROTOCOL}
+    value = submit(client, headers, GOAL).json()
+    scope = owner_scope(client, value)
+    path = f"{URL}/{value['course_id']}/classroom"
+
+    async def exercise(sessions):
+        try:
+            for _ in range(8):
+                async with sessions() as db:
+                    job = await db.get(Job, scope.job)
+                    if job.prefix_count == missing_at:
+                        break
+                assert await dispatch_next(sessions)
+            else:
+                pytest.fail("expected a saved prefix before the consistency check")
+            async with sessions.begin() as db:
+                # The durable prefix and the accepted W record must agree.
+                await db.execute(text("""
+                    UPDATE om_run_steps SET state='invalidated'
+                    WHERE job_id=:id AND kind='assemble' AND scene_order=:order
+                """), {"id": scope.job, "order": missing_at})
+            if missing_at == 1:
+                assert await dispatch_next(sessions, "classroom")  # C2 can still be stored
+            assert await dispatch_next(sessions, "classroom")
+            result = client.get(path, headers=PROTOCOL).json()
+            assert result["job"]["status"] == "failed"
+            assert result["job"]["error_code"] == "CHECKPOINT_INVALID"
+            assert result["job"]["progress"]["completed"] == missing_at
+            assert replay.visits["actions", 2] == missing_at - 1
+            async with sessions() as db:
+                job = await db.get(Job, scope.job)
+                assert job.published_course_id is None
         finally:
             async with sessions.begin() as db:
                 await db.execute(text("DELETE FROM users WHERE id=:owner"), {"owner": scope.owner})

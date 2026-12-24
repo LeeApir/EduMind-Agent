@@ -6227,7 +6227,8 @@
       "id": "PHASE-2-T163",
       "phase": "Phase 2",
       "title": "按大纲衔接讲稿并连续追加可学场景",
-      "status": "todo",
+      "status": "done",
+      "started_at": "2026-12-24T09:51:02",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T162"
@@ -6244,7 +6245,30 @@
         "真实 Vue 回放乱序、补缺及刷新，核对前八幕画面、后续动作输入、目录顺序、原位续学与末幕。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T163",
-      "execution_gate": "开发对话按授权串行领取，交接 T164 前停止。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话按授权串行领取，交接 T164 前停止。仅隔离验证，不调用真实模型、不写原课。",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/edumind-t163/vite.mjs --host 127.0.0.1 --port 5693 --strictPort' --port 5693 --timeout 45 -- backend/.venv/bin/python -u /tmp/edumind-t163/live.py",
+          "result": "真实 Vue 首页建课、C10 先存、C9 失败时 8/10。目录显示原大纲，第 10 幕不可播放，刷新回第 8 幕，讲义往返原位。同 ID 续做，A9/A10 各取前幕讲稿，原前八幕与 C10 摘要一致，W 各一次，末幕刷新及首页进入成功。固定响应课堂 22 次、讲义 1 次。",
+          "evidence": "/tmp/edumind-t163/live-verified.log:175，waiting.png，complete.png"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_prefetch.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py /tmp/edumind-t163/bank.py",
+          "result": "77 passed。含相邻讲稿提示、缺失 W 拒绝生成下幕讲稿或发布，银行家原件两份摘要一致。",
+          "evidence": "/tmp/edumind-t163/verified-pg.log；shasum -a 256 -c /tmp/edu160.9nIAnw/before"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_prefetch.py tests/test_course_generation_jobs.py -k 'prefetch or terminal_evidence'",
+          "result": "14 passed。未分类 429 只暂停当前课堂，明确鉴权或余额拒绝暂停共用池，失联仍保留槽位。",
+          "evidence": "/tmp/edumind-t163/refusals.log"
+        },
+        {
+          "command": "backend/.venv/bin/python -u /tmp/edumind-t163/lengths/live.py；pnpm --dir web test；pnpm --dir web build；Ruff、mypy 定向检查；python3 scripts/check_catalog_workflow.py；git diff --check",
+          "result": "真实 Vue 固定响应 12/14 幕操作课及 20 幕普通课完成，讲义往返通过。前端 320 项及构建通过，静态和账本检查通过。真实请求 0。",
+          "evidence": "/tmp/edumind-t163/lengths.log、web.log、build.log"
+        }
+      ],
+      "completed_at": "2026-12-24T10:32:40"
     },
     {
       "id": "PHASE-2-T164",

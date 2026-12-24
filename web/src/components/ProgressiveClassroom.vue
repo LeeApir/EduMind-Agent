@@ -16,7 +16,8 @@ const initialJob = props.initial.job;
 const positions = coursePositions(props.owner, initialJob.course_id, initialJob.job_id);
 const linked = ref<string>();
 const remembered = readGeneratedPosition(props.owner, initialJob.course_id, initialJob.job_id);
-const index = ref(Math.max(0, initialJob.progress?.scenes.findIndex(scene => scene.id === remembered) ?? 0));
+const rememberedIndex = initialJob.progress?.scenes.findIndex(scene => scene.id === remembered) ?? 0;
+const index = ref(Math.max(0, Math.min(rememberedIndex, (props.initial.classroom?.scenes?.length ?? 0) - 1)));
 const directory = ref(false);
 const directoryMenu = ref<HTMLElement>();
 const directoryToggle = ref<HTMLButtonElement>();
@@ -52,8 +53,11 @@ const artifact = computed(() => current.value.classroom);
 const outlines = computed(() => job.value.progress?.scenes ?? []);
 const ready = computed(() => artifact.value?.scenes ?? []);
 const selected = computed(() => outlines.value[index.value]);
-watch(selected, scene => {
-  if (scene) saveGeneratedPosition(props.owner, job.value.course_id, job.value.job_id, scene.id);
+const playable = computed(() => ready.value[index.value]);
+watch([selected, playable], ([scene, accessible]) => {
+  if (scene && accessible?.outlineId === scene.id) {
+    saveGeneratedPosition(props.owner, job.value.course_id, job.value.job_id, scene.id);
+  }
 }, { immediate: true });
 const active = computed(() => ['queued', 'running'].includes(job.value.status));
 const title = computed(() => artifact.value?.title ?? job.value.goal);

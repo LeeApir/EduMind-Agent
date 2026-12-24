@@ -109,6 +109,11 @@ STAGES = {
     "assemble": "assembly",
     "publish": "assembly",
 }
+PREFETCH_BRANCH_REFUSALS = POOL_REFUSALS | {
+    "PROVIDER_429_UNCLASSIFIED",
+    "PROVIDER_CAPABILITY_UNAVAILABLE",
+    "UNKNOWN_RESULT",
+}
 logger = logging.getLogger(__name__)
 
 
@@ -701,15 +706,7 @@ class LimitedStepWorker:
         if self.managed and prepared:
             return
         assembly = self._content_inputs(job, key, raw)
-        async with self.sessions() as db:
-            row = await _locked_job(db, self.scope)
-            previous = row.progress.get("scenes", [])[-1:] if order > 1 else []
-            prior = [
-                action["text"]
-                for scene in previous
-                for action in scene["actions"]
-                if action["type"] == "speech"
-            ]
+        prior = await self._previous_speeches(lease, order)
         key = Work("actions", order, outline, {**frozen, "content": raw, "previousSpeeches": prior})
         async with step_deadline("actions"):
             actions = await self._step(lease, job, key)
@@ -748,6 +745,71 @@ class LimitedStepWorker:
                 row.stage = "scene-content" if following else "assembly"
 
             await self._commit(lease, job, work, candidate, append)
+
+    async def _previous_speeches(self, lease: StepLease, order: int) -> list[str]:
+        async with self.sessions.begin() as db:
+            row = await _locked_job(db, self.scope)
+            await lock_lease(db, lease)
+            if (
+                row.prefix_count != order - 1
+                or len(row.progress.get("scenes", [])) != row.prefix_count
+                or row.progress.get("scene_order") != order
+            ):
+                raise StepConflict("actions must follow the committed prefix")
+            if order == 1:
+                return []
+            [previous] = await self._verified_writes(db, row, order - 1, order - 1)
+            speeches = [
+                action["text"] for action in previous["actions"] if action["type"] == "speech"
+            ]
+            if not speeches or not all(text.strip() for text in speeches):
+                raise StepConflict("committed predecessor lacks narration")
+            return speeches
+
+    async def _verified_writes(
+        self, db: AsyncSession, row: Job, first: int, last: int
+    ) -> list[dict[str, Any]]:
+        records = (
+            await query(
+                db,
+                """
+                SELECT s.scene_order,s.outline_id,a.role,a.digest,a.body
+                FROM om_run_steps s JOIN om_run_artifacts a ON a.id=s.accepted_artifact
+                WHERE s.owner_id=:owner AND s.job_id=:job AND s.plan_revision=:plan
+                  AND s.kind='assemble' AND s.state='accepted'
+                  AND s.scene_order BETWEEN :first AND :last
+                ORDER BY s.scene_order
+                """,
+                **self.scope.params(),
+                plan=row.plan_revision,
+                first=first,
+                last=last,
+            )
+        ).mappings().all()
+        if [record["scene_order"] for record in records] != list(range(first, last + 1)):
+            raise StepConflict("committed scene checkpoint missing")
+        scenes: list[dict[str, Any]] = []
+        for record in records:
+            index = record["scene_order"] - 1
+            outline = row.progress["plan"]["outlines"][index]
+            body = record["body"]
+            if (
+                record["outline_id"] != outline["id"]
+                or not isinstance(body, dict)
+                or document_digest(body) != record["digest"]
+            ):
+                raise StepConflict("committed scene checkpoint mismatch")
+            if record["role"] == "historical":
+                scene, source = body["scene"], body["source"]
+            else:
+                scene, source = self._admit(row, outline, body)
+            if (
+                scene != row.progress["scenes"][index]
+                or source != row.progress.get("code_lab_sources", {}).get(scene["id"])
+            ):
+                raise StepConflict("committed scene does not match its public copy")
+            scenes.append(scene)
+        return scenes
 
     @staticmethod
     def _content_inputs(job: Job, work: Work, raw: dict[str, Any]) -> dict[str, Any]:
@@ -876,7 +938,7 @@ class LimitedStepWorker:
                 code=code,
             )
             await audit(db, row, lease, attempt["id"], "prefetch_failed", code)
-            return code if code == "UNKNOWN_RESULT" or code in POOL_REFUSALS else None
+            return code if code in PREFETCH_BRANCH_REFUSALS else None
 
     @staticmethod
     def _admit(
@@ -963,6 +1025,7 @@ class LimitedStepWorker:
                 != course_digest
             ):
                 raise StepConflict("publication changed")
+            await self._verified_writes(db, row, 1, row.prefix_count)
             step = await self._ensure_step(db, lease, work)
             dependencies = document_digest(work.inputs)
             await begin_attempt(

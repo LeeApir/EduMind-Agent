@@ -174,12 +174,24 @@ async def read_job_classroom(
         )
         if artifact is None:
             raise SnapshotError("PUBLIC_PROJECTION_INVALID")
+        if job.scheduler_version == 2:
+            saved_scenes = artifact.get("scenes")
+            saved_outline = artifact.get("outlines")
+            if (
+                not isinstance(saved_scenes, list)
+                or not isinstance(saved_outline, list)
+                or not 0 < job.prefix_count == len(saved_scenes) == len(saved_outline)
+            ):
+                raise SnapshotError("PUBLIC_PROJECTION_INVALID")
         return job, now, artifact
     plan = job.progress.get("plan")
     if plan is None:
         return job, now, None
     scenes = job.progress.get("scenes", [])
-    if job.progress.get("scenes_completed", 0) != len(scenes):
+    if (
+        job.progress.get("scenes_completed", 0) != len(scenes)
+        or (job.scheduler_version == 2 and job.prefix_count != len(scenes))
+    ):
         raise SnapshotError("PUBLIC_PROJECTION_INVALID")
     try:
         artifact = generated_classroom_prefix(course_id, plan, scenes)
