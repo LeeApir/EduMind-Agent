@@ -6304,7 +6304,7 @@
       "id": "PHASE-2-T164",
       "phase": "Phase 2",
       "title": "独立复验受控并行与连续学习",
-      "status": "blocked",
+      "status": "done",
       "started_at": "2026-12-24T10:39:04",
       "priority": "P1",
       "depends_on": [
@@ -6325,7 +6325,6 @@
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T164",
       "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。",
-      "blocked_reason": "e6f8b610 已修复上轮限流。新 P1 T162，同一可纠正的第 3 幕首次格式错误，串行自动纠正后完成，预取绕过纠正直接停在 2/3，刷新后仍需学生主动续做。按 ADR0070 B 和 T153 修复后复验，暂停 T165。",
       "verification_results": [
         {
           "command": "backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/edu164.D4KxSJ/vite.mjs --host 127.0.0.1 --port 5693 --strictPort' --port 5693 --timeout 45 -- backend/.venv/bin/python -u /tmp/edu164.D4KxSJ/live.py",
@@ -6371,8 +6370,29 @@
           "command": "web 下 pnpm build、pnpm exec vitest run tests/course-generation-progress.spec.ts；backend 下 .venv/bin/ruff check app/api/course_generation_jobs.py app/services/course_step_{worker,retry,commands}.py tests/test_course_prefetch.py；git diff --check e2ab366e..HEAD；python3 scripts/check_catalog_workflow.py",
           "result": "构建通过，已有大包提示。前端定向 8 项、Ruff、差异及账本检查通过。真实调用 0，不写原课或实际部署。",
           "evidence": "/tmp/edu164-review.gXuywT/build.log、vitest.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/edu164-retest.Iku8wL/vite.mjs --host 127.0.0.1 --port 5693 --strictPort' --port 5693 --timeout 45 -- backend/.venv/bin/python -u /tmp/edu164-retest.Iku8wL/ui_format.py serial，同入口 parallel 和 repeat，以及 live.py；python3 /tmp/edu164-retest.Iku8wL/audit.py",
+          "result": "45f8c764 独立复验。真实 Vue、隔离 PG、固定响应。串行与预取的第 3 幕首次返回空格式，均仅纠正一次后自动完成，末幕刷新通过。同因连续两次失败停在 2/3，刷新未再派发。第 10 幕先存，第 9 幕两次失败仅前八幕可学。关预取后同 ID 续做至末幕，前八幕不变，复用第十幕，讲稿按相邻幕衔接，讲义往返及首页重开通过。四组模拟派发 9+9+8+24，返回逐次匹配。",
+          "evidence": "/tmp/edu164-retest.Iku8wL/serial.log、parallel.log、repeat.log、live.log:154–179、audit.log、parallel.png、repeat.png、complete.png"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu164-retest.Iku8wL/format_check.py /tmp/edu164-retest.Iku8wL/edge.py /tmp/edu164-retest.Iku8wL/control.py /tmp/edu164-retest.Iku8wL/mixed.py",
+          "result": "11 passed。独立复跑原格式、1 秒与 400 秒限流对照、乱序返回和并发竞争。串行峰值 1、预取峰值 2，8 份成功回放的幕次和讲稿摘要一致。两用户四执行者 16 次派发对应 16 个不同步骤，结束无占槽。",
+          "evidence": "/tmp/edu164-retest.Iku8wL/edge.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_prefetch.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_course_generation_jobs.py::test_step_retry_wait_bound_and_manual_command tests/test_course_generation_jobs.py::test_step_auto_retry_only_failed_step tests/test_course_generation_jobs.py::test_step_one_correction_preserves_content_binding；backend/.venv/bin/python /tmp/edu164-retest.Iku8wL/restart.py",
+          "result": "109 passed。含格式、表格、仿真纠正及重复错误、截断、外部图片、凭证冲突、授权和冷却边界。另四进程验证未知请求占槽、安全余量、满池与回执只释放一次。未覆盖 T165 的进程中断后自动接管。",
+          "evidence": "/tmp/edu164-retest.Iku8wL/suite.log、restart.log"
+        },
+        {
+          "command": "web 下 pnpm build；backend 下 .venv/bin/ruff check app/services/course_step_{worker,retry}.py tests/test_course_prefetch.py、.venv/bin/mypy --follow-imports=silent app/services/course_step_retry.py app/services/course_step_worker.py；根目录 git diff --check c616d36b..HEAD、python3 scripts/check_catalog_workflow.py",
+          "result": "构建、定向静态检查与账本检查通过。Vite 大包和测试依赖弃用提示未影响结果。真实模型调用 0，未写原课，未变更实际部署或默认开关。",
+          "evidence": "/tmp/edu164-retest.Iku8wL/build.log"
         }
-      ]
+      ],
+      "completed_at": "2026-12-24T12:31:06"
     },
     {
       "id": "PHASE-2-T165",
