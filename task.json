@@ -6028,7 +6028,7 @@
       "id": "PHASE-2-T160",
       "phase": "Phase 2",
       "title": "独立复验取消整课限额与历史课程兼容",
-      "status": "blocked",
+      "status": "done",
       "started_at": "2026-12-23T22:52:46",
       "priority": "P1",
       "depends_on": [
@@ -6051,7 +6051,6 @@
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T160",
       "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。",
-      "blocked_reason": "复验 591b7167，上轮四项 P1 的原反例均通过。T159 仍有一项 P1。旧讲义因 BUDGET 首次派发前被拦时不写 calls/bytes，已证实零派发仍被迁移预检拒绝，影响只切讲义和整课续做。暂停 T161。",
       "verification_results": [
         {
           "command": "backend/.venv/bin/python -u /tmp/edu160.9nIAnw/vue/live.py",
@@ -6122,8 +6121,29 @@
           "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu160-check.y9wLgm/control.py",
           "result": "3 个隔离对照通过。只给已证实零派发的讲义副本显式写入 calls=0、bytes=0，1/12 幕课堂不变，14 幕原 ID 续完，讲义分别一次完成。返工需覆盖已存在旧记录，依据可信未派发证据识别零用量，并保留原快照、审批及授权核验。已发、曾重试、字段残缺或证据矛盾时不得猜零。保留原缺用量拒绝回归。",
           "evidence": "/tmp/edu160-check.y9wLgm/control.py、control.log:59–73"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu160-final.3lCCeP/zero.py /tmp/edu160-final.3lCCeP/complete.py /tmp/edu160-final.3lCCeP/additional.py /tmp/edu160-final.3lCCeP/mixed.py",
+          "result": "复验 cc85ac07，15 passed。原 3 个旧讲义 BUDGET 反例及端到端重试均通过，未手填计数。只切 1/12 幕的讲义保持课堂不变，14 幕续完原 ID，每份讲义仅一次。另 9 项旧反例通过，历史用量缺失拒绝，未决不重发，正常在途不误停，拒绝暂停共享池。",
+          "evidence": "/tmp/edu160-final.3lCCeP/prior.log:59–85"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_protocol.py /tmp/edu160-final.3lCCeP/bank.py；shasum -a 256 -c /tmp/edu160.9nIAnw/before",
+          "result": "29 passed。仅首次派发前拒绝的可证实记录允许补零，有派发或重试痕迹、用量残缺仍拒绝。旧键及切换重放、回退、只切讲义通过。银行家旧策略余 3 需 4 拒绝，隔离副本同 ID 从第 9 幕补四次至 10 幕，前八幕不变，原件摘要均一致。",
+          "evidence": "/tmp/edu160-final.3lCCeP/history.log:237–269"
+        },
+        {
+          "command": "backend/.venv/bin/python -u /tmp/edu160-final.3lCCeP/live.py；python3 /tmp/edu160-final.3lCCeP/audit.py",
+          "result": "隔离 PG、真实 Vue 首页与 FastAPI、固定响应，12/14 幕操作课及 20 幕普通课首幕刷新、末幕、讲义刷新返回原位置通过。课堂与讲义分别 25+1、29+1、41+2，20 幕只重试讲义。99 次模拟派发和返回逐条对应，数据库实记与适配器一致，产品次数及字节上限均为空。",
+          "evidence": "/tmp/edu160-final.3lCCeP/live.log:193、347、565，last20.png、handout20.png"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/edu160-final.3lCCeP/restart.py；git diff --check 5889fa2d..HEAD；cd backend && .venv/bin/ruff check app/services/course_history.py tests/test_course_runtime.py；在根目录 python3 scripts/check_catalog_workflow.py",
+          "result": "跨进程 v1 失联保留单槽，v2 零派发，可靠回执只释放一次，课堂及讲义恢复。静态检查和账本检查通过。显式限额的 26 项沿用上轮证据，未改动相应调度路径。",
+          "evidence": "/tmp/edu160-final.3lCCeP/restart.log:61–82"
         }
-      ]
+      ],
+      "completed_at": "2026-12-24T09:19:34"
     },
     {
       "id": "PHASE-2-T161",
