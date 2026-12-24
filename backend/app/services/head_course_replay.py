@@ -1,7 +1,6 @@
 """ADR0051 fixed-source development replay. No Provider, scheduler or HTTP import."""
 
 import hashlib
-import importlib.util
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -45,14 +44,10 @@ def mapping(slot: str) -> tuple[dict[str, Any], dict[str, Any]]:
     for name, expected in manifest["files"].items():
         if hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != expected:
             raise SnapshotError("REPLAY_SOURCE_CHANGED")
-    spec = importlib.util.spec_from_file_location(
-        "head_replay_approved_mapping", PACKAGE / "prepare_mapping.py"
-    )
-    if spec is None or spec.loader is None:
-        raise SnapshotError("REPLAY_SOURCE_UNAVAILABLE")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    public, private = module.map_case(slot)
+    # Shared replay helpers are needed only by the explicit development replay.
+    from app.services.head_course_replay_mapping import map_case
+
+    public, private = map_case(slot)
     # Compare regenerated mapping to the actual approved examples too.
     if public != json.loads(
         (PACKAGE / f"{slot}.public.proposed.json").read_text()

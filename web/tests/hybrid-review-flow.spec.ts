@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { watchHybridOperation, type HybridOperation } from "../src/api/hybridReview";
-import { startLearningSession } from "../src/api/learningSessions";
 import LearningProgressPanel from "../src/components/LearningProgressPanel.vue";
 
 const pending: HybridOperation = { id: "operation-test", status: "awaiting_human" };
@@ -49,14 +48,5 @@ describe("hybrid review recovery", () => {
     expect(wrapper.text()).toContain("处理时间尚未确定");
     expect(wrapper.find('[data-testid="published-state"]').exists()).toBe(false);
     wrapper.unmount();
-  });
-  it("sends the new protocol and accepts review_required plus ended waiting stream", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(new Response(
-      'event: review_required\ndata: {"operation_id":"operation-test"}\n\nevent: done\ndata: {"status":"awaiting_human"}\n\n',
-    ));
-    const onEvent = vi.fn();
-    await startLearningSession({ goal: "学习栈", csrfToken: "test", onEvent, fetchImpl });
-    expect(JSON.parse(fetchImpl.mock.calls[0][1].body).generation_protocol).toBe("shared-plan-v1");
-    expect(onEvent).toHaveBeenCalledWith(expect.objectContaining({ type: "review_required" }));
   });
 });

@@ -1,10 +1,12 @@
 import { fileURLToPath, URL } from "node:url";
 
 import vue from "@vitejs/plugin-vue";
+import { threeRuntime } from "./three-runtime-plugin";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [vue()],
+  appType: "spa",
+  plugins: [vue(), threeRuntime()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     proxy: {

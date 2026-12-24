@@ -1,24 +1,22 @@
 """T108 finite development app and one foreground request; real sends need exact approval."""
 
-import argparse
 import asyncio
-from datetime import datetime
 import getpass
 import hashlib
 import importlib.util
 import ipaddress
 import json
-import os
-from pathlib import Path
 import sys
 import time
+from datetime import datetime
+from pathlib import Path
 from uuid import UUID
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "backend"), str(ROOT)]
+from app.agents import head_course_planning_wire as plan_wire  # noqa: E402
 from app.services import head_course_generation as generation  # noqa: E402
 from app.services import head_course_materials as m  # noqa: E402
-from app.agents import head_course_planning_wire as plan_wire  # noqa: E402
 from app.services.free_course_snapshots import SnapshotError, canonical, digest  # noqa: E402
 from scripts import head_course_deepseek_wire as direct  # noqa: E402
 
@@ -101,8 +99,9 @@ def planning_body(inputs):
 
 
 async def database(action):
-    from app.core.database import create_database_engine
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.core.database import create_database_engine
 
     generation.require_development_database()
     engine = create_database_engine()
@@ -136,6 +135,7 @@ async def prepare(owner, cid, oid):
             raise SnapshotError("HEAD_DIRECT_WINDOW_MISMATCH")
         if window:
             from sqlalchemy.engine import make_url
+
             from app.core.database import get_database_url
 
             if (
@@ -466,6 +466,7 @@ def approval_check(vault, approval):
 def send(stage, vault, approval, *, transport=None, key=None):
     import httpx
     from cryptography.fernet import Fernet
+
     from scripts import course_trial_transport as transport_io
 
     sha = approval_check(vault, approval)
@@ -717,69 +718,6 @@ def forbidden(*args, **kwargs):
     raise RuntimeError("HEAD_GOAL_NO_BACKGROUND_PROVIDER")
 
 
-def serve(
-    port=8178, *, stack_only=False, replay_only=False, queue_only=False,
-    binary_search_only=False, live_reuse=False, stack_boundaries=False,
-):
-    import uvicorn
-    from app.core import provider_factory
-    from fastapi.responses import JSONResponse
-    from app.main import app
-
-    if stack_boundaries == "goal_selection":
-        from app.core.database import get_database_url
-        from scripts.stack_goal_selection_trial import require_database
-
-        require_database(get_database_url())
-    elif stack_boundaries:
-        from app.core.database import get_database_url
-        from scripts.stack_multiscene_trial import require_database
-
-        require_database(
-            get_database_url(), fixture=False, fixed=stack_boundaries == "fixed_outline",
-            evidence=stack_boundaries == "practice_evidence",
-        )
-    elif live_reuse:
-        from app.services.course_trial_publication import LIVE_REUSE, require_database
-
-        require_database(profile=LIVE_REUSE["head"])
-    elif replay_only:
-        from app.services.course_trial_replay import require_database
-
-        require_database()
-    elif stack_only or queue_only or binary_search_only:
-        from app.services.course_trial_publication import BINARY_SEARCH, QUEUE, STACK, require_database
-
-        profile = BINARY_SEARCH if binary_search_only else QUEUE if queue_only else STACK
-        require_database(profile=profile)
-    else:
-        generation.require_development_database()
-        if not generation.development_enabled():
-            raise SnapshotError("HEAD_DEVELOPMENT_REQUIRED")
-    provider_factory.build_default_provider_gateway = forbidden
-    provider_factory.build_server_provider_gateway = forbidden
-    # Reuse the previous explicit loopback-only network guard, never inherit its fixed import route.
-    sys.addaudithook(raw_io_audit)
-
-    @app.middleware("http")
-    async def no_extra_operations(request, call_next):
-        path = request.url.path.rstrip("/")
-        if request.method == "POST" and (
-            path.endswith(("/operations", "/tutor-turns"))
-            or (
-                (stack_only or queue_only or binary_search_only or replay_only or live_reuse
-                 or stack_boundaries)
-                and path.endswith("/free-courses")
-            )
-        ):
-            return JSONResponse(
-                {"code": "HEAD_GOAL_EXTRA_OPERATION_DISABLED"}, status_code=409
-            )
-        return await call_next(request)
-
-    uvicorn.run(app, host="127.0.0.1", port=port, access_log=False)
-
-
 def raw_io_audit(event, args):
     if event in {"socket.connect", "socket.getaddrinfo"}:
         host = (
@@ -874,116 +812,5 @@ def publish_chain(vault, approval):
     return result
 
 
-def main():
-    global PACKAGE
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(
-        "--profile",
-        choices=["t108", "reuse", "fixed", "direct", "empty", "empty-r02"],
-        default="t108",
-    )
-    group = p.add_mutually_exclusive_group(required=True)
-    group.add_argument("--inspect", action="store_true")
-    group.add_argument("--serve", action="store_true")
-    group.add_argument("--prepare", action="store_true")
-    group.add_argument("--send", choices=["plan", "generate", "repair"])
-    group.add_argument("--publish", action="store_true")
-    p.add_argument("--vault", type=Path)
-    p.add_argument("--approval", type=Path)
-    p.add_argument("--owner", type=UUID)
-    p.add_argument("--course", type=UUID)
-    p.add_argument("--operation", type=UUID)
-    args = p.parse_args()
-    if args.profile == "reuse":
-        PACKAGE = REUSE_PACKAGE
-    if args.profile == "fixed":
-        PACKAGE = FIXED_PACKAGE
-    if args.profile == "direct":
-        PACKAGE = DIRECT_PACKAGE
-    if args.profile == "empty":
-        PACKAGE = EMPTY_PACKAGE
-    if args.profile == "empty-r02":
-        PACKAGE = EMPTY_R02_PACKAGE
-    if args.inspect:
-        print(
-            json.dumps(
-                dict(
-                    package_sha256=package_digest(),
-                    provider_calls=0,
-                    status="prepared_not_authorized",
-                )
-            )
-        )
-        return
-    if any(
-        k.startswith(("EDUMIND_PROVIDER", "EDUMIND_CREDENTIAL", "DEEPSEEK", "OPENAI"))
-        for k in os.environ
-    ):
-        p.error("Use clean environment; no Provider credentials or .env")
-    if args.serve:
-        serve()
-        return
-    if args.vault is None:
-        p.error("--vault required")
-    if PACKAGE in FIXED_PACKAGES and (
-        args.vault != profile_vault()
-        or args.vault.is_symlink()
-        or not args.vault.is_dir()
-        or args.vault.stat().st_mode & 0o077
-    ):
-        p.error("Use the new dedicated fixed-batch vault with mode 0700")
-    if args.prepare:
-        if PACKAGE in DIRECT_PACKAGES:
-            package_digest()
-        if not all((args.owner, args.course, args.operation)):
-            p.error("Actual existing owner/course/operation required")
-        context = asyncio.run(prepare(args.owner, args.course, args.operation))
-        if PACKAGE in FIXED_PACKAGES and (
-            (args.vault / "STOP").exists()
-            or context["planning_inputs"]["original_goal"] != profile_goal()
-        ):
-            raise SnapshotError("HEAD_PACKAGE_PROFILE_MISMATCH")
-        prepared = planning_body(context["planning_inputs"])
-        if PACKAGE in EMPTY_PACKAGES:
-            verify_empty_request("plan", prepared, context["planning_inputs"])
-        raw_io.exclusive(args.vault / "context.json", canonical(context))
-        raw_io.exclusive(
-            args.vault / "plan.prepared-request.json",
-            canonical(prepared),
-        )
-        print(
-            "Actual app goal snapshotted. No Provider call; authorization still required."
-        )
-        return
-    if args.approval is None:
-        p.error("Exact separate approval required")
-    approval = read(args.approval)
-    try:
-        if args.send:
-            send(args.send, args.vault, approval)
-        else:
-            publish_saved(args.vault, approval)
-    except BaseException as error:
-        if not (args.vault / "STOP").exists():
-            if PACKAGE in FIXED_PACKAGES:
-                raw_io.exclusive(
-                    args.vault / "terminal.failure.json",
-                    canonical(
-                        dict(
-                            stage=args.send or "publish",
-                            error_type=type(error).__name__,
-                            code=getattr(error, "code", None),
-                        )
-                    ),
-                )
-            raw_io.exclusive(args.vault / "STOP", b"failed/unknown; no retry\n")
-        print(
-            "STOPPED: preserve originals and failures; no next request.",
-            file=sys.stderr,
-        )
-        raise SystemExit(2) from None
-    print("Step complete; no next call scheduled. Preserve vault.")
-
-
 if __name__ == "__main__":
-    main()
+    raise SystemExit("Legacy generation retired. See repository history before Phase 2 T065.")

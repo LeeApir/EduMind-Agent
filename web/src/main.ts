@@ -1,7 +1,9 @@
 import { createApp } from "vue";
 import { createPinia } from "pinia";
+import { createWebHistory, RouterView } from "vue-router";
 
-import App from "./ProductApp.vue";
+import { createWorkspaceRouter } from "./router";
 import "./styles.css";
 
-createApp(App).use(createPinia()).mount("#app");
+const router = createWorkspaceRouter(createWebHistory());
+createApp(RouterView).use(createPinia()).use(router).mount("#app");

@@ -1,0 +1,1414 @@
+EduMind Agent 开发执行日志
+任务状态来源：task.json；产品范围来源：docs/PRD.md。
+MVP 0.2 起格式：[YYYY-MM-DDTHH:mm:ss] [Task ID] EVENT | executor=执行人 | branch=分支；时间使用项目本地时间，不附加时区后缀
+START 和 RESUME 记录 branch；其他事件只保留 executor，已完成评审的 VERIFIED 可追加 | reviewer=姓名
+正文：改动摘要 | 验证结果 | 遗留问题 | 下一步
+MVP 0.1 历史记录保留原格式，不补写人员字段。
+只追加，不覆盖历史；禁止记录密钥和敏感学习内容。
+VERIFIED 表示验证通过并准备提交，完成以 Git 中的 Task-Completed 标记为准。
+查找完成提交：git log --fixed-strings --grep='Task-Completed: <任务 ID>'
+
+[2026-11-16T23:18:03] [PHASE-2-T002] START | executor=Lee | branch=codex/acceptance-cleanup-t102
+改动摘要：领取九个T102退役包清理及导航更新 | 验证结果：用户改动隔离，已定位共享依赖和专属消费者 | 遗留问题：恢复索引和定向检查 | 下一步：保留原历史，清理专属过程材料
+
+[2026-11-16T23:21:48] [PHASE-2-T002] VERIFIED | executor=Lee
+改动摘要：九个T102过程包与专属消费者退役，更新导航和按需恢复 | 验证结果：66来源摘要、单文件恢复、共享回归9项、路径/链接/保护摘要/账本/diff通过 | 遗留问题：旧失败保留，其他退役候选未处理 | 下一步：本地提交后停止，不推送或启动重设计
+
+[2026-11-16T23:40:37] [PHASE-2-T003] START | executor=Lee | branch=codex/acceptance-cleanup-t102
+改动摘要：整理全部现存验收材料的保留用途与开发入口 | 验证结果：214目录与22非缓存顶层文件已盘点，用户改动隔离 | 遗留问题：区分回归依赖和历史试验 | 下一步：交付单一清单，不删除或执行旧批次
+
+[2026-11-16T23:42:48] [PHASE-2-T003] VERIFIED | executor=Lee
+改动摘要：交付236项用途清单并精简开发入口，修正候选中23个回归引用 | 验证结果：覆盖/分类/链接/原任务不变、账本和diff检查通过；Provider0、材料删除0 | 遗留问题：126个退役候选仍需随实际消费者处置，不承诺完整动态依赖证明 | 下一步：本地提交；后续按需查阅，不以清空历史为重设计前置
+
+[2026-11-16T23:48:43] [PHASE-2-T004] START | executor=Lee | branch=codex/acceptance-cleanup-t102
+改动摘要：集中清理T003确认候选及专属消费者，复杂共享依赖保留 | 验证结果：用户改动隔离，基线787436a，Provider授权0 | 遗留问题：消费者闭合核对与恢复索引 | 下一步：执行有限清理并结束本轮，不扩框架或逐包试验
+
+[2026-11-16T23:54:08] [PHASE-2-T004] VERIFIED | executor=Lee
+改动摘要：退役434文件（60目录、15顶层文档、38脚本、23专属测试），保留66个依赖候选，更新恢复与最终导航 | 验证结果：来源摘要/恢复、20项定向检查、T107双课映射、保留摘要/引用/链接/账本/diff通过；Provider0 | 遗留问题：复杂共享依赖暂留，历史相对链接按准确Git来源恢复 | 下一步：本地提交后结束清理，进入重设计讨论，不自动领取或调用
+
+[2026-11-17T22:48:37] [PHASE-2-T005] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：领取获准页面历史与维护文档清理、入口收敛 | 验证结果：48文件与787436a来源逐字节一致，未发现外部执行消费者 | 遗留问题：恢复抽查与入口检查 | 下一步：扩展现有索引，保留批准绑定及用户改动
+
+[2026-11-17T22:49:31] [PHASE-2-T005] VERIFIED | executor=Lee
+改动摘要：已删除16页面包42文件及6维护Markdown；已修改README阶段入口、AGENTS规则引用、旧方向历史提示、恢复导航/现有分类及索引；批准JSON与绑定设计、恢复工具、旧试验脚本/回放链/夹具及用户修改保留不动，本轮目标无新增依赖暂留 | 验证结果：manage_acceptance_archive.py check-source --index docs/maintenance/acceptance-retirement-trials-20261116.json检查482文件；同索引对docs/design/phase-1.5-home-t023/README.md执行restore/check通过；Python静态消费者、保留设计字节、入口链接及旧任务一致核对通过；git diff --check通过 | 遗留问题：历史账本证据链接按原Git来源与恢复索引解释，不改历史；无浏览器/Provider/数据库/历史试验，静态扫描不声称覆盖任意动态路径 | 下一步：本地提交并停止；T001不领取，后续依赖整理待评审
+
+[2026-11-17T23:14:22] [PHASE-2-T006] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：有限解耦Qwen旧测试，按实际断言对照产品回归 | 验证结果：已有凭据/撤销/审核覆盖，待补结构化失败清理组合 | 遗留问题：隔离PG定向验证 | 下一步：补现有产品测试，通过后移除旧测试，其他依赖暂留
+
+[2026-11-17T23:15:55] [PHASE-2-T006] VERIFIED | executor=Lee
+改动摘要：在test_provider_connection_gateway.py现有临时连接测试补schema/length/http403/timeout与异常/日志/Authorization清理断言；删除scripts/tests/test_qwen_review_attempt.py，两个直接脚本引用指向已有产品测试。已有审核绑定/摘要由test_hybrid_resource_review.py覆盖，连接删除由test_provider_connections_persistence.py覆盖；固定Qwen别名、预算超限、批准/字节/停止账本及诊断包装器key_echo策略属于旧协议，不迁入产品。其他消费者仍用run_qwen_review、qwen_review_attempt、test_evidence_v45及历史材料，均暂留 | 验证结果：backend/.venv/bin/python /tmp/edumind-t006-check.py复用run_catalog_db_tests.test_environment，专用库edumind_catalog_t006_test_decoupling迁移head后运行pytest -q tests/test_provider_connection_gateway.py::test_pg_temporary_single_operation_never_persisted_and_wiped tests/test_provider_connection_gateway.py::test_structured_invalid_json_or_schema_never_published tests/test_provider_connection_gateway.py::test_safe_statuses_ignore_vendor_secret_body tests/test_provider_connections_persistence.py::test_actual_pg_owner_restart_versions_deletion_and_no_plaintext tests/test_hybrid_resource_review.py tests/test_temporary_provider_credentials.py --tb=short：55 passed/0 skipped；ruff与静态依赖/语法及git diff --check通过；旧测试源码可从585f2c5d292aac6a299fa2ac816acba8eb17cb3b恢复 | 遗留问题：冻结旧清单仍保留历史路径，不重写或重跑旧试验；无真实Provider/浏览器/全套数据库回归，新测试无旧入口/跨测试夹具/历史包读取；原用户改动未动 | 下一步：本地提交后停止，不扩展清理或启动T001
+
+[2026-11-18T08:52:31] [PHASE-2-T007] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：整体退役旧审核链并解耦两组混合回归 | 验证结果：23项合成回归通过，当前回放直接清单无删除项 | 遗留问题：来源与恢复检查 | 下一步：删除专属入口与材料并保留组外支持模块
+
+[2026-11-18T08:53:32] [PHASE-2-T007] VERIFIED | executor=Lee
+改动摘要：删除125文件（28旧脚本/测试、97材料）；两组混合回归合成化；qwen_review_attempt仅保留ExactTransport/RawHashStream，qwen_review_budget供Luna/计划准入等组外使用，通用schema/错误解码保留；新恢复索引仅因来源提交不同，非报告体系 | 验证结果：最终定向pytest27 passed；此前含审核回归36 passed/1 skipped（PG未配置，不记通过），复用T006真实PG55项；125来源摘要、单文件restore/check、C01/C02 mapping、剩余源码直接引用/ruff/diff通过。初次恢复检查因假定不存在manifest路径失败且未删除，纠正后通过 | 遗留问题：其他独立路线冻结清单可能记录旧路径，保持历史原件，需按准确Git恢复，不授权重跑；未运行Provider/数据库全套或旧试验，用户改动不动 | 下一步：本地提交后停止
+
+[2026-11-18T09:24:25] [PHASE-2-T008] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：核对四份主说明阶段、实现和运行边界 | 验证结果：对照根账本、ADR0066、Compose、Dockerfile、迁移及Provider/课程接口源码 | 遗留问题：文档修订与链接检查 | 下一步：仅文档治理提交，不扩展其余11份
+
+[2026-11-18T09:25:06] [PHASE-2-T008] VERIFIED | executor=Lee
+改动摘要：四份主说明对齐Phase 2待设计及P1.5收敛；架构区分现有工程/未验质量/后续设计；部署修正0050源码迁移末端和通用预检；Provider区分默认DeepSeek与所选连接适配、真实接入延期，历史断链转恢复导航 | 验证结果：源码/Compose/Dockerfile/迁移静态核对，四文档本地链接及入口存在、旧任务不变、git diff --check通过；未运行测试/数据库/浏览器/部署/Provider | 遗留问题：历史任务描述按当时范围解释，原失败与批准未改；其余11份未处理，用户改动不动 | 下一步：本地提交后停止
+
+[2026-11-18T09:35:16] [PHASE-2-T009] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：核对六份功能规则并集中操作步骤到现有部署说明 | 验证结果：path默认v2兼容v1，mastery与quiz版本仍v1，目录/自由课程资格分别处理 | 遗留问题：修订与静态检查 | 下一步：仅文档提交并停止
+
+[2026-11-18T09:36:00] [PHASE-2-T009] VERIFIED | executor=Lee
+改动摘要：六份规则保留；动画机制归ANIMATION_QUEUE、模板边界归animation-templates、启动命令移到现有DEPLOYMENT；mastery补提示衰减，评分补目录/自由课程区别；path-v2当前默认与v1兼容明确，教学绑定规则改引用 | 验证结果：对照mastery_rules/path_rules/path_versions/quiz_scoring/catalog_assessment/free_course_answers及evidence、模板边界和启动入口；本地链接、旧任务一致与git diff --check通过；未运行测试/Provider/数据库/部署 | 遗留问题：历史故障矩阵仅按原范围解释，不改质量结论，其他历史阶段文档未处理，用户修改不动 | 下一步：本地提交并停止
+
+[2026-11-18T09:51:20] [PHASE-2-T010] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：合并两版路径规则并更新现行链接 | 验证结果：仅掌握度文档存在组外现行链接，未发现执行依赖 | 遗留问题：合并与链接检查 | 下一步：本地文档提交
+
+[2026-11-18T09:51:20] [PHASE-2-T010] VERIFIED | executor=Lee
+改动摘要：新增统一path-rules.md、删除path-rules-v1/v2.md并更新掌握度链接 | 验证结果：共用算法与v2独有段落原文保留、链接/引用/diff通过 | 遗留问题：无产品语义变化；原文可由af1deb59f8adaa9688fa251229e271000cb9e6a8追溯 | 下一步：本地提交并停止
+
+[2026-11-18T09:55:12] [PHASE-2-T011] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：核对五份历史文件，任务计划与Compose记录可退役，三份独有历史/摘要依赖保留 | 验证结果：两删除项与现有787436a索引来源一致；有限验收补充被five_hour/generation_mini清单校验 | 遗留问题：操作承载、恢复与链接检查 | 下一步：更新现有记录并提交
+
+[2026-11-18T09:55:36] [PHASE-2-T011] VERIFIED | executor=Lee
+改动摘要：删除任务规划和Compose历史记录；恢复操作注意事项并入DEPLOYMENT；需求稿明确历史；有限验收补充与旧方向原字节保留，现有分类/恢复入口说明三项暂留理由 | 验证结果：现有恢复工具484来源摘要、compose单文件restore/check、静态执行引用/现行链接/两保留文件字节/旧任务一致及diff通过 | 遗留问题：五小时/generation-mini仍需有限补充原摘要，其他两份保留独有历史细则；旧ADR链接按恢复索引追溯，不改冻结原件；Provider/DB/测试/部署0，用户改动不动 | 下一步：本地提交并停止
+
+[2026-11-18T10:05:15] [PHASE-2-T012] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：迁移头插回放必要映射与装配，保留所有原件 | 验证结果：已捕获C01/C02完整公共与私有映射基线 | 遗留问题：定向回归与来源核对 | 下一步：普通源码导入替换动态执行
+
+[2026-11-18T10:07:25] [PHASE-2-T012] VERIFIED | executor=Codex
+改动摘要：T107映射及T104所需纯校验/装配函数迁入head_course_replay_mapping.py，普通延迟导入；开发入口显式包含仓库根导入路径，不再依赖历史脚本sys.path副作用；原件全部保留 | 验证结果：backend/.venv/bin/python /tmp/edumind-t012-check.py复用既有隔离环境在edumind_catalog_p15_t107_t012升至head并执行pytest -q tests/test_head_course_replay.py --tb=short：22 passed/0 skipped，涵盖禁执行acceptance Python、篡改来源拒绝及PG/ASGI权限答题幂等；首次收集缺scripts包路径失败已修正；C01/C02完整公共私有映射一致，7函数AST一致、68原件字节不变，ruff check及git diff --check通过 | 遗留问题：保留p15_minimal_contract/p15_agent_pilot/p15_head_insertion_engine共享源码及冻结schemas、T106候选/清单、T107批准清单与样例；旧prepare_mapping.py仍只读校验摘要、不执行；未运行浏览器/真实Provider/历史试验，用户修改不动 | 下一步：本地提交后停止，不处理其他路线
+
+[2026-11-18T10:17:36] [PHASE-2-T013] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：批准附件只读恢复与两处消费者接线 | 验证结果：当前仓库非浅克隆，无已跟踪CI工作流；原用户修改保持 | 遗留问题：严格失败分支及消费者验证 | 下一步：复用现有工具与测试，不恢复整包
+
+[2026-11-18T10:20:15] [PHASE-2-T013] VERIFIED | executor=Codex
+改动摘要：archive_paths新增严格批准字节读取，两处消费者接线；现存原件摘要错误立即失败，仅缺失可用现有trials索引与固定Git原件，禁隐式懒加载/自动fetch；DEPLOYMENT补测试完整历史要求 | 验证结果：pytest scripts/tests/test_archive_paths.py 9 passed；/tmp/edumind-t013-check.py复用专用隔离库edumind_catalog_p15_t021_t013验证test_archived_ledgers_and_approved_contract_bytes_stay_frozen 1 passed/0 skipped；integrity()批准41/历史50通过；真实depth1克隆失败、完整克隆成功，实际UI/ADR0028来源可读；ruff及diff通过。初次兼容性未设DB导致夹具错误，已按原规则补跑 | 遗留问题：无仓库CI工作流，未验证远端CI；必须提供索引源提交与blob，缺失明确失败；仅支持本轮trials索引，历史T035整批结果/临时日志未重跑；所有课程、批准原件及用户改动保留 | 下一步：本地提交并停止，不扩展其他路线
+
+[2026-11-18T10:36:03] [PHASE-2-T014] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：区分批准校验与普通行为输入，提取两份最小产品测试夹具 | 验证结果：确认ADR0015/0021绑定原件；旧提案检查器与schema对照保持 | 遗留问题：输入等价和受影响回归 | 下一步：现有fixtures目录提取并验证
+
+[2026-11-18T10:38:35] [PHASE-2-T014] VERIFIED | executor=Codex
+改动摘要：现有backend/tests/fixtures新增shared_learning_plan.json（仅plan/binding/generation）与plan_check_record.json（去除每次重绑check_id/binding）；三个普通测试读取入口改用夹具，间接场景/审核/发布/计划检查消费者继承；批准schema对照及旧提案检查器/测试继续读原件 | 验证结果：/tmp/edumind-t014-isolated.py复用专用PG容器，在edumind_catalog_p15_t021_t014g0/g1/g2运行27个受影响产品测试文件，9+12+331=352 passed/0 skipped；/tmp/t014_no_historical_inputs.py审计钩子禁止读取contract-examples/synthetic-record，全程无触发；原函数/类AST完全一致、夹具严格投影等价、原件/批准登记/旧检查器字节保持，ruff/diff通过。首次合库347通过5失败（跨测试审计数据与未设测试dynamic），按隔离条件修正运行环境后全通过，无断言/产品修改 | 遗留问题：两原件仍供ADR0015/0021批准追溯及旧check_contract/check_plan_correction_proposal使用；旧专属测试不属于产品行为迁移，未运行历史试验或真实Provider；其他历史夹具依赖不扩展；课程及用户修改不动 | 下一步：本地提交并停止
+
+[2026-11-18T10:48:06] [PHASE-2-T015] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：按用户确认范围退役28文件，保留4份教学材料及共享代码 | 验证结果：28文件与HEAD及787436a准确来源逐字节一致 | 遗留问题：索引、恢复抽查及剩余引用 | 下一步：删除后定向检查，不重跑旧试验
+
+[2026-11-18T10:48:51] [PHASE-2-T015] VERIFIED | executor=Codex
+改动摘要：删除分散覆盖diagnostic/budget两组22历史记录、4专属脚本、2专属测试；各组cases.json/human-review.md共4教学文件及共享模块保持；现有trials索引追加28项至512项 | 验证结果：manage_acceptance_archive.py check-source全512项通过；run_distributed_budget.py及distributed-low-01.json各restore/check通过；当前源码无剩余引用，4教学文件及5共享/组外模块与HEAD字节一致，准确删除范围/账本/diff通过；不跑旧试验、数据库或Provider | 遗留问题：Luna过程/Schema/准入、计划边界、最终审核/last-candidate及review-remaining历史清单仍保留摘要引用；这些组外旧入口须按准确Git来源恢复清单绑定原件才可运行，不能宣称删除后直接可运行。恢复工具写入忽略归档区，不自动补原路径或授予运行权限；历史结论、课程、用户修改不动 | 下一步：本地提交后停止
+
+[2026-11-18T10:56:04] [PHASE-2-T016] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：核对review-config，22删除候选及混合诊断测试旧原件可复用787436a索引；保留2教学材料及共享实现 | 验证结果：组外Python消费者仅混合test_failure_observation，旧清单摘要引用不作为产品依赖；产品adapter已有错误/用量/脱敏覆盖 | 遗留问题：直接共享诊断回归替换旧批次装配后验证 | 下一步：定向Mock及来源恢复检查
+
+[2026-11-18T10:58:05] [PHASE-2-T016] VERIFIED | executor=Codex
+改动摘要：review-config-r01退役18记录、prepare/run comparison及observed共3脚本、1专属测试；保留cases.json/human-review.md及所有课程；test_failure_observation改直接共享诊断与最小合成输入，保留脱敏/未知用量/来源与完整或部分响应摘要/流取消完成边界，旧固定请求/预算/批准/账本停止协议退役；adapter实际错误回归复用现有产品测试 | 验证结果：定向pytest三个文件79 passed/0 skipped；初次枚举名收集错误已按现有枚举修正；来源535项、旧混合测试与失败结果2项restore/check通过；剩余源码无删除项引用，2教学材料/5共享模块字节不变，ruff/diff通过；无DB/真实Provider/历史试验 | 遗留问题：Luna、计划边界、最终审核、last-candidate与review-remaining旧清单保留摘要，旧入口需先恢复准确原件（包括旧混合测试版本）才能运行；当前混合测试不可冒充冻结旧字节。原件恢复复用trials索引787436a，组外旧路线/用户修改不动 | 下一步：本地提交后停止，不继续扩大清理
+
+[2026-11-18T11:04:24] [PHASE-2-T017] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：退出旧账本与旧成绩复核，保留批准/迁移完整性及当次执行能力 | 验证结果：确认旧check混合读取固定results，run会覆盖原件；本次仅改入口与定向测试 | 遗留问题：本次输出验证及拒绝分支 | 下一步：不执行整套T035，保留历史原件
+
+[2026-11-18T11:06:31] [PHASE-2-T017] VERIFIED | executor=Codex
+改动摘要：T021混合测试移除历史账本字节/旧blocked状态断言，批准附件30份仍校验；T035 integrity保留41批准文件与46迁移源码，退出4历史账本摘要；--check只声明完整性通过且明确产品回归未运行/旧成绩未验证；run仅写并验证本次output/summary.json，保留隔离执行及全部失败拒绝，历史EVIDENCE读写退出；DEPLOYMENT同步入口语义 | 验证结果：PYTHONPATH=backend:scripts backend/.venv/bin/python -m pytest -q backend/tests/test_p15_integration_checker.py --tb=short为23 passed；/tmp/edumind-t017-check.py按既有模块级夹具在edumind_catalog_p15_t021_t017库执行批准测试1 passed；均0 skipped；实际--check批准41/迁移46通过，ruff/diff/7历史原件字节及其他产品函数AST核对通过 | 遗留问题：run执行能力仅合成子进程接线验证，未执行整套T035/真实Provider/旧批次；T021 run_checks及legacy archive恢复回归保留；历史原件/课程/用户修改不动 | 下一步：本地提交后停止
+
+[2026-11-18T15:43:56] [PHASE-2-T018] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：恢复四主题历史浏览入口 | 验证结果：四课属于同一原访客且原件索引在位 | 遗留问题：会话恢复与实际页面核对 | 下一步：复用启动器打开四课
+
+[2026-11-18T15:45:49] [PHASE-2-T018] VERIFIED | executor=Lee
+改动摘要：现有启动器增加 --open-courses，原访客登录与四主题入口集中 | 验证结果：四课候选/版本、页面初帧/四题、学习记录通过，实际有界本机浏览窗口已打开；Ruff/账本/diff通过，Provider0 | 遗留问题：本机会话标准有效期两小时，过期可用同命令重开 | 下一步：本地提交后停止
+
+[2026-11-19T14:03:29] [PHASE-2-T019] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：制作栈 v2 静态原型 | 验证结果：核对封存课程 | 遗留问题：待交互验证 | 下一步：完成课堂与练习
+[2026-11-19T14:05:56] [PHASE-2-T019] VERIFIED | executor=Lee
+改动摘要：五帧、七块与四题共享课堂状态 | 验证结果：Chromium 走通 pop、解释、返回及四题提交，截图见 docs/design/prototypes/stack-v2/screenshots | 遗留问题：作答限当前页面会话 | 下一步：用户体验原型
+
+[2026-11-24T09:12:01] [PHASE-2-T020] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：迭代栈 v2 三入口原型 | 验证结果：已核对本地封存素材 | 遗留问题：待验证场景播放与跳转 | 下一步：接入场景讲稿和动作
+
+[2026-11-24T09:18:47] [PHASE-2-T020] VERIFIED | executor=Lee
+改动摘要：四幕授课、问题详解与变式练习定位 | 验证结果：Chromium 实测双预测、L26/L27 回跳、错题回看及四题通过，截图见原型目录 | 遗留问题：讲稿以定时文字呈现，刷新重开 | 下一步：用户体验原型
+
+[2026-11-24T16:59:56] [PHASE-2-T021] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：合并课堂演示和短讲稿 | 验证结果：已核对封存帧与现有播放逻辑 | 遗留问题：待验证幕内步进 | 下一步：调整播放控制和场景
+
+[2026-11-24T17:02:33] [PHASE-2-T021] VERIFIED | executor=Lee
+改动摘要：单区域课堂、点击开始、幕内步进与动作后代码入口 | 验证结果：Chromium 实测静止首屏、出入栈连续播放、代码往返和随堂作答通过，截图见原型目录 | 遗留问题：课堂讲稿为定时文字 | 下一步：用户体验原型
+
+[2026-11-24T17:26:53] [PHASE-2-T022] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：调整课堂播放器底栏和手动跨幕 | 验证结果：已查看本地 OpenMAIC 控件 | 遗留问题：待验证手动和自动接续 | 下一步：更新控件与共享推进逻辑
+
+[2026-11-24T17:28:03] [PHASE-2-T022] VERIFIED | executor=Lee
+改动摘要：居中图标控件、幕尾即时切幕与末幕随堂练习入口 | 验证结果：Chromium 实测键鼠、手动与自动接续、目录跳幕和练习焦点通过，更新课堂截图 | 遗留问题：本轮沿用本地讲稿和场景 | 下一步：用户体验原型
+
+[2026-11-24T17:32:02] [PHASE-2-T023] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：移除课堂底栏步数提示 | 验证结果：已定位模板和占位样式 | 遗留问题：待复验居中 | 下一步：移除标签与布局槽位
+
+[2026-11-24T17:32:29] [PHASE-2-T023] VERIFIED | executor=Lee
+改动摘要：移除底栏步数和占位样式 | 验证结果：Chromium 逐步与跨幕复验、居中检查通过，课堂截图已更新 | 遗留问题：无 | 下一步：用户体验原型
+
+[2026-11-24T18:24:10] [PHASE-2-T024] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：重排讲解详解为连续讲义 | 验证结果：核对原课正文、C 代码和五帧轨迹 | 遗留问题：待测案例跳转和课堂返回 | 下一步：实现讲义布局与可选演示
+
+[2026-11-24T18:27:05] [PHASE-2-T024] VERIFIED | executor=Lee
+改动摘要：连续讲义、右侧锚点、折叠演示及课堂高亮定位 | 验证结果：Chromium 走通直读与出栈往返，无 HTTP 请求，截图已更新 | 遗留问题：无 | 下一步：用户体验讲义
+
+[2026-11-25T08:40:10] [PHASE-2-T025] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：整理单栏讲义并按需创建轨迹演示 | 验证结果：核对课堂讲稿和既有代码往返 | 遗留问题：待测演示挂载时机 | 下一步：调整文档目录与折叠入口
+
+[2026-11-25T08:43:21] [PHASE-2-T025] VERIFIED | executor=Lee
+改动摘要：单栏讲义、三章节目录和本地轨迹按需挂载 | 验证结果：Chromium 宽屏连读、锚点、课堂往返和播放器创建时机通过；HTTP 请求 0 | 遗留问题：缺轨迹分支为离线提示 | 下一步：用户体验讲义
+
+[2026-11-25T08:47:34] [PHASE-2-T026] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：将三个章节锚点移到左栏 | 验证结果：核对现有课堂和讲义布局 | 遗留问题：待浏览器复验 | 下一步：复用课堂栅格和导览样式
+
+[2026-11-25T08:48:16] [PHASE-2-T026] VERIFIED | executor=Lee
+改动摘要：左侧三章目录与课堂栅格对齐 | 验证结果：Chromium 双栏、锚点和课堂往返通过，已更新截图 | 遗留问题：无 | 下一步：用户体验讲义
+
+[2026-11-25T08:54:17] [PHASE-2-T027] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：新建二分查找 v2 原型 | 验证结果：核对 T131 候选、材料摘要和六帧记录 | 遗留问题：待验证两条浏览器路径 | 下一步：实现固定数组课堂与讲义
+
+[2026-11-25T09:00:59] [PHASE-2-T027] VERIFIED | executor=Lee
+改动摘要：T131 六帧按三轮编排，可从课堂代码跳转到双栏讲义并按需展开轨迹 | 验证结果：Chromium 两条路径与栈课共享播放器回归通过，C 程序输出 1、HTTP 请求为 0 | 遗留问题：随堂练习留到画像与掌握度开发 | 下一步：通过 binary-search/classroom.html 体验原型
+
+[2026-11-25T09:04:25] [PHASE-2-T028] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：恢复二分查找三视图 | 验证结果：核对 T131 对应四题、代码和判定材料 | 遗留问题：待测离线交互 | 下一步：接入练习和对应讲义回看
+
+[2026-11-25T09:07:03] [PHASE-2-T028] VERIFIED | executor=Lee
+改动摘要：补齐三栏、原四题及错题回看 | 验证结果：Chromium 走通四题错答订正、反馈保留和原课堂/讲义路径，HTTP 请求为 0 | 遗留问题：作答状态仅在当前页面会话内 | 下一步：通过二分查找原型体验三栏
+
+[2026-11-25T09:16:44] [PHASE-2-T029] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：新增宽屏学习首页和进度续学 | 验证结果：核对两门课的播放器定位参数和课堂画面 | 遗留问题：待测本地文件跨页恢复 | 下一步：实现首页及课堂记录
+
+[2026-11-25T09:21:40] [PHASE-2-T029] VERIFIED | executor=Lee
+改动摘要：共享课程图示的宽屏首页、关键词找课和最近一门课续学 | 验证结果：Chromium 精确返回二分 f2，栈课续学、再次打开降级和两门课回归通过 | 遗留问题：最近记录保存在当前浏览器 | 下一步：从 home/index.html 体验连续学习
+
+[2026-11-25T09:27:42] [PHASE-2-T030] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：校正学习首页的全站导航和目标入口 | 验证结果：核对 Vue 首页、工作区入口和旧七页原型 | 遗留问题：待测往返和模式条件 | 下一步：接续已有原型页面
+
+[2026-11-25T09:32:25] [PHASE-2-T030] VERIFIED | executor=Lee
+改动摘要：恢复左侧导航、一句话学习目标和可选偏好，接续旧大纲及工作区 | 验证结果：Chromium 实点全部入口和两课原位续学，旧七页回归通过 | 遗留问题：大纲、档位和签核目录使用离线示例 | 下一步：从 home/index.html 体验
+
+[2026-11-25T09:40:35] [PHASE-2-T031] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：统一首页和工作区侧栏与主题 | 验证结果：核对图谱侧栏参考、现有入口和课程主题 | 遗留问题：待测实际跳转和视觉 | 下一步：实现共享侧栏及配色
+
+[2026-11-25T09:44:11] [PHASE-2-T031] VERIFIED | executor=Lee
+改动摘要：按图谱页结构共享侧栏，工作区使用首页主题 | 验证结果：Chromium 比较视觉和实际点击跨页、返回与续学，既有原型回归通过 | 遗留问题：主题应用于从首页串联的工作区预览 | 下一步：从学习首页或图谱入口体验
+
+[2026-11-25T09:48:25] [PHASE-2-T032] START | executor=Lee | branch=codex/lean-delivery-rules
+改动摘要：合并原型设置入口 | 验证结果：核对共享侧栏和两项静态设置视图 | 遗留问题：待验旧链接兼容 | 下一步：合并说明并复验
+
+[2026-11-25T09:49:26] [PHASE-2-T032] VERIFIED | executor=Lee
+改动摘要：保留模型设置入口并将档位说明并入同页 | 验证结果：Chromium 验证入口、说明、旧链接和返回，页面回归通过 | 遗留问题：无 | 下一步：从学习首页进入模型设置体验
+
+[2026-11-25T09:55:54] [PHASE-2-T001] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：领取三标签迁移设计，首课选 T131 二分查找 | 验证结果：已核对任务范围与原型交接 | 遗留问题：需验证 OM 与 Vue 的接点、设计待确认 | 下一步：核对组件、数据及续学位置
+
+[2026-11-25T09:59:54] [PHASE-2-T001] VERIFIED | executor=Codex
+改动摘要：形成首页、工作区、OM 接入及二分 v2 续学迁移设计 | 验证结果：原型 Chromium 首学及 f2 原位续学、讲义往返、四题反馈通过；Vue 3 控制固定上游计时模块的隔离验证通过，详见 docs/design/phase-2-learning/migration.md | 遗留问题：用户尚未确认，T001 保持 in_progress | 下一步：核对本机书签、私有课程入口和练习门禁后再拆实施任务
+
+[2026-11-25T10:02:29] [PHASE-2-T001] VERIFIED | executor=Codex
+改动摘要：用户确认 fffc263 设计，在 PRD §9.1 登记原访客范围、f2 原句及练习权限 | 验证结果：git diff --exit-code fffc263 -- docs/design/phase-2-learning 与 check-om-vue.mjs 通过，账本及空白检查通过 | 遗留问题：生产 Vue 全路径待实施后验收 | 下一步：单独拆分生产前端任务，等待清单确认
+
+[2026-11-25T10:03:42] [PHASE-2-T001] VERIFIED | executor=Codex
+改动摘要：设计完成提交 7eaf582 后拆分 T033–T039，原位续学按完整讲稿验收 | 验证结果：核对新增任务依赖、验收条件及待领取状态，既有任务记录逐值一致 | 遗留问题：清单待用户确认 | 下一步：确认后从 T033 开始
+
+[2026-11-25T10:07:52] [PHASE-2-T033] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：把 T131 v2 的同版材料绑定到三幕讲解 | 验证结果：已核对前置任务 | 遗留问题：待验收 | 下一步：绑定已确认的 T131 投影
+
+[2026-11-25T10:08:35] [PHASE-2-T033] VERIFIED | executor=Codex
+改动摘要：把 T131 v2 的同版材料绑定到三幕讲解 | 验证结果：vue-tsc -b；vitest run tests/t131.spec.ts tests/course-visualization.spec.ts，类型检查及 14 项通过 | 遗留问题：见验收记录 | 下一步：检查提交及账本
+
+[2026-11-25T10:09:07] [PHASE-2-T034] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：从学习首页打开原访客已有的二分 v2 | 验证结果：已核对前置任务 | 遗留问题：待验收 | 下一步：接通首页与已就绪的 T131 v2
+
+[2026-11-25T10:09:25] [PHASE-2-T034] VERIFIED | executor=Codex
+改动摘要：从学习首页打开原访客已有的二分 v2 | 验证结果：vue-tsc -b；vitest run tests/learning-home.spec.ts tests/course-outline.spec.ts tests/course-workspace.spec.ts，20 项通过；原访客浏览器整线在 T039 复核 | 遗留问题：见验收记录 | 下一步：检查提交及账本
+
+[2026-11-25T10:09:44] [PHASE-2-T035] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：在课堂按讲稿播放和步进六个程序帧 | 验证结果：已核对前置任务 | 遗留问题：待验收 | 下一步：实现固定数组和单一播放控制器
+
+[2026-11-25T10:11:05] [PHASE-2-T035] VERIFIED | executor=Codex
+改动摘要：在课堂按讲稿播放和步进六个程序帧 | 验证结果：vue-tsc -b；vitest run tests/binary-classroom.spec.ts tests/t131.spec.ts，时钟验证停播、继续、手动及自动跨幕、终帧，3 项通过 | 遗留问题：见验收记录 | 下一步：检查提交及账本
+
+[2026-11-25T10:12:01] [PHASE-2-T036] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：从课堂查看对应代码并返回原句 | 验证结果：已核对前置任务 | 遗留问题：待验收 | 下一步：实现三章讲义及独立六帧演示
+
+[2026-11-25T10:12:13] [PHASE-2-T036] VERIFIED | executor=Codex
+改动摘要：从课堂查看对应代码并返回原句 | 验证结果：vue-tsc -b；vitest run tests/binary-classroom.spec.ts，讲义定位、按需呈现、f5 返回 f2 原句、超时不跳步均通过 | 遗留问题：见验收记录 | 下一步：检查提交及账本
+
+[2026-11-25T10:12:25] [PHASE-2-T037] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：在随堂练习标签复用现有题组和权限 | 验证结果：已核对前置任务 | 遗留问题：待验收 | 下一步：在独立标签挂载原有题组组件
+
+[2026-11-25T10:13:41] [PHASE-2-T037] VERIFIED | executor=Codex
+改动摘要：在随堂练习标签复用现有题组和权限 | 验证结果：vue-tsc -b；vitest run tests/course-exercises.spec.ts tests/binary-classroom.spec.ts，9 项通过，现有提交限制、回执恢复和新终幕入口通过 | 遗留问题：见验收记录 | 下一步：检查提交及账本
+
+[2026-11-25T10:14:32] [PHASE-2-T038] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：从首页继续到同一身份上次听到的讲稿 | 验证结果：已核对前置任务 | 遗留问题：待验收 | 下一步：实现按身份及版本核对的本机书签
+
+[2026-11-25T10:17:21] [PHASE-2-T038] VERIFIED | executor=Codex
+改动摘要：从首页继续到同一身份上次听到的讲稿 | 验证结果：vue-tsc -b；vitest run tests/classroom-bookmark.spec.ts tests/binary-classroom.spec.ts tests/learning-home.spec.ts tests/course-workspace.spec.ts，18 项通过，浏览器刷新和关闭重开由 T039 串联复验 | 遗留问题：见验收记录 | 下一步：检查提交及账本
+
+[2026-11-25T10:17:37] [PHASE-2-T039] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：在真实 Vue 入口验收首次学习和原位续学 | 验证结果：已核对前置任务 | 遗留问题：待验收 | 下一步：从原访客的真实 Vue 首页实测及回归
+
+[2026-11-25T10:25:58] [PHASE-2-T039] VERIFIED | executor=Codex
+改动摘要：在真实 Vue 入口验收首次学习和原位续学 | 验证结果：backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing 和 catalog-only；web 下 pnpm test run、pnpm build、pnpm lint；python3 scripts/check_catalog_workflow.py，两个真实 Vue/API 模式以原访客完成 f2→L13→f5→f2、刷新及关闭浏览器重开后同句暂停；四题、旧反馈往返、窄屏目录、旧课入口通过，课程 API 写入 0。314 项测试通过，构建含许可，lint 0 错误、95 条警告。 | 遗留问题：见验收记录 | 下一步：检查提交及账本
+
+[2026-11-25T10:43:23] [PHASE-2-T040] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：接入私有栈 v2 的四幕授课 | 验证结果：已核对 T127 版本、五帧轨迹、十二句原型讲稿和现有二分入口 | 遗留问题：待实现与浏览器验证 | 下一步：共享播放器及原句续学
+
+[2026-11-25T10:50:56] [PHASE-2-T040] VERIFIED | executor=Codex
+改动摘要：T127 四幕和 T131 共用 Vue 播放器、讲义及按身份和原句恢复的书签 | 验证结果：真实首页 5217 及临时 catalog_only 5297，叠盘取盘、栈 f3 代码 L16/L17 与五帧、两组同帧不同句分别刷新恢复并暂停、二分 f2/L13/f5/f2 通过；课程 API 写入 0。实际命令及证据见 task.json T040。315 项测试通过，构建通过，lint 0 错误、95 条警告 | 遗留问题：私有课需使用有权原访客 | 下一步：后续练习与画像、掌握度另行开发
+
+[2026-11-26T09:54:46] [PHASE-2-T041] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：迁移原型首页布局、课程卡与侧栏 | 验证结果：已对照 5274 结构与 T040 接线 | 遗留问题：待实现与浏览器验证 | 下一步：重用真实课程和导航接线
+
+[2026-11-26T10:02:42] [PHASE-2-T041] VERIFIED | executor=Codex
+改动摘要：5217 首页复用 5274 的目标卡、续学条、双列课程卡及侧栏，保留访客数据来源，档位移入唯一设置入口 | 验证结果：5217 和临时目录模式浏览器通过，筛选导航、匿名隔离和原句暂停续学通过，模拟档位端到端与 316 项前端单测、构建通过。实际命令和证据见 task.json T041 | 遗留问题：在无访问权限的浏览器中仅显示该访客课程与签核目录入口，lint 保留 78 条警告 | 下一步：等待下一项授权
+
+[2026-11-26T10:09:32] [PHASE-2-T042] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：开放四门本地测试示范课 | 验证结果：已核对四个历史 v2 绑定与私有 API 边界 | 遗留问题：待实现和新访客实测 | 下一步：按固定快照提供只读示范
+
+[2026-11-26T10:16:01] [PHASE-2-T042] VERIFIED | executor=Codex
+改动摘要：本地 5217 首页为所有访客开放四门固定 v2 示范，复用课堂、逐帧演示和原句续学 | 验证结果：重载后 5217 和临时目录模式均通过四课浏览、读题、续学与新访客隔离，原访客反馈回归通过。实际命令及证据见 task.json T042，前端 316 项测试与构建通过 | 遗留问题：示范题为只读，提交和评分使用个人课程 | 下一步：等待后续任务授权
+
+[2026-11-26T10:34:57] [PHASE-2-T043] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：以本地完整可学版本替换四门固定示范列表，首页合并为课程 | 验证结果：本地 13 个课程记录中 9 个完整且可学、3 个仅提纲、1 个教学未通过 | 遗留问题：待实现及回归 | 下一步：接通自动列表与多场景只读方式
+
+[2026-11-26T10:41:37] [PHASE-2-T043] VERIFIED | executor=Codex
+改动摘要：5217 首页统一为「课程」，根据本地开发库完整可用状态自动列课 | 验证结果：本地浏览器逐一打开 9 门，栈与二分同句续学、原记录权限通过；后端 3 项、前端 317 项及构建通过。证据与命令见 task.json T043 | 遗留问题：共享课程沿用只读题目 | 下一步：等待后续任务授权
+
+[2026-11-26T16:29:51] [PHASE-2-T044] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：对照原型调整首页进入的共享栈 v2 课堂和讲义 | 验证结果：已核对原型视图、共享入口和现有播放器 | 遗留问题：待浏览器验收 | 下一步：完成宽屏布局、案例定位、原句往返和截图
+
+[2026-11-26T16:39:10] [PHASE-2-T044] VERIFIED | executor=Codex
+改动摘要：共享栈 v2 对照原型重排紧凑顶栏和四幕讲台，讲义显示 C 函数和实际调用行 | 验证结果：5217 的两张 1440 × 900 并排截图已核对，出栈讲义逐帧推进后回到同句且暂停，5217 和临时目录模式回归及 317 项测试和构建均通过 | 遗留问题：窄屏专项与随堂练习按此前排期 | 下一步：等待后续授权
+
+[2026-11-30T20:09:09] [PHASE-2-T045] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：统一真实 Vue 桌面侧栏的收起、展开与本机偏好 | 验证结果：已定位共享、个人和签核课程的布局入口 | 遗留问题：待验证讲台宽度、原句与滚动 | 下一步：在 WorkspaceShell 实现后从真实首页验证
+
+[2026-11-30T20:14:35] [PHASE-2-T045] VERIFIED | executor=Codex
+改动摘要：WorkspaceShell 独立控制 216/64 px 桌面侧栏，手动选择跨页面记忆，保留原窄屏抽屉 | 验证结果：5217 和目录模式浏览器通过栈、二分、普通共享课和个人课程，讲台加宽 152 px 且保留原句、讲义位置不跳，317 项前端测试及构建通过 | 遗留问题：无本轮验收遗留 | 下一步：等待后续授权
+
+[2026-11-30T20:17:51] [PHASE-2-T046] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：桌面折叠栏品牌位原位切换为展开图标 | 验证结果：已定位共用侧栏和浏览器回归 | 遗留问题：待检查悬停与键盘 | 下一步：在 5217 验证
+
+[2026-11-30T20:19:17] [PHASE-2-T046] VERIFIED | executor=Codex
+改动摘要：折叠态在 EduMind 品牌位悬停或键盘聚焦时显示展开图标 | 验证结果：5217 已核对默认态、悬停态、原位展开、键盘、首页入口，15 项相关测试及构建通过 | 遗留问题：无 | 下一步：等待后续授权
+
+[2026-11-30T20:21:20] [PHASE-2-T047] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：增加折叠栏品牌位过渡 | 验证结果：已确认现有样式和入口 | 遗留问题：待验收过渡与减少动态效果 | 下一步：完成样式与浏览器回归
+
+[2026-11-30T20:22:30] [PHASE-2-T047] VERIFIED | executor=Codex
+改动摘要：品牌标原位切换加入 60 ms 悬停缓冲和 160 ms 淡入淡出 | 验证结果：5217 浏览器覆盖移开、键盘、减少动态效果与课堂回归，前端构建通过 | 遗留问题：无 | 下一步：等待后续授权
+
+[2026-11-30T20:32:46] [PHASE-2-T048] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：为空链表头插共享课接入三标签 | 验证结果：5217 已确认 v2 正文、代码、轨迹及四题 | 遗留问题：待实现并验收 | 下一步：复用导航，讲解和练习拆页，课堂保持空白
+
+[2026-11-30T20:35:29] [PHASE-2-T048] VERIFIED | executor=Codex
+改动摘要：空链表头插共享课复用三个标签，课堂留空，原版讲解、C 代码、演示与四道原题拆页 | 验证结果：5217 浏览器三个标签及回归、18 项测试和构建通过 | 遗留问题：课堂生成效果待用户设计 | 下一步：等待后续授权
+
+[2026-11-30T20:38:35] [PHASE-2-T049] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：导入指定 OM 课程预览 | 验证结果：已定位共享课课堂占位 | 遗留问题：待核对播放和资源 | 下一步：实测导入
+
+[2026-11-30T20:44:54] [PHASE-2-T049] VERIFIED | executor=Codex
+改动摘要：在共享头插 v2 课堂隔离播放指定 OM 课程 ygyCoW9M7fZ3EipCDLiU3 的原生独立 HTML 导出 | 验证结果：5217 Chromium 验证八幕、教师字幕、暂停、互动页与原标签；18 项测试、构建及 lint 通过 | 遗留问题：无内嵌旁白音轨，重开标签从首幕开始 | 下一步：用户体验 UI 后讨论生成复用
+
+[2026-11-30T23:10:15] [PHASE-2-T050] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：应用头插课堂确认稿 | 验证结果：已定位 Vue 课程入口与 OM 原生控制 | 遗留问题：待实测 | 下一步：检查宽屏课堂布局和交互
+
+[2026-11-30T23:13:06] [PHASE-2-T050] VERIFIED | executor=Codex
+改动摘要：头插课启用单行课程导航、图标返回和左置图标目录，移除可视进度条 | 验证结果：5217 宽屏目录翻页、原生播放、字幕、全屏、返回及既有课程回归通过，18 项测试、构建与 lint 通过 | 遗留问题：无 | 下一步：供用户体验
+
+[2026-11-30T23:21:22] [PHASE-2-T051] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：调整课件留白及按钮 | 验证结果：同尺寸下 OM 第四幕课件宽 979、台面宽 1088，比例 90% | 遗留问题：待实测 | 下一步：对齐 5217
+
+[2026-11-30T23:24:01] [PHASE-2-T051] VERIFIED | executor=Codex
+改动摘要：课件居中占 16:9 舞台九成，OM 按钮复用工作区主题色，开始播放显示 SVG | 验证结果：第四幕与原课实测比例一致，5217 浏览器、18 项测试和构建通过 | 遗留问题：无 | 下一步：供用户体验
+
+[2026-12-01T09:32:16] [PHASE-2-T052] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：对照 OM 修复头插课件边缘 | 验证结果：定位待播遮罩及被裁剪的纸面阴影 | 遗留问题：待实测 | 下一步：核对首幕和第四幕
+
+[2026-12-01T09:33:40] [PHASE-2-T052] VERIFIED | executor=Codex
+改动摘要：移除幻灯片待播灰色覆盖并在课件外侧绘制 OM 细边、圆角与阴影 | 验证结果：5217 首幕及第四幕实拍、浏览器回归、18 项测试和构建通过 | 遗留问题：无 | 下一步：供用户查看
+
+[2026-12-01T09:59:42] [PHASE-2-T053] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：窄屏白色舞台及目录连续选页 | 验证结果：已定位播放器背景和选幕后关闭的原生处理 | 遗留问题：待实现 | 下一步：验证连续选页和外部收起
+
+[2026-12-01T10:09:06] [PHASE-2-T053] VERIFIED | executor=Codex
+改动摘要：窄屏白色舞台与可见底栏；用原生场景片段切换保持目录展开，播放或点外部收起 | 验证结果：5217 Chromium 验收、390px 首次打开、Chrome 实际窗口缩到 500px、18 项测试、lint 和构建通过 | 遗留问题：额外的 Chrome 无头视口模拟在动态改宽后出现 iframe 鼠标命中偏差，实际窗口缩放及项目 Chromium 未复现 | 下一步：供用户体验
+
+[2026-12-01T11:07:00] [PHASE-2-T054] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：接通工作区与课程的正式 URL | 验证结果：已核对原页面状态、课程版本及权限接口 | 遗留问题：待验收深链接与身份分流 | 下一步：Vue Router 接线与真实浏览器校验
+
+[2026-12-01T11:23:08] [PHASE-2-T054] VERIFIED | executor=Codex
+改动摘要：工作区 Vue Router 接线，课程以稳定 ID 统一网址，服务端权限决定个人或共享视图 | 验证结果：5217 和临时目录模式通过头插刷新、新标签、前进后退及同链接权限，续学和既有课堂通过，318 项测试与构建通过 | 遗留问题：真实 OM 生成流程留待独立任务 | 下一步：等待后续授权
+
+[2026-12-01T11:30:08] [PHASE-2-T055–T066 规划] VERIFIED | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：细化内置 OM 基础版四阶段，新增八项执行任务和四项阶段审查，审查助手负责给用户提供意见 | 验证结果：scripts/check_catalog_workflow.py、git diff --check 通过，逐项比对原 54 项及运行授权不变，新 12 项均 todo、依赖无环 | 遗留问题：实施与真实模型验证待相应授权 | 下一步：获准后从 T055 核对旧生成入口
+
+[2026-12-02T14:14:06] [PHASE-2-T055] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：按用户指示领取 T055，追踪已注册的旧课程生成入口 | 验证结果：T054 完成提交 094384c，根账本无在执行事项 | 遗留问题：待核对直接接口、后台派发和既有课程权限 | 下一步：关闭旧生成并在本机复验
+
+[2026-12-02T14:28:34] [PHASE-2-T055] VERIFIED | executor=Codex
+改动摘要：主页 LearningHome 原提交对应 POST /api/free-courses 的通用 Scheduler.enqueue 和头插开发 enqueue；CourseOutline 与 CourseRevision 对应 POST /api/free-courses/{id}/operations 的继续、澄清、局部修订与大纲调整；原学习入口 App 与 LearningControlsPanel 对应 POST /api/learning-sessions 和课堂场景 reexplanations。主应用在执行依赖前统一拒绝上述入口，5217 启动器已有限制继续有效。API lifespan 仅运行凭据清理，Celery 仅消费动画，旧 Scheduler.work/claim/run_once 只由隔离测试和历史诊断显式调用。 | 验证结果：双模式 Chromium 验收、隔离 PG 50 项、318 项前端测试、构建、代码和账本检查通过；真实 Provider 0。命令见 task.json T055。 | 遗留问题：隔离测试保留旧处理器及 Mock Worker，封存原件从历史版本可追溯，专用实现清理留 T065。 | 下一步：T056 独立审查待授权。
+[2026-12-02T14:33:46] [PHASE-2-T056] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：独立审查 T055 完成提交 48e13ee | 验证结果：已核对受审提交、活动账本和审查范围 | 遗留问题：待抽查直接入口、后台及已有课程 | 下一步：核实调用关系并复验
+
+[2026-12-02T14:41:45] [PHASE-2-T056] BLOCKED | executor=Codex
+改动摘要：审查 48e13ee，阶段一需修改。P2 阻断：无在途调用的排队操作，停止后不能收尾。P3 非阻断：首页保存目标遇浏览器存储写入失败仍提示成功。 | 验证结果：运行 backend/.venv/bin/python scripts/run_head_course_goal_dev.py --profile live-reuse --verify-classroom existing，5217 栈和二分续学、头插路由、拥有者反馈及访客权限通过。在 T055 隔离库运行 python -m pytest -q tests/test_legacy_course_retirement.py tests/test_free_course_records_api.py，8 passed，覆盖直接写入口和后台注册。附加复验：在 catalog_only 正式 app 以独立访客建立一条合成 queued 旧操作，POST cancel 返回 200/cancel_requested，GET 重读和新 ASGI lifespan 仍为 cancel_requested，派发 0。Chromium 仅对目标键模拟 QuotaExceededError，页面提示已保存，刷新后输入为空。 | 遗留问题：Recovery.cancel 只写中间态，free_course_scheduler.py 的 _finish_cancel 依赖已退役的消费循环；test_free_course_api.py 的取消测试手动调用 reconcile。LearningHome.vue 的保存提示未获知 writeStored 写入失败。此次未重跑临时目录模式浏览器或完整测试集；两个异常均以受控数据复现，真实 Provider 0。 | 下一步：开发助手让已退役旧操作可按单条安全收尾，保留未知在途结果隔离及幂等，补经正式应用的停止与终态事件回归；目标保存失败时给出准确提示。复验通过后再完成 T056，T057 待办。
+
+[2026-12-02T14:57:15] [PHASE-2-T056] RESUME | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：按用户指示修复 P2。停止接口在同一事务完成从未领取的旧调度操作，已卡住的操作可重试并沿用原幂等收据。 | 验证结果：修复前复现红灯；实际 Vue 与正式 app 核对停止、重试、刷新及重开，持久终态与 SSE 通过，派发和真实 Provider 均为 0。隔离 PG 53 项、前端 15 项、构建和静态检查通过。 | 遗留问题：实现端已完成 P2 复验，P3 维持此前审查记录。 | 下一步：T056 待独立复验后关闭。
+
+[2026-12-02T15:09:50] [PHASE-2-T056] BLOCKED | executor=Codex
+改动摘要：独立复验 d1af8d6，首次排队与该类旧收据重试通过；重新排队场景仍阻断。 | 验证结果：重跑 /tmp/edumind-t056-p2-run-browser.py，正式 Vue/FastAPI 的停止、重复请求、刷新及新浏览器上下文通过。隔离 PG edumind_catalog_p15_t020_review56 运行 pytest -q tests/test_legacy_course_retirement.py tests/test_free_course_api.py tests/test_free_course_records_api.py，17 passed，覆盖终态 SSE 和重复收据。另运行 /tmp/edumind_t056_review_requeued.py：独立访客经 Scheduler.enqueue、claim、测试 expire 与 reconcile 模拟历史重排；确认 queued、尝试/派发/占槽全 0 后连续两次 POST cancel，GET 及新 lifespan 都为 cancel_requested，零真实 Provider。5217 Chromium 重跑目标配额故障，仍提示已保存且刷新为空。 | 遗留问题：free_course_scheduler.py:496 恢复 queued 时递增 epoch，free_course_recovery.py:82 仅接受停止后 epoch 为 1。P3 保存提示仍为非阻断；此次未重跑全量测试。 | 下一步：对可证明无在途请求、无占槽的旧调度重排记录完成单条停止，兼容已卡住的收据重试，保留未知结果隔离；补终态及单次 done 事件回归，再独立复验。
+
+[2026-12-02T15:20:34] [PHASE-2-T056] RESUME | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：旧调度停止在原事务内检查该操作是否占槽或存在未结算尝试，覆盖租约过期后重排及旧收据重试。 | 验证结果：两条重排回归修复前均卡在 cancel_requested；正式 Vue/FastAPI 复验停止、重试、刷新和重开，每条操作仅一次 done，尝试/派发/占槽均为 0。隔离 PG 95 项、静态及账本检查通过；真实 Provider 0。 | 遗留问题：实现端重排场景已验证，待阶段独立复验。 | 下一步：独立复验后决定关闭 T056。
+
+[2026-12-02T15:27:52] [PHASE-2-T056] VERIFIED | executor=Codex
+改动摘要：独立审查 62a675d，阶段一通过，重排取消阻断解除。 | 验证结果：在同一隔离库重跑上轮 /tmp/edumind_t056_review_requeued.py，两次停止与重开 GET 均为 cancelled。重跑 /tmp/edumind-t056-requeue-run-browser.py，5296 学习记录停止、旧收据重试、刷新、新会话通过，各操作仅一条 done，零尝试/派发/占槽。三组隔离库 pytest：test_free_course_api、test_legacy_course_retirement、test_free_course_records_api、test_catalog_mode 共 27 项，test_free_course_recovery 29 项，test_free_course_scheduler 39 项，全部通过。5217 live-reuse existing 浏览器复验通过已有课程播放、原句续学、反馈与访客权限。真实 Provider 调用 0。 | 遗留问题：5217 重跑 /tmp/edumind_t056_goal_review.py，存储写满仍误报目标已保存，P3 非阻断。此次仅运行阶段相关测试。 | 下一步：T057 内置 OM 引擎打包可领取。
+
+[2026-12-02T15:38:34] [PHASE-2-T057] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：开始将固定版本 OpenMAIC 生成包与 Node 纳入后端安装产物 | 验证结果：T056 已由 ca85c24 完成 | 遗留问题：待核对原版模板字节及无网络容器启动 | 下一步：锁定依赖并验证安装产物。
+
+[2026-12-02T15:42:20] [PHASE-2-T057] VERIFIED | executor=Codex
+改动摘要：后端镜像内置 Node 22.22.0、官方生成包 0.3.28、锁定依赖和许可 | 验证结果：41 个原版资产与 959909c 逐字节一致；无缓存构建与只读无网络容器模板检查通过，目录模式 FastAPI 在既有数据挂载方式下可导入，真实 Provider 0 | 遗留问题：生成流程待 T058 | 下一步：完成提交后领取 T058。
+
+[2026-12-02T15:43:25] [PHASE-2-T058] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：开始用内置 OM 生成并组装一个课件场景 | 验证结果：T057 完成提交 56f370c | 遗留问题：待回放成功和失败的固定回调 | 下一步：按原版大纲、内容、动作顺序接入进程入口。
+
+[2026-12-02T15:47:29] [PHASE-2-T058] VERIFIED | executor=Codex
+改动摘要：子进程通过标准输入输出接收目标和受控模型回调，调用原版大纲、内容、动作及组装入口，验证场景与动作目标 | 验证结果：只读无网络容器通过 5 项回放，两次头插画面和讲稿对应、每个阶段回调失败都会退出，真实 Provider 0，复验 T057 通过 | 遗留问题：单幕幻灯片离线回放，学生路由、持久任务和真实生成质量待后续任务 | 下一步：T059 独立审查待授权。
+
+[2026-12-02T15:49:22] [PHASE-2-T059] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：独立审查 56f370c、1ef11e5 | 验证结果：已核对前置任务和提交 | 遗留问题：待复验独立安装与离线回调 | 下一步：核对模板来源，运行干净容器验证。
+
+[2026-12-02T15:54:38] [PHASE-2-T059] BLOCKED | executor=Codex
+改动摘要：T057 独立打包通过，T058 的动作目标校验需修复。 | 验证结果：从 1ef11e5 的 Git 后端目录构建 edumind-t059-review:1ef11e5。在 --network none --read-only、工作目录 /、无挂载的容器内核实 Node 22.22.0、OM 0.3.28 和三份模板；与上游 959909c5 比对 41 个模板、片段及许可文件的 SHA-256 全部一致。engine.test.mjs 五项通过。额外队列案例选择第二页 slide，讲稿及 spotlight 正确对应画面；动作回调失败返回 model_callback_failed/1。只将 spotlight 改为 play_video、保留真实 text 目标 ID，子进程返回 result/0。真实 Provider 0。 | 遗留问题：engine.mjs:105–112 只检查目标 ID 是否存在；上游 slide-actions/system.md 要求 play_video 绑定 video。当前无效播放动作可随成功场景交给后续持久化；本次未验证真实模型质量。 | 下一步：组装时补目标类型校验，覆盖“已存在但类型错误”的正式子进程回放，要求返回阶段错误且无 result，保留正常聚焦。复验后再关闭 T059。
+
+[2026-12-02T16:00:32] [PHASE-2-T059] RESUME | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：组装时要求 play_video 指向 video 元素，新增同一文字目标的播放与聚焦子进程回归 | 验证结果：修复前复现 result/0；修复后只读断网镜像 6 项通过。队列文字框聚焦成功、播放在 assembly 失败且退出 1、合法视频目标通过组装。原版模板检查通过，真实 Provider 0 | 遗留问题：实现端修复已验证，T059 待独立复验 | 下一步：独立复验后关闭 T059。
+
+[2026-12-02T16:04:29] [PHASE-2-T059] VERIFIED | executor=Codex
+改动摘要：独立复验 df2b32d，视频动作的 P2 阻断解除，阶段二通过。 | 验证结果：从 Git 后端目录构建独立镜像，运行 /tmp/edumind_t059_independent_df2b32d.py。无挂载、只读、断网容器内 6 项测试通过；队列回放中文字聚焦及合法视频目标均得 result/0，视频动作指向文字框或缺失目标均得 assembly/generation_failed/1 且无 result，动作回调失败得 model_callback_failed/1。三个原版模板加载成功，41 个资产与上游 959909c5 摘要一致。 | 遗留问题：本阶段验证离线组装，真实 Provider 调用 0，教学质量和媒体播放未在本轮实测。 | 下一步：T060 可领取，按课程 ID 保存并播放离线产物。
+
+[2026-12-02T16:12:26] [PHASE-2-T060] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：领取私有 OM 产物按课程 ID 持久化与播放 | 验证结果：T059 独立复验完成提交 f282058 | 遗留问题：待核对持久接口、产物准入和播放器资源隔离 | 下一步：接入课件数据和既有路由，复验两个固定产物。
+
+[2026-12-02T16:33:42] [PHASE-2-T060] VERIFIED | executor=Codex
+改动摘要：按所属学生和课程 UUID 原子导入 OM 单幕，沿用私有 GET 和隔离播放器，内联图片随对应课件读取 | 验证结果：5217 一次前端构建打开队列和头插两个真实离线引擎结果，画面、字幕和聚焦各自对应，刷新、重开、学习记录切课及访客 404 通过，原共享课正常；PG 33 项、前端 319 项、生产构建和迁移检查通过，真实 Provider 0 | 遗留问题：本次私有单幕支持内联静态课件和播放字幕，联网媒体及真实生成任务留待后续 | 下一步：T061 等待执行授权。
+
+[2026-12-02T16:37:35] [PHASE-2-T061] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：领取 OM 个人课程任务的持久化与 Gateway 接线 | 验证结果：T060 完成提交 8ff6879 | 遗留问题：待验证重复提交、任务中断和私有产物原子落库 | 下一步：接入受控 Gateway 验证正式 API 与内置引擎。
+
+[2026-12-02T16:49:15] [PHASE-2-T061] VERIFIED | executor=Codex
+改动摘要：新增按课程 ID 读回的持久私有生成任务，接入服务端 Gateway 与隔离 Node 子进程，课件及成功状态原子提交 | 验证结果：隔离 PG 43 项、容器固定三阶段回放、迁移及静态检查通过；并发重试、失败、中断、跨身份拒绝与目录模式已验，真实 Provider 0 | 遗留问题：本次提供后端入口，浏览器提交与进度页面由 T062 接线 | 下一步：T062 等待执行授权。
+
+[2026-12-02T16:57:14] [PHASE-2-T062] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：领取首页目标提交到私有 OM 课堂重开 | 验证结果：T061 完成提交 50f2075 | 遗留问题：待接入大纲刷新、失败反馈及目录模式 | 下一步：复用持久任务和现有课程路由，用受控响应验收。
+
+[2026-12-02T17:09:41] [PHASE-2-T062] VERIFIED | executor=Codex
+改动摘要：首页依据服务端能力提交，按课程 ID 进入大纲并轮询同一任务，成功后可播放并从首页重开 | 验证结果：真实 Vue 在隔离 5217/5297 的回执恢复、刷新、失败显示、播放与重开、目录零生成及访客访问拒绝通过；九门共享课、前端 320 项、PG 25 项通过，真实 Provider 0 | 遗留问题：原开发私有库未迁移 0051，旧私有回归脚本无法执行，原库未改；新私有路径已在隔离库验证 | 下一步：T063 等待针对实际模型、预算和调用范围的授权。
+
+[2026-12-02T17:27:29] [PHASE-2-T063] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：从隔离的 5217 实例提交一次指定头插法目标，使用已确认的 DeepSeek Flash 和冻结提示词 | 验证结果：T062 完成提交 533acf6，服务端已读到所需配置 | 遗留问题：待检验真实用量、产物准入、课堂内容与重开 | 下一步：按最多三次请求、单次输出上限 4096 token 执行，失败即停。
+
+[2026-12-02T17:29:11] [PHASE-2-T063] BLOCKED | executor=Codex
+改动摘要：隔离 5217 从首页提交目标，任务 756afb8c-ba7b-49e5-858f-787473809f14 及课程 f2938243-bf8e-49bd-bdee-e4664f63094e 持久保存，字幕播放和从首页重开通过 | 验证结果：真实 DeepSeek Flash 三次 HTTP 200，输入／输出 16499／2944 token，任务 15.72 秒，页面 16.54 秒，原件与截图见 /tmp/edumind-t063-live/ | 遗留问题：课堂只生成导入页，未完成示例与教学一致性验收 | 下一步：确认单幕覆盖原始目标的方案，经授权后再做真实复验。
+
+[2026-12-02T18:35:00] [PHASE-2-T067] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：集中常驻 5217 的测试课入口 | 验证结果：已有共享示范读取路径及 T063 课件已定位 | 遗留问题：待验证无身份重开、现有演示及普通目录 | 下一步：实现可登记的只读 OM 试听和测试目录。
+
+[2026-12-02T18:43:34] [PHASE-2-T067] VERIFIED | executor=Codex
+改动摘要：常驻 5217 的原目录集中展示共享示范和登记的 OM 预览 | 验证结果：10 门共享课浏览器回归、T063 播放与刷新、旧课续学及私有访问检查通过；前端 320、后端 25，真实 Provider 0 | 遗留问题：T063 仍是仅导入页的教学未通过样本，本机课件由登记命令持久保留 | 下一步：按 T063 原有教学标准处理生成覆盖问题。
+
+[2026-12-02T18:52:49] [PHASE-2-T068] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：按 OM 实际逐幕链路实现整课 | 验证结果：固定上游提交与本机播放器已核对 | 遗留问题：待验收场景覆盖、整课预算、持久状态和播放 | 下一步：实现并用固定响应回归，不发真实请求。
+
+[2026-12-02T19:10:04] [PHASE-2-T068] VERIFIED | executor=Codex
+改动摘要：按 OM 大纲原序逐幕生成并持久化，整份齐全才开放完整播放 | 验证结果：固定 1/2/4 幕调用 3/5/9 次，Node 9、后端 32、前端 320 及浏览器三幕重开、失败位置、常驻 5217 十门旧课均通过，真实 Provider 0 | 遗留问题：互动和项目式场景按原类型停在该幕，真实教学质量待验 | 下一步：T069 已冻结两次目标、3+9 次调用与额度，待本批真实授权。
+
+[2026-12-02T19:19:41] [PHASE-2-T069] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：按用户给出的原句执行一门头插法整课 | 验证结果：T068 完成提交 d33b14e，服务端 DeepSeek 配置通过字段存在检查 | 遗留问题：待核验实际大纲、用量、同版代码与指针图 | 下一步：按 9 次请求、256 KiB 输入及单次 4096 输出 token 执行一次，失败即停。
+
+[2026-12-02T19:23:30] [PHASE-2-T069] BLOCKED | executor=Codex
+改动摘要：使用用户原句真实提交一次，任务 1676e2d5-92b2-41fe-b1c5-04f457f73d1d，课程 daa3283b-34fd-48b2-b623-73dcea199f9e | 验证结果：7 次 HTTP 200，输入／输出 41119／7122 token，任务 33.62 秒。6 幕大纲保存，前三幕已持久化，失败位置刷新可复核 | 遗留问题：第 4 幕 interactive 暂不支持，完整 C 示例及测验未生成 | 下一步：保留本批原件和准确状态，后续处理取决于场景支持方案与新的真实调用授权。
+
+[2026-12-03T09:11:54] [PHASE-2-T070] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：盘点固定 OM 与 EduMind 端到端能力并登记候选任务 | 验证结果：已定位 T068 与 T069 证据以及固定上游 | 遗留问题：需核对互动、原生元素、动作和可选功能缺口 | 下一步：提交兼容表供独立复验，其余阶段待用户确认。
+
+[2026-12-03T09:22:33] [PHASE-2-T070] VERIFIED | executor=Codex | reviewer=compatibility_review
+改动摘要：交付固定 OM 兼容表和 T071–T080 依赖拆分 | 验证结果：41 个打包文件、9 项 Node 固定回放、浏览器三幕与停止路径、引用及账本检查通过，独立复验确认关键缺口并补正 T060 图片证据 | 遗留问题：T069 真实整课在互动代码停下，多角色、语音、材料与后续功能待定，真实 Provider 0 | 下一步：请用户在 T071 确认范围与第二、第三阶段及各自独立复验。
+
+[2026-12-03T12:08:40] [PHASE-2-T071] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：登记用户确认的大纲预检、头插法互动和原生表图延期 | 验证结果：前置 T070 已完成且经独立复验 | 遗留问题：后两阶段和各自复验入口仍待确认 | 下一步：更新首版范围、延期清单和任务依赖。
+
+[2026-12-03T12:10:12] [PHASE-2-T071] VERIFIED | executor=Codex
+改动摘要：首幕出站前报告大纲已知缺口，头插法互动必需，原生表格和图表延期 | 验证结果：三项决定、相较 OM 的暂缓能力、候选状态和阶段依赖已核对 | 遗留问题：第二和第三阶段安排及各自独立复验待确认 | 下一步：T081 记录后续阶段范围与授权。
+
+[2026-12-03T12:15:11] [PHASE-2-T081] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：按用户指令登记第二、第三阶段及各自独立复验 | 验证结果：T071 已完成，用户确认纳入此前延期的四项 | 遗留问题：真实模型预算待离线复验后另行确认 | 下一步：登记并按依赖开始离线实施。
+
+[2026-12-03T12:15:48] [PHASE-2-T081] VERIFIED | executor=Codex
+改动摘要：确认第二、第三阶段安排及独立复验 | 验证结果：活动账本通过，第二阶段四项扩围、续做与两阶段独立复验的依赖和真实调用门已登记。 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T12:16:42] [PHASE-2-T072] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：在大纲生成后预检兼容性并报告缺口 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T12:18:37] [PHASE-2-T072] VERIFIED | executor=Codex
+改动摘要：在大纲生成后预检兼容性并报告缺口 | 验证结果：9 项 Node 与 14 项 PG 通过，预检失败仅请求大纲，计划、多个缺口及状态可读。 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T12:19:27] [PHASE-2-T073] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：原生幻灯片代码块的生成与重开 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T12:21:11] [PHASE-2-T073] VERIFIED | executor=Codex
+改动摘要：原生幻灯片代码块的生成与重开 | 验证结果：7 项准入与私有课件回归通过，浏览器按同 ID 刷新显示 C 代码及转义的源文本。 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T12:21:45] [PHASE-2-T074] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：幻灯片原生表格的准入与重开 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T12:22:54] [PHASE-2-T074] VERIFIED | executor=Codex
+改动摘要：幻灯片原生表格的准入与重开 | 验证结果：8 项后端回归通过，验证跨列与跨行范围、HTML 清理，以及浏览器原生表格和同 ID 刷新。 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T12:23:26] [PHASE-2-T075] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：幻灯片原生图表的准入与重开 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T12:29:15] [PHASE-2-T075] VERIFIED | executor=Codex
+改动摘要：幻灯片原生图表的准入与重开 | 验证结果：9 PostgreSQL 测试通过；浏览器验证原生柱状图及刷新；生产构建通过，图表运行库按需载入 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T12:29:15] [PHASE-2-T076] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：建立互动课件保存和浏览器执行边界 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T12:31:20] [PHASE-2-T076] VERIFIED | executor=Codex
+改动摘要：建立互动课件保存和浏览器执行边界 | 验证结果：10 PostgreSQL 测试通过；真实播放器重开保留字段，双层沙箱阻止父窗口 DOM 与外部网络，忽略非支持的状态消息 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T12:31:20] [PHASE-2-T077] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：交付首版头插法互动场景 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T12:34:40] [PHASE-2-T077] VERIFIED | executor=Codex
+改动摘要：交付首版头插法互动场景 | 验证结果：10 子进程测试通过；浏览器验证先插入 4、尝试错误顺序出现自环、重试得到 7 → 4 → NULL，刷新仍可练习 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T12:34:41] [PHASE-2-T078] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：确认范围内的互动仿真场景 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T12:36:59] [PHASE-2-T078] VERIFIED | executor=Codex
+改动摘要：确认范围内的互动仿真场景 | 验证结果：11 子进程和 11 PostgreSQL 测试通过；Chromium 键盘调整角度后数值和刻度变化，预设及初始值重开正确；越界配置被拒绝 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T12:37:00] [PHASE-2-T079] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：确认范围内的互动图解场景 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T12:39:49] [PHASE-2-T079] VERIFIED | executor=Codex
+改动摘要：确认范围内的互动图解场景 | 验证结果：12 子进程和 12 PostgreSQL 测试通过；浏览器逐步展开及收起节点、显示连线和说明、刷新可重开；拒绝悬空或断开连线 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T12:39:49] [PHASE-2-T080] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：在互动代码场景验证教师控件动作 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T12:42:52] [PHASE-2-T080] VERIFIED | executor=Codex
+改动摘要：在互动代码场景验证教师控件动作 | 验证结果：13 子进程和 13 PostgreSQL 测试通过；Chromium 实际播放验证高亮、批注、展开和状态切换；切换幕时旧消息被拒绝，重开一致 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T12:42:53] [PHASE-2-T082] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：同一课程 ID 的生成断点续做 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T12:47:27] [PHASE-2-T082] VERIFIED | executor=Codex
+改动摘要：同一课程 ID 的生成断点续做 | 验证结果：30 PostgreSQL 测试通过；以正式接口从未完成幕续做，前缀相等、幂等、越权、预算及未知结果均按预期处理；前端构建通过 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T12:47:27] [PHASE-2-T083] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：第二阶段独立复验 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T12:57:19] [PHASE-2-T083] VERIFIED | executor=Codex | reviewer=stage2_review
+改动摘要：第二阶段独立复验 | 验证结果：独立复验通过，14 Node、34 PostgreSQL；真实 Vue 三幕续做到末幕测验 1/1，同 ID 首页重开/刷新；固定上游 41 文件逐字节相等；修复 C 高亮/插入序列和图表数据丢失，真实 Provider 0 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T12:57:19] [PHASE-2-T084] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：原始六幕大纲整课离线验收 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T15:40:58] [PHASE-2-T084] VERIFIED | executor=Codex
+改动摘要：原始六幕隔离副本从第 4 幕续做，并修正测验指针文本显示 | 验证结果：六幕、1 幕和 4 幕浏览器验收通过，真实 Provider 0 | 遗留问题：待本地完成提交及第三阶段独立复验 | 下一步：登记实际完成提交。
+
+[2026-12-03T15:40:58] [PHASE-2-T084] COMMIT_FAILED | executor=Codex
+改动摘要：仅拟暂存 T084 代码、复现入口、账本和记录 | 验证结果：自动审批额度耗尽，命令未执行 | 遗留问题：T084 保持 in_progress，T085 未领取 | 下一步：保留工作区和验收证据，等待 Git 写入权限恢复。
+
+[2026-12-03T15:43:34] [PHASE-2-T084] VERIFIED | executor=Codex | reviewer=compatibility_review
+改动摘要：核对原始六幕离线验收的独立证据 | 验证结果：原件 SHA-256、前三幕、原 ID、回调及浏览器截图一致，真实 Provider 0 | 遗留问题：T084 完成提交和 T085 正式领取待审批恢复 | 下一步：用户单独决定真实模型预算。
+
+[2026-12-03T15:52:53] [PHASE-2-T084] VERIFIED | executor=Codex | reviewer=compatibility_review
+改动摘要：原始六幕大纲整课离线验收 | 验证结果：原任务、课程 ID、大纲及前三幕一致；仅从 4–6 幕产生六次固定回调；浏览器通过指针练习、完整 C、单选 2/2、简答参考、首页重开和刷新；1、4 幕样例通过；真实 Provider 0，独立只读复验通过 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T15:52:53] [PHASE-2-T085] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：第三阶段独立复验及真实预算确认入口 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T15:54:32] [PHASE-2-T085] VERIFIED | executor=Codex | reviewer=compatibility_review
+改动摘要：第三阶段独立复验及真实预算确认入口 | 验证结果：第三阶段独立证据复验通过，用户明确授权本轮真实预算 13 次请求及 256 KiB 提示词。真实运行完成跟踪：大纲 7 幕，已保存 3 幕，第 8 次请求在第 4 幕触发单次输出 token 上限，整课失败未发布。续做需另行授权。 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-03T16:02:22] [PHASE-2-T086] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：完整显示真实课堂中以富文本生成的 C 示例 | 验证结果：前置任务已完成 | 遗留问题：待核对新增行为 | 下一步：执行本任务离线验收。
+
+[2026-12-03T16:03:58] [PHASE-2-T086] VERIFIED | executor=Codex
+改动摘要：完整显示真实课堂中以富文本生成的 C 示例 | 验证结果：7/7 幕真实生成结束，原课程及前三幕相同；5217 目录和直达入口验证通过，指针、测验 25/25、完整 C 滚读、最后一幕、刷新与回目录重开通过 | 遗留问题：其余范围按活动账本 | 下一步：按本批依赖继续。
+
+[2026-12-08T09:32:47] [PHASE-2-T087] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：补首页生成记录 | 验证结果：原进程与线程任务仍在库，已保存 5/9 幕，停在第 6 幕内容 | 遗留问题：首页尚无未完成任务入口 | 下一步：接通当前身份只读列表。
+
+[2026-12-08T09:37:30] [PHASE-2-T087] VERIFIED | executor=Codex
+改动摘要：首页可从生成记录打开原任务 | 验证结果：18 PostgreSQL、11 前端用例通过，浏览器复验实际任务投影，原任务已保存 5 / 9 幕 | 遗留问题：第 6 幕仍待用户按需续做 | 下一步：保留原任务和记录。
+
+[2026-12-08T09:48:46] [PHASE-2-T088] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：修复仿真生成和显示契约 | 验证结果：原任务仍为 5 / 9 幕 | 遗留问题：第 6 幕生成无法通过 | 下一步：离线复验互动及后续场景。
+
+[2026-12-08T09:57:51] [PHASE-2-T088] VERIFIED | executor=Codex
+改动摘要：仿真配置与播放器修复 | 验证结果：15 Node、35 PostgreSQL、前端构建及原 9 幕大纲离线回放通过。保留前 5 幕，8 次固定响应完成第 6–9 幕。Chromium 核对进程与线程选择、滑块、对比结果、末幕和刷新重开。本次真实 Provider 0。 | 遗留问题：原真实任务待续做 | 下一步：保留前五幕和原任务 ID。
+
+[2026-12-08T10:12:50] [PHASE-2-T089] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：复现上游仿真界面和动态反馈 | 验证结果：原课已生成 9 / 9 幕 | 遗留问题：现有第 6 幕仅有静态比较 | 下一步：实现可控制的双轨动画。
+
+[2026-12-08T10:25:51] [PHASE-2-T089] VERIFIED | executor=Codex
+改动摘要：OpenMAIC 仿真分栏及动画 | 验证结果：Chromium 只读回放原九幕课件，桌面和窄屏布局、启动/暂停/继续/重置、数值和课程刷新通过。六幕头插断点和 1/4 幕离线回归通过。2 Vitest、15 Node、ESLint 和前端构建通过。本轮真实 Provider 0。 | 遗留问题：数值仍按原有示意比较模型计算 | 下一步：通过原 ID 重开课堂。
+
+[2026-12-08T10:36:43] [PHASE-2-T090] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：将头插互动配色用于仿真对比 | 验证结果：已核对两张源课件及第三页 CSS | 遗留问题：两幕配色不一致 | 下一步：应用参考页的白色面板、蓝色主操作和蓝/琥珀色。
+
+[2026-12-08T10:39:09] [PHASE-2-T090] VERIFIED | executor=Codex
+改动摘要：仿真对比采用头插互动配色 | 验证结果：Chromium 对照桌面原第 3 页和第 6 幕的底色、面板和按钮色，核对两条轨迹的实际像素。原课程第 6 幕的操作、刷新以及窄屏布局回归通过。2 Vitest、ESLint 和前端构建通过。 | 遗留问题：无 | 下一步：通过原 ID 重开课堂。
+
+[2026-12-08T11:29:35] [PHASE-2-T091] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：保存原生仿真 HTML，开发隔离课件播放 | 验证结果：已核对固定上游的提示词、HTML 和 iframe 分派 | 遗留问题：新课当前丢弃 HTML | 下一步：验证既有仿真作为固定生成响应。
+
+[2026-12-08T11:42:40] [PHASE-2-T091] VERIFIED | executor=Codex
+改动摘要：原生仿真 HTML 保存与隔离播放 | 验证结果：15 Node、36 PostgreSQL、3 Vitest、Ruff、ESLint、构建通过。固定混沌摆从首页生成并保存，原件等字节，原课程 URL 通过原滑块、按钮、画布、刷新、权限和消息隔离。六幕头插与 1/4 幕、历史九幕数据仿真回归通过。已重启本地 API，真实模型 0。 | 遗留问题：无 | 下一步：通过原 ID 重开课堂。
+
+[2026-12-08T19:17:36] [PHASE-2-T092] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：细分原生仿真校验和原任务续做 | 验证结果：原课前五幕保存，12/25 次，停在第六幕 | 遗留问题：旧失败码合并多个原因 | 下一步：补校验错误、单幕反馈及回放。
+
+[2026-12-08T19:43:26] [PHASE-2-T092] VERIFIED | executor=Codex
+改动摘要：细分仿真失败并保留原课续做 | 验证结果：15 Node、38 PostgreSQL、3 Vitest、构建和离线浏览器通过。真实原课程完成 9/9，前五幕摘要一致，实际新增 9 次请求，累计 21/25。Edge 验证进程 5.50 μs、线程 1.20 μs、调频和累计开销、末幕及刷新。旧失败细项无留存；首次续做明确定位变量配置。 | 遗留问题：无 | 下一步：通过原 ID 重开课堂。
+
+[2026-12-09T09:31:48] [PHASE-2-T093] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：本地固定身份与三门 OM 课程归并 | 验证结果：查到三门已完成课分属三个访客 | 遗留问题：过去访客会话两小时后失效 | 下一步：复用最新课程所有者作为固定学习身份。
+
+[2026-12-09T09:43:11] [PHASE-2-T093] VERIFIED | executor=Codex
+改动摘要：本地身份和限定课程迁移 | 验证结果：隔离库 46 项通过，Ruff 通过。实际三门课程及其生成记录归到固定身份，迁移仅变更两组所有者。独立浏览器、清除 Cookie、原课堂刷新均通过，真实 Provider 调用 0。 | 遗留问题：无 | 下一步：在本机从课程列表继续学习。
+
+[2026-12-09T10:46:15] [PHASE-2-T094] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：桌面幻灯片播放边界 | 验证结果：原版播放器与 EduMind 均裁切第 8 幕 | 遗留问题：正文在画布边界之外 | 下一步：调整播放器的等比适配与放大平移。
+
+[2026-12-09T18:48:04] [PHASE-2-T094] VERIFIED | executor=Codex
+改动摘要：桌面幻灯片完整显示和放大平移 | 验证结果：13 项前端测试、ESLint 和构建通过。Chromium 在 1440×940 与 1920×1080 从原课程 ID 打开第 8 幕，可见完整实践建议正文，刷新通过。放大、横纵滚动、回到整页和 390px 窄屏回归通过。另外两门原课的画幅和聚光灯动作通过。仅改播放端，真实 Provider 0。 | 遗留问题：无 | 下一步：从原课程 URL 打开第 8 幕。
+
+[2026-12-09T18:55:01] [PHASE-2-T095] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：移除桌面幻灯片放大控件 | 验证结果：已定位 T094 增加的按钮、状态和样式 | 遗留问题：无 | 下一步：移除交互并复验默认整页。
+
+[2026-12-09T18:55:57] [PHASE-2-T095] VERIFIED | executor=Codex
+改动摘要：移除放大按钮和相关交互 | 验证结果：13 项前端测试、定向 ESLint 与构建通过。Chromium 验证第 8 幕的实践建议正文在画布内，课堂不再出现放大或回到整页按钮。 | 遗留问题：无 | 下一步：从原课程 URL 打开第 8 幕。
+
+[2026-12-09T19:00:13] [PHASE-2-T096] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：场景目录被课堂遮罩覆盖 | 验证结果：目录层级为 50，原版聚光灯为 100 | 遗留问题：两者没有隔离在不同堆叠上下文 | 下一步：隔离舞台并复验目录导航。
+
+[2026-12-09T19:01:49] [PHASE-2-T096] VERIFIED | executor=Codex
+改动摘要：隔离舞台特效与场景目录的层级 | 验证结果：13 项前端测试和构建通过。1440×940 桌面原课修复前复现遮挡。修复后桌面、390px 窄屏均确认目录位于聚光灯上方，可点选场景并点画面关闭目录。 | 遗留问题：无 | 下一步：从任意场景打开目录切换。
+
+[2026-12-20T20:16:26] [PHASE-2-T097–T110] VERIFIED | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：用户确认本批规划，根账本登记 10 项开发、4 项独立评审，AGENTS.md 与 PRD §9.1 同步分工及验收范围 | 验证结果：python3 scripts/check_catalog_workflow.py、git diff --check 及依赖顺序模拟通过；T098、T103、T105、T110 各自到达时本批无可领取的后续开发项 | 遗留问题：本条仅验证规划，14 项均为 todo，真实模型调用 0 | 下一步：获执行授权后由开发对话领取 T097，完成后交独立评审对话复验 T098。
+
+[2026-12-20T20:48:21] [PHASE-2 历史任务收尾] VERIFIED | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：按用户确认将 T063、T064、T065、T066、T069 连同原状态、范围、依赖及证据移入根账本 retired_tasks，补录 T063/T069 原未提交日志；T065/T066 延期，自研旧生成链保留。恢复历史供应商故障记录及验收报告标题；73 份相同的本地 OM 参考文件与差异日志一并移入 tmp/historical-task-closeout/openmaic-head-insertion-20261019，仓库内规范归档目录为 docs/reference/head-insertion-tests-20261019/openmaic。 | 验证结果：python3 scripts/check_catalog_workflow.py、91 项完成提交、105 项活动记录与 HEAD 对照、T097–T110 依赖顺序模拟和 git diff --check 通过；活动 91 done／14 todo，历史 2 blocked／3 todo。T069 三份保留原件摘要及任务和课程 ID 一致。已归档阶段和业务代码无改动，真实 Provider 0。 | 遗留问题：T063/T069 的原 /tmp 目录未找到，旧证据路径按原记录保存；T056 的 P3 目录模式目标保存失败误报仍见 LearningHome.vue 和 freeCourses.ts，未重新浏览器执行。 | 下一步：按另行授权领取 T097，完成后由指定独立评审对话复验 T098；旧生成链如需清理另行决定。
+
+[2026-12-20T22:44:10] [PHASE-2-T065–T066 恢复] VERIFIED | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：用户明确授权淘汰自研旧生成链，恢复 T065/T066，前置拆分 T111–T114，T097 改依赖 T066 独立评审；保留旧数据、权限、历史阅读与独立未知结果隔离 | 验证结果：python3 scripts/check_catalog_workflow.py 和 git diff --check 通过，原延期证据可从历史提交 2ba8e0ec 追溯 | 遗留问题：实施和独立评审待执行，真实 Provider 0 | 下一步：领取 T111。
+
+[2026-12-20T22:44:50] [PHASE-2-T111] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：封闭旧导师生成剩余入口 | 验证结果：T056/T096 已完成，原计划恢复提交 b14d9df | 遗留问题：dynamic 可排队旧导师任务 | 下一步：保留历史问答和停止，拒绝新写入。
+
+[2026-12-20T22:46:03] [PHASE-2-T111] VERIFIED | executor=Codex
+改动摘要：旧导师 POST 统一退役，正式 Vue 导师保留原记录、停止与本地问题草稿 | 验证结果：隔离 PG 13 passed、Vitest 15 passed、Ruff 通过，真实 Provider 0 | 遗留问题：测试专用旧处理器、导师排队终态和共享调度依赖留后续清除 | 下一步：T112 历史任务解耦。
+
+[2026-12-20T22:47:33] [PHASE-2-T112] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：拆出历史任务管理 | 验证结果：T111 完成提交 f97f477 | 遗留问题：旧任务读取和安全停止依赖 Scheduler，导师终态需要消费者 | 下一步：抽取事件、预算和取消收尾，保留 T056 约束。
+
+[2026-12-20T22:49:15] [PHASE-2-T112] VERIFIED | executor=Codex
+改动摘要：抽出 OperationLedger/HistoricalOperations，正式 GET、SSE、停止和维护事件脱离 Scheduler，空闲旧导师直接收尾；保留原收据、围栏、预算及未知请求隔离 | 验证结果：实际隔离 PG 25+29 passed、Ruff 通过，真实 Provider 0 | 遗留问题：旧生成执行体仍用于历史测试，待 T113 清理 | 下一步：T113 退出产品生成链。
+
+[2026-12-20T22:53:14] [PHASE-2-T113] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：删除产品运行中的退役生成处理器与执行器 | 验证结果：T112 完成提交 d82f43f | 遗留问题：历史判题、反馈和证据回归仍需构造旧数据，历史证据校验依赖冻结请求摘要 | 下一步：将必要的旧数据构造限于隔离测试，保留证据校验，正式入口仅拒绝写入。
+
+[2026-12-20T23:07:03] [PHASE-2-T113] VERIFIED | executor=Codex
+改动摘要：正式旧写路由仅保留鉴权后拒绝，调度器、续做及旧导师生成移出应用包，保留隔离历史测试构造器且 Docker 排除测试；同步公开 OpenAPI 退役状态。保留需要重建历史摘要的原提示词/校验及读取。 | 验证结果：隔离 PG 72+11 passed，带正确 PYTHONPATH 的全后端收集 3650 项无误，定向 Ruff 通过。修正 OM 并发测试在预算预约后比较列表视图的时序。真实 Provider 0。 | 遗留问题：历史试验脚本的归档和前端生成分支待清理；未执行全量后端测试。 | 下一步：T114。
+
+[2026-12-20T23:08:17] [PHASE-2-T114] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：移除客户端旧生成操作和保留历史读取 | 验证结果：T113 完成提交 06f6d7b | 遗留问题：客户端静态 false 开关仍保留原执行体 | 下一步：删除死分支，按原历史记录验证。
+
+[2026-12-20T23:26:40] [PHASE-2-T114] VERIFIED | executor=Codex
+改动摘要：首页唯一生成分支为 OM，移除旧大纲续做/澄清/修订/导师发送与原学习入口的新建、重解释发送；保留历史状态、停止、阅读、作答、反馈及原有控制；一并修正目标保存失败误报 | 验证结果：Vitest 47 suites 307 passed，前端构建与类型检查通过，定向 ESLint 无错误；临时 5297 真实浏览器复验 T131 历史栈/二分/头插、11 门目录、原句续学、权限、刷新重开通过 | 遗留问题：旧请求 API 客户端包装仅为历史测试使用，待 T065 清理；真实 Provider 0 | 下一步：T065 集成回归与脚本收尾。
+
+[2026-12-20T23:27:22] [PHASE-2-T065] START | executor=Codex | branch=codex/lean-delivery-rules
+改动摘要：清理旧生成启动脚本及已退役客户端发送测试，集成复验 | 验证结果：T114 完成提交 cbbe347 | 遗留问题：旧试验代码含原件校验及历史测试构造依赖 | 下一步：保留必要读取/回放，将可独立删除的生成入口收尾，固定响应整课复验。
+
+[2026-12-20T23:48:01] [PHASE-2-T065] VERIFIED | executor=Codex
+改动摘要：删除八份无现行消费者的旧专用生成入口、旧头插开发 profiles/执行 CLI、前端无消费者的两种旧发送客户端；历史目录改由独立读取启动器。正常 FastAPI 启动不加载旧大纲/场景提示词与执行模块；历史源校验仍按原摘要重建，模拟执行器仅在测试目录。历史课程 ID、所有数据、迁移和 OM 上游包保留。 | 验证结果：隔离 PG 73 passed、Node 15 passed、Vitest 47 suites 303 passed、前端构建、定向 Ruff 和账本检查通过；后端与脚本分别收集 3650/3057 项。实际 Chromium 原六幕从第4幕续做到最后，保留 ID 和前三幕，六个固定回调、互动/完整C/测验/首页重开及 1/4 幕通过（/tmp/edumind-t065-om-checkpoint-absolute）；历史课程目录 11 门、栈/二分/头插、练习反馈和恢复通过（/tmp/edumind-t065-history.log）。只读核对实际本地库旧 10 succeeded/3 cancelled、未结算 0、两槽 free；OM 3 succeeded，5217 同模式历史目录 API 已重启，11 门可访问。真实 Provider 0。 | 遗留问题：冻结试验脚本和原提示词供历史证据复核与隔离测试使用，未执行全量后端/历史试验；现有 5217 运行模式仍为历史测试目录（无真实 OM 生成开关），完整 OM 经独立固定响应验证。 | 下一步：交用户指定独立评审 T066，T097 依赖其放行。
+
+[2026-12-21T10:09:40] [PHASE-2-T066] START | executor=Codex | branch=codex/phase-2-t066
+改动摘要：独立评审 T111–T114、T065 的旧生成链淘汰和兼容性 | 验证结果：核对 b14d9df0..400e9106 五项完成提交及 PRD §9.1 | 遗留问题：待独立复验 | 下一步：检查产品入口、历史记录与停止，离线复验 OM 生成、续做和重开。
+
+[2026-12-21T10:18:21] [PHASE-2-T066] BLOCKED | executor=Codex
+改动摘要：独立复验 b14d9df0..400e9106，按 PRD §9.1 将原学习入口产生的新导师回复纳入 T111 禁发范围 | 验证结果：Chromium 临时 5297/5306 旧课、停止后刷新、OM 固定响应 1/4 幕整课及 6 幕同 ID 续做、互动、测验与重开通过。修正测试环境后 PG 107、Vitest 303、Node 15 通过，构建通过，真实 Provider 0。命令和证据见 task.json T066 | 遗留问题：P1 在 dynamic 恢复旧单元进 /legacy 提问，ClassroomPanel.vue:603 经 classroom.py:376、281 返回 200，固定适配器收到一次 turn，刷新新回复仍在。test_classroom_speech_api.py:194 仍断言此行为。P2 LearningHistory.vue:142–144 误称旧课能继续生成 | 下一步：开发按 T111/T114 定向处理原入口发送和重试，保留历史消息读取，验证两模式拒绝新提问且无新增记录或模型派发。交回 T066 复验前不放行 T097。
+
+[2026-12-21T10:35:40] [PHASE-2-T111] RESUME | executor=Codex | branch=codex/phase-2-t066-fixes
+改动摘要：按 T066 独立评审 P1 定向返工，基线 9a09c376，封闭遗漏的旧学习单元课堂发言及重试 | 验证结果：核对正式 POST 和 GET 路由、历史幂等键、原 Vue 发送链 | 遗留问题：待独立复验 | 下一步：将定向回归与 T114 文案修复共同交回 T066。
+
+[2026-12-21T10:35:40] [PHASE-2-T111] VERIFIED | executor=Codex
+改动摘要：旧课堂发言 POST 在认证及 CSRF 后统一拒绝，移除模型派发及流式写路径，原历史消息及操作 GET 沿用访问权限，同步 OpenAPI | 验证结果：隔离 PG 88 passed，定向 Ruff、OpenAPI 检查通过；两模式新请求、重复请求以及已发布/待确认历史键均拒绝，无新增消息、操作、游标变化或导师派发，真实 Provider 0 | 遗留问题：本轮为开发自测；历史动态 E2E 全套未运行 | 下一步：交回独立复验 T066。
+
+[2026-12-21T10:35:40] [PHASE-2-T114] RESUME | executor=Codex | branch=codex/phase-2-t066-fixes
+改动摘要：按 T066 P1/P2 定向返工，去除旧发言发送、重试及网络重连发送路径，纠正历史生成继续文案 | 验证结果：确认 GET 读取、模式控制和旧任务管理仍有消费者 | 遗留问题：待独立复验 | 下一步：完成浏览器实测后交接。
+
+[2026-12-21T10:35:40] [PHASE-2-T114] VERIFIED | executor=Codex
+改动摘要：历史课堂仅展示已提交对话，原待确认发言改用 GET 读状态，历史页入口改为查看历史生成记录 | 验证结果：47 suites / 300 Vitest passed、定向 ESLint、前端构建通过；真实 Chromium 5310 核对旧课停止并刷新、/legacy 历史导师回复重开、重新读取/online 事件仅 GET、发言 POST 0；手动直接重试 409，消息和操作未变，固定适配器派发 0。证据 /tmp/edumind-t066-fixes-browser.log 与同名前缀 legacy/stop 截图 | 遗留问题：T066 保持 blocked，修复待独立复验；无真实 Provider | 下一步：独立评审对话恢复 T066，T097 仍 todo。
+
+[2026-12-21T10:40:52] [PHASE-2-T066] RESUME | executor=Codex | branch=codex/phase-2-t066-recheck
+改动摘要：独立复验 T111/T114 定向返工 161e52c2 | 验证结果：已核对写路由退役、前端发送分支删除及历史引导更新 | 遗留问题：待验证真实页面和拒绝写入行为 | 下一步：复验历史消息、重连、停止、双模式拒绝和 OM 固定响应。
+
+[2026-12-21T10:43:24] [PHASE-2-T066] VERIFIED | executor=Codex | reviewer=Codex
+改动摘要：独立复验 161e52c2，原 P1 旧导师派发及 P2 历史引导已修复，T066 放行 | 验证结果：Chromium 5311 历史问答与停止刷新通过，重连无发言 POST，手动四次请求均 409，记录不变且派发 0。5312 固定响应 OM 新建及同 ID 续做、互动、测验、重开通过。隔离 PG 110 项、Vitest 300 项、前端构建、账本及 diff 检查通过，详见 task.json T066 | 遗留问题：P2 运行时 OpenAPI 的旧发言 POST 仍列默认 200，建议与已更新的静态文档对齐。未执行全量历史动态 E2E，真实 Provider 0 | 下一步：开发对话按授权领取 T097，完成后交独立评审 T098。
+
+[2026-12-21T10:49:25] [PHASE-2-T097] START | executor=Codex | branch=codex/phase-2-t097
+改动摘要：T066 独立放行提交 4633e070，领取自研生成引擎/任务/课件/播放器业务命名 | 验证结果：根账本依赖完成，工作区干净 | 遗留问题：命名与引用待同步 | 下一步：保留原上游资产、持久化及公开接口，按原 ID 复验历史课程后交 T098。
+
+[2026-12-21T11:05:06] [PHASE-2-T097] VERIFIED | executor=Codex
+改动摘要：业务命名改为 course-engine、course_generation_jobs、course_engine、generated_classrooms、CourseClassroomPlayer、CourseGenerationOutline、classroom-* 控件、generated_course_catalog；同步构建、测试和当前文档，读写持久化名称及公开 HTTP 契约沿用。命名表见 backend/course-engine/README.md。工作区本机忽略的 tmp/local-dev/start.py、check_records.py、replay_process_simulation.py 已同步导入。 | 验证结果：OpenAPI 与 DDL 精确一致，锁除私有包名外不变，新旧镜像与本机 41 份模板/许可摘要一致；镜像构建及 Node 22.22.0 15 项通过，本机 Node 15，隔离 PG 73，Vitest 300，构建、Ruff 通过，ESLint 无错误、既有 27 警告。3647/3057 后端/脚本收集通过。Chromium 原六幕同 ID 续做、1/4 幕新建；原快照头插及结构化/原生进程线程仿真按原 ID 读取、操作和刷新通过，记录不变。证据见账本；真实 Provider 0。 | 遗留问题：未全量执行后端历史测试，未重启本地常驻服务；T066 已登记的非阻断运行时 OpenAPI 旧发言默认 200 说明仍待后续处置。 | 下一步：交独立评审 T098，T099 依赖其放行。
+
+[2026-12-21T11:12:30] [PHASE-2-T098] START | executor=Codex | branch=codex/phase-2-t098
+改动摘要：独立评审 T097 业务命名和历史兼容性 | 验证结果：核对 4633e070..2df4db5d、PRD §9.1 和 T097 交接 | 遗留问题：待复验 | 下一步：核对上游来源、依赖、启动与接口，原 ID 历史课件交互和刷新。
+
+[2026-12-21T11:19:02] [PHASE-2-T098] VERIFIED | executor=Codex | reviewer=Codex
+改动摘要：独立复验 2df4db5d，自研模块命名和历史兼容性通过，放行 T098 | 验证结果：Chromium 5328 按原 ID 打开头插和两种进程仿真，互动、刷新和课件一致性通过；5329 固定响应整课及续做通过。OpenAPI、82 张表及索引、41 份上游资产一致。标准镜像构建、禁网运行、本机和镜像各 15 项引擎测试、PG 73 项、前端 300 项和构建、账本及 diff 检查通过。命令和证据见 task.json T098 | 遗留问题：额外的完全禁网构建在 npm ci 失败，标准构建正常。未跑全量历史后端测试，真实 Provider 0。无新增阻断项 | 下一步：开发对话按授权从 T099 推进逐幕保存和读取，T102 后交回 T103。
+
+[2026-12-21T11:29:43] [PHASE-2-T099] START | executor=Codex | branch=codex/phase-2-t099-t102
+改动摘要：T098 放行，复用检查点，开放同身份逐幕课件和状态读取 | 验证结果：现有检查点逐幕准入保存，整课发布后删除场景副本 | 遗留问题：读接口尚未开放前缀 | 下一步：增加原子只读投影并复验。
+
+[2026-12-21T11:32:47] [PHASE-2-T099] VERIFIED | executor=Codex
+改动摘要：新增所有者 GET /api/om-course-jobs/:id/classroom 同步状态与已准入前缀；复用检查点，成功读取已发布产物，阶段中校验顺序、标识和累计大小 | 验证结果：隔离 PG 41 passed，暂停第二幕可读第一幕，重开/重复读一致，越权拒绝，整课发布一致；Ruff/diff通过，真实 Provider 0 | 遗留问题：前端接入待 T100 | 下一步：T100 直入课堂。
+
+[2026-12-21T11:40:20] [PHASE-2-T115] PLAN | executor=Codex | branch=codex/phase-2-t099-t102
+改动摘要：按用户要求在 T099 后插入提示词自主管理 T115–T119，同步 PRD §9.1 和根账本 | 验证结果：JSON、依赖及独立评审限制核对通过，T100–T110 均依赖 T119，已完成任务不变 | 遗留问题：仅规划，迁移、请求比对、重装和镜像实测待执行，真实 Provider 0 | 下一步：按授权从 T115 开始，T118 后交独立评审。
+
+[2026-12-21T11:50:35] [PHASE-2-T116] PLAN | executor=Codex | branch=codex/phase-2-t099-t102
+改动摘要：按用户确认补充 T116 内部加载、禁止运行时字符串改写、独立自研模板和升级复验约束，同步 T115 来源说明及 PRD §9.1 | 验证结果：核对任务范围、状态与依赖，执行账本及差异检查 | 遗留问题：仅规划，未实施或调用模型，不新增版本管理功能 | 下一步：开发对话按授权从 T115 开始，T118 后交 T119 独立评审。
+
+[2026-12-21T11:57:08] [PHASE-2-T115] START | executor=Codex | branch=codex/phase-2-t115-t118
+改动摘要：迁入 OM 原版模板、公共片段和许可 | 前置已完成 | 待验证 | 在 backend/course-engine/prompts/ 纳入 templates/、snippets/、LICENSE 和 README.md。
+
+[2026-12-21T11:58:35] [PHASE-2-T115] VERIFIED | executor=Codex
+改动摘要：迁入 OM 原版模板、公共片段和许可 | 干净安装后 37 个 Markdown 文件和 MIT 许可逐字节一致。3D 模板保留上游行尾空格，仅该文件设置 whitespace 属性。 | 真实 Provider 0 | T116 加载接入
+
+[2026-12-21T11:58:43] [PHASE-2-T116] START | executor=Codex | branch=codex/phase-2-t115-t118
+改动摘要：接通 EduMind 提示词加载 | 前置已完成 | 待验证 | 让引擎自检和实际生成链共用相对模块定位的 prompts/，保留 OM 生成逻辑。
+
+[2026-12-21T12:03:25] [PHASE-2-T116] VERIFIED | executor=Codex
+改动摘要：接通 EduMind 提示词加载 | 9 个模板的 system/user 和测验片段标记、自研 ID、回退检出和缺失失败通过，原件一致，15 项回归通过。 | 真实 Provider 0 | T117 HTTP 请求比对
+
+[2026-12-21T12:03:47] [PHASE-2-T117] START | executor=Codex | branch=codex/phase-2-t115-t118
+改动摘要：离线验证迁移前后最终模型请求完全一致 | 前置已完成 | 待验证 | 复用固定响应，在实际模型发送边界对照 T115 原路径与迁移后路径。
+
+[2026-12-21T12:05:29] [PHASE-2-T117] VERIFIED | executor=Codex
+改动摘要：离线验证迁移前后最终模型请求完全一致 | 对照 32c65cdd，默认 Responses MockTransport 两课 12 次完整 HTTP 请求正文逐字节相同，单字符检出第 1 次并恢复一致，9 模板检查及 15 回归通过。 | 真实 Provider 0 | T118 重装与镜像
+
+[2026-12-21T12:05:36] [PHASE-2-T118] START | executor=Codex | branch=codex/phase-2-t115-t118
+改动摘要：验证依赖重装和 Docker 构建后自管提示词生效 | 前置已完成 | 待验证 | 同步镜像打包和引擎说明，复用请求对照入口验证本地和容器。
+
+[2026-12-21T12:12:33] [PHASE-2-T118] VERIFIED | executor=Codex
+改动摘要：验证依赖重装和 Docker 构建后自管提示词生效 | 修正隔离导出及内联标记入口后完整复跑通过。重装与无挂载镜像各 12 请求原版字节一致、标记版模板与公共片段生效。安装包一致，镜像 edumind-prompt-check-50065-clean/marked 仅供复核。Responses 55 passed。 | 真实 Provider 0 | 交回 T119 独立评审，T100 未领取
+
+[2026-12-21T12:51:16] [PHASE-2-T119] START | executor=Codex | branch=codex/phase-2-t119
+改动摘要：独立评审提示词自主管理 T115–T118 | 验证结果：已核对提交 5e3b5360..4ca9a733、PRD §9.1 和前置依赖 | 遗留问题：待验证资产、请求一致性和打包 | 下一步：独立执行标记与失败反例、离线对照、重装和容器复验。
+
+[2026-12-21T12:58:18] [PHASE-2-T119] VERIFIED | executor=Codex | reviewer=Codex
+改动摘要：独立审查 5e3b5360..4ca9a733，T115–T118 通过，无 P0/P1 | 验证结果：37 份提示词与 MIT 许可一致，固定响应 12/12 请求正文一致，6 个缺件反例均无回退，单字符及片段修改可检测。重装与两轮无缓存镜像复验通过。引擎 15、Responses 55、隔离 PG 41 项通过，命令见 task.json，临时证据 /tmp/edumind-t119.zqBzda/ | 遗留问题：既有 P2 为 backend/course-engine/README.md:43 互动支持说明过时。真实 Provider 0，未验证真实教学质量、其他传输方式及页面 | 下一步：开发对话按授权领取 T100，T102 后交回 T103 独立评审。
+
+[2026-12-21T13:03:14] [PHASE-2-T119] FOLLOWUP | executor=Codex | branch=codex/phase-2-t119
+改动摘要：修正 README 的互动场景范围、代码演示限制及大纲预检错误位置 | 验证结果：核对 capabilities.mjs、widgets.mjs、engine.mjs，node --test backend/course-engine/engine.test.mjs 15 项通过，git diff --check 通过 | 遗留问题：仅文档修正，未改运行逻辑和评审结论 | 下一步：T100 待授权。
+
+[2026-12-21T13:05:25] [PHASE-2-T100] START | executor=Codex | branch=codex/phase-2-t100-t102
+改动摘要：T099 与 T119 放行，接入渐进课堂 URL、场景目录与首幕播放 | 验证结果：工作区已有 README P2 修订，保留 | 遗留问题：待前端接线 | 下一步：固定响应浏览器验收。
+
+[2026-12-21T13:14:25] [PHASE-2-T100] VERIFIED | executor=Codex
+改动摘要：首页与旧大纲入口统一课堂路由，复用逐幕投影，目录与舞台展示全部计划，首幕可读即播放，旧大纲组件退役 | 验证结果：300 Vitest、构建和 Chromium 三幕固定响应直入、0/3 计划、首幕1/3 播放、最终同 URL 通过 | 遗留问题：连续追加与恢复留 T101/T102，真实 Provider 0 | 下一步：T101 保持当前场景及讲稿。
+
+[2026-12-21T13:16:44] [PHASE-2-T101] START | executor=Codex | branch=codex/phase-2-t100-t102
+改动摘要：锁定当前已准入场景播放文档，逐幕追加和自动接续 | 验证结果：T100 已提交 | 遗留问题：轮询时重新构建当前 iframe | 下一步：稳定引用与原播放器结束通知，验证讲稿、暂停和互动。
+
+[2026-12-21T13:20:45] [PHASE-2-T101] VERIFIED | executor=Codex
+改动摘要：当前场景独立保持，前缀追加复用原 iframe；固定上游播放器自然结束/开始钩子通知并自动接续，互动/测验保留手动推进；验证同一 job、前缀不变 | 验证结果：300 Vitest、构建、五幕真实 Chromium 固定响应，播放/暂停和仿真状态保持、等待下一幕及自动接续至测验通过 | 遗留问题：刷新及续做待 T102，真实 Provider 0 | 下一步：T102。
+
+[2026-12-21T13:23:31] [PHASE-2-T102] START | executor=Codex | branch=codex/phase-2-t100-t102
+改动摘要：保存身份与课程绑定的学习幕次，按原 ID 安全续做及重开 | 验证结果：T101 已完成 | 遗留问题：刷新位置、恢复入口及安全中断 | 下一步：回归失败/重启/重复续做。
+
+[2026-12-21T14:18:18] [PHASE-2-T102] VERIFIED | executor=Codex
+改动摘要：同身份/课程/任务绑定幕次保存、生成中和失败课首页重开、同键续做；持久化请求待确认状态和原执行租约围栏，已确认安全中断从原检查点续做，所有幕已保存时零请求完成发布。原版提示词与资产不变，历史无大纲完整课件沿原读取。 | 验证结果：隔离 PG 64 passed，Vitest 48 suites 303 passed，构建、定向 lint、账本通过；Chromium 五幕渐进以及真实新任务固定响应第2幕失败后重开/重复续做/他人隔离，原六幕前三幕及原ID保存、6次后续固定请求、1/4幕通过；原头插及两份进程线程历史课件和任务快照按原ID互动与刷新通过。证据见账本。真实 Provider 0。 | 遗留问题：本机学习位置为幕次粒度，重开该幕讲解可重播；未重启常驻本地服务、未全量执行历史后端测试；待独立评审。 | 下一步：交 T103 独立复验，T104 尚未领取。
+
+[2026-12-21T14:36:06] [PHASE-2-T103] START | executor=Codex | branch=codex/phase-2-t103
+改动摘要：独立评审 T099–T102 渐进式课堂 | 验证结果：已核对 PRD §9.1、前置任务和提交 | 遗留问题：待核对追加、重开、续做和历史课程 | 下一步：隔离库及 Chromium 固定响应复验。
+
+[2026-12-21T14:43:38] [PHASE-2-T103] BLOCKED | executor=Codex
+改动摘要：独立复验 T099 6d42b42d 与 T100–T102 20543105..1005c910 | 验证结果：Chromium 普通窗口五幕追加、失败重开、同课续做、身份隔离、六幕原检查点和三门历史课堂通过。前端构建、Vitest 303、补齐导入路径后隔离 PG 64 通过。固定响应与历史回放，真实 Provider 0。命令见 task.json，证据 /tmp/edumind-t103.irLBNb/ | 遗留问题：P1 单幕 iframe 全屏在自动换幕时退出，仿真全屏缺目录及前后翻页，方向键不能前进。新五幕和历史进程线程复现，详见 fullscreen.log、nav.log | 下一步：开发按 T100/T101 修复全屏及统一导航，覆盖自动切幕、互动手动切幕、目录和键盘后交回 T103 复验，T104 暂不放行。
+
+[2026-12-21T14:54:50] [PHASE-2-T100] RESUME | executor=Codex | branch=codex/phase-2-t103-fixes
+改动摘要：按 T103 P1 定向返工，基线 0599c6a6，课堂外层管理全屏、目录和单底栏 | 验证结果：已复核评审记录和固定 OM 播放器控制入口 | 遗留问题：需验证跨幕全屏和底栏 | 下一步：复用固定响应课程及历史产物浏览器复验。
+
+[2026-12-21T14:54:50] [PHASE-2-T101] RESUME | executor=Codex | branch=codex/phase-2-t103-fixes
+改动摘要：保持现有逐幕追加，在稳定外层衔接自动切幕、手动切幕和快捷键 | 验证结果：已定位单幕 iframe 替换退出全屏 | 遗留问题：需验证播放/暂停、字幕和互动连续性 | 下一步：补齐全屏反例后交回 T103。
+
+[2026-12-21T15:09:06] [PHASE-2-T100] VERIFIED | executor=Codex
+改动摘要：稳定课堂外层承载全屏、目录与完整单底栏，原 OM 播放器内部控制通过当前 iframe 来源与令牌桥接，移除单幕自动抢焦点 | 验证结果：Chromium 真实页面准备/播放/全屏单栏，目录选页保持、点击嵌套仿真关闭，303 Vitest、构建及定向 lint 通过 | 遗留问题：开发自测，待 T103 独立复验；未重启常驻服务 | 下一步：与 T101 返工共同交回 T103。
+
+[2026-12-21T15:09:06] [PHASE-2-T101] VERIFIED | executor=Codex
+改动摘要：自动换幕、手动导航和方向键统一走稳定外层，字幕偏好跨幕保留，仿真输入控件键盘独立，追加时复用当前课件 | 验证结果：五幕固定响应保持相同全屏元素跨自动换幕/生成前沿、播放和暂停追加、互动计数/方向键、目录/测验/退出；同 ID 失败续做、六幕原检查点及 1/4 幕通过。三份原 ID 历史课件全屏/手动翻页、互动、重开通过，历史播放 API 写 0，真实 Provider 0；证据见账本 | 遗留问题：本次未重跑未改动的全量后端测试，T103 保持 blocked 待独立复验；T104 未领取 | 下一步：独立评审对话复验全屏与连续导航。
+
+[2026-12-21T15:14:41] [PHASE-2-T103] RESUME | executor=Codex | branch=codex/phase-2-t103-retest
+改动摘要：接收 4e2d319c，独立复验 T100/T101 定向返工 | 验证结果：外层已接管全屏与统一底栏，后端无变化 | 遗留问题：需实测全屏切幕与键盘操作 | 下一步：新课与历史课复现原路径，回归追加、失败及重开。
+
+[2026-12-21T15:16:48] [PHASE-2-T103] VERIFIED | executor=Codex | reviewer=Codex
+改动摘要：独立复验 4e2d319c，单底栏恢复，全屏换幕 P1 解除，T103 放行 | 验证结果：真实 Chromium 五幕固定响应保持同一全屏元素，自动、手动、等待接续及互动键盘通过。历史第 6 幕右键切至第 7 幕、底栏返回未退出全屏。失败重开、同课续做、身份隔离、原六幕及 1/4 幕回放、三份历史课程通过。构建及 Vitest 303 通过，命令见 task.json，证据 /tmp/edumind-t103-retest.Uft6ml/ | 遗留问题：无剩余 P0/P1。真实 Provider 0，未评估真实生成质量，未改后端且沿用前次 64 项后端结果 | 下一步：开发对话按授权领取 T104 通用讲义提示词与生成流程设计，完成后交 T105 独立评审。
+
+[2026-12-21T15:21:25] [PHASE-2-T104] START | executor=Codex | branch=codex/phase-2-t104
+改动摘要：通用讲义模板和并行生成设计 | 验证结果：T103 已放行 | 遗留问题：待核对两课场景 | 下一步：离线走查后交 T105。
+
+[2026-12-21T16:14:43] [PHASE-2-T104] VERIFIED | executor=Codex
+改动摘要：course-handout v1 提示词及 docs/design/phase-2-learning/course-handout.md 两课样例、并行预算与恢复设计 | 验证结果：同模板渲染两课，15 个大纲项、3 个案例绑定、原代码和仿真结果核对通过，OM 资产一致，命令见账本 | 遗留问题：历史仿真讲稿提到共享量附加成本，时间轴未计算，样例明确差异。12 幕默认额度不足时优先课堂为待评审设计。手写样例，真实 Provider 0 | 下一步：交 T105 独立评审，不启动 T106。
+
+[2026-12-21T16:19:24] [PHASE-2-T105] START | executor=Codex | branch=codex/phase-2-t105
+改动摘要：独立评审 b1c0c1db 的讲义提示词、样例及生成时序 | 验证结果：已核对 PRD §9.1、T104 提交及前置评审 | 遗留问题：待复核来源、预算及独立恢复 | 下一步：用两课保存材料离线核对并推演异常情况。
+
+[2026-12-21T16:22:17] [PHASE-2-T105] VERIFIED | executor=Codex | reviewer=Codex
+改动摘要：独立评审 b1c0c1db，讲义 v1 方案通过，无 P0/P1 | 验证结果：手写样例 7+9 幕、3 处案例及两道迁移题通过。核对 C 代码、指针顺序、仿真示意 9600/2400 ns 和讲稿差异。推演两种完成顺序、原生仿真缺数据、无来源及单独重试。保留 25 次上限，12 幕优先课堂。原版课堂 12 次固定请求正文一致。命令见 task.json，证据 /tmp/edumind-t105.gBkVsW/ | 遗留问题：P2 样例首次中英术语对照不全。真实 Provider 0，未验真实生成质量、调度与页面 | 下一步：开发对话按授权从 T106 开始，核对共享额度原子占用与独立恢复；T110 复验两课。
+
+[2026-12-21T16:29:05] [PHASE-2-T106] START | executor=Codex | branch=codex/phase-2-t106-t109
+改动摘要：讲义与课堂并行生成及独立保存 | 前置已完成 | 待验证 | 在大纲就绪后启动同课讲义任务，接入模型网关和持久化。
+
+[2026-12-21T16:41:52] [PHASE-2-T106] VERIFIED | executor=Codex
+改动摘要：讲义与课堂并行生成及独立保存 | 隔离 PG h1353df 51 passed。固定响应两种顺序、同键重试、未知中断、共享额度和身份隔离通过。旧续做测试明确加计一次讲义，课堂次数不变。 | 真实 Provider 0 | T107 阅读页面
+
+[2026-12-21T16:42:04] [PHASE-2-T107] START | executor=Codex | branch=codex/phase-2-t106-t109
+改动摘要：专业讲义页面与章节目录 | 前置已完成 | 待验证 | 将生成讲义接入同课讲解页，使用通用阅读版式和大标题导航。
+
+[2026-12-21T16:47:33] [PHASE-2-T107] VERIFIED | executor=Codex
+改动摘要：专业讲义页面与章节目录 | Chromium 固定响应两门历史课件桌面及移动端目录、重试、独立折叠通过。11 测试通过，构建通过有既有大包提示。案例补全待 T108。 | 真实 Provider 0 | T108 课堂证据补全
+
+[2026-12-21T16:47:52] [PHASE-2-T108] START | executor=Codex | branch=codex/phase-2-t106-t109
+改动摘要：按实际课堂场景补全详细案例 | 前置已完成 | 待验证 | 提取已保存的课堂材料，按场景关联组装案例和可选演示入口。
+
+[2026-12-21T16:56:45] [PHASE-2-T108] VERIFIED | executor=Codex
+改动摘要：按实际课堂场景补全详细案例 | 11 passed。Chromium 固定底稿与历史课件核对原 C 源码、返回值、4/7 链及 8 任务 64 KB 示意总量 9600/2400 ns；另验迟到、重复、跨课及原生仿真缺数据。仅从已保存场景派生。 | 真实 Provider 0 | T109 双向定位与续学
+
+[2026-12-21T17:01:20] [PHASE-2-T109] START | executor=Codex | branch=codex/phase-2-t106-t109
+改动摘要：课堂与讲义双向定位和学习位置恢复 | 前置已完成 | 待验证 | 按课程、场景和知识点关联课堂讲稿、讲义与演示。
+
+[2026-12-21T17:08:52] [PHASE-2-T109] VERIFIED | executor=Codex
+改动摘要：课堂与讲义双向定位和学习位置恢复 | Chromium 隔离 PG 固定响应从第 4 幕打开讲义、预览第 1 幕、刷新回原句暂停，失败续做及全屏通过。历史两课固定接口第 3 幕知识点、预览第 6 幕、章节与句内偏移恢复通过。49 套 309 项通过。位置保存在本机，不同步设备。 | 真实 Provider 0 | 交回 T110 独立评审。真实教学质量和外部来源未验证。
+
+[2026-12-21T17:13:13] [PHASE-2-T110] START | executor=Codex | branch=codex/phase-2-t110
+改动摘要：独立审查 d3409388..df9281bd 的讲义并行生成与学习闭环 | 验证结果：核对 PRD §9.1、T105 结论及四个开发提交 | 遗留问题：待真实页面、隔离库与两课案例复验 | 下一步：核对生成、重试、双向定位和恢复。
+
+[2026-12-21T17:22:21] [PHASE-2-T110] BLOCKED | executor=Codex
+改动摘要：独立评审 d3409388..df9281bd，T110 暂不放行 | 验证结果：真实 Vue 首页两门固定响应新课走至末幕，早读、头插案例、单侧重试及五幕回归通过。历史两课用固定接口走查。隔离 PG 70、Vitest 309、构建通过。命令见 task.json，证据 /tmp/edumind-t110.nsbwMB/ | 遗留问题：P1 T108 原生仿真讲义忽略已保存教师条件，P1 T109 讲义刷新后讲稿仍说线程 64 KB，画面从 2400 ns 变回进程 4 KB、9600 ns。真实 Provider 0，未验真实生成质量和外部来源 | 下一步：开发按 T108/T109 定向修复，加入新生成仿真条件和画面恢复回归，交 T110 复验。
+
+[2026-12-21T17:27:00] [PHASE-2-T108] RESUME | executor=Codex | branch=codex/phase-2-t108-t109-rework
+改动摘要：按 T110 返工讲义仿真条件 | 验证结果：核对评审记录，原生分支提前返回 | 遗留问题：教师动作未投影 | 下一步：共用按顺序还原状态逻辑
+
+[2026-12-21T20:37:22] [PHASE-2-T108] VERIFIED | executor=Codex
+改动摘要：T110 返工，按动作顺序累计部分参数，保留初始与教师各步来源 | 验证结果：6 项讲义测试、构建及定向 ESLint 通过。原生仿真不从脚本或讲稿推算结果，失效更新整步拒绝。 | 遗留问题：真实 Provider 0，浏览器组合复验随 T109 | 下一步：T109 恢复仿真画面
+
+[2026-12-21T20:39:10] [PHASE-2-T109] RESUME | executor=Codex | branch=codex/phase-2-t108-t109-rework
+改动摘要：T110 返工，恢复当前讲稿对应的教师仿真状态 | 验证结果：T108 已提交，原先只截取当前句之后的动作 | 遗留问题：等待组件加载后同步画面 | 下一步：新生成原生仿真双课回归
+
+[2026-12-21T20:47:11] [PHASE-2-T109] VERIFIED | executor=Codex
+改动摘要：T110 返工，组件加载后只发送当前句之前已验证的教师设置，不重播旧讲稿 | 验证结果：新生成原生仿真刷新、重开均保留讲稿 ID、偏移、暂停和 64 KB 线程 2400 ns，后续重置未提前应用。原两课脚本复核初始 4 KB 进程与教师 64 KB 线程分列，8 任务刷新前后均 2400 ns。构建、定向 ESLint、Vitest 310 和账本通过。 | 遗留问题：真实 Provider 0。恢复限已保存的教师操作，不保存手动实验。 | 下一步：交回 T110 独立复验，保留 blocked
+
+[2026-12-21T20:51:45] [PHASE-2-T110] RESUME | executor=Codex | branch=codex/phase-2-t110-retest
+改动摘要：接收 42c8c823 和 564d059d，复验 T108/T109 两项 P1 | 验证结果：已核对修复范围，共用仿真动作还原并等待组件加载 | 遗留问题：待复现原两门课和刷新重开路径 | 下一步：隔离库、固定响应、历史课件和前端回归。
+
+[2026-12-21T20:59:42] [PHASE-2-T110] VERIFIED | executor=Codex | reviewer=Codex
+改动摘要：独立复验 4b99ec2d..564d059d，T108/T109 两项 P1 解除，T110 放行 | 验证结果：真实 Vue 双课固定响应走到末幕，讲义分列初值与教师设置，刷新及首页重开均恢复原句和 64 KB 线程 2400 ns。五幕故障续做及历史双课回放通过。构建、Vitest 310 项、定向 ESLint 与账本通过，命令及 /tmp/edumind-t110-retest.TzkjER 证据见 task.json | 遗留问题：真实 Provider 0，未验真实生成质量或有授权外部材料的拓展阅读。仅恢复教师动作，不保存学生手动试验 | 下一步：本批验收结束，不自动跨阶段。
+
+[2026-12-21T23:09:03] [PHASE-2-T120] START | executor=Codex | branch=codex/phase-2-t120-t121
+改动摘要：讲义生成容错与失败诊断 | 验证结果：T110 已放行，T111–113 已占用，顺延 T120–122。只读核对原课 9 幕、4 次失败、剩余 2 次 | 遗留问题：真实 Provider 0，旧错误未保存原文 | 下一步：实现讲义容错及脱敏分类
+
+[2026-12-21T23:13:59] [PHASE-2-T120] VERIFIED | executor=Codex
+改动摘要：讲义生成容错与失败诊断 | 验证结果：隔离 PG 固定响应 19 项、前端 13 项通过。截断等待手动重试，同课修复成功，课堂未重发。构建和静态检查通过。复用 jsonrepair 文本，保留重名检查，明确测验归入核心且不得入案例。 | 遗留问题：真实 Provider 0，旧错误未保存原文 | 下一步：T121 跨课程离线复验
+
+[2026-12-21T23:14:22] [PHASE-2-T121] START | executor=Codex | branch=codex/phase-2-t120-t121
+改动摘要：跨课程离线回归与兼容性验证 | 验证结果：T120 已提交 4e37a42 | 遗留问题：真实 Provider 0，旧错误未保存原文 | 下一步：音乐九幕、双课浏览器及接口回归
+
+[2026-12-21T23:19:23] [PHASE-2-T121] VERIFIED | executor=Codex
+改动摘要：跨课程离线回归与兼容性验证 | 验证结果：首页双课到末幕，讲义单独重试、头插顺序、仿真刷新与重开 2400 ns 通过。只读复核音乐课原输入摘要一致、9 幕、已用 4 次讲义、剩余 2 次且字节足够。三课原大纲固定响应及隔离 PG 共 92 项、Vitest 317 项、构建通过。见 /tmp/em120/verified、pg121、two.log、allweb。 | 遗留问题：真实 Provider 0，旧错误未保存原文 | 下一步：交用户 T122 独立复验，暂不请求真实讲义
+
+[2026-12-21T23:25:14] [PHASE-2-T122] START | executor=Codex | branch=codex/phase-2-t122-review
+改动摘要：按讲义评审交接核查 T120–T121，原拟 T113 已占用 | 验证结果：已核对前置提交 4e37a429 和 59634618 | 遗留问题：待独立复跑三课、诊断与请求计数 | 下一步：只读核对音乐课，固定响应复验，真实 Provider 0。
+
+[2026-12-21T23:34:58] [PHASE-2-T122] BLOCKED | executor=Codex
+改动摘要：独立评审 b560a80f..59634618，T122 不放行 | 验证结果：音乐九幕原输入及剩余额度只读核对，双课 Vue 及固定响应请求计数通过，隔离后端 92 项、前端 317 项和构建通过，真实 Provider 0 | 遗留问题：P1 handout_json.py:121–137 改写正文、拆段和修正错误 ID 后仍保存为 ready，P2 同文件 93–111 多份候选时丢弃围栏前文。隔离库刷新后仍展示，见 /tmp/edumind-t122.9MSP2G/edge.log:71–73、97–99 及 task.json | 下一步：T120 限制有损修复并识别多文档，T121 补正反例，交回 T122。未动音乐课剩余 2 次请求。
+
+[2026-12-22T10:40:15] [PHASE-2-T120] RESUME | executor=Codex | branch=codex/phase-2-t120-t121-rework
+改动摘要：T122 返工，限制有损修复并拒绝多文档 | 验证结果：核对评审样例及提交 c2ca6257 | 遗留问题：真实 Provider 0，T122 保持 blocked | 下一步：修复并复跑探针
+
+[2026-12-22T10:41:29] [PHASE-2-T120] VERIFIED | executor=Codex
+改动摘要：T122 返工，backend 下 .venv/bin/pytest -q tests/test_handout_json.py tests/test_handout_replay.py；PYTHONPATH=.:tests .venv/bin/python /tmp/edumind-t122.9MSP2G/probe.py；定向 Ruff 和 mypy | 验证结果：21 项通过，逐项比较修复前后的值与边界，原探针中有损转义、拆段、ID 拼接均 JSON_REPAIR，多文档 JSON_PARSE | 遗留问题：真实 Provider 0，T122 保持 blocked | 下一步：T121 补充三课及持久化回归
+
+[2026-12-22T10:42:06] [PHASE-2-T121] RESUME | executor=Codex | branch=codex/phase-2-t120-t121-rework
+改动摘要：T122 返工，三课正反例及页面刷新 | 验证结果：T120 543118e 已交付 | 遗留问题：真实 Provider 0，T122 保持 blocked | 下一步：补充离线与隔离库验证
+
+[2026-12-22T10:43:45] [PHASE-2-T121] VERIFIED | executor=Codex
+改动摘要：T122 返工，backend/.venv/bin/python /tmp/em120/pg.py tests/test_handout_json.py tests/test_handout_replay.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py；backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --output /tmp/em122fix/live --api-port 8577 --web-port 5477 | 验证结果：三课正反例与隔离 PG 共 98 项通过，Chromium 刷新两类失败均无底稿与自动重发，手动重试后合法转义和段落原样保存，课堂请求不变。见 pg.log、live.log 及 live/JSON_REPAIR.png、live/JSON_PARSE.png | 遗留问题：真实 Provider 0，T122 保持 blocked | 下一步：交回 T122 独立复验
+
+[2026-12-22T10:49:07] [PHASE-2-T122] RESUME | executor=Codex | branch=codex/phase-2-t122-retest
+改动摘要：接收 T120 543118e3 及 T121 0f1f143d，独立复验讲义修复 | 验证结果：已核对新增值与边界比较、多文档拒绝规则及测试 | 遗留问题：待复跑原反例与持久化路径 | 下一步：只读核对音乐课，隔离库、固定响应和真实 Vue 复验。
+
+[2026-12-22T10:51:39] [PHASE-2-T122] VERIFIED | executor=Codex | reviewer=Codex
+改动摘要：独立复验 c2ca6257..0f1f143d，上轮有损修复与多份文档两项解除，T122 放行 | 验证结果：原反例刷新后无底稿、无自动重发，正确转义和段落保留，双课与渐进课堂手动重试通过，后端 98 项、前端 317 项及构建通过，证据见 task.json 与 /tmp/edumind-t122-retest.qwNMn1 | 遗留问题：P2 方括号标签可能误拒。原音乐课剩余 2 次，真实调用 0，真实生成质量未验 | 下一步：独立复验结束。常驻后端尚未重启，真实重试须另行授权。
+
+[2026-12-22T18:03:01] [PHASE-2-T123] PLAN | executor=Codex | branch=codex/phase-2-t123-playback-plan
+改动摘要：按用户确认将跨课程生成与播放第一批拆为 T123–T141，同步 PRD §9.1，T127/T129/T132/T135/T139/T141 由指定对话独立评审 | 验证结果：python3 scripts/check_catalog_workflow.py、依赖及任务差异核对通过，13 项设计开发和 6 项评审均为 todo，原有任务、历史记录与授权范围不变 | 遗留问题：本次只规划，真实请求 0。银行家算法仍停在第 9 幕，历史拒绝原因未知。代码运行及三维依赖边界待 T128 提案 | 下一步：开发对话按授权从 T123 串行至 T126，停止并交接提交范围、页面入口、验证结果与遗留问题给 T127。
+
+[2026-12-22T18:07:03] [PHASE-2-T123] START | executor=Codex | branch=codex/phase-2-t123-playback-plan
+改动摘要：定位课件未通过播放检查的具体原因 | 验证结果：T122 已放行；核对原引擎及准入 | 遗留问题：真实 Provider 0，历史拒绝细项未知 | 下一步：实施与验证
+
+[2026-12-22T18:14:09] [PHASE-2-T123] VERIFIED | executor=Codex
+改动摘要：定位课件未通过播放检查的具体原因 | 验证结果：Node 15、隔离 PG 56、Vitest 317、构建；Chromium 缺列失败、首页与刷新、同 ID 续做通过。缺列、重名、错误目标、错绑持久化脱敏诊断与身份隔离通过。实际银行家算法只读核对 8/10、21+1/25、历史细项未知。 | 遗留问题：真实 Provider 0，历史拒绝细项未知 | 下一步：T124
+
+[2026-12-22T18:14:34] [PHASE-2-T124] START | executor=Codex | branch=codex/phase-2-t123-playback-plan
+改动摘要：提升幻灯片元素的兼容性，优先修复表格 | 验证结果：T123 已提交；原版模板四列单格与显式合并分别验证 | 遗留问题：真实 Provider 0，历史拒绝细项未知 | 下一步：实施与验证
+
+[2026-12-22T18:22:51] [PHASE-2-T124] VERIFIED | executor=Codex
+改动摘要：提升幻灯片元素的兼容性，优先修复表格 | 验证结果：Node 16、隔离 PG 58、Chromium 表格数值和顺序、图表真实 SVG、文本/形状/线/公式/内联图片/代码、目标动作及刷新通过。四列单格模板拒绝，显式跨四列及跨行列通过，原策略表 5x5 重新准入一致。只转有限安全数值为文本，保留安全单元格样式；禁止上游静默丢元素。原版模板差异为零。 | 遗留问题：真实 Provider 0，历史拒绝细项未知 | 下一步：T125
+
+[2026-12-22T18:23:00] [PHASE-2-T125] START | executor=Codex | branch=codex/phase-2-t123-playback-plan
+改动摘要：按失败诊断从原课程的失败幕续做 | 验证结果：T124 已提交；扩展原检查点续做的定向诊断反馈 | 遗留问题：真实 Provider 0，历史拒绝细项未知 | 下一步：实施与验证
+
+[2026-12-22T18:29:10] [PHASE-2-T125] VERIFIED | executor=Codex
+改动摘要：按失败诊断从原课程的失败幕续做 | 验证结果：隔离 PG 62 passed，第四幕失败后再次拒绝显示最新原因、再续做成功；第九幕失败后同 ID 到第十幕。内容与动作诊断分别只附加首个失败幕对应请求，历史未知不猜测，原前缀/大纲/讲义不变，上一幕讲稿衔接、重复键不派发。既有仿真续做通过，Chromium 原续做/刷新与独立讲义回归通过；原银行家检查点只读验证 startOrder=9。 | 遗留问题：真实 Provider 0，历史拒绝细项未知 | 下一步：T126
+
+[2026-12-22T18:29:25] [PHASE-2-T126] START | executor=Codex | branch=codex/phase-2-t123-playback-plan
+改动摘要：让学生看懂剩余额度和续做条件 | 验证结果：T125 已提交；共用预算与续做准入判定，验证原银行家检查点和构造的充足场景 | 遗留问题：真实 Provider 0，历史拒绝细项未知 | 下一步：实施与验证
+
+[2026-12-22T18:42:17] [PHASE-2-T126] VERIFIED | executor=Codex
+改动摘要：让学生看懂剩余额度和续做条件 | 验证结果：隔离 PG 112、Vitest 317、构建、ESLint/Ruff、OpenAPI 和账本通过。共享额度差一次/恰好/充足及并发同键、字节限制、未知结果验证。真实 Vue 原银行家算法隔离账本 8/10，21+1/25，余3、课堂需4及讲义另1，续做与讲义请求 409，零派发。独立构造充足副本保留原前八幕及同课程/任务 ID、大纲，以模拟的19次课堂历史+1次讲义开销为起点，4次固定后缀请求完成10幕、测验及刷新，讲义未重发。固定响应非实际模型输出；原数据库只读摘要前后相同，原课仍8/10。 | 遗留问题：真实 Provider 0，历史拒绝细项未知 | 下一步：交回 T127 独立评审
+
+[2026-12-22T20:32:51] [PHASE-2-T127] START | executor=Codex | branch=codex/phase-2-t127-review
+改动摘要：独立评审 T123–T126，范围 58f86250..afcb6fca | 验证结果：四项提交及完成标记、账本依赖、范围差异检查通过 | 遗留问题：待核对无损准入、诊断、同 ID 续做及预算边界 | 下一步：隔离 PG、固定响应和真实 Vue 独立复验，真实请求 0。
+
+[2026-12-22T21:05:44] [PHASE-2-T127] BLOCKED | executor=Codex
+改动摘要：独立复验 58f86250..afcb6fca，T127 不放行 | 验证结果：银行家算法原计数副本第八幕可读、余 3 需 4、零派发，充足隔离副本 4 次固定响应同 ID 到第十幕。原课只读核对一致，真实 Provider 0。Node 16、PG 112、Vitest 317、构建通过，见 task.json 及 /tmp/edumind-r127.AX9zYe | 遗留问题：P1 T124 generated_classrooms.py:279 比较式被截断且已就绪，:244 未识别上游数值损失。P1 T123/T125 engine.mjs:196 仿真无效目标无诊断，续做缺动作纠正提示 | 下一步：按原任务定向修复并回归，交回 T127。T128 等待。
+
+[2026-12-22T21:18:10] [PHASE-2-T123] RESUME | executor=Codex | branch=codex/phase-2-t127-rework
+改动摘要：按 T127 P1 定向返工，仿真教师动作校验脱敏定位 | 验证结果：核对评审 539e36b6 和原反例 | 遗留问题：待隔离复验，真实 Provider 0 | 下一步：补齐回归并交 T127。
+
+[2026-12-22T21:18:10] [PHASE-2-T124] RESUME | executor=Codex | branch=codex/phase-2-t127-rework
+改动摘要：按 T127 P1 定向返工，表格纯文本与原始数字词元无损校验 | 验证结果：核对评审 539e36b6 和原反例 | 遗留问题：待隔离复验，真实 Provider 0 | 下一步：补齐回归并交 T127。
+
+[2026-12-22T21:18:10] [PHASE-2-T125] RESUME | executor=Codex | branch=codex/phase-2-t127-rework
+改动摘要：按 T127 P1 定向返工，失败幕仿真动作定向续做与回归 | 验证结果：核对评审 539e36b6 和原反例 | 遗留问题：待隔离复验，真实 Provider 0 | 下一步：补齐回归并交 T127。
+
+[2026-12-22T21:38:38] [PHASE-2-T123] VERIFIED | executor=Codex
+改动摘要：T127 P1 定向返工 | 验证结果：评审原探针有效 #tilt 通过，无效目标返回 INVALID_ACTION_TARGET、动作序号、白名单类型及 target；非法状态返回 INVALID_ACTION_STATE、state，非法动作字段也可定位。仅脱敏结构写入库、日志及 API。Chromium 课堂和首页重开显示具体原因，敏感目标和状态值不回显。隔离 PG 117、Node 18、Vitest 317、构建及定向检查通过。 | 遗留问题：真实 Provider 0，原课历史拒绝细项未知，常驻服务未重启；本次开发自测 | 下一步：交回 T127 独立复验，T128 未领取。
+
+[2026-12-22T21:38:38] [PHASE-2-T124] VERIFIED | executor=Codex
+改动摘要：T127 P1 定向返工 | 验证结果：新表格纯文本先转义再用原清洗器，已准入前缀重校验时不重复转义。a<b、x<y && y<z、实体字面量及 HTML 字面量在页面正确显示且未生成可执行标签。1.2300 保留原数字写法。1.0000000000000001、1e-400、超安全整数在原始 JSON 检查时按单元格拒绝，重复键和歧义 JSON 拒绝；缺列仍拒绝、明确合并通过。矩阵与图表播放、刷新、原银行家表格回归通过。严格 JSON 或完整 JSON 围栏；其他无法证明表格无损的格式拒绝。原版模板差异为零。 | 遗留问题：真实 Provider 0，原课历史拒绝细项未知，常驻服务未重启；本次开发自测 | 下一步：交回 T127 独立复验，T128 未领取。
+
+[2026-12-22T21:38:38] [PHASE-2-T125] VERIFIED | executor=Codex
+改动摘要：T127 P1 定向返工 | 验证结果：固定响应同课第2幕无效目标→非法状态→成功，分别只向失败幕动作请求附加对应脱敏纠正信息，后续测验无反馈串入。前缀、课程/任务 ID、大纲、讲义一致，重复键一次、刷新和他人隔离通过；数值精度失败只反馈内容请求。银行家历史计数副本零派发、模拟充足副本4次固定后缀到第10幕；原课只读摘要一致。真实 Provider 0。 | 遗留问题：真实 Provider 0，原课历史拒绝细项未知，常驻服务未重启；本次开发自测 | 下一步：交回 T127 独立复验，T128 未领取。
+
+[2026-12-22T21:44:04] [PHASE-2-T127] RESUME | executor=Codex | branch=codex/phase-2-t127-retest
+改动摘要：接手 8c8b490f 返工独立复验 | 验证结果：核对 T123、T124、T125 返工交接与新增回归，git diff --check 通过 | 遗留问题：待独立确认原表格和仿真动作反例 | 下一步：离线探针、隔离库及真实 Vue 固定回放。
+
+[2026-12-22T21:46:58] [PHASE-2-T127] VERIFIED | executor=Codex | reviewer=Codex
+改动摘要：独立复验 539e36b6..8c8b490f，表格截断与精度、互动动作诊断和定向纠正两项 P1 解除，T127 放行 | 验证结果：离散数学、仿真、矩阵与银行家两种额度隔离回放通过，原课只读一致 8/10，真实请求 0。Node 18、PG 117、Vitest 317、构建及账本通过，详见 task.json 和 /tmp/edumind-t127-retest.9byIjL | 遗留问题：P2 engine.mjs:187 讲稿 content 为对象时早于 widgets.mjs:177 失败，仅有通用错误，建议补充脱敏定位。原课历史失败原因未知 | 下一步：开发对话按授权进入 T128 设计，交 T129 独立评审。
+
+[2026-12-22T21:50:32] [PHASE-2-T128] START | executor=Codex | branch=codex/phase-2-t128
+改动摘要：六类互动课件保存、播放与执行边界设计 | 验证结果：T127 放行 2b48985b | 遗留问题：仅离线设计，真实 Provider 0，重大契约待用户批准 | 下一步：固定上游核对与离线探针
+
+[2026-12-22T21:57:44] [PHASE-2-T128] VERIFIED | executor=Codex
+改动摘要：六类互动课件保存、播放与执行边界设计 | 验证结果：兼容表与 ADR0069 A–E 待批准。固定上游 37 文件一致，链接通过。普通五类各 1 次固定回调，技能关闭 0 次、开启 1 次。断网 Chromium 单层沙箱 Three 160 与 OrbitControls 初始化和销毁，零请求。代码例仅推演，未验生产双层播放或执行环境。T127 P2 讲稿诊断未改。 | 遗留问题：仅离线设计，真实 Provider 0，重大契约待用户批准 | 下一步：交回 T129 独立评审，不进入 T130
+
+[2026-12-22T22:16:37] [PHASE-2-T129] START | executor=Codex | branch=codex/phase-2-t129-review
+改动摘要：独立评审 T128 设计 2b48985b..091cb314 | 验证结果：已核对 T128 提交、账本及 PRD §9.1 | 遗留问题：ADR0069 提案与用户批准依据待核对 | 下一步：复验固定上游、分派、三维资源、权限与后续验收边界，真实 Provider 0。
+
+[2026-12-22T22:20:10] [PHASE-2-T129] BLOCKED | executor=Codex
+改动摘要：按用户要求停在 T129，保留 ADR0069 原提案，不改后续范围或权限 | 验证结果：固定上游 37 文件一致，分派、技能开关、样例预算和断网双层三维绘制探针见 /tmp/edumind-t129.AO53TL，真实 Provider 0 | 遗留问题：A 保留旧格式，C 暂缓运行环境，E 关闭操作技能。B 浏览器隔离与 D 代码执行接口仅解释，未批准。无生产播放器或执行服务验收 | 下一步：待用户讨论后明确恢复，T130 不放行。
+
+[2026-12-22T22:44:35] [PHASE-2-T129] RESUME | executor=Codex | branch=codex/phase-2-t129-review
+改动摘要：用户确认 ADR0069 A–E 仅基础版，恢复独立设计评审 | 验证结果：T128 已提交，原暂停决定由本次确认取代 | 遗留问题：原提案的运行服务与操作技能超出基础版 | 下一步：同步范围并复核跨课、隔离和验收依赖，不开发或调用真实模型。
+
+[2026-12-22T22:47:46] [PHASE-2-T129] VERIFIED | executor=Codex
+改动摘要：按用户确认的 A–E 收敛 ADR0069、PRD §9.1、兼容表及后续任务，通用课件增量兼容，编程仅 Python 与 JavaScript 浏览器本地练习，T138 延期 | 验证结果：T128 设计及修订范围复核通过，37 份原版文件一致，固定分派、开关、样例预期及账本检查通过，命令见 task.json | 遗留问题：浏览器无 CPU、内存硬配额，Worker 网络及存储隔离须实测，未验生产运行，真实 Provider 0 | 下一步：开发对话从 T130 按基础版串行交付至 T131，交 T132 独立复验。
+
+[2026-12-22T22:51:47] [PHASE-2-T130] START | executor=Codex | branch=codex/phase-2-t130-t131
+改动摘要：复用原生仿真沙箱承载多种互动课件 | 验证结果：前置任务已提交 | 遗留问题：固定响应，真实 Provider 0 | 下一步：实现并验证
+
+[2026-12-22T23:05:40] [PHASE-2-T130] VERIFIED | executor=Codex
+改动摘要：复用原生仿真沙箱承载多种互动课件 | 验证结果：Node 20、PG 91、Vitest 317、构建与模板检查通过。原生仿真双层隔离、网络与 Worker 拒绝、失效消息、重开及身份通过。历史头插和数据仿真、合成旧图解开始播放后鼠标与刷新通过。T127 P2 补讲稿字段定位。见 node3、pg、live2.log、mouse3.log。 | 遗留问题：固定响应，真实 Provider 0 | 下一步：领取 T131
+
+[2026-12-22T23:05:56] [PHASE-2-T131] START | executor=Codex | branch=codex/phase-2-t130-t131
+改动摘要：新图解使用 OM 原生 HTML 互动 | 验证结果：前置任务已提交 | 遗留问题：固定响应，真实 Provider 0 | 下一步：实现并验证
+
+[2026-12-22T23:24:50] [PHASE-2-T131] VERIFIED | executor=Codex
+改动摘要：新图解使用 OM 原生 HTML 互动 | 验证结果：Node 21、模板、隔离 PG 91（Starlette 废弃警告 1）、Ruff 与账本通过。两门固定响应课保留原生横纵 SVG，验证错误连线原 ID 续做、四种教师动作、讲稿书签后刷新重建展示与状态、断网点击重置、测验切换及首页重开。旧检查点沿用数据图解，旧课浏览器证据复用 T130。见 node131、prompts131、pg131、diagrams5.log 和 diagrams5/。首句书签前暂停不保证恢复。 | 遗留问题：固定响应，真实 Provider 0 | 下一步：交回 T132 独立评审
+
+[2026-12-23T08:29:09] [PHASE-2-T132] START | executor=Codex | branch=codex/phase-2-t132-review
+改动摘要：独立复验 T130–T131 b03dd801..ed46e5d1 | 验证结果：两项提交与依赖已核对 | 遗留问题：待核对跨课播放与旧课兼容 | 下一步：隔离回放和新样例，真实 Provider 0。
+
+[2026-12-23T08:36:30] [PHASE-2-T132] BLOCKED | executor=Codex
+改动摘要：独立复验 b03dd801..ed46e5d1 | 验证结果：图解两课及新增水循环环图、旧课、仿真、错误续做与隔离主路径通过，Node 21、PG 91、Vitest 317，模板 37 份一致，真实 Provider 0。历史 T115 HTTP 比对受旧锁文件差异阻断 | 遗留问题：P1 启动异常后按钮无效且无提示，P1 局部变量 open 被判 src 导致整课停止。位置、修复要求与证据见 task.json 和 /tmp/edumind-r132.dzNmDU | 下一步：开发按 T130/T131 定向返工，交回 T132 复验，T133 暂停。
+
+[2026-12-23T08:53:04] [PHASE-2-T130] RESUME | executor=Codex | branch=codex/phase-2-t130-t131-rework
+改动摘要：按 T132 P1 补运行失败提示及恢复 | 验证结果：核对评审记录 | 遗留问题：当前实例故障反馈 | 下一步：离线浏览器复现及回归
+
+[2026-12-23T09:07:01] [PHASE-2-T130] VERIFIED | executor=Codex
+改动摘要：T132 P1 定向返工 | 验证结果：本幕报错停播，仅传固定故障类型并校验来源和实例。Chromium 验证缺失 next-step 初始化异常、持续失败重载、切幕迟到消息、临时异常断网恢复讲稿和交互、仿真隔离。构建及 Vitest 317 通过。见 retry.log、retry/widget-failure.png、simulation.log。 | 遗留问题：固定响应，真实 Provider 0 | 下一步：修复 T131 误判
+
+[2026-12-23T09:07:26] [PHASE-2-T131] RESUME | executor=Codex | branch=codex/phase-2-t130-t131-rework
+改动摘要：按 T132 修复局部 open 误报 | 验证结果：核对 cases.log 和水循环反例 | 遗留问题：源码正则未区分变量和全局调用 | 下一步：语法树与作用域检查、成对回归
+
+[2026-12-23T09:12:28] [PHASE-2-T131] VERIFIED | executor=Codex
+改动摘要：T132 P1 定向返工 | 验证结果：Acorn 与锁定的 eslint-scope 8.4.0 区分局部绑定和全局引用。Node 22 项、模板及干净安装通过。评审原 cases 三种命名通过，外部脚本仍拒绝。复用评审水循环固定响应，临时副本改为预期首轮 open 成功，5 次课堂请求，断网降水点击复位通过。两门图解及故障恢复再次通过。见 cases、water.log、review/water.png、final.log。 | 遗留问题：固定响应，真实 Provider 0 | 下一步：交回 T132 独立复验，不进入 T133
+
+[2026-12-23T09:16:17] [PHASE-2-T132] RESUME | executor=Codex | branch=codex/phase-2-t132-retest
+改动摘要：收到 T130、T131 返工，恢复独立复验 | 验证结果：已核对 31a636ce..3f7a5e24 | 遗留问题：核对两项 P1 | 下一步：原反例、跨课恢复和离线回归，真实 Provider 0。
+
+[2026-12-23T09:19:50] [PHASE-2-T132] BLOCKED | executor=Codex
+改动摘要：独立复验 31a636ce..3f7a5e24 | 验证结果：T130 运行失败与恢复通过，T131 原局部变量 open 已修复。Node 22、PG 91、Vitest 317、构建、离线安装及新旧课回放通过，真实 Provider 0 | 遗留问题：P1 T131 新增 DOM 与嵌套状态 .open 读取误判，Vue 0/2 停止，对照见 task.json 与 /tmp/edumind-r132-retest.TdI38Y | 下一步：仅返工 T131，交回 T132 复验，T133 暂停。
+
+[2026-12-23T09:27:48] [PHASE-2-T131] RESUME | executor=Codex | branch=codex/phase-2-t131-properties
+改动摘要：按 T132 剩余 P1 修复图解属性准入 | 验证结果：原 compare.mjs 已复现直接 DOM 与嵌套数据读取报 src | 遗留问题：保留全局与别名限制 | 下一步：成对测试和隔离浏览器复验
+
+[2026-12-23T09:30:00] [PHASE-2-T131] VERIFIED | executor=Codex
+改动摘要：仅 T131 图解属性检查与回归 | 验证结果：T132 剩余 P1 返工。按接收对象来源和操作区分 DOM、嵌套数据与受限调用。原 compare 五种写法通过，外部脚本、全局及别名拒绝。水循环复用评审样例，仅更新首轮成功预期，直接读取折叠状态，5 次固定课堂回调完成 2 幕，断网折叠展开、降水点击复位及切幕通过。两门图解及故障恢复、Node 22 项、模板与 Ruff 通过。 | 遗留问题：无法确认来源的受限属性仍保守拒绝，真实 Provider 0 | 下一步：交回 T132 独立复验，T133 未领取。
+
+[2026-12-23T09:33:54] [PHASE-2-T132] RESUME | executor=Codex | branch=codex/phase-2-t132-properties-review
+改动摘要：复验 T131 属性判断返工 | 验证结果：已核对 791508ca..2afc9d36 | 遗留问题：DOM 与嵌套属性误判 | 下一步：原反例和跨课回放，真实 Provider 0。
+
+[2026-12-23T09:36:00] [PHASE-2-T132] VERIFIED | executor=Codex
+改动摘要：独立复验 791508ca..2afc9d36，T130/T131 通过 | 验证结果：原水循环图首轮 2/2，五种属性对照、三课交互、故障重载、仿真与身份隔离通过。Node 22、Vitest 317、构建及模板检查通过。命令和证据见 task.json 与 /tmp/edumind-r132-props.mWUeaM | 遗留问题：未知来源受限属性仍保守拒绝，构建包体提示，未验真实模型 | 下一步：开发对话从 T133 开始，T134 完成后交 T135 独立评审。
+
+[2026-12-23T09:41:47] [PHASE-2-T133] START | executor=Codex | branch=codex/phase-2-t133-t134
+浏览器本地 Python/JavaScript 运行 | 待固定响应及离线构建验证 | 无 | 完成后进入 T134
+
+[2026-12-23T09:58:19] [PHASE-2-T133] VERIFIED | executor=Codex
+改动摘要：提供 Python 与 JavaScript 浏览器本地运行和测试 | 验证结果：Chromium 离线验证两种语言真实执行、逐例隔离、错误、超时、停止、输出上限、清理与依赖缺失；浏览器无硬性 CPU/内存配额 | 遗留问题：固定响应，真实 Provider 0 | 下一步：领取 T134
+
+[2026-12-23T09:59:00] [PHASE-2-T134] START | executor=Codex | branch=codex/phase-2-t133-t134
+改动摘要：接通跨课程通用编程练习并保留旧课 | 验证结果：前置任务已提交 | 遗留问题：固定响应，真实 Provider 0 | 下一步：实现并验证
+
+[2026-12-23T10:24:03] [PHASE-2-T134] VERIFIED | executor=Codex
+编程幕接入 code_lab/v1，原件和参考解仅在私有任务记录，旧头插课维持指针演示 | 真实 Vue 固定响应两课、新 C 预检、旧头插自环和同 ID 重开通过，构建及后端 77、前端 317、引擎 24 通过，证据 /tmp/em133-134/ | Provider 0，原课程无写入，离线 Chromium 自测，浏览器无硬性 CPU 或内存配额 | 交回 T135 独立评审
+
+[2026-12-23T10:29:27] [PHASE-2-T135] START | executor=Codex | branch=codex/phase-2-t135-review
+改动摘要：独立评审 T133、T134 | 验证结果：核对 1dc2de9c..3a734ea8 和任务依赖 | 遗留问题：待验证两种语言真实执行、隔离及跨课复用 | 下一步：固定响应和浏览器离线复验，真实 Provider 0。
+
+[2026-12-23T10:38:29] [PHASE-2-T135] BLOCKED | executor=Codex
+独立复验 1dc2de9c..3a734ea8，固定响应真实 Vue 温差换算与标点统计 | 两语言纠错、停止、超时、重开、讲义预览和旧 C 演示通过，PG 96、引擎 24、Vitest 317 通过，真实 Provider 0，证据 /tmp/edumind-r135.UwyvFA/review.log 和 private.log | P1 T133 web/src/code-lab/worker.js:47 无换行输出 20000 字符仍判通过，P1 T134 backend/course-engine/code-lab.mjs:69 未拦截提示中完整参考解，两语言刷新后仍可读 | 开发按原任务补输出计量、公开字段检查和回归，交回 T135 复验，暂不进入 T136。
+
+[2026-12-23T10:42:58] [PHASE-2-T133] RESUME | executor=Codex | branch=codex/phase-2-t133-t134-rework
+按 T135 P1 返工 Python 无换行输出的计量 | 待离线构建复测 | 真实 Provider 0 | 提交后按 T134 处理参考解外泄
+
+[2026-12-23T10:45:14] [PHASE-2-T133] VERIFIED | executor=Codex
+按字节接收并解码 Pyodide stdout、stderr，发布结果前冲刷尾段 | pnpm --dir web exec vite build tests/e2e/code-lab --config tests/e2e/code-lab/vite.config.ts --outDir /tmp/em135-rework/runner --emptyOutDir；backend/.venv/bin/python web/tests/e2e/code-lab/check.py /tmp/em135-rework/runner 通过。短串与换行保真，两流单独及合计超限均不判通过，重跑正常。证据 /tmp/em135-rework/runner.log | 真实 Provider 0 | 转入 T134 参考解外泄返工
+
+[2026-12-23T10:45:53] [PHASE-2-T134] RESUME | executor=Codex | branch=codex/phase-2-t133-t134-rework
+按 T135 P1 返工完整参考解进入提示和其他公开字段 | 待引擎与固定响应课堂验证 | 真实 Provider 0 | 交回 T135 独立复验
+
+[2026-12-23T10:51:41] [PHASE-2-T134] VERIFIED | executor=Codex
+在动作生成前检查公开字段中的完整参考解，按空白归一化比对；入库前复核派生数据和教师讲解 | node --test backend/course-engine/engine.test.mjs（26）及 node backend/course-engine/prompt-check.mjs 通过；backend/.venv/bin/python -u web/tests/e2e/progressive_classroom.py --code-labs --output /tmp/em135-rework/live --api-port 8597 --web-port 5497 隔离复验双语言，泄漏幕不推进、错误无源码、同 ID 修正续做且正常提示可读，旧 C 课通过；backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_generation_jobs.py tests/test_generated_classrooms.py（78）、pnpm --dir web build、pnpm --dir web exec vitest run（317）通过，证据 /tmp/em135-rework/ | 真实 Provider 0，原版提示词和真实课程数据无修改 | T133 提交 f8918710，当前 T134 修复一并交回 T135；保留 T135 独立评审状态，暂不进入 T136
+
+[2026-12-23T10:55:07] [PHASE-2-T135] RESUME | executor=Codex | branch=codex/phase-2-t135-retest
+收到 f8918710、ce9b20a5 定向修复，恢复独立复验 | 已核对返工范围和依赖 | 待复验 Python 输出计量和两语言完整参考解隔离 | 真实 Provider 0，离线复跑原反例和正常课堂。
+
+[2026-12-23T11:01:15] [PHASE-2-T135] VERIFIED | executor=Codex | reviewer=Codex
+独立复验 4bfdb022..ce9b20a5，T133 无换行输出误判与 T134 完整参考解泄漏均解除 | 真实 Vue 温差换算、标点统计通过，输出合计 16384 与 16385 边界正确，违规提示在动作前拒绝，修正后同 ID 续做。PG 97、引擎 26、Vitest 317 通过，证据 /tmp/edumind-retest135.tPfbvo/repeat.log、live.log | 固定响应，真实 Provider 0，完整文本比对不判定语义等价，浏览器无硬性 CPU 或内存配额 | T135 放行，T136 交开发对话，未领取。
+
+[2026-12-23T11:06:08] [PHASE-2-T136] START | executor=Codex | branch=codex/phase-2-t136
+接入原生 HTML 教学游戏 | T135 已放行，待固定响应隔离验收 | 真实 Provider 0 | 实现并验证排序与匹配
+
+[2026-12-23T11:26:51] [PHASE-2-T136] VERIFIED | executor=Codex
+按大纲使用 OM 原版游戏提示词，校验并保存原始 HTML 和 game-v1 清单，复用双层沙箱；教师可高亮、注释和展示，游戏状态由学生操作 | 固定响应排序、单位配对混合课的失败反馈、达成、重置、切幕和讲义清理、同 ID 重开均通过，缺资源保留前缀后原 ID 续做，旧图解回归通过；引擎 27、PG 98、前端 317 通过 /tmp/em136/ | 真实 Provider 0，Chromium 离线验收，浏览器无硬性 CPU/内存配额 | 在 T136 后停止，T137 待领取，T139 负责独立评审
+
+[2026-12-23T11:41:13] [PHASE-2-T138] PLAN | executor=Codex | branch=codex/phase-2-t138-scope
+按用户确认恢复 T138，修订 ADR0069 E、PRD §9.1、兼容表及 T139–T141 验收范围，保留 2026-12-22 延期历史 | python3 scripts/check_catalog_workflow.py、python3 /tmp/em128/check.py、git diff --check 通过，核对固定上游职业大纲两原件、11–14 幕预算、依赖及历史任务不变 | 仅规划，职业大纲待纳管，操作技能未实施，每课上限 25 次，真实 Provider 0 | 开发对话按授权依次完成 T137、T138 后停止，交 T139 独立复验游戏、三维与操作技能。
+
+[2026-12-23T11:46:16] [PHASE-2-T137] START | executor=Codex | branch=codex/phase-2-t137-t138
+改动摘要：接入原生三维可视化及本地资源 | 验证结果：前置任务已提交 | 遗留问题：固定响应，真实 Provider 0 | 下一步：实现并验证
+
+[2026-12-23T12:00:47] [PHASE-2-T137] VERIFIED | executor=Codex
+改动摘要：接入原生三维可视化及本地资源 | 验证结果：几何与天体真实 Chromium SwiftShader WebGL 绘制、拖拽旋转、缩放及模型变化、切幕销毁和同 ID 重开通过；无 WebGL、缺本地包提示及原版路径拒绝通过；引擎28、PG79、前端317通过，37原版文件一致。浏览器无硬资源配额。 | 遗留问题：固定响应，真实 Provider 0 | 下一步：领取 T138
+
+[2026-12-23T12:01:13] [PHASE-2-T138] START | executor=Codex | branch=codex/phase-2-t137-t138
+改动摘要：接入通用操作技能练习基础版 | 验证结果：前置任务已提交 | 遗留问题：固定响应，真实 Provider 0 | 下一步：实现并验证
+
+[2026-12-23T12:20:34] [PHASE-2-T138] VERIFIED | executor=Codex
+操作练习双开关、原版职业大纲与内容/动作模板、skill-v1 原件准入和同 ID 续做 | 隔离 Chromium 订单复核和打印机排障实际选择、纠正、完成复位；11幕24次，12幕25次课堂，13/14幕只派发大纲。无操作幕、缺模板及旧图解回归通过，引擎32、PG102、前端317、39原版文件一致，证据 /tmp/em137-138/ | 真实 Provider 0，使用构建产物和隔离PG，Dockerfile 自检接通但未构建镜像，无硬性CPU/内存配额 | T137 7db2d2f8 和 T138 一并交 T139 独立评审，不领取 T139 或后续任务
+
+[2026-12-23T12:25:41] [PHASE-2-T139] START | executor=Codex | branch=codex/phase-2-t139-review
+独立评审 T136–T138 | 核对 16690970..10399d9a、依赖及 ADR0069 修订 | 待核对三类跨主题操作、失败恢复与预算边界 | 离线固定响应和隔离库，真实 Provider 0。
+
+[2026-12-23T12:36:04] [PHASE-2-T139] BLOCKED | executor=Codex
+独立复验 16690970..10399d9a，二进制灯阵、水分子键角、胶片扫描校准 | 操作技能、断网实操、WebGL 失效恢复、双开关与 11–14 幕额度通过，引擎 32、PG 102、Vitest 317，固定响应，真实 Provider 0，证据 /tmp/edumind-review139.jTyasV/probe.log、extra-games.log、pair.log、extra-skills.log | P1 T136 widgets.mjs:328,334 拒绝原版批注 rect.top 和本地动画样式，整课停在 1/3。P1 T137 widget-channel.ts:13,89 未适配三维 action/payload，教师高亮无效 | 按 T136、T137 补原版示例兼容与双格式动作回归，保留隔离与单次投递，交回 T139，暂停 T140。
+
+[2026-12-23T12:41:38] [PHASE-2-T136] RESUME | executor=Codex | branch=codex/phase-2-t136-t137-rework
+按 T139 恢复游戏模板兼容 | 核对原探针和账本 | 坐标与本地动画误拒 | 定向自测，真实 Provider 0
+
+[2026-12-23T12:44:24] [PHASE-2-T136] VERIFIED | executor=Codex
+T139 P1 定向返工 | 原版监听与拆分探针全部通过，DOM 坐标与字面量本地样式可用，跨框、网络及外部样式拒绝。Node 33、模板、Chromium 排序与配对高亮、可见批注、纠错与重开通过。见 games-final/annotation-1.png、games-final.log、node2.log。 | 固定响应，真实 Provider 0 | 继续 T137
+
+[2026-12-23T12:44:51] [PHASE-2-T137] RESUME | executor=Codex | branch=codex/phase-2-t136-t137-rework
+恢复 T139 三维教师动作返工 | 核对模板 action/payload 与旧格式 | 原版高亮未生效 | 补单次投递与切幕回归
+
+[2026-12-23T12:48:34] [PHASE-2-T137] VERIFIED | executor=Codex
+T139 P1 定向返工 | 三维仅在原消息通过校验后补 action/payload，原 type/target 保留。几何、天体高亮和批注各投递一次，切幕隔离、旧实例及错误目标和序号拒绝通过。水分子评审双格式副本加原版高亮断言，断网操作、上下文丢失恢复、缺包及无 WebGL 通过。构建、Vitest 317 通过。见 three.log、three/teacher-0.png、pair.log。Chromium SwiftShader，未验实体 GPU。 | 固定响应，真实 Provider 0 | 交回 T139 独立复验，不进入 T140
+
+[2026-12-23T12:51:55] [PHASE-2-T139] RESUME | executor=Codex | branch=codex/phase-2-t139-retest
+收到 b46efb0f、5c9cfa84 的定向修复 | 核对 T136–T138 交付及 T139 依赖 | 待独立复验原版游戏监听和三维双格式投递 | 沿用离线课堂与隔离库，真实 Provider 0。
+
+[2026-12-23T12:55:12] [PHASE-2-T139] VERIFIED | executor=Codex | reviewer=Codex
+复验 b46efb0f、5c9cfa84，游戏原版监听与三维教师动作两项 P1 解除 | 真实 Vue 灯阵首轮 3/3，水分子双格式高亮和批注各一次，胶片校准、切幕、WebGL 恢复、11–14 幕预算及同 ID 续做通过。引擎 33、PG 102、Vitest 317，39 份模板及片段一致，证据 /tmp/edumind-r139-retest.CYDULO/ | 仅固定响应、Chromium SwiftShader，真实 Provider 0，未验实体 GPU 或镜像构建 | T139 放行，T140 交开发对话，未领取。
+
+[2026-12-23T12:59:22] [PHASE-2-T140] START | executor=Codex | branch=codex/phase-2-t140
+跨课程整课验收 | T139 已放行 f8746350 | 仅固定响应和隔离副本 | 复验前缀、续做、六类互动和旧课，更新兼容表
+
+[2026-12-23T13:08:49] [PHASE-2-T140] VERIFIED | executor=Codex
+复用渐进课堂及检查点入口，补第九幕真实拒绝的构造用例、混合操作课到末幕及回调核对，更新 om-compatibility.md | 银行家历史计数零派发，两种假设计数同 ID 至 10/10，原课只读不变。六类互动、旧课、讲义与额度提示通过，Node 33、PG 102、Vitest 317、构建、模板 39 份一致，见 /tmp/em140/ 与 task.json | 历史失败细项未知，固定响应，真实 Provider 0，未验实体 GPU 或 Docker | 交回 T141 独立验收，不启动真实整课或第二批。
+
+[2026-12-23T13:12:01] [PHASE-2-T141] START | executor=Codex | branch=codex/phase-2-t141-review
+接收 T140 交付 57e15da5，独立验收 T123–T140 | 核对前置提交及 PRD §9.1、ADR0069 | 待复验跨课程组合及旧课恢复 | 仅隔离库、固定响应，不续写原课，不调用真实 Provider。
+
+[2026-12-23T13:19:56] [PHASE-2-T141] VERIFIED | executor=Codex | reviewer=Codex
+T123–T140 第一批离线独立验收通过，首页生成气象站 4 幕、暗房 10 幕，实操至末幕并从讲义及首页原位重开 | 六类互动、旧课、10–14 幕预算、银行家隔离续做与原课不变通过。引擎 33、PG 102、前端 317，模板 39 份一致，见 /tmp/edumind-r141.x5bVTd/ | 无 P0/P1。P2 ProgressiveClassroom.vue:56、109、269 课堂完成后停止轮询，讲义已可读仍显示余 4、另需 1，返回课堂才同步为余 3、另需 0，后端正确。建议讲义终态刷新余额。见 mixed.log、extra-skills/handout-budget.png | 仅固定响应与 SwiftShader，真实 Provider 0。停止于第一批，真实整课、原课续做与第二批另行授权。
+
+[2026-12-23T13:29:17] [PHASE-2-T142] PLAN | executor=Codex | branch=codex/phase-2-resume-ux-plan
+按用户要求修订 PRD §9.1 和 ADR0069 E，登记 T142–T144，未领取 | 5217 实测银行家 8/10，resume_available=false，缺 resume_blocker 和 budget，按钮 disabled，见 /tmp/edumind-resume.azl5QX/current.png。8197 启动早于 T126。T141 原计数隔离回放余 3 需 4，零派发 | 原第九幕失败细项仍未知，未改原课、未调用模型 | 开发对话先做 T142 后台日志、T143 学生提示与续做交互，交回 T144 独立复验。
+
+[2026-12-23T13:57:38] [PHASE-2-T142] PLAN | executor=Codex | branch=codex/phase-2-om-scheduling-audit
+盘点 OM 959909c5 与 EduMind bc918828 的整课调度，按用户决定更新 PRD §9.1、ADR0069 E 与待办 T142–T144，详见 docs/design/phase-2-learning/om-scheduling.md | 专用隔离 PG 和固定响应，OM 113、EduMind 53 项通过。10/12/14/20 幕步骤选择及银行家冻结副本 CALL_BUDGET 已核对。命令见盘点，临时日志 /tmp/edumind-om-scheduling.wfEtcC/ | 仅验证现状。真实 Provider 0，原课不变，未实施新调度 | 后续细化步骤持久化、重试及兼容契约，再拆实施与独立评审，未领取开发任务。
+
+[2026-12-23T14:11:46] [PHASE-2-T145] PLAN | executor=Codex | branch=codex/phase-2-scheduling-plan
+按用户确认把整课调度迁移拆为 T145–T168，含设计及五批实施、六次独立评审。同步 docs/design/phase-2-learning/om-scheduling.md | python3 scripts/check_catalog_workflow.py、git diff --check 通过。对照 3c2a69f4 核对 24 项均为 todo、六处评审依赖与下一批前置，原任务及授权不变 | 未领取、未实施、真实 Provider 0，原课未改。数据库、接口与旧课切换等重大契约待 T145 提案与 T146 确认 | 先由开发对话按授权完成 T142–T143，T144 独立复验后再进入调度设计。
+
+[2026-12-23T14:19:11] [PHASE-2-T142] START | executor=Codex | branch=codex/phase-2-t142-t143
+领取课堂与讲义用量日志 | T141 已放行，工作区干净 | 仅隔离固定响应 | 核对持久化计数和决策
+
+[2026-12-23T14:25:28] [PHASE-2-T142] VERIFIED | executor=Codex
+后台按任务与阶段记录脱敏 JSON，用持久化计数区分原失败和当前拒绝，重复回执与轮询不重复记录 | 隔离 PG 固定响应 102 通过，覆盖 23/24/25 边界、晚完成、未派发和脱敏，Ruff 通过 | 仅记录可得用量，不改调度和 API，真实调用 0 | T143 学生端
+
+[2026-12-23T14:25:57] [PHASE-2-T143] START | executor=Codex | branch=codex/phase-2-t142-t143
+领取学生端续做与讲义提示 | T142 已完成 e1d40401 | 仅固定响应和隔离副本 | 覆盖旧响应、刷新竞争与重试
+
+[2026-12-23T14:37:53] [PHASE-2-T143] VERIFIED | executor=Codex
+首页、课堂和讲义隐藏用量与技术明细，按实际可学幕数提示，续做等待读取并复核许可，断网与拒绝提示手动核实 | Vue 构建、ESLint、Vitest 317 通过，隔离 Chromium 七组通过。银行家原计数 21+1 缺 1，双拒绝零派发，缺字段旧响应可读前 8 幕；恰好可续 19+1 只提交一次，追加 4 次固定响应；操作练习单独重试讲义保持课堂 22 次 | 模拟旧响应、409 与断网，未写原课、扩额、调用真实模型或部署。证据 /tmp/em143 | 停在 T144，由指定独立评审对话复验 e1d40401 至本提交
+
+[2026-12-23T14:43:30] [PHASE-2-T144] START | executor=Codex | branch=codex/phase-2-t144-review
+独立评审 T142–T143，4bdb6374..7986e7f0 | 核对 e1d40401 与 7986e7f0 完成提交，领取前工作区干净 | 原课只读，零真实调用 | 隔离复验后台用量、旧响应、并发续做与讲义。
+
+[2026-12-23T14:50:57] [PHASE-2-T144] VERIFIED | executor=Codex | reviewer=Codex
+独立复验 e1d40401、7986e7f0。真实 Vue 首页及课堂显示 0 或前 8 幕可学，旧响应、拒绝和结果未知无无效按钮，刷新并发只提交一次，同 ID 读至末幕 | 5 组 Chromium 与额外未知结果样例、49 条日志、前端 317、隔离 PG 102 及构建通过，命令与证据见 task.json T144、/tmp/edumind-r144.34uNvq/ | P2 backend/app/api/course_generation_jobs.py:212,243 全局关闭生成时，课堂续做与讲义重试 409 各缺一条拒绝日志，未派发。建议在入口记脱敏拒绝原因，保持鉴权与零派发。无 P0/P1，离线放行 | 仅固定响应，原始输入摘要不变，未写原课、调用真实模型或部署。停在 T144，T145 设计待授权。
+
+[2026-12-23T15:04:24] [PHASE-2-T142] RESUME | executor=Codex | branch=codex/phase-2-t145
+按 T144 P2 补全全局关闭时两条拒绝日志 | T144 已放行 | 保留鉴权与零派发 | 隔离回归
+
+[2026-12-23T15:05:43] [PHASE-2-T142] VERIFIED | executor=Codex
+T144 P2 定向返工，复用所有者查询和脱敏日志，保持原 409 | 隔离 PG 固定响应 103 通过，Ruff check 通过，见 task.json T142 | 零新增派发，不重复标记完成 | T145 设计
+
+[2026-12-23T15:06:08] [PHASE-2-T145] START | executor=Codex | branch=codex/phase-2-t145
+设计 OM 整课分步调度与新旧兼容 | T144 放行，P2 返工提交 6e768208 | 仅提案，不实施 | 核对 26 项与六条时序
+
+[2026-12-23T15:17:32] [PHASE-2-T145] VERIFIED | executor=Codex
+ADR0070 r1 提案，Python 分步调度、Node 单步、课堂与讲义独立、受控预取与历史切换 | 核对 OM 959909c5 及 EduMind 6e768208，26 项逐一归属，六条时序手工推演，三类存储与响应摘录及引用检查通过 | 数据、出站参数、协议和历史隐私四项待用户确认，未实施新调度、未写原课、零真实调用 | 停在 T146 独立评审
+
+[2026-12-23T15:22:32] [PHASE-2-T146] START | executor=Codex | branch=codex/phase-2-t146-review
+独立评审 T145 的 ADR0070 r1，提交 63e18069 | 已核对 T145 完成标记和 T144 P2 返工提交 | 仅设计，不写原课、不触发真实出站 | 复核上游、26 项归属、样例、故障恢复与重大决策。
+
+[2026-12-23T15:30:18] [PHASE-2-T146] BLOCKED | executor=Codex
+独立评审 T145 63e18069，ADR0070 r1 | 26 项、六条时序、三类样例和银行家副本核对，T144 P2 复测通过，详见 task.json T146 与 /tmp/edumind-r146.doljJG/ | P1 ADR0070:119–129 双读晚于 T151/T155 的 Vue 验收，20 次配 null 上限已实测拒绝。P1 :65–77 单 Provider 未知请求的隔离及解锁缺定义。P1 :47–61,75–81 删除级联后缺未决回执结算依据。P2 :112,130 补单独讲义切换协议例 | 交回 T145 修订设计和依赖，复验后再确认 A–D。暂停 T147。设计推演与隔离验证，零真实调用，未写原课。
+
+[2026-12-23T15:39:57] [PHASE-2-T145] RESUME | executor=Codex | branch=codex/phase-2-t145-r2
+按 T146 三项 P1 和一项 P2 修订 ADR0070 与依赖 | 评审基线 df2fdadd，原任务完成标记保留 | 仅设计 | 复核协议、隔离、删除与讲义切换
+
+[2026-12-23T15:44:26] [PHASE-2-T145] VERIFIED | executor=Codex
+ADR0070 r2 按 T146 三项 P1 和 P2 修订，T156 前移，定义共池隔离、独立结算与仅讲义切换 | 26 项、93 处引用、六时序、依赖及协议样例核对，见 T145 与 /tmp/em145r2 | 仅设计，现客户端不支持新协议，A–D 待确认，零真实调用，未写原课 | 交回 T146 复验，保留 blocked，不进入 T147
+
+[2026-12-23T15:51:19] [PHASE-2-T146] RESUME | executor=Codex | branch=codex/phase-2-t146-review-r2
+收到 T145 返工提交 41f26b5a，恢复独立设计复验 | ADR0070 r2 摘要与交接一致 | 原三项 P1 和一项 P2 待核，未确认重大契约 | 复查依赖、失联隔离、删除后结算与独立讲义。
+
+[2026-12-23T15:53:23] [PHASE-2-T146] VERIFIED | executor=Codex | reviewer=Codex
+用户确认 ADR0070 r2（41f26b5a）A–D，独立设计复验放行，原文摘要见 task.json T146 | 26 项、93 处引用、六例及任务依赖核对，T156 前移。共池失联、删除后独立结算和仅讲义重放通过设计推演，见 /tmp/edumind-r146-r2.gOeFXi/ | 上轮三项 P1 和一项 P2 在设计层关闭。现客户端仍不支持 v2，未运行新调度，原课未改，真实调用 0 | 停在 T146。开发对话获授权后按 T147 → T148 → T156 → T149 → T150 推进，交 T151 独立复验。
+
+[2026-12-23T15:58:17] [PHASE-2-T147] START | executor=Codex | branch=codex/phase-2-step-scheduling
+领取 PostgreSQL 分步检查点与独立结算 | 核对 ADR0070 r2 及 T146 依赖 | 仅隔离数据库，真实模型调用 0 | 实现迁移、事务与数据库回归
+
+[2026-12-23T16:18:53] [PHASE-2-T147] VERIFIED | executor=Codex
+新增 0055 持久检查点、尝试与独立结算，保留旧课摘要 | backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py，60 通过。ruff、mypy（存储类）及 git diff --check 通过 | 固定响应和隔离数据库，真实模型调用 0，未写原课 | 进入 T148，接单步子进程
+
+[2026-12-23T16:20:00] [PHASE-2-T148] START | executor=Codex | branch=codex/phase-2-step-scheduling
+领取单步引擎及绑定子进程协议 | T147 完成提交 14fe3347 | 固定响应，保留旧入口及原模板 | 对比新旧请求，测试错帧、拆分组装及子进程重启
+
+[2026-12-23T16:26:55] [PHASE-2-T148] VERIFIED | executor=Codex
+保留旧生成入口与原模板，新增绑定独立的 O/C/A/W 子进程及固定组装 ID | node --test backend/course-engine/engine.test.mjs 33 通过，node backend/course-engine/prompt-check.mjs 通过，pytest -q tests/test_course_engine_steps.py 8 通过，ruff、mypy、diff 检查通过 | 仅固定响应。协议以 UTF-8 JSON 字符串序列化输入并在两端校验其 SHA-256，未写原课，真实模型调用 0 | 继续 T156，接课堂和讲义双读
+
+[2026-12-23T16:27:23] [PHASE-2-T156] START | executor=Codex | branch=codex/phase-2-step-scheduling
+领取课堂和讲义独立版本双读 | T148 完成提交 71263b90 | 新任务写入仍沿用 v1，v2 使用契约样例 | 实现 API、Vue 和协议回归
+
+[2026-12-23T16:44:16] [PHASE-2-T156] VERIFIED | executor=Codex
+课堂和讲义独立版本、修订与回执双读。含 v2 的列表要求协议 2，旧课堂独立 URL 可读 | 隔离 PG 协议及旧任务 55 通过，Vitest 19 通过，pnpm --dir web build 通过，真实 Vue 四种契约回放通过 /tmp/edumind-t156-browser.log | 新建默认 v1，v2 命令仅验证已有回执，真实接受交 T150。样例 28 次是契约回放，真实模型调用 0，未写原课 | 进入 T149，隔离串行分步
+
+[2026-12-23T16:46:09] [PHASE-2-T149] START | executor=Codex | branch=codex/phase-2-step-scheduling
+领取隔离 v2 limited 串行逐步生成 | T156 完成提交 6c37b161 | 固定 Gateway 和隔离库，保留旧限额 | 保存单幕课件、逐幕提交，并联通独立讲义结算
+
+[2026-12-23T16:59:40] [PHASE-2-T149] VERIFIED | executor=Codex
+隔离有限策略接 O/C/A/W/P 与独立 H。第九幕动作失败时保存原课件及元素 ID，只投影前八幕 | backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py，64 通过。ruff、mypy 与 diff 检查通过 | 只在显式隔离库注入固定响应。手动续做交 T150，真实模型调用 0，未改原课 | 进入 T150，接同 ID 幂等命令和发布故障恢复
+
+[2026-12-23T17:01:54] [PHASE-2-T150] START | executor=Codex | branch=codex/phase-2-step-scheduling
+领取同课程 ID 续做、幂等回执和发布恢复 | T149 完成提交 07e5f0a2 | 仅隔离库与固定响应，未知请求继续隔离 | 验证第九幕只补动作、大纲重试、本地恢复和并发命令
+
+[2026-12-23T17:23:07] [PHASE-2-T150] VERIFIED | executor=Codex
+同任务与课程 ID 按首缺续做。第九幕保留原课件只补动作，发布事务回滚时保留完整前缀且本地重交，讲义独立重试 | backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py，78 通过，日志 /tmp/edumind-t150-pg.log。Node 33、Vue 19、原版模板检查与前端构建通过 | 串行 v2 limited 由隔离库显式注入固定响应。真实模型调用 0，原课程未写。真实 Vue 已回放协议样例，v2 整课真实 Vue 联调交 T151 | 停止在 T151 独立评审。复验入口 backend/tests/test_course_generation_jobs.py 的 test_step_resume_rebuilds_only_ninth_action_and_keeps_course_identity 及 test_step_resume_restores_only_missing_work。按 T151 验收实际课堂刷新、操作练习和讲义往返，T152 未领取
+
+[2026-12-23T17:53:05] [PHASE-2-T151] START | executor=Codex | branch=codex/phase-2-t151-review
+独立评审 T147、T148、T156、T149、T150，2e15e8f2..33eb7e18 | 完成标记、依赖和工作区已核对 | 仅隔离库与固定响应 | 复验分步续做、发布、删除及 Vue 路径。
+
+[2026-12-23T18:06:33] [PHASE-2-T151] BLOCKED | executor=Codex
+独立复验 2e15e8f2..33eb7e18，真实 Vue 与隔离固定响应 | 普通课 10 幕重启仅补 A9、C10、A10，操作练习 11 幕从 C2 续做。同 ID、讲义往返、旧课副本、私有原件、删除与结算通过。PG 回归 127、Vue 319、Node 33，追加复现见 task.json T151 与 /tmp/edumind-r151.SGlVW9/ | P1 T149 暂时满槽使后到分支持续 409。P1 T149/T150 已存可复用候选多算一次出站，12 幕课卡在 11/12 | 原任务定向返工并补回归后交回 T151。暂停 T152，零真实调用，未写原课。
+
+[2026-12-23T18:11:36] [PHASE-2-T149] RESUME | executor=Codex | branch=codex/phase-2-t149-t150-rework
+按 T151 返工临时满槽 | 基线 09a88187，工作区干净 | 仅隔离固定响应 | 覆盖两种先后顺序
+
+[2026-12-23T18:14:24] [PHASE-2-T149] VERIFIED | executor=Codex
+临时满槽时未预留的分支释放执行权并重新排队，未知、禁用仍拒绝 | 两种先后顺序、重复领取、结算对账，隔离 PG 17 通过，Ruff 通过 | 首轮先生成触发有历史拒绝降级，按原迁移优先顺序在新库通过 | T150 候选恢复
+
+[2026-12-23T18:19:21] [PHASE-2-T149] COMMIT_FAILED | executor=Codex
+上次暂存和提交未执行 | 自动审批用量不足 | 已核对无新提交且修改保留 | 按用户继续指示重试
+
+[2026-12-23T18:20:16] [PHASE-2-T150] RESUME | executor=Codex | branch=codex/phase-2-t149-t150-rework
+按 T151 返工已存候选恢复预算 | T149 已提交 b29853d1 | 仅固定响应 | 验证读、续做与实际派发
+
+[2026-12-23T18:25:52] [PHASE-2-T150] VERIFIED | executor=Codex
+按 T151 修复串行 v2 已存候选的预算投影及手动准入，只复用最近匹配候选，真正出站仍校验 | 隔离 PG 和固定响应 135 通过，T151 原复现 10 通过，Ruff 通过，12 幕第 25 次后本地完成，无效动作仍拒绝 | 未迁移旧数据，未改原课，零真实调用，未重跑 Vue | 连同 T149 b29853d1 交回 T151 独立复验，不进 T152
+
+[2026-12-23T18:30:05] [PHASE-2-T151] RESUME | executor=Codex | branch=codex/phase-2-t151-recheck
+独立复验 T149 b29853d1 与 T150 406d48db 返工 | 已核对依赖和提交，沿用上轮复现用例 | 仅隔离环境与固定响应，不写原课 | 检查两种占槽顺序、限额边界、Vue 续做与发布。
+
+[2026-12-23T18:36:28] [PHASE-2-T151] BLOCKED | executor=Codex
+独立复验 b29853d1、406d48db，原两项直接复现通过 | 真实 Vue 普通课、操作练习和 12 幕限额耗尽本地发布通过，PG 149、Vue 319、Node 33 通过 | P1 讲义重新领取恰逢课件结算后、接受前，误判额度不足且禁止重试。11 幕课堂已完成，讲义未发仍余 1，重试 409。额外时序 2 失败、3 对照通过，见 /tmp/edumind-r151b.6QX56r/race.log、overlap.png 与 task.json T151 | 交回 T149/T150 定向修复后再复验，暂停 T152。固定响应，真实调用 0，未写原课。
+
+[2026-12-23T18:40:48] [PHASE-2-T149] RESUME | executor=Codex | branch=codex/phase-2-t149-t150-rework2
+T151 组合时序返工，联查 T150 续做 | 基线 56d581e1 | 隔离固定响应 | 覆盖 C/A 结算后、接受前的讲义领取
+
+[2026-12-23T18:47:45] [PHASE-2-T149] VERIFIED | executor=Codex
+讲义在课堂请求已结算、结果待接受且额度恰抵课堂最低需要时回滚预留并重新排队 | 隔离 PG 158 通过，含 T151 race.py 五项及新增四项，见 /tmp/em151bfix/full.log | 固定响应，未接生产调度 | 核对 T150 续做和拒绝路径
+
+[2026-12-23T18:47:45] [PHASE-2-T150] RESUME | executor=Codex | branch=codex/phase-2-t149-t150-rework2
+同一 P1 核对 11 幕续做及动作拒绝后剩余 1 次的分配 | T149 共用调度改动已验证 | 不改原课 | 补充拒绝路径回归和页面证据
+
+[2026-12-23T18:47:45] [PHASE-2-T150] VERIFIED | executor=Codex
+动作拒绝时讲义不抢最后一次续做额度，接受后可用余额生成讲义 | PG 定向 5 通过，真实 Vue 11/11 后讲义从准备中到详细案例，固定响应仅派发一次 | 测试显式驱动下一次领取，真实模型 0，未写原课 | 交回 T151 独立复验，暂停 T152
+
+[2026-12-23T18:49:12] [PHASE-2-T151] RESUME | executor=Codex | branch=codex/phase-2-t151-recheck2
+复验 T149/T150 组合时序返工 3b729714 | 已核对提交与依赖 | 仅隔离库与固定响应，未写原课 | 重跑课件和动作校验窗口、讲义重领以及 Vue 课堂与讲义。
+
+[2026-12-23T18:52:48] [PHASE-2-T151] VERIFIED | executor=Codex | reviewer=Codex
+独立复验 3b729714，课堂校验期间讲义误拒问题已解除 | 真实 Vue 两种校验窗口均从准备中进入可读讲义，固定响应仅派发一次。普通课、操作练习、12 幕恢复和旧课副本通过。PG 159 加独立组合 4、前端 319、引擎 33 通过，见 task.json T151 与 /tmp/edumind-r151c.miWuA3/ | 仅隔离 v2 limited，测试显式驱动下一次领取，真实模型 0，未写原课，生产调度未验 | 放行 T151，下一项 T152 交开发对话，未领取。
+
+[2026-12-23T18:54:36] [PHASE-2-T152] START | executor=Codex | branch=codex/phase-2-t152-t154
+区分失败证据与未决结算 | T151 b40e2961 已放行 | 仅隔离固定响应 | 核对双分支派发与对账
+
+[2026-12-23T19:02:21] [PHASE-2-T152] VERIFIED | executor=Codex
+按上游证据区分拒绝和未知，缺用量单独冻结，按尝试记录日志 | PG 定向9、存储7、Mock HTTP 58 通过 | 首轮先写调度历史导致降级被拒，独立新库通过。固定响应，未写原课 | T153 有限重试
+
+[2026-12-23T19:02:38] [PHASE-2-T153] START | executor=Codex | branch=codex/phase-2-t152-t154
+按步骤限制自动尝试和退避 | 前置 5193e62e 已提交 | 隔离固定响应 | 验证重启、纠正、取消与额度
+
+[2026-12-23T19:10:15] [PHASE-2-T153] VERIFIED | executor=Codex
+按步骤持久化有限重试、纠正与退避，冷却时拒绝手动绕过 | 隔离 PG 17 通过，Ruff 与定向 mypy 通过 | 固定响应，原手动恢复场景显式停自动重试 | T154 分步时限与续租
+
+[2026-12-23T19:10:30] [PHASE-2-T154] START | executor=Codex | branch=codex/phase-2-t152-t154
+分步时限与续租 | 前置 32131564 已提交 | 固定响应，不接管 | 验证长课、挂起、失租与关机
+
+[2026-12-23T19:20:20] [PHASE-2-T154] VERIFIED | executor=Codex
+分步硬截止、传输限时、每10秒续45秒租期及关机取消，失租迟到仅结算 | PG 固定响应组合229通过，追加大小限制后定向10通过，模拟960秒完成4幕 | 未接生产、未跑真实模型与浏览器，未写原课 | 交回 T155 独立复验，自动接管留 T165
+
+[2026-12-23T20:04:44] [PHASE-2-T155] START | executor=Codex | branch=codex/phase-2-t155-review
+独立评审 T152–T154，b40e2961..1f7e6c5e | 核对前置提交与 ADR0070 r2 | 仅隔离库与固定响应 | 复验失败证据、退避、执行权、共池结算与 Vue 续做。
+
+[2026-12-23T20:13:16] [PHASE-2-T155] BLOCKED | executor=Codex
+独立复验 b40e2961..1f7e6c5e | 隔离固定响应，Vue 四种暂停与双分支恢复、仓库后端 231、讲义时限 4、前端 319、引擎 33 通过。独立故障 8 通过、7 失败，见 task.json T155 和 /tmp/edumind-r155.Q4IFoV/check.log:58–74 | P1 已完成空正文误判未知且未释放槽。P1 满池时零派发的独立任务在释放后仍 409。P1 PG 40001 未本地重试且讲义不可恢复 | 交回 T152/T153 定向修复后复验，暂停 T157。未改业务代码、未写原课，真实调用 0。
+
+[2026-12-23T20:33:20] [PHASE-2-T152] RESUME | executor=Codex | branch=codex/phase-2-t152-t153-rework
+T155 空正文终态及共池等待返工 | 基线 82ff6d59 | 仅固定响应 | 验证独立任务与原失联分支隔离
+
+[2026-12-23T20:35:32] [PHASE-2-T152] VERIFIED | executor=Codex
+空正文保留终态与用量，独立任务满池排队重验，未知分支不重发 | PG 10 通过含原评审脚本，共用回放夹具按新大纲重置幕次 | 固定响应 | T153 本地事务返工
+
+[2026-12-23T20:35:48] [PHASE-2-T153] RESUME | executor=Codex | branch=codex/phase-2-t152-t153-rework
+T155 本地事务中断 | 846d8b61 已提交 | 仅隔离库 | 覆盖确认回滚、持久失败与未知提交
+
+[2026-12-23T20:46:24] [PHASE-2-T153] VERIFIED | executor=Codex
+本地写入异常先读同输入回执，确认回滚最多追加两次。独立保存讲义候选，零额度可本地恢复 | 仓库243、原评审脚本19通过，Ruff、定向 mypy 通过 | 固定响应，未跑浏览器，未写原课 | 交回 T155 独立复验，不进入 T157
+
+[2026-12-23T20:51:07] [PHASE-2-T155] RESUME | executor=Codex | branch=codex/phase-2-t155-recheck
+独立复验 T152、T153 返工 846d8b61、bcd7aebb | 核对上轮三项 P1 的修复交接 | 仅隔离库与固定响应 | 复跑故障、长课与 Vue，检查跨分支和结算。
+
+[2026-12-23T20:56:55] [PHASE-2-T155] BLOCKED | executor=Codex
+复验 82ff6d59..bcd7aebb，原故障与时限 19、Vue 4、后端 243 通过 | 新增隔离故障 5 通过、8 失败，见 /tmp/edu155-recheck.6xDDZK/edge.log:58–66、account.log:58–61 | P1 T153 模型返回后的结算与业务回执事务遗漏恢复，40001 或已提交确认丢失后误停，未重复派发 | 交回 T153 按 ADR0070:106 定向修复，复验前暂停 T157。未改业务代码或原课，真实调用 0。
+
+[2026-12-23T21:02:34] [PHASE-2-T153] RESUME | executor=Codex | branch=codex/phase-2-t153-return-rework
+T155 结算和业务返回事务返工 | 基线 8a36edfb | 固定响应隔离 PG | 验证已提交复用、回滚上限和丢租
+
+[2026-12-23T21:09:23] [PHASE-2-T153] VERIFIED | executor=Codex
+模型返回后两处事务分别核对回执，已提交复用，确认回滚最多追加两次。持续失败只释放已证实结束的并发，保留未结费用，失租不推进 | PG 253、评审脚本32、最终定向29通过，Ruff 与定向 mypy 通过 | 隔离固定响应，无真实请求，未写原课 | 交回 T155 独立复验，暂停 T157
+
+[2026-12-23T21:25:54] [PHASE-2-T155] RESUME | executor=Codex | branch=codex/phase-2-t155-return-review
+独立复验 T153 返工 6c52d943 | 已核对结算与业务回执修复交接 | 仅隔离库与固定响应 | 重跑故障序列、Vue 和组合回执检查。
+
+[2026-12-23T21:29:08] [PHASE-2-T155] VERIFIED | executor=Codex | reviewer=Codex
+复验 6c52d943，Vue 第 2 幕暂停后刷新保留首幕，课堂与讲义可分别恢复 | 隔离固定响应 Vue 4、原故障 32、组合回执 4、后端定向 73 通过，见 /tmp/edu155-return.3FAYno/ 和 task.json | T155 的 P1 全部解除，真实调用 0，原课及生产策略不变 | 放行 T155，T157 由开发对话按授权领取。
+
+[2026-12-23T21:36:28] [PHASE-2-T157] START | executor=Codex | branch=codex/phase-2-t157
+领取 v2 step 课堂取消产品总量门禁 | T155、T156 已完成，基线 9bb6a8de | 仅固定响应和显式隔离授权，讲义派发关闭，默认新建 v1 | 验证14幕操作课和20幕普通课跨越25次及800 KiB，覆盖续做和授权拒绝
+
+[2026-12-23T21:56:07] [PHASE-2-T157] VERIFIED | executor=Codex
+隔离新 step 课堂取消产品固定次数、累计输入与预估剩余幕数拦截。显式 StepTrialLimits 逐次锁定授权，旧配置及旧课程策略保留。讲义关闭派发 | 隔离 PG backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_generation_jobs.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py tests/test_free_course_api.py tests/test_catalog_mode.py tests/test_deepseek_responses.py tests/test_provider_gateway.py，270 passed，见 /tmp/edumind-t157-pg.log。长课最终定向 3 通过，20 幕 41 次/845181 字节、14 幕含长合法教学上下文 29 次/876507 字节。第20幕动作失败后只补A20，42次完成；命令最终定向6通过。Vitest 320、Node33、模板、构建、Ruff、mypy通过。Chromium 契约样例 /tmp/edumind-t157-browser.log 验证第20幕暂停、授权不足保留前19幕及可续做入口 | 仅隔离固定响应，授权计次、输入及 token 拒绝、撤销、零调用本地恢复已验；无生产策略切换，真实模型调用0，未写原课。浏览器使用固定协议样例，整课联调交T160 | T157完成后停止，本轮未领取T158；下一步讲义独立调度与解除预留，随后T159再切默认策略
+
+[2026-12-23T22:06:16] [PHASE-2-T158] START | executor=Codex | branch=codex/phase-2-t158-t159
+领取 step 策略讲义独立调度 | T157 已完成，6372997d | 仅隔离 PG 与固定响应；保持旧策略 | 覆盖两分支先后、失败重试、共享授权及真实 Vue 阅读
+
+[2026-12-23T22:20:05] [PHASE-2-T158] VERIFIED | executor=Codex
+step 双分支独立计次、失败重试。首个课堂课件优先，讲义不预留剩余课堂次数，共享授权按实际请求锁定 | 隔离 PG 全套相关回归274通过，日志 /tmp/edumind-t158-pg.log。12、14、20幕课堂及讲义分别25+1、29+1、41+2次；并发最后一份授权只发一次。真实 Vue、Chromium、FastAPI 与隔离 PG，20幕普通课讲义失败后独立重试及课堂续做、14幕有效操作课阅读刷新往返保留位置通过，/tmp/edumind-t158-ui/ui.log PASS standard、skill.log PASS skill。Vitest320与构建、Ruff及mypy通过 | 仅固定响应，真实调用0、原课未写、默认仍v1。浏览器交接复用 T151 脚本，技能的无效控件固定反例按已有硬停止规则暂停，有效样例另验通过 | 进入T159，接正式建课策略开关与历史兼容
+
+[2026-12-23T22:20:26] [PHASE-2-T159] START | executor=Codex | branch=codex/phase-2-t158-t159
+领取新课策略切换、历史兼容与共池出站 | T158完成提交 b792a898 | 仅隔离库与固定响应；原课只读；部署切换须排空旧进程 | 接新建策略、实际旧路径共池、历史预检与回退、只切讲义回执
+
+[2026-12-23T22:48:23] [PHASE-2-T159] VERIFIED | executor=Codex
+显式部署选择 step，新建固定课程和讲义策略，旧课保持原版本。共池绑定 v1/v2，未知跨重启占槽，删除后独立结算；只读预检、显式批准和无新事实回退 | 隔离 PG 仓库相关 274 通过 /tmp/edumind-t159/final-regression.log；迁移、共池、命令和银行家专验15通过 /tmp/edumind-t159/acceptance-final.log。银行家旧余3最低4拒绝，授权副本C9起4次、原前八幕保留、课堂25+讲义1，源摘要一致。真实 Vue + FastAPI 生命周期 Worker 新建 step、完成两幕、讲义刷新往返和章节位置保留，/tmp/edumind-t159/ui.log。Vitest320、Node33、模板、构建、Ruff、mypy和账本检查通过 | 仅隔离与固定响应，真实调用0、原课未写、实际部署及本地真实环境未切换。共享入口依赖部署先排空旧进程并显式激活，默认配置 legacy | 停止在T160独立评审。复用 T158 真实 Vue 脚本、T159公开建课与银行家/跨版本回执定向测试；T161未领取
+
+[2026-12-23T22:52:46] [PHASE-2-T160] START | executor=Codex | branch=codex/phase-2-t160-review
+独立评审 T156–T159，基线 80157e54 | 核对完成提交、PRD §9.1 和 ADR0070 | 仅隔离库和固定响应 | 复验真实 Vue 长课、讲义、历史转换、回退与共池。
+
+[2026-12-23T23:02:13] [PHASE-2-T160] BLOCKED | executor=Codex
+复验 T156–T159，80157e54，Vue 首页新建 12/14/20 幕全部完成，讲义重试和刷新原位返回通过 | 隔离回放 16+26 通过，银行家原件摘要不变，三进程占槽通过，额外 2 通过 7 失败，见 /tmp/edu160.9nIAnw/ 和 task.json | T159 四项 P1，旧课堂受在途讲义误停、失联讲义阻塞队列、旧路径全局拒绝未暂停共池、历史用量缺失按零切换 | 交回 T159 返工后重验，暂停 T161。不改业务代码、原课或实际部署，真实调用 0。
+
+[2026-12-23T23:07:06] [PHASE-2-T159] RESUME | executor=Codex | branch=codex/phase-2-t159-rework
+T160 四项 P1 返工 | 基线 f478c152 | 隔离固定响应 | 核对并发、拒绝、队列和历史用量
+
+[2026-12-23T23:35:00] [PHASE-2-T159] VERIFIED | executor=Codex
+T160 四项 P1 返工。区分正常在途与未知，旧讲义拒绝未决重试并跳过异常队首，新旧共池统一暂停，历史基线不足拒绝切换 | PG 274、最终定向36、三进程、真实 Vue 12/14/20 幕及原件摘要通过 | 固定响应，未写原课，未切实际部署 | 交回 T160 独立复验，暂停 T161
+
+[2026-12-24T00:02:49] [PHASE-2-T160] RESUME | executor=Codex | branch=codex/phase-2-t160-recheck
+独立复验 T159 返工 591b7167 | 核对四项 P1 修复交接及 ADR0070 | 仅隔离固定响应 | 复跑 Vue、历史切换、跨版本回执和异常队列。
+
+[2026-12-24T00:06:54] [PHASE-2-T160] BLOCKED | executor=Codex
+复验 591b7167，Vue 新课 12/14/20 幕和讲义完成，四项 P1 原反例通过 | 隔离回放 9+27+26、跨进程与原件摘要通过，见 /tmp/edu160-check.y9wLgm/ | P1 T159 旧 BUDGET 零派发预检 3 失败，仅显式零值副本 3 通过，影响旧课只切讲义和整课续做 | 交回 T159 按 ADR0070:181 返工，暂停 T161。真实调用 0，未改原课、业务代码或实际部署。
+
+[2026-12-24T09:07:11] [PHASE-2-T159] RESUME | executor=Codex | branch=codex/phase-2-t159-zero-handout
+T160 旧讲义零派发兼容返工 | 基线 5889fa2d | 隔离库与固定响应 | 复验旧记录、用量缺失拒绝及回退
+
+[2026-12-24T09:13:30] [PHASE-2-T159] VERIFIED | executor=Codex
+course_history 仅在旧讲义首次 BUDGET/TEMPLATE 拒绝且无派发、重试或其他矛盾证据时对迁移副本补零，沿用原摘要与回退快照 | 隔离 PG 固定响应 33+6 通过，命令见 task.json T159，原件摘要一致 | 真实调用 0，未改原课，未做部署 | 交回 T160 独立复验，暂停 T161
+
+[2026-12-24T09:17:36] [PHASE-2-T160] RESUME | executor=Codex | branch=codex/phase-2-t160-legacy-review
+收到 T159 修复 cc85ac07，恢复独立复验 | 核对旧讲义零派发原例及用量缺失拒绝 | 仅隔离库和固定响应，不写原课 | 回放历史切换、长课与重启。
+
+[2026-12-24T09:19:34] [PHASE-2-T160] VERIFIED | executor=Codex | reviewer=Codex
+复验 cc85ac07，Vue 首页三门长课首幕刷新到末幕、讲义独立重试返回原位，旧讲义首次拒绝可恢复 | 隔离 PG 固定响应 15+29 通过，99 次派发核账、银行家副本续做、原件摘要与跨进程恢复通过，见 /tmp/edu160-final.3lCCeP/ | 无遗留阻断，真实调用 0，未写原课或切换实际部署 | 放行 T160，T161 留给开发对话按授权领取。
+
+[2026-12-24T09:23:26] [PHASE-2-T161] START | executor=Codex | branch=codex/phase-2-t161-t163
+领取共池容量和轮转 | T160 独立放行 2b3bfbce | 仅隔离固定响应 | 首幕优先、多用户与多进程验证
+
+[2026-12-24T09:33:17] [PHASE-2-T161] VERIFIED | executor=Codex
+管理队列以 PG 持久轮次按用户和课程交还执行权，课堂及讲义共用服务商槽位。首个课堂内容派发优先，已排队讲义获得后续轮次，退避不占执行者 | 定向隔离 PG 20 通过，双执行者 Provider 峰值 2。四进程验证 v1 未知占槽、v2 安全槽、满池和可信回执只释放一次，见 /tmp/edumind-t161/ | 默认课堂仍串行。真实请求 0，未写原课或切换部署 | 进入 T162 有界课件预取
+
+[2026-12-24T09:33:40] [PHASE-2-T162] START | executor=Codex | branch=codex/phase-2-t161-t163
+领取一幕课件预取 | T161 完成提交 b46df3f6 | 预取默认关闭，仅隔离固定响应 | 验证晚幕先返回、补缺复用和全局拒绝
+
+[2026-12-24T09:50:22] [PHASE-2-T162] VERIFIED | executor=Codex
+首幕前不预取，之后可选只派发前沿下一幕课件，和正常课堂及讲义共池。课件按独立摘要提交，未知占原槽，低优先级让给可执行的必需工作 | 隔离 PG 与真实 Node 协议 34 通过，串行及 C10 先于 C9 返回、重开复用、全局拒绝和未知占槽。证据 /tmp/edumind-t162/final-scoped.log；Ruff、定向 mypy、账本检查通过 | 预取默认关闭，真实请求 0，无原课写入 | 进入 T163 验证相邻讲稿、连续前缀和 Vue 同 ID 续学
+
+[2026-12-24T09:51:02] [PHASE-2-T163] START | executor=Codex | branch=codex/phase-2-t161-t163
+领取讲稿衔接和连续可学前缀 | T162 完成提交 95a0626e | 仅隔离固定响应 | 验证 W 前驱、同 ID 顺序发布、书签与 Vue 实际操作
+
+[2026-12-24T10:32:40] [PHASE-2-T163] VERIFIED | executor=Codex
+讲稿按已提交相邻幕衔接，发布核对全部 W 及其课堂副本。目录可查未就绪场景，书签只保存可学幕。未分类 429 只暂停当前课堂 | 真实 Vue C10 乱序私存、C9 失败、8/10、同 ID 续做、末幕刷新及首页重开通过，固定 22+1；另通过 12/14/20 幕及讲义。PG 77、拒绝分级定向 14、前端320、构建和静态检查通过，证据 /tmp/edumind-t163/ | 真实请求 0，原课和实际部署未写，预取默认关闭 | 停止并交接 T164 独立评审，按账本复验并行与串行、共池、乱序补缺和刷新续学
+
+[2026-12-24T10:39:04] [PHASE-2-T164] START | executor=Codex | branch=codex/phase-2-t164-review
+独立审查 2b3bfbce..3cd5a78b | T161–T163 完成提交已核对 | 真实请求 0，不写原课 | 隔离验证串并行、竞争与 Vue 断点恢复。
+
+[2026-12-24T10:47:56] [PHASE-2-T164] BLOCKED | executor=Codex
+复验 2b3bfbce..3cd5a78b，Vue 乱序 8/10 补缺至末幕及跨进程共池通过 | 隔离 PG 75 项、四执行者竞争与串行对照通过，独立用例 4 通过 2 失败，见 /tmp/edu164.D4KxSJ/ | P1 T162 预取限流后，短冷却不自动恢复，长冷却显示可续做却两次 409，见 rate-ui.log:93–111 | 交回 T162 统一重试及许可后再复验，暂停 T165。真实请求 0，未写原课或切换部署。
+
+[2026-12-24T10:52:03] [PHASE-2-T162] RESUME | executor=Codex | branch=codex/phase-2-t162-cooldown
+T164 限流返工 | 基线 e2ab366e | 仅隔离回放 | 核对预取与串行重试和续做许可
+
+[2026-12-24T11:12:10] [PHASE-2-T162] VERIFIED | executor=Codex
+预取限流按原步骤恢复，串并行共用重试，冷却读写一致及 Vue 复查 | 仓库 PG 89、单独 T164 回放 8、Vitest 321、Chromium 冷却及到期续做、构建与静态检查通过，见 task.json 和 /tmp/em162rate/ | 混跑全库槽位断言 6 失败，已单独确认来自既有未知结果夹具的 8 槽，分库通过。真实调用 0，未改原课 | 交回 T164 独立复验，暂停 T165
+
+[2026-12-24T11:44:17] [PHASE-2-T164] RESUME | executor=Codex | branch=codex/phase-2-t164-cooldown-review
+复验 T162 返工 e6f8b610 | 核对上轮长短限流、重试与多用户并发 | 限隔离库固定响应，不写原课 | 复查 Vue 冷却、到期及乱序续学。
+
+[2026-12-24T11:50:30] [PHASE-2-T164] BLOCKED | executor=Codex
+独立复验 e6f8b610，Vue 长短限流、到期续做及十幕乱序补缺通过 | 隔离 PG 89+9 通过，额外对照 3 通过 1 失败，见 /tmp/edu164-review.gXuywT/ | P1 T162 首次可纠正格式错误串行自动完成，预取直接停在 2/3，刷新后手动一次才完成。course_step_worker.py:1806 只核对临时拒绝 | 交回 T162 复用有限纠正策略，暂停 T165。真实请求 0，未改业务代码、原课或部署。
+
+[2026-12-24T12:02:53] [PHASE-2-T162] RESUME | executor=Codex | branch=codex/phase-2-t162-correction
+T164 格式纠正返工 | 基线 c616d36b，前轮冷却复验已通过 | 仅隔离回放 | 串并行对照错误分类、责任幕纠正及停止边界
+
+[2026-12-24T12:11:58] [PHASE-2-T162] VERIFIED | executor=Codex
+预取失败成为首缺口后，核对最新原尝试、依赖和返回回执，复用串行分类、脱敏纠正、授权与退避 | 隔离 PG 109、T164 原用例另库 11、Chromium 串行和预取自动纠正 3/3 及重复错误停在 2/3 通过，见 /tmp/em162-correction/ | 真实请求 0，未写原课或部署，T164 仍待独立复验 | 交回 T164，暂停 T165
+
+[2026-12-24T12:27:22] [PHASE-2-T164] RESUME | executor=Codex | branch=codex/phase-2-t164-correction-review
+收到 T162 返工 45f8c764，恢复独立复验 | 以原反例、相同串并行输入及真实 Vue 为准 | 固定响应、隔离库，不写原课 | 按用户要求本轮只给出评审结论，不循环返工。
+
+[2026-12-24T12:31:06] [PHASE-2-T164] VERIFIED | executor=Codex | reviewer=Codex
+复验 45f8c764，Vue 串并行首次错误均自动纠正，连续同因停止，十幕补缺重开通过 | 隔离 PG 固定响应 109+11 通过，四进程共池、50 次模拟派发核对及构建检查通过，见 /tmp/edu164-retest.Iku8wL/ | 无遗留阻断，真实调用 0，原课、业务代码及部署未改 | 放行 T164，T165 留给开发对话按授权领取。
+
+[2026-12-24T12:38:38] [PHASE-2-T165] START | executor=Codex | branch=codex/phase-2-t165-t167
+领取课堂与讲义过期租约接管 | T164 独立放行 3bad70b8 | 隔离 PostgreSQL 与固定响应 | 按派发证据恢复并验证真实进程中断
+
+[2026-12-24T12:45:34] [PHASE-2-T165] VERIFIED | executor=Codex
+过期租约按证据和代次接管，确认未发释放、可靠候选本地重放、未知保持占槽 | 隔离 PG 40、9 个真实工作进程终止点、四执行者与有限接管通过；/tmp/em-t165/verified.log | 测试推进数据库租期，实际租期保持 45 秒；零真实模型，无原课写入 | 进入 T166 快照断线恢复
+
+[2026-12-24T12:45:53] [PHASE-2-T166] START | executor=Codex | branch=codex/phase-2-t165-t167
+领取进度快照及重连恢复 | T165 完成 5be961d0 | 保持 GET 轮询契约 | 核对跨页、过期响应、同 ID 位置及讲义独立恢复
+
+[2026-12-24T13:24:24] [PHASE-2-T166] VERIFIED | executor=Codex
+课堂与讲义独立合并修订，断线、焦点恢复和首页发布更新只读取快照 | 隔离 PG 72、Vitest 323、首页定向 20、构建及 Chromium 断线、旧修订、讲义和切课通过，/tmp/em-t166/ | 沿用 GET 快照轮询，不新增流；真实请求 0，无原课写入 | 进入 T167 跨课程回放
+
+[2026-12-24T13:24:40] [PHASE-2-T167] START | executor=Codex | branch=codex/phase-2-t165-t167
+领取调度迁移跨课程回放 | T166 完成 2ae57f1c | 隔离 PG 与固定响应 | 复用现有入口核对课堂、六类互动、长课、历史副本和进程中断
+
+[2026-12-24T13:32:09] [PHASE-2-T167] VERIFIED | executor=Codex
+现有浏览器回放支持新版调度，覆盖三类场景与六类互动；12/14 幕操作课与 20 幕普通课同 ID 从首页到末幕 | 隔离 PG 112、引擎 33、模板及前端构建通过。十幕乱序、银行家副本、跨进程接管及授权核账通过，/tmp/em-t167/ | 真实调用 0，原件摘要一致，实际部署未改；真实生成质量、成本与吞吐仍未验证 | 停止并交回 T168 独立验收
+
+[2026-12-24T14:45:14] [PHASE-2-T168] START | executor=Codex | branch=codex/phase-2-t168-review
+独立验收 3bad70b8..f999a19d 及整课调度迁移 | T165–T167 已交接 | 仅隔离固定响应，不写原课、不真实调用 | 复跑重启、断线、乱序、长课、讲义与跨课。
+
+[2026-12-24T14:56:20] [PHASE-2-T168] VERIFIED | executor=Codex | reviewer=Codex
+首页建课、断线续学、十幕补缺、12/14/20 幕、六类互动和旧课重开通过，核对 ADR0070 的 26 项及 T145–T167 | 隔离 PG 112+1、九处子进程终止、Vue 七组与重连长课、前端 323 和 Node 33 通过，见 task.json 及 /tmp/edu168.zBQboW/ | P2 预取失联后暂停落库前中断，接管仅查 running 令状态先排队一轮再暂停，未重发，见 course_step_recovery.py:94 和 combo.log:86–90 | 放行 T168 后停止。真实调用 0，未改原课或部署，实际质量、费用和吞吐未验。
+
+[2026-12-24T16:03:33] [PHASE-2-T169] START | executor=Codex | branch=codex/phase-2-t169
+按用户授权开放本地操作练习与新版调度 | T168 独立放行 094a69bd，现有库 0054，六条历史任务且无在途 | 仅切换本地 5217，验收零真实生成 | 核对首页、迁移并激活、回放长课与操作课
+
+[2026-12-24T16:17:19] [PHASE-2-T169] VERIFIED | executor=Codex
+原 5217 首页开放操作练习且默认不勾选，移除旁边未开放文案；本地 0057 与共用派发已激活，新课采用 step，历史记录与课件摘要一致 | 本地 Chromium、隔离 5/12/14/20 幕、首页 10 项、构建通过，见 /tmp/edumind-t169.M6ANP8/ | 旧调度失败幕刷新位置在修改前同样复现；本次真实 Provider 调用 0 | 本地入口可用。
+
+[2026-12-24T16:54:11] [PHASE-2-T170] START | executor=Codex | branch=codex/phase-2-t170-diagnostics
+新版调度失败追踪 | 基线 57b9b55f | 保留已有操作练习改动 | 隔离库验证
+
+[2026-12-24T16:54:48] [PHASE-2] VERIFIED | executor=Codex | branch=codex/default-procedural-practice
+按用户确认首页仅收目标。新版调度在服务端启用时通过同一份大纲选择操作幕，保留原版模板和历史策略 | 5217 真实首页重启复验；固定响应 7/14 幕自动操作课、20 幕普通课、关闭开关及显式旧 API 回放通过；前端 323、引擎 33、隔离 PG 21，见 /tmp/edumind-auto-practice.zA87od/、/tmp/edumind-concept-course.9AMDW1/、/tmp/edumind-practice-disabled.ZWaDuQ/ | 真实模型调用 0，尚未检验真实模型的场景选择质量 | 本地首页已生效；按用户要求未新建编号任务。
+
+[2026-12-24T18:19:06] [PHASE-2-T170] VERIFIED | executor=Codex
+0058 新增逐次失败诊断，摘要日志按课程及事件 ID 关联，backend 下 python -m app.course_diagnostics <course_id> 只读查询 | 隔离副本固定响应 PG 146、引擎 8 通过，见 /tmp/em170/verified.log 和根账本 | 真实调用 0，未改运行库或部署，历史缺失信息不回填 | 启用前先升级 0058，见 ADR0071
+
+[2026-12-24T20:15:34] [PHASE-2] BLOCKED | executor=Codex | branch=codex/phase-2-t170-diagnostics
+独立收尾核查。5217 首页只收目标且操作练习开启，167 项活动任务均有唯一完成提交 | 当前工作区合并效果在隔离 0058 库通过 PG 65 项、Vue 固定响应 7/14 幕自动操作课纠错复位与重开，前端 20 项。证据 /tmp/edu-close.ZDp8AG/，命令 backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_runtime.py tests/test_course_prefetch.py tests/test_course_step_recovery.py tests/test_course_generation_jobs.py::test_step_failure_history_survives_repair_and_separates_private_details 及 backend/.venv/bin/python web/tests/e2e/progressive_classroom.py --step --skills --api-port 8482 --web-port 5382 --output /tmp/edu-close.ZDp8AG/skills | 本地运行库仍为 0057，缺 om_run_failures，T170 未生效。自动选幕 7070b93f 与日志 f36d1101 分属两支，工作区包含两者但当前 HEAD 未包含前者 | 由开发对话统一交付并按 ADR0071 先升 0058 再重启后端，复核后收尾。未迁移原课、未真实调用、未切换阶段。
+
+[2026-12-24T20:50:00] [PHASE-2] RESUME | executor=Codex | branch=codex/phase-2-t170-diagnostics
+按用户授权继续最终收尾，整合 7070b93f 与 f36d1101 | 核对 5217 使用旧容器中 0057 的 edumind_catalog_p15_t127_reuse，18 条课程、6 条生成任务、0 在途 | 旧容器同实例还有历史测试库，另有两个已停止的历史 Compose 项目 | 备份实际学习库，恢复到独立运行卷并升级，先验证再清理旧容器
+
+[2026-12-24T21:17:28] [PHASE-2] VERIFIED | executor=Codex
+整合 7070b93f 与 f36d1101。5217 从「课程生成记录」进入历史失败课的已保存部分，从「课程」打开已保存课堂，可播放、暂停、打开讲义及同 ID 刷新。宿主 API 8197 使用新版调度，共用派发已启用，诊断 CLI 可读取 0058。备份经 pg_restore 实际恢复到 edumind-postgres 的新卷，97 张原表在升级及重启前后行数和摘要一致，历史课程和生成策略原样保留。三组旧容器和空项目网络已清理，原卷全保留，三个独立项目容器 ID 一致 | 证据及私有备份在 local-materials/dev-run/phase-2-closeout-20261224/。docker compose config --quiet、真实 Chromium、0058 迁移与库重启、学习库和测试库双向保护通过。scripts/run_catalog_db_tests.py 用独立数据库分别验证调度、预取、接管与诊断 65 项，以及 test_course_generation_jobs.py -k 'not test_step' 73 项。progressive_classroom.py --step --skills 的 7/14 幕自动操作课通过纠错、复位及重开，前端 323、引擎 33、构建通过。临时测试容器已移除 | PostgreSQL 四文件共库混跑 184 通过、26 项旧用例等待超时，f36d1101 同条件出现同类等待超时，完成复现后停止对照。旧用例拆开单跑通过。Phase 1.5 T127 冻结包回归因基线原绑定文件摘要及缺失文件失败，未重签旧包。生成相关验收使用固定响应，真实调用 0，API 和 Web 继续作为宿主进程运行 | 交回独立评审复验 5217、0058、历史数据及容器清单，后续功能和阶段开发暂停
+
+[2026-12-24T21:26:13] [PHASE-2] RESUME | executor=Codex | branch=codex/phase-2-t170-diagnostics
+独立复验 85fb2e09，接手本地收尾交接 | 确认合入 7070b93f 和 f36d1101，167 项活动任务逐项有唯一完成标记 | 仅复验本地交付，不生成真实课程或变更历史策略 | 核对 5217、0058、数据与测试隔离。
+
+[2026-12-24T21:26:13] [PHASE-2] VERIFIED | executor=Codex | reviewer=Codex
+5217 旧任务前 8 幕仍可打开，另一门完整银行家课程可播放、暂停、读讲义及同 ID 重开。0058 诊断可查，旧任务不回填。仅 edumind-postgres 常驻，原卷和其他项目容器保留 | 复验脚本及结果 /tmp/edu-final-review.58D1vW/（saved.py、diagnostics.py、isolated.sh、mix.sh、post-review.digest）。97 张原表恢复重启时摘要一致，浏览后仅 auth_sessions 变化，18 课程和 6 条 v1 任务不变。独立 PG 6+2、固定回放操作课 7/14 幕、首页和进度 20 项通过。学习库未决占用与派发结算均 0 | P2 共库混跑交接有 26 项超时。独立组合前 4 项通过后两个 unknown 占满并发，后续旧预检等待超时，干净库同例通过，建议按调度状态隔离测试。旧 Phase 1.5 T127 冻结包 3 项仍失败，合入前后均 1 个文件缺失、17 个摘要不符，未改原包 | 解除本地收尾阻塞，放行 Phase 2 本地交付。真实模型质量、费用和吞吐未验，未启动阶段切换或后续开发。
+
+[2026-12-24T21:57:25] [PHASE-2] VERIFIED | executor=Codex | branch=codex/phase-2-closeout
+按用户要求归档本地验收后的 Phase 2 最终账本，同步阶段索引、PRD 和交接入口 | docs/tasks/phase-2.json 与 f87b6301:task.json 逐字节一致，167 项完成标记均唯一，保留 3 项退役记录。归档前后 python3 scripts/check_catalog_workflow.py 通过，python3 scripts/verify_catalog_release.py 和本地链接检查通过 | 保留前次独立复验的共库测试与历史冻结包限制，本次无新增真实调用、部署或合并 | 根账本仅作 Phase 3 待规划入口，队列为空，按授权提 PR 后停止。

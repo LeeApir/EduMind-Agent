@@ -13,7 +13,7 @@ from test_free_course_scheduler import GOAL, PROOF, FakeAdapter
 from test_free_scene_generation import response
 
 from app.main import app
-from app.services.free_course_scheduler import Reply, Scheduler
+from legacy_generation.free_course_scheduler import Reply, Scheduler
 
 api = _api
 

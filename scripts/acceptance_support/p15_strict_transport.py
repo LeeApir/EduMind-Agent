@@ -19,7 +19,7 @@ from jsonschema import Draft202012Validator, ValidationError
 from app.agents.free_course_planning import SCHEMA as PLAN_SCHEMA
 from app.agents.free_scene_generation import SCHEMA as SCENE_SCHEMA
 from app.agents.review_schema import review_output_schema
-from app.services.free_course_scheduler import Reply
+from legacy_generation.free_course_scheduler import Reply
 from app.services.provider_gateway import (
     ChatMessage,
     OutputFailureReason,

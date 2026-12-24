@@ -35,6 +35,11 @@ def main() -> None:
             value = {"mode": "catalog_only"}
         elif path == "/api/auth/session":
             value = {"user": {"id": "owner"}, "csrf_token": "csrf"}
+        elif path == "/api/demo-courses":
+            route.fulfill(status=404, json={"detail": "Not Found"})
+            return
+        elif path == "/api/free-courses":
+            value = {"items": [], "next_cursor": None}
         elif path == "/api/catalog":
             value = {"status": "not_ready", "releases": []}
         elif path == "/api/graph":
@@ -74,8 +79,8 @@ def main() -> None:
             page.goto(args.url)
             page.wait_for_load_state("networkidle")
             evidence.joinpath("initial-dom.txt").write_text(page.locator("body").inner_text(), encoding="utf-8")
-            expect(page.get_by_role("button", name="档位与数据去向", exact=True)).to_be_visible()
-            page.get_by_role("button", name="档位与数据去向", exact=True).click()
+            page.get_by_role("navigation", name="设置", exact=True).get_by_role("button", name="模型设置").click()
+            page.get_by_role("button", name="管理档位与数据去向", exact=True).click()
             expect(page.get_by_role("heading", name="默认 · 用户默认连接", exact=True)).to_be_visible()
             assert not any(method != "GET" for method, _ in calls)
             expect(page.get_by_role("button", name="保存当前档位")).to_be_disabled()
@@ -108,7 +113,9 @@ def main() -> None:
             page.screenshot(path=str(evidence / "mobile.png"), full_page=True)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.get_by_role("button", name="返回课程", exact=True).click()
-            expect(page.get_by_text("课程正在准备", exact=False)).to_be_visible()
+            expect(page.get_by_role("heading", name="今天，你想弄懂什么？")).to_be_visible()
+            page.get_by_role("button", name="打开签核课程目录").click()
+            expect(page.get_by_role("heading", name="课程正在准备")).to_be_visible()
             assert not any(path.endswith(("/test", "/refresh", "/chat", "/completions")) for _, path in calls)
             assert sum(method == "PUT" for method, _ in calls) == 3
             assert not failures, failures

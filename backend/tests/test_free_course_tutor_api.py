@@ -13,7 +13,7 @@ from test_free_course_tutor_scheduler import FakeTutor
 
 from app.models.free_course_tutor import FreeCourseTutorTurn
 from app.services.free_course_quality import Maintenance, local_authority
-from app.services.free_course_tutor_scheduler import TutorScheduler
+from legacy_generation.free_course_tutor_scheduler import TutorScheduler
 
 # Reuse the real isolated HTTP fixture without changing its auth/session semantics.
 api = _api
@@ -129,12 +129,8 @@ def test_catalog_only_read_and_cancel_but_never_new_tutor_send(api, monkeypatch)
     assert client.get(url + "/" + receipt["turn_id"]).status_code == 200
     op = f"/api/free-courses/{cid}/operations/{receipt['operation_id']}"
     cancelled = client.post(op + "/cancel", json={}, headers=headers)
-    assert cancelled.status_code == 200 and cancelled.json()["state"] == "cancel_requested"
+    assert cancelled.status_code == 200 and cancelled.json()["state"] == "cancelled"
 
-    async def reconcile(sessions):
-        return await TutorScheduler(sessions).reconcile()
-
-    assert dbwork(reconcile) == 1
     assert client.get(url + "/" + receipt["turn_id"]).json()["status"] == "cancelled"
     assert client.post(op + "/cancel", json={}, headers=headers).json() == cancelled.json()
     assert [e["type"] for e in events(client.get(op + "/events"))] == [

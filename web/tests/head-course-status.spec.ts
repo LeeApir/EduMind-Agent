@@ -32,7 +32,7 @@ describe('finite foreground stopped status',()=>{
     await flushPromises();
     expect(w.text()).toContain('尝试已用 2 · 剩余 11');
     expect(w.text()).toContain('生成未完成');
-    expect(w.text()).toContain('确认继续缺失内容');
+    expect(w.text()).not.toContain('确认继续缺失内容');
     expect(w.text()).not.toContain('生成已停止');expect(fixture.posts).toBe(0);w.unmount();
   });
 });

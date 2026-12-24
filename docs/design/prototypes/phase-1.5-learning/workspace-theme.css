@@ -1,0 +1,55 @@
+body.workspace-linked {
+  --ink: var(--edumind-ink);
+  --muted: var(--edumind-muted);
+  --accent: var(--edumind-blue);
+  --accent-dark: var(--edumind-blue-hover);
+  --accent-soft: var(--edumind-tint);
+  --canvas: var(--edumind-canvas);
+  --line: var(--edumind-line);
+  --body: var(--edumind-font);
+  --display: var(--edumind-font);
+  font: 15px/1.6 var(--body);
+}
+.workspace-linked :is(.preview-bar, #global-nav, #menu-button) { display: none; }
+.workspace-linked .learning-topline { height: auto; }
+.workspace-linked :is(.workspace-view, .plan-view, .home-view, .course-view) {
+  max-width: 1510px;
+  padding: clamp(20px, 2.6vw, 35px) clamp(18px, 3vw, 42px) 36px;
+}
+.workspace-linked h1 { font: 760 clamp(26px, 3vw, 38px)/1.2 var(--body); letter-spacing: -.04em; }
+.workspace-linked :is(.surface, .outline-sheet, .plan-context, .lesson-sheet, .library article, .continue-card) {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: none;
+}
+.workspace-linked .primary { border-radius: 8px; }
+.workspace-linked .primary:disabled { background: var(--accent); opacity: .45; }
+.workspace-linked .secondary { border: 1px solid var(--line); border-radius: 8px; }
+.workspace-linked .secondary:hover { background: var(--accent-soft); border-color: var(--accent); }
+.workspace-linked :is(button, a, input, textarea, select, h1):focus-visible {
+  outline: 2px solid var(--edumind-focus);
+  outline-offset: 3px;
+}
+
+.workspace-linked :is(.purpose-strip, .course-art, .inline-note, .profile-monogram, .source-label,
+  .provider-icon, .outline-list .scene-type, .trace-caption, .mentor-symbol, .suggested-question,
+  .assistance-note, .impact-list, .badge:not(.neutral)),
+.workspace-linked :is(#outline-edit, #tutor-reply) {
+  background: var(--accent-soft);
+  border-color: var(--line);
+  color: var(--accent);
+}
+.workspace-linked .inline-note { border-left-color: var(--edumind-focus); }
+.workspace-linked :is(.map-node, .simulation, .node, .node>span, .step-button, .goal-card) { border-color: var(--line); }
+.workspace-linked .map-node { background: #fff; }
+.workspace-linked .map-node.active { background: var(--accent-soft); border-color: var(--accent); }
+.workspace-linked :is(.map-connector, .link, .library-symbol, .course-art>div) { color: var(--accent); }
+.workspace-linked :is(.map-column>.small-label, .record-date, .record-facts, .plan-context blockquote,
+  .answer-quote, .outline-number, .prototype-footer, .tutor-message) { color: var(--muted); }
+.workspace-linked :is(.plan-context blockquote, .answer-quote, .event-timeline li, .fact-list>div) { border-color: var(--line); }
+.workspace-linked .event-timeline li::before { background: var(--edumind-focus); box-shadow: 0 0 0 5px var(--accent-soft); }
+.workspace-linked :is(.segmented, .simulation, .tutor, .step-dots button, .node>span) { background: var(--canvas); }
+.workspace-linked .diagram { background-image: radial-gradient(#c6d1e3 1px, transparent 1px); }
+.workspace-linked .code-block { background: #1d293f; color: #f2f5ff; }
+.workspace-linked .code-line.highlight { background: #344a7c; border-left-color: #a9bdff; }

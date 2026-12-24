@@ -1,10 +1,19 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onMounted, ref } from "vue";
-import { ensureCatalogSession, loadProductMode } from "./api/catalog";
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { CatalogRequestError, ensureCatalogSession, loadRuntimeScope, readCatalogIdentity } from "./api/catalog";
 import WorkspaceShell from "./components/WorkspaceShell.vue";
 import WorkspaceState from "./components/WorkspaceState.vue";
-import { readStored, writeStored } from "./api/freeCourses";
+import { FreeCourseError, readStored, writeStored, type Course } from "./api/freeCourses";
+import { readAccessibleCourse, testCourseReview, type DemoLesson, type GeneratedDemoLesson } from "./api/demoCourses";
+import { readClassroomProgress, type ClassroomProgress } from './api/courseGenerationJobs';
+import { useRoute, useRouter } from 'vue-router';
+import { courseLocation } from './router';
+import type { LessonView } from './components/LessonTabs.vue';
+import { saveBookmark } from './lessons/bookmark';
+import { watchSnapshotReconnect } from './lessons/courseSnapshots';
 import CourseOutline from "./components/CourseOutline.vue";
+const ProgressiveClassroom = defineAsyncComponent(() => import('./components/ProgressiveClassroom.vue'));
+import DemoCourse from "./components/DemoCourse.vue";
 import CourseWorkspace from "./components/CourseWorkspace.vue";
 import LearningHome from "./components/LearningHome.vue";
 import ModelSettings from './components/ModelSettings.vue';
@@ -12,53 +21,204 @@ import LearningHistory from './components/LearningHistory.vue';
 import ProfileMastery from './components/ProfileMastery.vue';
 import GraphPaths from './components/GraphPaths.vue';
 import CatalogPage from "./components/CatalogPage.vue";
+import TestCourseCatalog from './components/TestCourseCatalog.vue';
 
 const DynamicApp = defineAsyncComponent(() => import("./App.vue"));
-const page = ref("learning");
-const opened = ref(new Set(["learning"]));
-const owner = ref("");
-const goalSuggestion=ref('');
-function suggestGoal(value:string):void{goalSuggestion.value=value;navigate('learning');}
-const settingsReturn = ref("learning");
-function navigate(value: string): void { if (["connections","preferences"].includes(value) && !["connections","preferences"].includes(page.value)) settingsReturn.value=page.value; page.value = value; opened.value.add(value); persist(); }
-function persist(): void { if (owner.value) writeStored(`edumind:free:location:${owner.value}`, { page: page.value, course: selectedCourse.value, operation: selectedOperation.value, version: selectedVersion.value, scene: selectedScene.value,outlineAutoEnter:outlineAutoEnter.value,returnPage:settingsReturn.value }); }
-const mode = ref<"catalog_only" | "dynamic" | "">("");
-const error = ref("");
-const selectedCourse = ref("");
-const outlineAutoEnter=ref(true);
-function manageCourse(course:string,operation:string):void{if(selectedCourse.value!==course){selectedVersion.value=1;selectedScene.value='';}selectedCourse.value=course;selectedOperation.value=operation;outlineAutoEnter.value=false;navigate('outline');}
-function restoreAt(course:string,version:number,scene:string,operation:string):void{const old=readStored<{version:number;scene:string;scroll?:number;visited?:string[];tutorQuestion?:string}>(`edumind:free:reading:${owner.value}:${course}`);const same=old?.version===version&&old.scene===scene;writeStored(`edumind:free:reading:${owner.value}:${course}`,{version,scene,following:false,scroll:same?old.scroll??0:0,visited:same?old.visited??[]:[],tutorQuestion:same?old.tutorQuestion??'':''});selectedCourse.value=course;selectedOperation.value=operation;selectedVersion.value=version;selectedScene.value=scene;outlineAutoEnter.value=false;navigate('course');}
-const selectedOperation = ref("");
-const selectedVersion = ref(1); const selectedScene = ref("");
-function learn(version: number, scene: string): void { selectedVersion.value = version; selectedScene.value = scene; navigate("course"); }
-function setOperation(id: string): void { selectedOperation.value = id; persist(); }
-function openCourse(course: string, operation: string): void {
-  selectedCourse.value = course; selectedOperation.value = operation;outlineAutoEnter.value=true;selectedVersion.value=1;selectedScene.value='';
-  const saved = readStored<{version:number;scene:string}>(`edumind:free:reading:${owner.value}:${course}`);
-  if (saved && Number.isInteger(saved.version) && saved.version>0 && typeof saved.scene==='string' && saved.scene) { selectedVersion.value=saved.version;selectedScene.value=saved.scene;navigate('course'); } else navigate('outline');
-}
-function position(version: number, scene: string): void { selectedVersion.value=version;selectedScene.value=scene;persist(); }
-async function load(): Promise<void> {
-  error.value = "";
-  try {
-    const runtime = await loadProductMode(); const session = await ensureCatalogSession(); if (owner.value && owner.value !== session.owner) { selectedCourse.value='';selectedOperation.value='';selectedScene.value='';page.value='learning'; }
-    owner.value = session.owner;
-    const saved = readStored<{page:string;course:string;operation:string;version:number;scene:string;outlineAutoEnter?:boolean;returnPage?:string}>(`edumind:free:location:${owner.value}`);
-    if(saved?.page==='graph'||saved?.page==='profile'||saved?.page==='history'||saved?.page==='connections'||saved?.page==='preferences'){page.value=saved.page;opened.value.add(saved.page);selectedCourse.value=typeof saved.course==='string'?saved.course:'';selectedOperation.value=typeof saved.operation==='string'?saved.operation:'';selectedVersion.value=Number.isInteger(saved.version)&&saved.version>0?saved.version:1;selectedScene.value=typeof saved.scene==='string'?saved.scene:'';}
-    if (saved && ['outline','course'].includes(saved.page) && typeof saved.course === 'string' && typeof saved.operation === 'string') { selectedCourse.value=saved.course; selectedOperation.value=saved.operation; selectedVersion.value=Number.isInteger(saved.version) && saved.version>0 ? saved.version:1; selectedScene.value=typeof saved.scene==='string'?saved.scene:''; page.value=saved.page==='course' && !selectedScene.value?'outline':saved.page; }
-    if(saved){outlineAutoEnter.value=saved.outlineAutoEnter!==false;if(typeof saved.returnPage==='string'&&['learning','outline','course','graph','profile','history','catalog'].includes(saved.returnPage))settingsReturn.value=saved.returnPage;}
-    mode.value = runtime;
+const CourseClassroomPlayer = defineAsyncComponent(() => import('./components/CourseClassroomPlayer.vue'));
+const route = useRoute();
+const router = useRouter();
+const page = computed(() => String(route.name ?? 'learning'));
+const outlinePage = computed(() => page.value === 'outline');
+const courseId = computed(() => typeof route.params.courseId === 'string' ? route.params.courseId : '');
+const lessonView = computed(() => (route.params.view ?? 'classroom') as LessonView);
+const opened = ref(new Set(['learning']));
+watch(page, value => opened.value.add(value), { immediate: true });
+
+const owner = ref('');
+const mode = ref<'' | 'catalog_only' | 'dynamic'>('');
+const courseGenerationAvailable = ref(false);
+const testCourseCatalog = ref(false);
+const error = ref('');
+const goalSuggestion = ref('');
+const settingsReturn = ref('/');
+const catalogCourseActive = ref(false);
+const legacyCourseActive = ref(false);
+const settings = computed(() => page.value === 'connections' || page.value === 'preferences');
+
+function navigate(name: string) {
+  if (!settings.value && ['connections','preferences'].includes(name)) {
+    settingsReturn.value = route.fullPath;
+    if (owner.value) writeStored(`edumind:settings:return:${owner.value}`, settingsReturn.value);
   }
-  catch { error.value = "无法读取课程入口，请重试。"; }
+  void router.push({ name });
 }
-onMounted(load);
+function suggestGoal(value: string) { goalSuggestion.value = value; navigate('learning'); }
+async function load() {
+  error.value = '';
+  try {
+    const runtime = await loadRuntimeScope();
+    owner.value = (await ensureCatalogSession()).owner;
+    const returnPath = readStored<string>(`edumind:settings:return:${owner.value}`);
+    if (typeof returnPath === 'string' && returnPath.startsWith('/') && !returnPath.startsWith('//')
+      && !['connections', 'preferences', 'not-found'].includes(String(router.resolve(returnPath).name))) {
+      settingsReturn.value = returnPath;
+    }
+    courseGenerationAvailable.value = runtime.courseGenerationAvailable;
+    testCourseCatalog.value = runtime.testCourseCatalog;
+    mode.value = runtime.mode;
+  } catch { error.value = '无法读取课程入口，请重试。'; }
+}
+let stopReconnect: (() => void) | undefined;
+const reconnectSignal = new AbortController();
+onMounted(() => {
+  void load();
+  stopReconnect = watchSnapshotReconnect(() => {
+    if (!courseId.value) return;
+    void readCatalogIdentity(AbortSignal.any([reconnectSignal.signal, AbortSignal.timeout(15000)]))
+      .then(session => { if (!reconnectSignal.signal.aborted) owner.value = session.owner; })
+      .catch(cause => {
+        if (!reconnectSignal.signal.aborted && cause instanceof CatalogRequestError
+          && [401, 403].includes(cause.status)) owner.value = '';
+      });
+  });
+});
+onBeforeUnmount(() => { reconnectSignal.abort(); stopReconnect?.(); });
+
+type Selection = { version: number; scene: string };
+type Entry = { id: string; operation?: string; resume?: boolean; autoEnter?: boolean; historical?: Selection };
+let pendingEntry: Entry | undefined;
+const selectedCourse = ref('');
+const selectedOperation = ref('');
+const selectedVersion = ref(1);
+const resumeCue = ref(false);
+const autoEnter = ref(false);
+const selection = ref<Selection>();
+const access = ref<{ course: Course } | { demo: DemoLesson } | { sharedClassroom: GeneratedDemoLesson } | { generation: ClassroomProgress }>();
+const owned = computed(() => access.value && 'course' in access.value ? access.value.course : undefined);
+const sharedClassroom = computed(() => access.value && 'sharedClassroom' in access.value ? access.value.sharedClassroom : undefined);
+const generatedClassroom = computed(() => owned.value?.om_classroom ?? sharedClassroom.value?.om_classroom);
+const shared = computed(() => access.value && 'demo' in access.value ? access.value.demo : undefined);
+const generation = computed(() => access.value && 'generation' in access.value ? access.value.generation : undefined);
+const failure = ref<'error' | 'forbidden' | 'upgrade' | ''>('');
+const retry = ref(0);
+
+function enter(id: string, view?: 'outline' | LessonView, intent: Omit<Entry, 'id'> = {}) {
+  const entry = { id, ...intent };
+  pendingEntry = entry;
+  void router.push(courseLocation(id, view)).finally(() => {
+    if (pendingEntry === entry) pendingEntry = undefined;
+  });
+}
+function openCourse(id: string, operation = '') { enter(id, undefined, { operation, autoEnter: true }); }
+function openClassroom(id: string, operation = '', resume = false) { enter(id, undefined, { operation, resume }); }
+function manageCourse(id: string, operation: string) {
+  if (id === courseId.value) {
+    setOperation(operation);
+    autoEnter.value = false;
+  }
+  enter(id, 'outline', { operation });
+}
+function restoreAt(id: string, version: number, scene: string, operation: string) {
+  enter(id, 'reading', { operation, historical: { version, scene } });
+}
+function position(version: number) { selectedVersion.value = version; }
+function setOperation(id: string) {
+  selectedOperation.value = id;
+  if (id && courseId.value && owner.value) writeStored(`edumind:free:operation:${owner.value}:${courseId.value}`, id);
+}
+function learn(version: number, scene: string) {
+  selection.value = { version, scene };
+  autoEnter.value = false;
+  void router.push(courseLocation(courseId.value, 'classroom'));
+}
+function selectView(view: LessonView) { void router.push(courseLocation(courseId.value, view)); }
+
+watch([courseId, mode, retry, outlinePage, owner], async ([id, runtime, , , learner], [oldId, oldMode], onCleanup) => {
+  access.value = undefined;
+  failure.value = '';
+  if (!id || !runtime) return;
+  if (!learner) { failure.value = 'forbidden'; return; }
+  const intent = pendingEntry?.id === id ? pendingEntry : undefined;
+  pendingEntry = undefined;
+  const controller = new AbortController();
+  onCleanup(() => controller.abort());
+  const { signal } = controller;
+  if (id !== oldId || runtime !== oldMode || intent) {
+    resumeCue.value = Boolean(intent?.resume);
+    autoEnter.value = Boolean(intent?.autoEnter);
+    selection.value = intent?.historical;
+    selectedCourse.value = id;
+    position(1);
+    setOperation(intent?.operation || readStored<string>(`edumind:free:operation:${owner.value}:${id}`) || '');
+  }
+  try {
+    const progress = await readClassroomProgress(id, signal).catch(error => {
+      if (error instanceof FreeCourseError && [404, 422].includes(error.status)) return undefined;
+      throw error;
+    });
+    if (signal.aborted) return;
+    if (progress && !(progress.job.status === 'succeeded' && (!progress.job.progress?.scenes.length || progress.classroom?.scene))) {
+      if (page.value !== 'course' || lessonView.value === 'practice') {
+        await router.replace(courseLocation(id, 'classroom'));
+        if (signal.aborted) return;
+      }
+      access.value = { generation: progress };
+      return;
+    }
+    const result = await readAccessibleCourse(id, signal);
+    if (signal.aborted) return;
+    if (result.course) {
+      const { head } = result.course;
+      const saved = intent?.resume ? readStored<Selection>(`edumind:free:reading:${owner.value}:${id}`) : null;
+      const remembered = saved && head?.version === saved.version
+        ? head.scenes.find(scene => scene.scene_id === saved.scene && scene.scene_version_id)
+        : undefined;
+      const available = remembered ?? head?.scenes.find(scene => scene.scene_version_id);
+      if (!selection.value && head && available) {
+        selection.value = { version: head.version, scene: available.scene_id };
+      }
+      if (selection.value) position(selection.value.version);
+      access.value = { course: result.course };
+    } else if (result.demo) {
+      position(result.demo.item.version);
+      access.value = { demo: result.demo };
+    } else if (result.sharedClassroom) {
+      position(result.sharedClassroom.item.version);
+      access.value = { sharedClassroom: result.sharedClassroom };
+    }
+  } catch (cause) {
+    if (!signal.aborted) {
+      failure.value = cause instanceof FreeCourseError && cause.code === 'CLIENT_UPGRADE_REQUIRED'
+        ? 'upgrade' : cause instanceof FreeCourseError && [401,403,404,422].includes(cause.status)
+          ? 'forbidden' : 'error';
+    }
+  }
+}, { immediate: true });
+
+watch([access, page, lessonView], () => {
+  if (!access.value || !courseId.value || generation.value) return;
+  if (generatedClassroom.value) {
+    if (page.value === 'course' && lessonView.value === 'classroom') {
+      if (owned.value) saveBookmark(owner.value, { course: courseId.value });
+    } else {
+      void router.replace(courseLocation(courseId.value, 'classroom'));
+    }
+  } else if (page.value === 'course-entry' || (page.value === 'course' && owned.value && !selection.value)) {
+    void router.replace(courseLocation(courseId.value, shared.value || selection.value ? 'classroom' : 'outline'));
+  }
+});
 </script>
 
 <template>
   <WorkspaceShell
-    :page="['outline','course'].includes(page) ? 'learning' : page"
-    :focus-key="page"
+    :page="courseId ? (shared || sharedClassroom ? 'catalog' : 'learning') : page"
+    :focus-key="courseId ? courseId + (page === 'outline' ? ':outline' : '') : page"
     :dynamic="mode === 'dynamic'"
+    :test-course-catalog="testCourseCatalog"
+    :compact-lesson="page === 'course' && (Boolean(generatedClassroom || generation) || ['stack', 'head'].includes(shared?.item.topic ?? ''))"
+    :course-active="Boolean(courseId)
+      || (page === 'catalog' && catalogCourseActive)
+      || (page === 'legacy' && legacyCourseActive)"
     @navigate="navigate"
   >
     <WorkspaceState
@@ -69,55 +229,123 @@ onMounted(load);
       @retry="load"
     />
     <template v-else>
-      <section v-show="['connections','preferences'].includes(page)">
+      <section v-show="settings">
         <ModelSettings
           v-if="opened.has('connections') || opened.has('preferences')"
-          :active="['connections','preferences'].includes(page)"
-          :initial-panel="page==='preferences'?'preferences':'overview'"
+          :active="settings"
+          :initial-panel="page === 'preferences' ? 'preferences' : 'overview'"
           :course-id="selectedCourse"
           :operation-id="selectedOperation"
-          @close="navigate(settingsReturn)"
+          @preferences="navigate('preferences')"
+          @models="navigate('connections')"
+          @close="router.push(settingsReturn)"
         />
       </section>
       <section v-show="page === 'learning'">
         <LearningHome
           :active="page === 'learning'"
           :mode="mode"
+          :course-generation-available="courseGenerationAvailable"
+          :test-course-catalog="testCourseCatalog"
           :suggested-goal="goalSuggestion"
           @clear-suggestion="goalSuggestion = ''"
           @open="openCourse"
+          @classroom="openClassroom"
+          @manage="manageCourse"
           @catalog="navigate('catalog')"
+          @history="navigate('history')"
+          @generation-job="id => enter(id, 'classroom')"
         />
       </section>
-      <CourseOutline
-        v-if="page === 'outline' && selectedCourse"
-        :key="selectedCourse"
-        :course-id="selectedCourse"
-        :operation-id="selectedOperation"
-        :auto-enter="outlineAutoEnter"
-        :mode="mode"
-        @learn="learn"
-        @operation="setOperation"
-        @back="navigate('learning')"
-      />
-      <template v-if="page === 'course' && selectedCourse">
-        <CourseWorkspace
-          :key="selectedCourse"
-          :mode="mode"
-          :course-id="selectedCourse"
-          :initial-version="selectedVersion"
-          :initial-scene="selectedScene"
+      <template v-if="courseId">
+        <WorkspaceState
+          v-if="failure"
+          :kind="failure === 'upgrade' ? 'error' : failure"
+          :detail="failure === 'upgrade' ? '请重新打开页面以更新课堂。'
+            : failure === 'forbidden' ? '课程不存在，或当前身份无权访问。' : '暂时无法读取此课程，请重试。'"
+          :retry="failure === 'error'"
+          @retry="retry++"
+        />
+        <WorkspaceState
+          v-else-if="!access || page === 'course-entry'"
+          kind="loading"
+          detail="正在读取课程。"
+        />
+        <ProgressiveClassroom
+          v-else-if="generation && page === 'course'"
+          :key="owner + ':' + courseId + ':' + generation.job.job_id"
+          :initial="generation"
+          :reading="lessonView === 'reading'"
+          :owner="owner"
+          @view="selectView"
+          @home="navigate('learning')"
+        />
+        <main
+          v-else-if="generatedClassroom && page === 'course' && lessonView === 'classroom'"
+          :key="courseId"
+          class="generated-course"
+        >
+          <header class="generated-course-header">
+            <button
+              class="secondary"
+              type="button"
+              :aria-label="sharedClassroom ? '返回测试课程目录' : '返回我的学习'"
+              @click="navigate(sharedClassroom ? 'catalog' : 'learning')"
+            >
+              ←
+            </button>
+            <h1>{{ generatedClassroom.title }}</h1>
+            <p v-if="sharedClassroom">
+              {{ testCourseReview(sharedClassroom.item.review) }}
+            </p>
+          </header>
+          <CourseClassroomPlayer :artifact="generatedClassroom" />
+        </main>
+        <CourseOutline
+          v-else-if="page === 'outline' && owned && !generatedClassroom"
+          :key="courseId"
+          :course-id="courseId"
           :operation-id="selectedOperation"
-          @outline="manageCourse(selectedCourse,selectedOperation)"
+          :auto-enter="autoEnter"
+          :mode="mode"
+          @learn="learn"
+          @back="navigate('learning')"
+        />
+        <CourseWorkspace
+          v-else-if="page === 'course' && owned && selection"
+          :key="courseId"
+          :mode="mode"
+          :course-id="courseId"
+          :resume-cue="resumeCue"
+          :restore-reading="resumeCue"
+          :initial-version="selection.version"
+          :initial-scene="selection.scene"
+          :operation-id="selectedOperation"
+          :view="lessonView"
+          @view="selectView"
+          @outline="manageCourse(courseId, selectedOperation)"
           @home="navigate('learning')"
           @position="position"
           @operation="setOperation"
         />
+        <DemoCourse
+          v-else-if="shared"
+          :key="courseId"
+          :demo="shared"
+          :owner="owner"
+          :resume="resumeCue"
+          :view="page === 'outline' ? 'outline' : lessonView"
+          @view="selectView"
+          @home="navigate('learning')"
+          @learn="selectView('classroom')"
+        />
       </template>
       <LearningHistory
         v-if="page === 'history'"
+        :test-course-catalog="testCourseCatalog"
         @restore="restoreAt"
         @manage="manageCourse"
+        @classroom="openClassroom"
         @catalog="navigate('catalog')"
       />
       <ProfileMastery
@@ -128,15 +356,53 @@ onMounted(load);
         v-if="page === 'graph'"
         :course-id="selectedCourse"
         :course-version="selectedVersion"
+        :test-course-catalog="testCourseCatalog"
         @goal="suggestGoal"
         @catalog="navigate('catalog')"
       />
       <section v-show="page === 'catalog'">
-        <CatalogPage v-if="opened.has('catalog')" />
+        <TestCourseCatalog
+          v-if="testCourseCatalog && page === 'catalog'"
+          @classroom="id => openClassroom(id, '', true)"
+        />
+        <CatalogPage
+          v-if="!testCourseCatalog && opened.has('catalog')"
+          @course-active="catalogCourseActive = $event"
+        />
       </section>
       <section v-show="page === 'legacy'">
-        <DynamicApp v-if="opened.has('legacy') && mode === 'dynamic'" />
+        <DynamicApp
+          v-if="opened.has('legacy') && mode === 'dynamic'"
+          @course-active="legacyCourseActive = $event"
+        />
+        <WorkspaceState
+          v-else-if="page === 'legacy'"
+          kind="forbidden"
+          detail="当前模式未开放原学习入口。"
+        />
       </section>
+      <WorkspaceState
+        v-if="page === 'not-found'"
+        kind="unknown"
+        heading="页面不存在"
+        detail="请从学习首页或侧栏进入。"
+      />
     </template>
   </WorkspaceShell>
 </template>
+
+<style scoped>
+.generated-course-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 12px;
+}
+
+.generated-course-header h1 {
+  margin: 0;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+</style>

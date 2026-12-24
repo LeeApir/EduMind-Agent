@@ -16,8 +16,8 @@ from app.main import app
 from app.models.free_course_quality import FreeCourseFeedback
 from app.services.free_course_contract import validate
 from app.services.free_course_records import MODELS
-from app.services.free_course_scheduler import Reply, Scheduler
-from app.services.free_course_tutor_scheduler import TutorScheduler
+from legacy_generation.free_course_scheduler import Reply, Scheduler
+from legacy_generation.free_course_tutor_scheduler import TutorScheduler
 
 api = _api
 
@@ -84,10 +84,6 @@ def test_all_record_kinds_are_only_refs_and_readable_in_catalog_mode(api, monkey
         client.post(root + f"/operations/{oid}/cancel", json={}, headers=headers).status_code == 200
     )
 
-    async def reconcile(sessions):
-        await TutorScheduler(sessions).reconcile()
-
-    dbwork(reconcile)
     monkeypatch.setenv("EDUMIND_PRODUCT_MODE", "catalog_only")
     expected = {"attempt": aid, "feedback": fid, "tutor": tid, "operation": oid}
     for kind, identity in expected.items():

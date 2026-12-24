@@ -1,11 +1,16 @@
 """Application entry point for the EduMind MVP API."""
 
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from typing import Any
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
+from starlette.middleware.base import RequestResponseEndpoint
+from starlette.responses import Response
 
 from app.api.animation_events import router as animation_events_router
 from app.api.animation_generation import router as animation_generation_router
@@ -14,6 +19,7 @@ from app.api.animation_media import router as animation_media_router
 from app.api.auth import router as auth_router
 from app.api.catalog import router as catalog_router
 from app.api.classroom import router as classroom_router
+from app.api.course_generation_jobs import router as course_generation_jobs_router
 from app.api.debate import router as debate_router
 from app.api.free_courses import router as free_courses_router
 from app.api.knowledge_graph import router as knowledge_graph_router
@@ -29,13 +35,44 @@ from app.api.provider_model_catalog import router as provider_model_catalog_rout
 from app.api.provider_probe import router as provider_probe_router
 from app.api.quiz import router as quiz_router
 from app.core.auth import AuthFailure
-from app.core.database import database_lifespan
-from app.core.product_mode import catalog_only, require_dynamic_mode
+from app.core.database import DatabaseRuntime, database_lifespan
+from app.core.product_mode import (
+    catalog_only,
+    course_generation_enabled,
+    procedural_skill_enabled,
+    require_dynamic_mode,
+)
+from app.services.course_generation_jobs import course_generation_worker
+from app.services.course_handouts import worker as handout_worker
+from app.services.course_runtime import step_queue_worker
 from app.services.free_course_contract import public_openapi
 from app.services.free_course_snapshots import SnapshotError
 from app.services.knowledge_graph import KnowledgeGraphValidationError
 
-app = FastAPI(title="EduMind Agent API", version="0.1.0", lifespan=database_lifespan)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, DatabaseRuntime]]:
+    async with database_lifespan(app) as state:
+        workers = []
+        if course_generation_enabled():
+            sessions = state["database_runtime"].session_factory()
+            workers = [
+                asyncio.create_task(course_generation_worker(sessions)),
+                asyncio.create_task(handout_worker(sessions)),
+                asyncio.create_task(step_queue_worker(sessions)),
+                asyncio.create_task(step_queue_worker(sessions)),
+            ]
+        try:
+            yield state
+        finally:
+            for worker in workers:
+                worker.cancel()
+            for worker in workers:
+                with suppress(asyncio.CancelledError):
+                    await worker
+
+
+app = FastAPI(title="EduMind Agent API", version="0.1.0", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(catalog_router)
 app.include_router(classroom_router)
@@ -50,6 +87,7 @@ app.include_router(learning_events_router)
 app.include_router(learning_sessions_router, dependencies=[Depends(require_dynamic_mode)])
 app.include_router(markdown_notes_router)
 app.include_router(model_preferences_router)
+app.include_router(course_generation_jobs_router)
 app.include_router(profile_router)
 app.include_router(provider_connections_router)
 app.include_router(provider_model_catalog_router)
@@ -57,6 +95,15 @@ app.include_router(provider_probe_router)
 app.include_router(paths_router)
 app.include_router(quiz_router)
 app.include_router(free_courses_router)
+
+
+@app.middleware("http")
+async def course_protocol_cache(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    response = await call_next(request)
+    if request.url.path.split("/")[1:3] == ["api", "om-course-jobs"]:
+        response.headers["Cache-Control"] = "no-store"
+        response.headers.add_vary_header("X-Course-Protocol")
+    return response
 
 
 @app.exception_handler(KnowledgeGraphValidationError)
@@ -108,8 +155,15 @@ async def health_check() -> dict[str, str]:
 
 
 @app.get("/api/runtime", tags=["system"])
-async def runtime_scope() -> dict[str, str]:
-    return {"mode": "catalog_only" if catalog_only() else "dynamic"}
+async def runtime_scope(request: Request) -> dict[str, str | bool]:
+    scope: dict[str, str | bool] = {"mode": "catalog_only" if catalog_only() else "dynamic"}
+    if course_generation_enabled():
+        scope["om_generation_available"] = True
+    if procedural_skill_enabled():
+        scope["procedural_skill_available"] = True
+    if getattr(request.app.state, "test_course_catalog", False):
+        scope["test_course_catalog"] = True
+    return scope
 
 
 @app.exception_handler(SnapshotError)

@@ -548,7 +548,7 @@ def publish(vault, *, fixture=False, profile=STACK, stage="generate"):
 
 
 async def stop(vault, *, fixture=False, profile=STACK):
-    from app.services.free_course_recovery import Recovery
+    from legacy_generation.free_course_recovery import Recovery
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
     if profile.live_reuse:

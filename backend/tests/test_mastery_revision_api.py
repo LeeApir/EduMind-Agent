@@ -20,8 +20,8 @@ from app.models.learning import LearningUnit
 from app.models.learning_state import LearningEvidence, NodeMasteryRevision
 from app.services.free_course_contract import validate
 from app.services.free_course_quality import Maintenance, local_authority
-from app.services.free_course_revision import Revisions
-from app.services.free_course_scheduler import Reply, Scheduler
+from legacy_generation.free_course_revision import Revisions
+from legacy_generation.free_course_scheduler import Reply, Scheduler
 
 api = _api
 URL = "/api/mastery/nodes/array/revisions"

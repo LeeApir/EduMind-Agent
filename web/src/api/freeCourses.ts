@@ -1,13 +1,184 @@
+import type { CodeLanguage, PublicTest } from '../code-lab/localRunner';
 import type { FetchLike } from './catalog';
-export interface CourseSummary { course_id: string; original_goal: string; course_kind: 'ai_draft'; endorsement: 'unendorsed'; head_version: number | null; created_at: string }
+export interface CourseSummary { course_id: string; original_goal: string; course_kind: 'ai_draft'; endorsement: 'unendorsed'; head_version: number | null; created_at: string; om_classroom_title?: string }
 export interface SceneBinding { scene_id: string; title: string; scene_version_id: string | null }
 export interface Manifest { course_id: string; version: number; plan_id: string; created_at: string; complete: boolean; scenes: SceneBinding[]; node_links: { scene_id: string | null; node_id: string; graph_version: string; relation: string; source: string }[] }
-export interface Course { course_id: string; original_goal: string; teaching_language: 'zh-CN'; code_language: 'c' | null; course_kind: 'ai_draft'; endorsement: 'unendorsed'; head: Manifest | null }
-export interface CreatedCourse { course_id: string; operation_id: string }
-export interface CreateCourse { goal: string; teaching_language: 'zh-CN'; code_language: 'c' | null }
+interface ClassroomSceneMetadata {
+  id: string;
+  stageId: string;
+  title: string;
+  order: number;
+  actions: unknown[];
+}
+interface ClassroomSlide extends ClassroomSceneMetadata {
+  type: 'slide';
+  content: { type: 'slide'; canvas: { elements: unknown[] } };
+}
+interface ClassroomQuizQuestion {
+  question: string;
+  analysis?: string;
+  options?: { value: string; label: string }[];
+}
+interface ClassroomQuiz extends ClassroomSceneMetadata {
+  type: 'quiz';
+  content: { type: 'quiz'; questions: ClassroomQuizQuestion[] };
+}
+type SimulationVariable = {
+  name: string; label: string; min: number; max: number; default: number; unit: string;
+} | {
+  name: string; label: string; default: string; options: { value: string; label: string }[];
+};
+export type SimulationHtml = {
+  kind: 'simulation_html';
+  html: string;
+  targets: string[];
+  eventHashes: string[];
+  variables: SimulationVariable[];
+};
+export type NativeWidget = Pick<SimulationHtml, 'html' | 'targets' | 'eventHashes'> & {
+  kind: 'widget_html'; version: 1; sha256: string;
+} & ({
+  assetSet: 'inline-v1'; messageProfile: 'diagram-v1'; config: Omit<Diagram, 'kind'> & { type: 'diagram' };
+} | {
+  assetSet: 'inline-v1'; messageProfile: 'game-v1'; config: {
+    type: 'game'; gameType: 'action' | 'puzzle' | 'strategy' | 'card'; description: string;
+    gameConfig: { controls: string[]; successCondition: string; targets?: unknown[];
+      initialConditions?: Record<string, unknown>; levels?: unknown[] };
+    scoring?: { completionPoints?: number; accuracyBonus?: string; timeBonus?: boolean };
+    achievements?: { id: string; name: string; description: string; icon?: string }[];
+  };
+} | {
+  assetSet: 'inline-v1'; messageProfile: 'skill-v1'; config: {
+    type: 'procedural-skill'; task: string; description: string; tools: string[];
+    successCriteria: string[]; errorConsequences: string[];
+    steps: { id: string; title: string; description: string; tools: string[]; successCriteria: string[] }[];
+  };
+} | {
+  assetSet: 'three-0.160.0-inline-v1'; messageProfile: 'three-v1';
+  config: { type: 'visualization3d'; visualizationType: string; description: string;
+    objects: { id: string; type: string }[]; interactions: { type: string }[]; presets?: unknown[] };
+});
+export type CodeLab = {
+  kind: 'code_lab'; version: 1; language: CodeLanguage; runtimeId: 'pyodide-0.27.7' | 'browser-js-v1';
+  sha256: string; starterCode: string; description: string; tests: PublicTest[]; hints: string[];
+};
+export const codeLabTargets = ['#code-editor', '#code-input', '#code-tests', '#code-hints', '#code-output'];
+export type ClassroomWidgetData = CodeLab | NativeWidget | Diagram | { kind: 'head_insertion'; values: number[] } | SimulationHtml | {
+  kind: 'simulation';
+  concept: string;
+  description: string;
+  variables: SimulationVariable[];
+  presets: { name: string; variables: Record<string, number | string> }[];
+  comparison?: { label: string; unit: string; note: string; input: string; choice: string; rates: number[] };
+};
+type Diagram = {
+  kind: 'diagram';
+  nodes: { id: string; label: string; icon: string; details: string }[];
+  edges: { from: string; to: string; label: string }[];
+  revealOrder: string[];
+};
+interface ClassroomInteractive extends ClassroomSceneMetadata {
+  type: 'interactive';
+  content: { type: 'interactive'; widgetType: 'code' | 'simulation' | 'diagram' | 'game' | 'visualization3d' | 'procedural-skill'; data: ClassroomWidgetData };
+}
+function validWidget(scene: ClassroomInteractive, planned: PlannedClassroomScene): boolean {
+  const content = scene.content;
+  const data = content?.data;
+  if (content?.type !== 'interactive' || content.widgetType !== planned.widget_type) return false;
+  if (data?.kind === 'widget_html') {
+    if (data.version !== 1
+        || typeof data.html !== 'string' || !data.html || data.html.length > 524288
+        || !/^[a-f0-9]{64}$/.test(data.sha256) || !Array.isArray(data.targets)
+        || !Array.isArray(data.eventHashes)) return false;
+    if (data.messageProfile === 'three-v1') {
+      const config = data.config;
+      return content.widgetType === 'visualization3d' && data.assetSet === 'three-0.160.0-inline-v1'
+        && config?.type === 'visualization3d' && config.visualizationType === planned.visualization_type
+        && typeof config.description === 'string' && Array.isArray(config.objects) && config.objects.length > 0
+        && Array.isArray(config.interactions) && config.interactions.length > 0;
+    }
+    if (data.assetSet !== 'inline-v1') return false;
+    if (data.messageProfile === 'skill-v1') {
+      const config = data.config;
+      return content.widgetType === 'procedural-skill' && config?.type === 'procedural-skill'
+        && typeof config.task === 'string' && typeof config.description === 'string'
+        && Array.isArray(config.tools) && Array.isArray(config.successCriteria) && Array.isArray(config.errorConsequences)
+        && Array.isArray(config.steps) && config.steps.length > 0
+        && config.steps.every(step => typeof step.id === 'string' && data.targets.includes(step.id + '-control'));
+    }
+    if (data.messageProfile === 'game-v1') {
+      const config = data.config;
+      return content.widgetType === 'game' && config?.type === 'game'
+        && ['action', 'puzzle', 'strategy', 'card'].includes(config.gameType)
+        && config.gameType === planned.game_type
+        && typeof config.description === 'string' && config.description.length > 0
+        && typeof config.gameConfig?.successCondition === 'string'
+        && Array.isArray(config.gameConfig.controls) && config.gameConfig.controls.length > 0
+        && config.gameConfig.controls.every(control => typeof control === 'string')
+        && data.targets.length > 0 && data.targets.length <= 256
+        && data.targets.every(target => typeof target === 'string' && /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(target))
+        && data.eventHashes.length <= 128
+        && data.eventHashes.every(hash => typeof hash === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(hash));
+    }
+    return content.widgetType === 'diagram' && data.messageProfile === 'diagram-v1' && data.config?.type === 'diagram'
+      && Array.isArray(data.config.nodes) && Array.isArray(data.config.edges)
+      && Array.isArray(data.config.revealOrder)
+      && data.config.nodes.every(node => data.targets.includes('node-' + node.id));
+  }
+  if (content.widgetType === 'diagram') {
+    return data?.kind === 'diagram' && Array.isArray(data.nodes) && Array.isArray(data.edges)
+      && Array.isArray(data.revealOrder);
+  }
+  if (content.widgetType === 'simulation') {
+    if (data?.kind === 'simulation_html') {
+      return typeof data.html === 'string' && data.html.length > 0 && data.html.length <= 512 * 1024
+        && Array.isArray(data.eventHashes) && data.eventHashes.length <= 128
+        && data.eventHashes.every(hash => typeof hash === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(hash));
+    }
+    return data?.kind === 'simulation' && typeof data.concept === 'string'
+      && typeof data.description === 'string' && Array.isArray(data.variables) && Array.isArray(data.presets);
+  }
+  if (data?.kind === 'code_lab') {
+    return content.widgetType === 'code' && data.version === 1
+      && (data.language === 'python' || data.language === 'javascript')
+      && data.language === planned.widget_language?.toLowerCase()
+      && data.runtimeId === (data.language === 'python' ? 'pyodide-0.27.7' : 'browser-js-v1')
+      && /^[a-f0-9]{64}$/.test(data.sha256)
+      && typeof data.starterCode === 'string' && data.starterCode.length > 0 && data.starterCode.length <= 16384
+      && typeof data.description === 'string' && data.description.length <= 2000
+      && Array.isArray(data.hints) && data.hints.length <= 8
+      && data.hints.every(hint => typeof hint === 'string' && hint.length <= 1000)
+      && Array.isArray(data.tests) && data.tests.length >= 1 && data.tests.length <= 12
+      && new Set(data.tests.map(test => test?.id)).size === data.tests.length
+      && data.tests.every(test => test && typeof test.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(test.id)
+        && typeof test.input === 'string' && test.input.length <= 4096 && !/[\r\n]/.test(test.input)
+        && typeof test.expected === 'string' && test.expected.length <= 4096
+        && typeof test.description === 'string' && test.description.length <= 200);
+  }
+  return content.widgetType === 'code' && data?.kind === 'head_insertion'
+    && Array.isArray(data.values) && data.values.length >= 1 && data.values.length <= 8
+    && data.values.every(value => Number.isInteger(value) && value >= -2147483648 && value <= 2147483647);
+}
+export interface PlannedClassroomScene {
+  id: string;
+  title: string;
+  type: string;
+  order: number;
+  widget_type?: string | null;
+  widget_language?: string | null;
+  game_type?: string | null;
+  visualization_type?: string | null;
+}
+export type ClassroomScene = (ClassroomSlide | ClassroomQuiz | ClassroomInteractive) & { outlineId: string };
+export type GeneratedClassroom = {
+  title: string;
+  language_directive: string;
+} & ({ scene: ClassroomSlide; outlines?: never; scenes?: never } |
+  { outlines: PlannedClassroomScene[]; scenes: ClassroomScene[]; scene?: never });
+export interface Course { course_id: string; original_goal: string; teaching_language: 'zh-CN'; code_language: 'c' | null; course_kind: 'ai_draft'; endorsement: 'unendorsed'; head: Manifest | null; om_classroom?: GeneratedClassroom }
 export class FreeCourseError extends Error {
   constructor(readonly status: number, readonly code: string) {
-    super(status === 401 || status === 403 || status === 404 ? '无法访问此内容，请重新读取。' : code === 'FREE_COURSE_DISABLED' ? '当前只开放签核课程，目标已保留。' : status === 409 ? '课程状态已变化，请重新读取后确认。' : '请求未能确认，请保留输入并重试同一请求。');
+    super(code === 'CLIENT_UPGRADE_REQUIRED' ? '请重新打开页面以更新课堂。' : status === 401 || status === 403 || status === 404 ? '无法访问此内容，请重新读取。' : code === 'FREE_COURSE_DISABLED' ? '当前只开放签核课程，目标已保留。' : status === 409 ? '课程状态已变化，请重新读取后确认。' : '请求未能确认，请保留输入并重试同一请求。');
   }
 }
 export async function courseRequest<T>(path: string, init: RequestInit = {}, fetchImpl: FetchLike = fetch): Promise<T> {
@@ -29,38 +200,43 @@ export async function listCourses(cursor = '', signal?: AbortSignal): Promise<{ 
   if (!data || !Array.isArray(data.items) || !data.items.every(c => typeof c.course_id === 'string' && typeof c.original_goal === 'string' && c.course_kind === 'ai_draft' && c.endorsement === 'unendorsed' && (c.head_version === null || Number.isInteger(c.head_version) && c.head_version > 0)) || !(data.next_cursor === null || typeof data.next_cursor === 'string')) throw new FreeCourseError(502, 'INVALID_RESPONSE');
   return data;
 }
-export async function createCourse(body: CreateCourse, csrf: string, key: string): Promise<CreatedCourse> {
-  const result = await courseRequest<CreatedCourse>('', command(csrf, key, body));
-  if (!result || typeof result.course_id !== 'string' || typeof result.operation_id !== 'string') throw new FreeCourseError(502, 'INVALID_RESPONSE');
-  return result;
+export function validGeneratedClassroom(artifact: GeneratedClassroom, id: string, partial = false): boolean {
+  if (!artifact || typeof artifact.title !== 'string' || typeof artifact.language_directive !== 'string') return false;
+  const validSlide = (scene: ClassroomSlide) => scene.type === 'slide' && scene.content?.type === 'slide'
+    && Array.isArray(scene.content.canvas?.elements);
+  if (artifact.scene) return !artifact.scenes && !artifact.outlines
+    && artifact.scene.stageId === id && Array.isArray(artifact.scene.actions) && validSlide(artifact.scene);
+  if (!Array.isArray(artifact.outlines) || !Array.isArray(artifact.scenes) || !artifact.outlines.length
+    || (partial ? artifact.scenes.length > artifact.outlines.length : artifact.outlines.length !== artifact.scenes.length)) return false;
+  return artifact.scenes.every((scene, index) => {
+    const planned = artifact.outlines[index];
+    return scene && planned && planned.order === index + 1 && scene.order === planned.order
+      && scene.outlineId === planned.id && scene.stageId === id && scene.type === planned.type
+      && scene.title === planned.title && Array.isArray(scene.actions)
+      && (scene.type === 'slide' ? validSlide(scene)
+        : scene.type === 'quiz' ? scene.content?.type === 'quiz' && Array.isArray(scene.content.questions)
+          : scene.type === 'interactive' && validWidget(scene, planned));
+  });
 }
 export async function readCourse(id: string, signal?: AbortSignal): Promise<Course> {
   const value = await courseRequest<Course>(`/${encodeURIComponent(id)}`, { signal });
   if (!value || value.course_id !== id || typeof value.original_goal !== 'string' || value.course_kind !== 'ai_draft' || value.endorsement !== 'unendorsed' || value.head !== null && (!validManifest(value.head) || value.head.course_id !== id)) throw new FreeCourseError(502, 'INVALID_RESPONSE');
+  const artifact = value.om_classroom;
+  if (artifact !== undefined && (value.head !== null || !validGeneratedClassroom(artifact, id))) {
+    throw new FreeCourseError(502, 'INVALID_RESPONSE');
+  }
   return value;
 }
 export function readStored<T>(key: string): T | null { try { const value = sessionStorage.getItem(key); return value ? JSON.parse(value) as T : null; } catch { return null; } }
-export function writeStored(key: string, value: unknown): void { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* Reading remains available without browser storage. */ } }
+export function writeStored(key: string, value: unknown): boolean { try { sessionStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } }
 export interface OperationStep { step_key: string; scene_id: string | null; state: 'pending' | 'blocked_dependency' | 'running' | 'ready' | 'failed' | 'invalidated' | 'cancelled'; reason_code: string | null }
 export interface Operation { course_id: string; operation_id: string; kind: string; state: string; base_head_version: number | null; head_version: number | null; last_event_id: number; deadline_at: string; reason_code: string | null; clarification_questions: string[]; steps: OperationStep[]; budget: { max_attempts: number; max_seconds: number; [key: string]: unknown } | null; execution_mode?:"finite_head_foreground"|"finite_stack_foreground"|"finite_queue_foreground"|"finite_binary_search_foreground"; request_id: string }
-export interface Impact { course_id: string; base_head_version: number | null; kind: 'adjust_outline' | 'revise_scene'; affected_scene_ids: string[]; requires_outline_adjustment: boolean; max_attempts: number; max_seconds: number; impact_digest: string }
-export type OperationRequest = { kind: 'resume'; expected_head_version: number | null; source_operation_id: string } | { kind: 'clarify'; expected_head_version: number | null; source_operation_id: string; supplement: string } | { kind: 'adjust_outline'; expected_head_version: number | null; instruction: string; impact_digest: string } | { kind:'revise_scene';expected_head_version:number;scene_id:string;instruction:string;impact_digest:string };
 export function coursePath(id: string): string { return `/${encodeURIComponent(id)}`; }
 export const terminalOperation = (state: string): boolean => ['succeeded','partially_succeeded','awaiting_clarification','failed','cancelled','timed_out'].includes(state);
 export async function readOperation(course: string, id: string, signal?: AbortSignal): Promise<Operation> {
   const value = await courseRequest<Operation>(`${coursePath(course)}/operations/${encodeURIComponent(id)}`, { signal });
   if (!value || value.course_id !== course || value.operation_id !== id || !['queued','running','cancel_requested','succeeded','partially_succeeded','awaiting_clarification','failed','cancelled','timed_out'].includes(value.state) || !Number.isInteger(value.last_event_id) || value.last_event_id < 0 || !Array.isArray(value.steps) || !value.steps.every(s => typeof s.step_key === 'string' && ['pending','blocked_dependency','running','ready','failed','invalidated','cancelled'].includes(s.state)) || !Array.isArray(value.clarification_questions) || !value.clarification_questions.every(q => typeof q === 'string')) throw new FreeCourseError(502,'INVALID_RESPONSE');
   return value;
-}
-export async function readImpact(course: string, version: number | null, signal?: AbortSignal): Promise<Impact> {
-  const value = await courseRequest<Impact>(`${coursePath(course)}/impact?kind=adjust_outline${version === null ? '' : `&base_version=${version}`}`, { signal });
-  if (!value || value.course_id !== course || value.base_head_version !== version || value.kind !== 'adjust_outline' || !Array.isArray(value.affected_scene_ids) || typeof value.impact_digest !== 'string') throw new FreeCourseError(502,'INVALID_RESPONSE');
-  return value;
-}
-export async function submitOperation(course: string, body: OperationRequest, csrf: string, key: string): Promise<CreatedCourse> {
-  const result = await courseRequest<CreatedCourse>(`${coursePath(course)}/operations`, command(csrf,key,body));
-  if (!result || result.course_id !== course || typeof result.operation_id !== 'string') throw new FreeCourseError(502,'INVALID_RESPONSE');
-  return result;
 }
 export async function cancelOperation(course: string, id: string, csrf: string, key: string): Promise<Operation> {
   return courseRequest<Operation>(`${coursePath(course)}/operations/${encodeURIComponent(id)}/cancel`, command(csrf,key,{}));

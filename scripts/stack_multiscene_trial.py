@@ -25,7 +25,7 @@ from app.services import free_scene_availability as availability
 from app.services import free_scene_generation as scenes
 from app.services import stack_multiscene as stack
 from app.services import stack_multiscene_materials as basis
-from app.services.free_course_recovery import Recovery
+from legacy_generation.free_course_recovery import Recovery
 from app.services.free_course_snapshots import SnapshotError, SnapshotRepository, canonical, digest
 from app.services.free_scene_validation import validate_candidate
 from scripts import course_trial_transport as transport_io

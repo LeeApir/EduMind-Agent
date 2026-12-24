@@ -1,5 +1,3 @@
-import type { TeachingMode } from "./teachingContext";
-
 export type LearningEventType =
   | "teaching_selected"
   | "agent_start"
@@ -16,18 +14,6 @@ export interface LearningEvent {
   type: LearningEventType;
   data: Record<string, unknown>;
 }
-
-export interface StartLearningSessionOptions {
-  goal: string;
-  teachingMode?: TeachingMode;
-  signal?: AbortSignal;
-  csrfToken: string;
-  idempotencyKey?: string;
-  onEvent: (event: LearningEvent) => void;
-  fetchImpl?: FetchLike;
-}
-
-type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 export interface GoalCandidate { id: string; name: string; }
 
@@ -67,105 +53,6 @@ export class LearningRequestError extends Error {
     this.operationId = operationId;
     this.reason = reason;
     this.candidates = candidates;
-  }
-}
-
-export async function startLearningSession({
-  goal,
-  teachingMode = "target",
-  signal,
-  csrfToken,
-  idempotencyKey = crypto.randomUUID(),
-  onEvent,
-  fetchImpl = fetch,
-}: StartLearningSessionOptions): Promise<void> {
-  const stream = await requestLearningStream({
-    goal,
-    teachingMode,
-    signal,
-    csrfToken,
-    idempotencyKey,
-    fetchImpl,
-  });
-
-  const seenLifecycleEvents = new Set<string>();
-  try {
-    for await (const event of parseSseStream(stream)) {
-      if (isDuplicateLifecycleEvent(event, seenLifecycleEvents)) {
-        continue;
-      }
-      onEvent(event);
-      if (event.type === "error") {
-        throw errorFromPayload(event.data);
-      }
-    }
-  } catch (error: unknown) {
-    if (error instanceof LearningRequestError) {
-      throw error;
-    }
-    throw new LearningRequestError({
-      message: "学习请求连接中断，请重试。",
-      code: "CONNECTION_INTERRUPTED",
-      retryable: true,
-    });
-  }
-}
-
-async function requestLearningStream({
-  goal,
-  teachingMode,
-  signal,
-  csrfToken,
-  idempotencyKey,
-  fetchImpl,
-}: {
-  goal: string;
-  teachingMode: TeachingMode;
-  signal?: AbortSignal;
-  csrfToken: string;
-  idempotencyKey: string;
-  fetchImpl: FetchLike;
-}): Promise<ReadableStream<Uint8Array>> {
-  let response: Response;
-  try {
-    response = await fetchImpl("/api/learning-sessions", {
-      signal,
-      method: "POST",
-      credentials: "same-origin",
-      headers: {
-        Accept: "text/event-stream",
-        "Content-Type": "application/json",
-        "X-CSRF-Token": csrfToken,
-        "Idempotency-Key": idempotencyKey,
-      },
-      body: JSON.stringify({ goal, preferred_language: "c", generation_protocol: "shared-plan-v1", teaching_mode: teachingMode }),
-    });
-  } catch {
-    throw new LearningRequestError({
-      message: "学习请求连接失败，请检查网络后重试。",
-      code: "CONNECTION_FAILED",
-      retryable: true,
-    });
-  }
-
-  if (!response.ok) {
-    throw errorFromPayload(await readErrorPayload(response), response.status);
-  }
-  if (!response.body) {
-    throw new LearningRequestError({
-      message: "学习服务未返回流式内容，请重试。",
-      code: "EMPTY_STREAM",
-      retryable: true,
-    });
-  }
-  return response.body;
-}
-
-async function readErrorPayload(response: Response): Promise<ApiErrorPayload> {
-  try {
-    return (await response.json()) as ApiErrorPayload;
-  } catch {
-    return {};
   }
 }
 
@@ -274,16 +161,4 @@ function parseEventData(rawData: string): Record<string, unknown> {
 
 function stripTrailingCarriageReturn(line: string): string {
   return line.endsWith("\r") ? line.slice(0, -1) : line;
-}
-
-function isDuplicateLifecycleEvent(event: LearningEvent, seen: Set<string>): boolean {
-  if (event.type === "token") {
-    return false;
-  }
-  const signature = `${event.type}:${JSON.stringify(event.data)}`;
-  if (seen.has(signature)) {
-    return true;
-  }
-  seen.add(signature);
-  return false;
 }

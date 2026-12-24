@@ -7,7 +7,8 @@ from copy import deepcopy
 import pytest
 from test_free_scene_generation import Gateway, authorize, inputs, response
 
-from app.agents.free_scene_generation import build_request, generate_once, validate_response
+from app.agents.free_scene_generation import build_request, validate_response
+from legacy_generation.free_scene_generation_sender import generate_once
 from app.services.free_course_snapshots import SnapshotError
 from app.services.free_scene_validation import check_scene
 

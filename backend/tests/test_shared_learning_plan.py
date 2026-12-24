@@ -11,12 +11,8 @@ from app.agents.shared_learning_plan import CallWindow, PlanInputs, generate_sha
 from app.services.learning_contract import LearningContractError
 from app.services.provider_gateway import ProviderError, ProviderErrorCode, StructuredResult
 
-EXAMPLES = json.loads(
-    (
-        Path(__file__).resolve().parents[2]
-        / "docs/acceptance/phase-1-om-redesign/contract-examples.json"
-    ).read_text()
-)
+# Product inputs only; approved examples and their integrity checks remain separate.
+EXAMPLES = json.loads((Path(__file__).parent / "fixtures/shared_learning_plan.json").read_text())
 PLAN = EXAMPLES["plan_record"]["plan"]
 DRAFT = EXAMPLES["plan_generation"]
 

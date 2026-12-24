@@ -27,8 +27,8 @@ from app.models.free_course_recovery import FreeCourseOperationSource
 from app.models.free_course_scheduler import FreeCourseCapacity
 from app.models.free_course_writes import FreeCourseOperation, FreeCourseReceipt
 from app.services import free_scene_availability as visibility
-from app.services.free_course_recovery import Recovery
-from app.services.free_course_scheduler import Reply, Scheduler
+from legacy_generation.free_course_recovery import Recovery
+from legacy_generation.free_course_scheduler import Reply, Scheduler
 from app.services.free_course_snapshots import SnapshotError, SnapshotRepository
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -629,7 +629,7 @@ def test_new_operation_transaction_failure_rolls_back_receipt_and_lineage(monkey
         async def broken(*args, **kwargs):
             raise RuntimeError("injected queued event failure")
 
-        monkeypatch.setattr(r.scheduler, "_event", broken)
+        monkeypatch.setattr(r, "_event", broken)
         with pytest.raises(RuntimeError, match="injected"):
             await resume(r, lease, None)
         assert before == await snapshot(sessions, lease.course)
@@ -674,7 +674,7 @@ def test_cancel_transaction_event_failure_restores_epoch_steps_and_receipt(monke
         async def broken(*args, **kwargs):
             raise RuntimeError("injected cancel event failure")
 
-        monkeypatch.setattr(r.scheduler, "_event", broken)
+        monkeypatch.setattr(r, "_event", broken)
         with pytest.raises(RuntimeError, match="injected"):
             await r.cancel(owner, lease.course, lease.fence.operation_id, key="atomic-cancel")
         assert before == await snapshot(sessions, lease.course)
@@ -701,7 +701,7 @@ def test_cancel_lock_wins_concurrent_scene_writer(monkeypatch):
                 raw=response(["text"]),
             )
         entered, release = asyncio.Event(), asyncio.Event()
-        original = r.scheduler._event
+        original = r._event
 
         async def gated(db, lease, kind, payload):
             await original(db, lease, kind, payload)
@@ -709,7 +709,7 @@ def test_cancel_lock_wins_concurrent_scene_writer(monkeypatch):
                 entered.set()
                 await release.wait()
 
-        monkeypatch.setattr(r.scheduler, "_event", gated)
+        monkeypatch.setattr(r, "_event", gated)
         cancelling = asyncio.create_task(
             r.cancel(owner, lease.course, lease.fence.operation_id, key="wins")
         )

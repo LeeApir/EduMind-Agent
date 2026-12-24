@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
 from acceptance_support.p15_diagnostic_ledger import Refused, digest
-from app.services.free_course_scheduler import SendPolicy
+from legacy_generation.free_course_scheduler import SendPolicy
 from isolated_diagnostics import p15_d02_wire_d02 as old
 from isolated_diagnostics import p15_split_provider as source
 from isolated_diagnostics.p15_d02_slot_d02 import run_slot

@@ -20,9 +20,9 @@ from app.models.auth import User
 from app.models.free_course import FreeCourseSceneVersion
 from app.models.free_course_progress import FreeCourseEvent
 from app.models.free_course_revision import FreeCourseRevisionStage
-from app.services.free_course_recovery import Recovery
-from app.services.free_course_revision import Revisions
-from app.services.free_course_scheduler import Reply, Scheduler
+from legacy_generation.free_course_recovery import Recovery
+from legacy_generation.free_course_revision import Revisions
+from legacy_generation.free_course_scheduler import Reply, Scheduler
 from app.services.free_course_snapshots import SnapshotError, SnapshotRepository
 from app.services.free_scene_availability import read_availability
 

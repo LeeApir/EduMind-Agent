@@ -25,16 +25,10 @@ const stubs = {
 describe("learning entry", () => {
   beforeEach(() => sessionStorage.clear());
   afterEach(() => { sessionStorage.clear(); vi.unstubAllGlobals(); });
-  it("shows the one-sentence learning entry", () => {
-    const wrapper = mount(App, {
-      global: {
-        stubs,
-      },
-    });
-
-    expect(wrapper.get("h1").text()).toContain("你现在想弄懂什么？");
-    expect(wrapper.get("label").text()).toBe("学习目标");
-    expect(wrapper.text()).toContain("不需要先填写画像");
+  it("shows historical records without a generation form", () => {
+    const wrapper = mount(App, { global: { stubs } });
+    expect(wrapper.get("h1").text()).toContain("原学习记录");
+    expect(wrapper.find(".goal-form").exists()).toBe(false);
   });
 
   it("renders the viewable and correctable profile card", () => {
@@ -43,51 +37,6 @@ describe("learning entry", () => {
     });
 
     expect(wrapper.get('[data-testid="profile-card"]').text()).toContain("学习画像");
-  });
-
-  it("notifies the profile card after a learning request succeeds", async () => {
-    const wrapper = mount(App, {
-      props: { startLearningRequest: vi.fn().mockResolvedValue(undefined) },
-      global: { stubs },
-    });
-    expect(wrapper.get('[data-testid="profile-card"]').text()).toContain("0");
-
-    await wrapper.get("textarea").setValue("想理解链表");
-    await wrapper.get("form").trigger("submit");
-    await flushPromises();
-
-    expect(wrapper.get('[data-testid="profile-card"]').text()).toContain("1");
-  });
-
-  it("enters a clear pending state from one sentence", async () => {
-    const wrapper = mount(App, {
-      global: { stubs },
-    });
-    await wrapper.get("textarea").setValue("想理解链表");
-    await wrapper.get("form").trigger("submit");
-    expect(wrapper.get('[data-testid="loading-state"]').text()).toContain("想理解链表");
-  });
-
-  it("shows a request error and retries the same goal", async () => {
-    const startLearningRequest = vi
-      .fn<(...args: [string]) => Promise<void>>()
-      .mockRejectedValueOnce(new Error("网络连接中断，请重试。"))
-      .mockResolvedValueOnce(undefined);
-    const wrapper = mount(App, {
-      props: { startLearningRequest },
-      global: { stubs },
-    });
-
-    await wrapper.get("textarea").setValue("想理解链表");
-    await wrapper.get("form").trigger("submit");
-
-    expect(wrapper.text()).toContain("网络连接中断，请重试。");
-    await wrapper.get(".error-state button").trigger("click");
-
-    expect(startLearningRequest).toHaveBeenCalledTimes(2);
-    expect(startLearningRequest).toHaveBeenLastCalledWith("想理解链表");
-    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false);
-    expect(wrapper.find(".error-state").exists()).toBe(false);
   });
 
   it("restores reviewed resources and the server quiz receipt after a page reload", async () => {
@@ -170,36 +119,6 @@ describe("learning entry", () => {
     expect(sessionStorage.getItem("edumind:scene-selection:unit-history")).toBe("old");
   });
 });
-
-it("shows clarification choices and clears preparation without replacing them with recovery errors", async () => {
-  sessionStorage.clear();
-  const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
-    const url = String(input);
-    if (url === "/api/auth/session") return Response.json({ csrf_token: "csrf" });
-    if (url === "/api/learning-sessions") return new Response(
-      'event: agent_start\ndata: {"operation_id":"clarify-run","stage":"planning"}\n\n'
-      + 'event: stage_changed\ndata: {"stage":"planning"}\n\n'
-      + 'event: error\ndata: {"operation_id":"clarify-run","code":"GOAL_CLARIFICATION_REQUIRED","reason":"ambiguous_aliases","message":"检测到多个并列主题，请明确目标。","retryable":false,"candidate_nodes":[{"id":"array","name":"数组"},{"id":"queue","name":"队列"}]}\n\n'
-      + 'event: done\ndata: {"status":"failed"}\n\n',
-    );
-    return Response.json({}, { status: 404 });
-  });
-  vi.stubGlobal("fetch", fetchImpl);
-  const wrapper = mount(App, { global: { stubs } });
-  await wrapper.get("textarea").setValue("学习数组和队列");
-  await wrapper.get("form").trigger("submit");
-  await flushPromises();
-  expect(wrapper.get(".error-state").text()).toContain("检测到多个并列主题");
-  expect(wrapper.get('[data-testid="goal-clarification"]').text()).toContain("数组");
-  expect(wrapper.get('[data-testid="goal-clarification"]').text()).toContain("队列");
-  expect(wrapper.find('[data-testid="generation-phase"]').exists()).toBe(false);
-  expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false);
-  expect(fetchImpl.mock.calls.some(([url]) => String(url).includes("learning-operations"))).toBe(false);
-  expect(fetchImpl.mock.calls.filter(([url]) => String(url) === "/api/learning-sessions")).toHaveLength(1);
-  wrapper.unmount();
-  sessionStorage.clear(); vi.unstubAllGlobals();
-});
-
 
 it("restores a rejected operation as rejected without reading drafts or generating", async () => {
   sessionStorage.clear();

@@ -4,6 +4,8 @@ from dataclasses import replace
 from uuid import UUID, uuid4
 
 import pytest
+from legacy_generation.free_course_scheduler import Reply, SendPolicy
+from legacy_generation.free_course_tutor_scheduler import TutorRecovery, TutorScheduler
 from sqlalchemy import func, select, text
 from test_free_course_revision import setup
 from test_free_course_tutor_context import exercise, request
@@ -15,9 +17,7 @@ from app.models.free_course_scheduler import (
     FreeCourseCapacity,
     FreeCourseDispatch,
 )
-from app.services.free_course_scheduler import Reply, SendPolicy
 from app.services.free_course_snapshots import SnapshotError
-from app.services.free_course_tutor_scheduler import TutorRecovery, TutorScheduler
 
 PROOF = "b" * 64
 
@@ -230,7 +230,7 @@ def test_two_global_slots_are_shared_with_generation_and_queued_deadline():
             )
         recovery = TutorRecovery(sessions)
         await recovery.cancel(owner, cid, UUID(receipt["operation_id"]), key="cancel")
-        await recovery.scheduler.reconcile()
+        await TutorScheduler(sessions).reconcile()
 
     exercise(action)
 
@@ -323,7 +323,8 @@ def test_tutor_ready_step_requires_actual_dispatch_settlement_and_reply():
 def test_queued_deadline_and_predispatch_source_failure_never_send(monkeypatch):
     from unittest.mock import patch
 
-    import app.services.free_course_tutor_scheduler as tutor_module
+    import legacy_generation.free_course_tutor_scheduler as tutor_module
+
     from app.models.free_course_scheduler import FreeCourseSettlement
     from app.models.free_course_writes import FreeCourseOperation
 

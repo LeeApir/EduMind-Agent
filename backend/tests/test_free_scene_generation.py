@@ -16,7 +16,8 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from test_free_course_planning import candidate as plan_candidate
 
-from app.agents.free_scene_generation import SCHEMA, generate_once
+from app.agents.free_scene_generation import SCHEMA
+from legacy_generation.free_scene_generation_sender import generate_once
 from app.core.database import create_database_engine
 from app.models.auth import User
 from app.models.free_course import FreeCourseSceneVersion

@@ -25,7 +25,7 @@ T003盘点基线：`a4629602933d3966d479008a6208a6bc07640248`，2026-11-16；当
 
 1. [根账本](../../task.json) 和当前任务：确定允许做什么；不扫描历史账本领取任务。
 2. [PRD](../PRD.md) §0.5/§9.1、[ADR0056](../ADR/0056-phase-2-learning-ui-and-phase-3-consolidation.md)、[ADR0066](../ADR/0066-phase-1.5-contracted-closeout.md)：确认当前范围、设计方向和未通过的门槛。
-3. [课程方向](../phase-1.5-course-generation-direction.md) §3/§5.4：复用共享材料、收敛准备与验证。旧任务步骤按当时背景解释。
+3. [AGENTS.md](../../AGENTS.md) 的精简交付与验收规则；[旧课程方向](../phase-1.5-course-generation-direction.md)仅按需追溯，非强制前置。
 4. [验收入口](../acceptance/README.md)：只在核对已有能力、阶段限制或某项来源时进入对应结果，不要求通读236项。
 
 重设计按需看四份代表材料即可：[四主题共用流程](../acceptance/phase-1.5-shared-live-reuse-t127/RESULTS.md)、[程序派生二分帧](../acceptance/phase-1.5-binary-search-program-frames-t130/RESULTS.md)、[栈多场景](../acceptance/phase-1.5-stack-boundaries-t138/RESULTS.md)、[画像最终对照](../acceptance/phase-1.5-stack-profile-pair-t132/RESULTS.md)。它们说明能力和局限，不要求沿用当前课程的界面、动画或习题设计。
@@ -339,3 +339,11 @@ T004实际执行：
 原用户的P1报告修改、provider问题文档删除、OpenMAIC参考目录均未处理或纳入提交。Provider调用、数据库写入、浏览器验收、全套回归和部署均0；旧通过结论不冒称本次运行。
 
 **本轮清理结束。** 余下66个候选作为依赖暂留，不再追加清理前置。下一步讨论T001课程结构、界面、动画和习题重设计；获得设计执行授权前不自动领取。后续替换相关功能时顺带收敛对应依赖，继续使用本文件和现有恢复工具，不新增一轮盘点框架。
+
+## 2026-11-17 T005 有限补充
+
+删除 `docs/design` T022–T034、T043–T045 的42份旧记录、结果与专属检查器，以及6份历史维护Markdown；逐文件路径复用[原恢复索引](acceptance-retirement-trials-20261116.json)的补充记录，总索引482文件，来源仍为787436a。批准JSON、绑定规范与原型、恢复工具/索引及本清单保留；本次未发现目标文件的外部执行依赖，旧账本链接按Git来源解释。未处理旧试验脚本组、回放链或业务夹具。详细检查与交接见根process.txt的T005记录。
+
+2026-11-18 T007：review-suite/evidence-v45/replacement及相关Qwen链退役125文件，准确范围和恢复见[索引](review-chain-retirement-20261118.json)。两组有效混合回归已改合成输入；兼容传输支持及其他独立路线保留。旧清单分类由本补充覆盖，非恢复旧调用授权。
+
+2026-11-18 T011：阶段任务规划由PRD§0.5、ADR0023及只读phase-1.5账本承载；Compose通用注意事项并入DEPLOYMENT，两原文件按[现有索引](acceptance-retirement-trials-20261116.json)退役。受限补充的判据由ADR0020承载，但原字节仍被run_five_hour_acceptance.py/run_generation_mini.py的manifest校验；需求稿保留细粒度用户旅程/视觉要求，旧课程方向保留共享事实职责与教学证据层次，均作历史参考。精简交付由AGENTS承载、停止边界由ADR0066承载，T038阈值仍以原批准契约为准。无新执行授权。

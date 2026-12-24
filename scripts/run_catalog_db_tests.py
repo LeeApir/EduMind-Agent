@@ -1,5 +1,6 @@
 """Use only a new isolated test database; never load server provider credentials."""
 
+import argparse
 import asyncio
 import json
 import os
@@ -12,15 +13,16 @@ from urllib.parse import quote
 import asyncpg
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTAINER = os.getenv("EDUMIND_CATALOG_TEST_PG_CONTAINER", "edumind-mvp03-t010-pg")
+CONTAINER = "edumind-test-postgres"
 DATABASE = "edumind_catalog_20261002"
+LIVE_WORKSPACE_DATABASE = "edumind_catalog_p15_t127_reuse"
 
 
 def test_environment(database: str = DATABASE) -> dict[str, str]:
-    if not re.fullmatch(r"edumind_catalog_[a-z0-9_]{1,40}", database):
+    if database == LIVE_WORKSPACE_DATABASE or not re.fullmatch(
+        r"edumind_catalog_[a-z0-9_]{1,40}", database
+    ):
         raise ValueError("Only dedicated catalog test databases are allowed")
-    if CONTAINER not in {"edumind-mvp03-t010-pg", "edumind-phase1-t037-pg"}:
-        raise ValueError("Only explicitly dedicated test PG containers are allowed")
     info = json.loads(
         subprocess.run(
             ["docker", "inspect", CONTAINER],
@@ -30,18 +32,21 @@ def test_environment(database: str = DATABASE) -> dict[str, str]:
             timeout=10,
         ).stdout
     )[0]
-    if CONTAINER == "edumind-phase1-t037-pg":
-        if info["Config"]["Labels"].get("edumind.test-only") != "phase1-dsl":
-            raise ValueError("Dedicated DSL test label required")
-        ports = info["NetworkSettings"]["Ports"]["5432/tcp"]
-        if ports != [{"HostIp": "127.0.0.1", "HostPort": "15437"}]:
-            raise ValueError("Dedicated DSL loopback binding required")
+    labels = info["Config"].get("Labels") or {}
+    data_dir = "/var/lib/postgresql/data"
+    if (
+        labels.get("edumind.test-only") != "catalog"
+        or data_dir not in (info["HostConfig"].get("Tmpfs") or {})
+        or any(mount["Type"] != "tmpfs" for mount in info["Mounts"])
+    ):
+        raise ValueError("Dedicated test PostgreSQL with temporary storage required")
+    bindings = info["NetworkSettings"]["Ports"].get("5432/tcp")
+    if bindings != [{"HostIp": "127.0.0.1", "HostPort": "15437"}]:
+        raise ValueError("Dedicated test PostgreSQL loopback binding required")
     settings = dict(line.split("=", 1) for line in info["Config"]["Env"] if "=" in line)
-    bindings = info["NetworkSettings"]["Ports"]["5432/tcp"]
-    binding = next(b for b in bindings if b["HostIp"] in {"127.0.0.1", "0.0.0.0"})
     username = settings["POSTGRES_USER"]
     password = settings["POSTGRES_PASSWORD"]
-    port = int(binding["HostPort"])
+    port = int(bindings[0]["HostPort"])
 
     async def create() -> None:
         connection = await asyncpg.connect(
@@ -72,7 +77,10 @@ def test_environment(database: str = DATABASE) -> dict[str, str]:
 
 
 def main() -> None:
-    env = test_environment()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--database", default=DATABASE)
+    args, pytest_args = parser.parse_known_args()
+    env = test_environment(args.database)
     subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         cwd=ROOT / "backend",
@@ -80,7 +88,7 @@ def main() -> None:
         check=True,
     )
     subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", *sys.argv[1:]],
+        [sys.executable, "-m", "pytest", "-q", *pytest_args],
         cwd=ROOT / "backend",
         env=env,
         check=True,

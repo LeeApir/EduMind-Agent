@@ -4,6 +4,7 @@ import asyncio
 import os
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
 import pytest
 from fastapi import Depends, FastAPI
@@ -11,6 +12,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
 from app.core.auth import (
+    COOKIE_NAME,
+    LOCAL_COOKIE_NAME,
     AuthenticatedSession,
     AuthFailure,
     require_authenticated_session,
@@ -145,3 +148,32 @@ def test_authenticated_writes_require_origin_and_csrf_header(database_url: str) 
     assert [missing.status_code, invalid.status_code, foreign.status_code] == [403, 403, 403]
     assert allowed.status_code == 200
     assert allowed.json()["user_id"] == created.json()["user"]["id"]
+
+
+def test_loopback_workspace_reuses_owner_without_reusing_credentials(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    address = "https://127.0.0.1:5217"
+    with TestClient(app, base_url=address) as original:
+        owner = original.post("/api/auth/guest").json()["user"]["id"]
+    monkeypatch.setattr(app.state, "local_workspace_owner", UUID(owner), raising=False)
+    local = ("127.0.0.1", 32400)
+    with TestClient(app, base_url=address, client=local) as first:
+        assert first.get("/api/auth/session").status_code == 401
+        response = first.post("/api/auth/guest")
+        assert response.status_code == 201
+        assert response.json()["user"]["id"] == owner
+        token = first.cookies[LOCAL_COOKIE_NAME]
+        assert first.get("/api/auth/session").json()["user"]["id"] == owner
+        for headers in [{"X-Forwarded-For": "203.0.113.5"}, {"Origin": "https://outside.example"}]:
+            assert first.post("/api/auth/guest", headers=headers).status_code == 403
+    with TestClient(app, base_url=address, client=local) as reopened:
+        assert reopened.post("/api/auth/guest").json()["user"]["id"] == owner
+        assert reopened.cookies[LOCAL_COOKIE_NAME] != token
+    with TestClient(app, base_url=address, client=("203.0.113.5", 32400)) as remote:
+        assert remote.post("/api/auth/guest").status_code == 403
+    with TestClient(app, base_url="https://outside.example", client=local) as nonlocal_host:
+        assert nonlocal_host.post("/api/auth/guest").status_code == 403
+    monkeypatch.delattr(app.state, "local_workspace_owner")
+    with TestClient(app, base_url=address, client=local, cookies={COOKIE_NAME: token}) as normal:
+        assert normal.get("/api/auth/session").status_code == 401

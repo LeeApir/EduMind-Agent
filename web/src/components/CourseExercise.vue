@@ -2,8 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ensureCatalogSession } from '../api/catalog';
 import { FreeCourseError, readStored, writeStored, type SceneBlock } from '../api/freeCourses';
+import { listCourseRecords } from '../api/courseRecords';
 import { readAttempt, submitAttempt, type Attempt, type AttemptRequest } from '../api/courseExercises';
-const props=withDefaults(defineProps<{courseId:string;courseVersion:number;sceneId:string;sceneVersionId:string;block:Extract<SceneBlock,{kind:'exercise'}>;headVersion:number|null;mode:'catalog_only'|'dynamic';active?:boolean}>(),{active:true});
+const props=withDefaults(defineProps<{courseId:string;courseVersion:number;sceneId:string;sceneVersionId:string;block:Extract<SceneBlock,{kind:'exercise'}>;headVersion:number|null;mode:'catalog_only'|'dynamic';active?:boolean;discoverHistory?:boolean}>(),{active:true});
 const answers=ref<Record<string,string>>({});const owner=ref('');const busy=ref(false);const loading=ref(true);const error=ref('');const locked=ref(false);const blocked=ref(false);const attempt=ref<Attempt>();
 interface Pending {key:string;body:AttemptRequest;attemptId?:string}
 interface RecordRef {id:string;body:Omit<AttemptRequest,'answers'>}
@@ -19,6 +20,25 @@ async function displayRecord(id:string):Promise<void>{
   try{const value=await readAttempt(props.courseId,id,controller.signal);if(!alive)return;if(!bound(value,record.body))throw new FreeCourseError(502,'VERSION_MISMATCH');attempt.value=value;selectedRecord.value=id;}
   catch(failure){if(alive)error.value=failure instanceof Error?failure.message:'作答记录读取失败，原输入保留。';}
   finally{if(alive)busy.value=false;}
+}
+const historyCursor = ref<string|null>('');
+async function discoverRecords() {
+  if (busy.value || historyCursor.value === null) return;
+  busy.value = true;
+  error.value = '';
+  try {
+    const page = await listCourseRecords(props.courseId, 'attempt', historyCursor.value, controller.signal);
+    for (const {record_id} of page.items) {
+      if (!alive || records.value.some(item => item.id === record_id)) continue;
+      const value = await readAttempt(props.courseId, record_id, controller.signal);
+      if (!alive) return;
+      const body = {...value.binding, exercise_id:value.exercise_id, exercise_version_id:value.exercise_version_id};
+      if (bound(value,{course_version:props.courseVersion,scene_id:props.sceneId,scene_version_id:props.sceneVersionId,
+        exercise_id:props.block.exercise_id,exercise_version_id:props.block.exercise_version_id})) records.value.unshift({id:record_id,body});
+    }
+    if (alive) historyCursor.value = page.next_before_id;
+  } catch { if (alive) error.value = '作答记录读取失败，可重试。'; }
+  finally { if (alive) busy.value = false; }
 }
 async function initialize():Promise<void>{
   try{
@@ -116,6 +136,8 @@ onMounted(initialize);onBeforeUnmount(()=>{alive=false;controller.abort();persis
     >
       {{ error }}
     </p>
+    <button v-if="discoverHistory && historyCursor!==null" type="button" class="secondary" :disabled="busy || loading" @click="discoverRecords">读取已有作答记录</button>
+    <p v-if="discoverHistory && historyCursor===null && !records.length">这份题组还没有作答记录。</p>
     <div
       v-if="records.length"
       class="action-row"
@@ -174,6 +196,7 @@ onMounted(initialize);onBeforeUnmount(()=>{alive=false;controller.abort();persis
             :key="result.question_id"
           >
             {{ result.question_id }}：{{ result.matches_reference?'匹配参考':'与参考不同' }}。{{ result.explanation }}
+            <slot name="review" :question-id="result.question_id" />
           </li>
         </ul>
       </template>

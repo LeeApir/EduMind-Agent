@@ -2,7 +2,6 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import TeachingNodeSummary from "../src/components/TeachingNodeSummary.vue";
 import App from "../src/App.vue";
-import { startLearningSession } from "../src/api/learningSessions";
 import type { TeachingContext } from "../src/api/teachingContext";
 
 const context: TeachingContext = { version: "teaching-node-binding-v1", teaching_mode: "recommended",
@@ -15,15 +14,6 @@ const stubs = { ProfileCard: true, LearningPathPanel: true, KnowledgeExplorer: t
 beforeEach(() => sessionStorage.clear());
 afterEach(() => { sessionStorage.clear(); vi.unstubAllGlobals(); });
 
-it("posts explicit modes and receives selection before content", async () => {
-  for (const teachingMode of ["target", "recommended"] as const) {
-    const fetchImpl = vi.fn().mockResolvedValue(new Response('event: teaching_selected\ndata: {"binding_status":"bound"}\n\n'));
-    const onEvent = vi.fn();
-    await startLearningSession({ goal: "学习头插法", teachingMode, csrfToken: "test", onEvent, fetchImpl });
-    expect(JSON.parse(fetchImpl.mock.calls[0][1].body).teaching_mode).toBe(teachingMode);
-    expect(onEvent).toHaveBeenCalledWith({ type: "teaching_selected", data: { binding_status: "bound" } });
-  }
-});
 it("distinguishes original target, advice and prerequisite without claiming completion", () => {
   const wrapper = mount(TeachingNodeSummary, { props: { context, bindingStatus: "bound" } });
   expect(wrapper.get('[data-testid="target-node"]').text()).toBe("链表插入");
@@ -54,26 +44,5 @@ it("refresh recovers exact publication and frozen context through GET only", asy
   expect(wrapper.get('[data-testid="teaching-node"]').text()).toBe("C 指针");
   expect(fetchImpl.mock.calls.map((c) => String(c[0]))).toContain("/api/learning-units/unit-frozen-0001?publication_version=2");
   expect(fetchImpl.mock.calls.every((c) => !String(c[0]).includes("learning-sessions"))).toBe(true);
-  wrapper.unmount();
-});
-it("retry preserves submitted mode and key even if the next-request selector changes", async () => {
-  const posts: RequestInit[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    if (String(input) === "/api/auth/session") return Response.json({ csrf_token: "csrf" });
-    if (String(input) === "/api/learning-sessions") {
-      posts.push(init!);
-      return new Response('event: error\ndata: {"code":"TEMPORARILY_UNAVAILABLE","message":"稍后重试","retryable":false}\n\n');
-    }
-    throw new Error(`Unexpected ${input}`);
-  }));
-  const wrapper = mount(App, { global: { stubs } });
-  await wrapper.get("textarea").setValue("学习头插法");
-  await wrapper.get("#teaching-mode").setValue("recommended");
-  await wrapper.get("form").trigger("submit"); await flushPromises();
-  await wrapper.get("#teaching-mode").setValue("target");
-  await wrapper.get(".error-state button").trigger("click"); await flushPromises();
-  expect(posts).toHaveLength(2);
-  expect(posts.map((p) => JSON.parse(String(p.body)).teaching_mode)).toEqual(["recommended", "recommended"]);
-  expect(posts[1].headers).toEqual(posts[0].headers);
   wrapper.unmount();
 });

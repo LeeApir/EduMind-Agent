@@ -1,12 +1,21 @@
 # Provider Gateway：现行契约与验证边界
 
-PRD §3.8 规定 P0 使用单一服务端 OpenAI-compatible Provider。系统默认连接由服务端配置的 DeepSeek 模型，使用 Responses 传输；Phase 1 新增内部连接网关、连接管理/显式测试 API 与连接管理、四档偏好页面。两条路径均不自动跨厂商回退。
+阶段状态与授权以 [PRD](PRD.md)和[根账本](../task.json)为准：Phase 1.5已收敛退出，Phase 2设计待启动；当前Provider真实调用授权为0，默认`catalog_only`。本文说明代码能力与安全契约，不构成真实探测或调用许可。
+
+| 范围 | 实现与验证边界 |
+| --- | --- |
+| 服务端默认路径 | 配置由服务端提供；现有工厂支持DeepSeek Responses及显式beta_tools传输，模型不是业务层固定依赖，目录旅程无需密钥 |
+| 所选连接路径 | 连接管理、临时/持久凭据、四档偏好、显式测试及适配器已有实现；按连接配置/能力声明选择，不静默跨厂商回退 |
+| 可选原生适配 | Ollama、Anthropic、Gemini、Spark代码和Mock契约已交付，真实接入验收仍延期；不能从适配器存在推断具体账号或模型可用 |
+| 历史真实验证 | 仅适用于原配置、时间和批准范围，不继承旧预算；阶段收敛未追认动态课程质量或性能 |
+
+后文按任务记录的参数、预算和验证结果保留历史适用范围；当前实现以 `backend/app/core/provider_factory.py`、连接API和适配器源码为准。部署与启动步骤统一见[部署说明](DEPLOYMENT.md)。
 
 ## Phase 1已批准边界
 
-用户已授权串行推进PHASE-1-T002至T005；[ADR-0008](ADR/0008-provider-credentials-and-egress-boundary.md)已于2026-10-04获用户A–D批准。确定匿名持久BYOK随原2h会话失效/清理、主密钥信封加密与显式轮换、进程/会话/单次操作内临时Key，以及配置版本绑定的数据去向同意和明确回退。批准登记见[具体记录](ADR/0008-provider-approval-20261004.json)。API/持久化/临时Key由T003至T005分别交付；批准不代表BYOK已可用，也不授权实际模型出口。
+用户已授权串行推进PHASE-1-T002至T005；[ADR-0008](ADR/0008-provider-credentials-and-egress-boundary.md)已于2026-10-04获用户A–D批准。确定匿名持久BYOK随原2h会话失效/清理、主密钥信封加密与显式轮换、进程/会话/单次操作内临时Key，以及配置版本绑定的数据去向同意和明确回退。批准登记见[具体记录](ADR/0008-provider-approval-20261004.json)。API/持久化/临时Key由T003至T005分别交付；BYOK工程后续已交付，设计批准本身不代表真实模型接入验收或出口授权。
 
-用户随后授权持续串行完成 Phase 1。T007 的 `build_connection_provider_gateway` 接受服务端解析的 owner/原会话、连接 ID/配置版本、精确模型和数据类别同意，以及绑定同一连接版本与模型的能力声明。未知或未声明的流式/结构化能力拒绝调用；能力声明不等于真实模型验收。调用方必须注入每次尝试的预算/操作授权函数，没有默认授权；持久预算账本由 T035 交付。当前没有新增对外生成端点，`catalog_only` 仍拒绝生成，仅允许声明为 `probe` 的连接测试/模型刷新操作；真实模型出口仍需独立预算授权。
+用户随后授权持续串行完成 Phase 1。T007 的 `build_connection_provider_gateway` 接受服务端解析的 owner/原会话、连接 ID/配置版本、精确模型和数据类别同意，以及绑定同一连接版本与模型的能力声明。未知或未声明的流式/结构化能力拒绝调用；能力声明不等于真实模型验收。调用方必须注入每次尝试的预算/操作授权函数，没有默认授权；持久预算账本由 T035 交付。T007当时未新增对外生成端点；后续课程接口不改变连接授权边界，`catalog_only` 仍拒绝生成，仅允许声明为 `probe` 的连接测试/模型刷新操作；真实模型出口仍需独立预算授权。
 
 内部操作与网关消费必须放在同一个 asyncio task 的上下文内；SSE 调用方应在消费任务内创建网关，不能跨任务借用已激活的凭据。每次重试都重新锁定连接、核验会话/版本/启用状态，重新解析并固定目标 IP，然后取得该次授权并读取凭据。持久 Key 不缓存，临时 Key 绑定原操作/用途/模型；明确无 Key 的连接不会借用系统 Key。禁用环境代理及跳转，保留原始 Host 与 TLS SNI。
 
@@ -46,7 +55,7 @@ Ollama 复用 T007 的 owner/会话/配置版本/同意、每次预算授权、�
 
 结构化需明确能力与传输声明：`json_schema`使用当前官方`generationConfig.responseFormat.text={mimeType:"application/json",schema:<原schema>}`，`text_json`仅在明确选择时追加JSON指令；不使用自动模式探测或降级，不削弱schema。全部结果在本地严格解析并校验原schema，正式资源仍需ReviewAgent。用量仅映射实际`promptTokenCount`和`candidatesTokenCount`，如同时报告`thoughtsTokenCount`则计入输出；缺失保持未知，不用total反推或推算费用。依据：[结构化REST示例](https://ai.google.dev/gemini-api/docs/generate-content/structured-output)、[响应及用量字段](https://ai.google.dev/api/generate-content)。
 
-按[T001冻结计划](acceptance/phase-1-acceptance-plan.md)的多模态边界，内部厂商无关`TextRequest`可携带`InlineImage`及`InlineImageConsent`，仅支持PNG/JPEG/WEBP内存字节，最多4张、合计512KiB，校验MIME与文件头且整个请求仍受1MiB限制。图片仅加入最后一条user消息，不读取文件/URL、不调用Files API；HEIC/HEIF、音频、视频、PDF及工具消费入口未实现，明确拒绝而非降级。依据：[官方内联图片与格式](https://ai.google.dev/gemini-api/docs/generate-content/image-understanding)。
+按T001冻结计划（历史路径 `acceptance/phase-1-acceptance-plan.md`，见[来源与恢复](acceptance/ARCHIVE.md)）的多模态边界，内部厂商无关`TextRequest`可携带`InlineImage`及`InlineImageConsent`，仅支持PNG/JPEG/WEBP内存字节，最多4张、合计512KiB，校验MIME与文件头且整个请求仍受1MiB限制。图片仅加入最后一条user消息，不读取文件/URL、不调用Files API；HEIC/HEIF、音频、视频、PDF及工具消费入口未实现，明确拒绝而非降级。依据：[官方内联图片与格式](https://ai.google.dev/gemini-api/docs/generate-content/image-understanding)。
 
 图片必须有vision=true声明、generation用途与`content_for_review`类别，同时满足原连接同意和独立图片同意。后者绑定connection/config/model/operation及SHA256清单（有序图片的MIME和字节摘要、完整消息、档位、参数、结构化schema）；改变任一项须重新授权，计算摘要本身不授予同意。每个网关图片操作只发送一次，包括失败/取消，不因retry_safe自动重传；其他适配器与Gateway拒绝携图请求，避免静默丢弃。没有新增HTTP/前端上传入口，当前没有产品调用方替用户构造图片同意。未来调用方必须先取得明确目标与具体数据授权，不能把文本类别勾选视为上传授权；真实上传及云端探测仍须T035/T039单独预算和授权。
 

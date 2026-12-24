@@ -521,3 +521,35 @@ def test_default_gateway_composes_only_deepseek_responses(
     monkeypatch.delenv("EDUMIND_PROVIDER_LOCAL_ALLOWLIST", raising=False)
     gateway = build_default_provider_gateway()
     assert isinstance(gateway._adapter, DeepSeekResponsesAdapter)
+
+
+@pytest.mark.parametrize(("code", "expected"), [
+    ("rate_limit_exceeded", "PROVIDER_RATE_LIMITED"),
+    ("insufficient_balance", "PROVIDER_BALANCE_INSUFFICIENT"),
+    ("unknown", None),
+])
+def test_rate_evidence_is_explicit(code, expected):
+    def blocked(request):
+        return httpx.Response(429, headers={"Retry-After": "9"},
+                              json={"error": {"code": code, "message": "PRIVATE"}})
+
+    with pytest.raises(ProviderError) as caught:
+        asyncio.run(adapter(httpx.MockTransport(blocked)).generate_text(prompt()))
+    assert caught.value.rejection == expected
+    assert caught.value.retry_after_seconds == 9
+    assert "PRIVATE" not in str(caught.value)
+
+
+@pytest.mark.parametrize("seconds", [3, 40, 90])
+def test_step_http_limits_stay_inside_remaining_time(seconds):
+    from dataclasses import replace
+
+    def success(request):
+        limits = request.extensions["timeout"]
+        assert limits["connect"] == min(10, seconds)
+        assert limits["read"] == min(60, seconds)
+        assert "step_timeout" not in json.loads(request.content)
+        return httpx.Response(200, json=response())
+
+    gateway = adapter(httpx.MockTransport(success))
+    asyncio.run(gateway.generate_text(replace(prompt(), step_timeout=seconds)))

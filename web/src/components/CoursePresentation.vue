@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { SceneProjection, SceneBlock, HeadReplayFrame, StackCourseFrame, QueueCourseFrame, BinarySearchFrame } from '../api/freeCourses';
+import { validSearchFrame } from '../lessons/binaryFrame';
 const props = withDefaults(defineProps<{scene: SceneProjection; active?: boolean}>(),{active:true});
 const emit = defineEmits<{highlight:[anchor:string]}>();
 type OrderedFrame = StackCourseFrame | QueueCourseFrame;
@@ -28,23 +29,6 @@ const guided = computed(()=>visuals.value.find(b=>b.visualization_type==='head_i
   searchCourse.value && b.visualization_type==='binary-search'));
 const comparisons = {less: '<', equal: '=', greater: '>'} as const;
 
-function validSearchFrame(frame: BinarySearchFrame | undefined, index: number, elements: Element[]): boolean {
-  if (!frame || frame.frame_id !== `f${index}` || typeof frame.note !== 'string') return false;
-  const code = props.scene.blocks.find(b => b.anchor_id === frame.code_anchor);
-  const { left, right, mid, target, phase, comparison, line } = frame;
-  if (code?.kind !== 'code' || !Number.isInteger(line) || line < 1 || line > code.source.trimEnd().split('\n').length ||
-      !Number.isInteger(left) || !Number.isInteger(right) || left < 0 || left > right || right >= elements.length ||
-      !Number.isInteger(target)) return false;
-  if (phase === 'initial') return index === 0 && mid === null && comparison === null;
-  if (mid === null || !Number.isInteger(mid) || mid < 0 || mid >= elements.length) return false;
-  const value = Number(elements[mid]!.label);
-  if (!Number.isInteger(value)) return false;
-  if (phase === 'found') return index === 5 && mid >= left && mid <= right && comparison === 'equal' && value === target;
-  if (comparison !== (value < target ? 'less' : value > target ? 'greater' : 'equal') || comparison === 'equal') return false;
-  return phase === 'compare' ? mid === left + Math.floor((right - left) / 2) :
-    phase === 'narrowed' && (comparison === 'less' ? left === mid + 1 : right === mid - 1);
-}
-
 function validVisual(block: Visual): boolean {
   const origin = props.scene.generation_source?.origin;
   if(block.visualization_type==='head_insertion_replay_v1')return Boolean(props.scene.replay_source || origin === 'head_goal_model_generation' || origin === 'reviewed_archived_response_import')&&Array.isArray(block.steps)&&block.steps.length>0&&block.steps.length<=13&&block.steps.every((s,i)=>{
@@ -68,7 +52,7 @@ function validVisual(block: Visual): boolean {
     const elements=s.elements as Element[];
     if(!elements.every(e=>e&&typeof e.id==='string'&&typeof e.label==='string'&&(e.next_id===null||typeof e.next_id==='string')))return false;
     if (binarySearch) {
-      if (elements.length !== 5 || !validSearchFrame(s.binary_search_frame, i, elements)) return false;
+      if (elements.length !== 5 || !validSearchFrame(props.scene, s.binary_search_frame, i, elements)) return false;
       const mid = s.binary_search_frame!.mid;
       if (mid === null ? s.highlight_ids.length !== 0 :
           s.highlight_ids.length !== 1 || s.highlight_ids[0] !== elements[mid]!.id) return false;

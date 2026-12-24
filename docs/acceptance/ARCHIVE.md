@@ -2,6 +2,8 @@
 
 ## 退役批次导航
 
+- 2026-11-17 T005：删除16个历史页面验收包内42文件及6份维护Markdown；未迁移运行代码。路径追加到[原T004恢复索引](../maintenance/acceptance-retirement-trials-20261116.json)，来源仍为 `787436a2c3a1b7806dada148c702374f771f536e`。使用原工具加 `--index docs/maintenance/acceptance-retirement-trials-20261116.json --path <原路径>` 恢复或核对。
+
 - 2026-11-16 T004：集中退役60目录、15顶层文档及61个专属脚本/测试，共434文件；见本页末尾「T004 集中退役」。
 
 - 2026-11-16：T102 九个旧过程包与专属消费者，共66文件；见本页末尾「T102 旧路线退役」。
@@ -226,3 +228,13 @@ python3 scripts/manage_acceptance_archive.py check --index docs/maintenance/acce
 ```
 
 只恢复到Git忽略的`local-materials/acceptance-retired-trials-20261116/snapshot/`，不覆写现行源码、不执行旧脚本或调用Provider。省略`--path`可恢复本批全部文件；日常开发不要求恢复。恢复历史文件不等于授权重新运行历史试验。
+
+## T007 旧审核试验链退役（2026-11-18）
+
+删除125文件（28脚本/测试、97材料），原失败与批准结论不变。恢复使用原工具：`python3 scripts/manage_acceptance_archive.py restore --index docs/maintenance/review-chain-retirement-20261118.json --path <原路径>`。新索引仅因本轮准确Git来源不同而独立保存，不新增报告；[逐文件来源](../maintenance/review-chain-retirement-20261118.json)。剩余兼容传输支持和其他路线的历史清单保留，清单旧路径按原提交解释，不表示授权重跑。
+
+## T011 历史阶段文档（2026-11-18）
+
+删除`docs/phase-1.5-task-plan.md`与`docs/compose-recovery.md`，原文追加到[既有恢复索引](../maintenance/acceptance-retirement-trials-20261116.json)，来源仍为787436a。使用原工具加`--index docs/maintenance/acceptance-retirement-trials-20261116.json --path <原路径>`恢复；旧ADR/账本里的链接按原提交解释，历史原件不改。
+
+历史暂留：`PRD-limited-acceptance-20261020.md`为五小时/generation-mini旧执行清单摘要输入，保持原字节；`PRD-phase-1.5-draft.md`保留详细旅程/界面取舍；`phase-1.5-course-generation-direction.md`保留共享事实职责和目标—产物—证据细则，已有历史提示。三者均非当前任务入口，不恢复授权。

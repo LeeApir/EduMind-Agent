@@ -8,7 +8,8 @@ import pytest
 from test_free_scene_generation import Gateway, authorize, inputs, response
 
 from app.agents.free_course_planning import request_digest
-from app.agents.free_scene_generation import SCHEMA, build_request, generate_once, validate_response
+from app.agents.free_scene_generation import SCHEMA, build_request, validate_response
+from legacy_generation.free_scene_generation_sender import generate_once
 from app.services.free_course_snapshots import SnapshotError, canonical
 from app.services.quiz_scoring import _canonical_answer
 

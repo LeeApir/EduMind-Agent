@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -16,7 +17,6 @@ WORK = Path("/tmp/edumind-t107")
 def environment():
     import run_catalog_db_tests as database
 
-    database.CONTAINER = "edumind-phase1-t037-pg"
     raw = database.test_environment("edumind_catalog_p15_t107_dev")
     env = {
         key: raw[key]
@@ -32,7 +32,7 @@ def environment():
         if key in raw
     }
     env.update(
-        PYTHONPATH=str(ROOT / "backend"),
+        PYTHONPATH=os.pathsep.join((str(ROOT / "backend"), str(ROOT))),
         EDUMIND_PRODUCT_MODE="dynamic",
         EDUMIND_API_PROXY_TARGET="http://127.0.0.1:8177",
     )

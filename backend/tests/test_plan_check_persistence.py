@@ -28,12 +28,8 @@ from app.services.plan_check import (
 
 URL = os.getenv("EDUMIND_TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not URL, reason="actual isolated PostgreSQL required")
-SYNTHETIC = json.loads(
-    (
-        Path(__file__).resolve().parents[2]
-        / "docs/acceptance/phase-1-plan-correction-proposal-r01/synthetic-record.json"
-    ).read_text()
-)
+# Per-test check_id and binding are supplied by bound_record, not the fixture.
+SYNTHETIC = json.loads((Path(__file__).parent / "fixtures/plan_check_record.json").read_text())
 
 
 def bound_record(plan, op):

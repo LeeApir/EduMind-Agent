@@ -1,0 +1,271 @@
+:root { font: 24px/1.5 system-ui, sans-serif; color: #152a3d; background: #f3f7fa; }
+body { margin: 0; padding: 36px 48px; }
+h1 { font-size: 32px; margin: 0 0 16px; }
+p { margin: 12px 0; }
+button, input { font: inherit; }
+button { border: 1px solid #657b8b; background: white; color: inherit; border-radius: 8px; padding: 8px 16px; }
+button:focus-visible, input:focus-visible { outline: 3px solid #125ca0; outline-offset: 2px; }
+#chain { font-family: ui-monospace, monospace; font-size: 28px; background: white; padding: 20px; border-radius: 8px; }
+button { margin-right: 12px; }
+button:disabled { opacity: 0.5; }
+#status { min-height: 2em; }
+.simulation-variable { display: grid; grid-template-columns: minmax(110px, 1fr) 2fr 120px 1fr; align-items: center; gap: 12px; margin-block: 14px; }
+.simulation-variable meter { width: 100%; }
+.simulation-variable select { font: inherit; min-width: 0; padding: 4px 10px; border-radius: 6px; }
+
+#diagram { position: relative; }
+#diagram svg { position: absolute; width: 100%; height: 100%; fill: #457691; }
+#diagram line { stroke: #457691; stroke-width: 3px; }
+#diagram button { position: absolute; transform: translate(-50%, -50%); width: 16%; padding-inline: 4px; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#diagram [aria-pressed="true"] { background: #dceffc; border-color: #18658e; }
+#diagram-edges { font-size: 18px; columns: 2; }
+[data-teacher-focus] { outline: 3px solid #146689; outline-offset: 4px; }
+#teacher-note:not(:empty) { background: #e2f2fb; border-left: 4px solid #146689; padding: 8px 16px; }
+
+:root[data-classroom-simulation] {
+  /* Colors from the bundled OpenMAIC head-insertion scene. */
+  --lab-ink: #0f172a;
+  --lab-muted: #64748b;
+  --lab-accent: #2563eb;
+  --lab-accent-ink: #1e40af;
+  --lab-tint: #dbeafe;
+  --lab-line: #e2e8f0;
+  --lab-surface: #f8fafc;
+  font: 17px/1.45 system-ui, sans-serif;
+  color: var(--lab-ink);
+  background: #f1f5f9;
+}
+[data-classroom-simulation] body { padding: 16px; }
+[data-classroom-simulation] button,
+[data-classroom-simulation] select,
+[data-classroom-simulation] input { font: inherit; }
+[data-classroom-simulation] :is(button, select, input, summary):focus-visible {
+  outline: 3px solid var(--lab-accent);
+  outline-offset: 3px;
+}
+.simulation-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, .9fr) minmax(0, 2.8fr);
+  gap: 14px;
+  height: calc(100vh - 32px);
+}
+.simulation-controls,
+[data-classroom-simulation] #simulation-comparison {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--lab-line);
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+}
+.simulation-controls { padding: 22px; border-radius: 10px; }
+.simulation-controls h1 {
+  margin: 0;
+  color: var(--lab-ink);
+  font-size: 25px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.simulation-controls > p {
+  margin: 10px 0 16px;
+  color: var(--lab-muted);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.simulation-controls .simulation-variable {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  margin: 0 0 14px;
+}
+.simulation-controls label {
+  align-self: center;
+  font-size: 16px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.simulation-controls output {
+  justify-self: end;
+  align-self: center;
+  color: var(--lab-accent-ink);
+  font-family: ui-monospace, monospace;
+  font-size: 16px;
+}
+.simulation-controls :is(input, select) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--lab-accent);
+  touch-action: manipulation;
+}
+.simulation-controls select {
+  background: var(--lab-surface);
+  color: var(--lab-ink);
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding-inline: 10px;
+  font-size: 15px;
+}
+.simulation-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+.simulation-presets {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+.simulation-presets h2 { margin: 0 0 2px; font-size: 16px; }
+.simulation-controls button {
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.simulation-presets button {
+  background: var(--lab-surface);
+  border-color: var(--lab-line);
+  color: #334155;
+}
+.simulation-presets button:hover { background: var(--lab-tint); }
+.simulation-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.simulation-buttons button:first-child {
+  color: white;
+  background: var(--lab-accent);
+}
+.simulation-buttons button:first-child:hover { background: #1d4ed8; }
+.simulation-buttons button:last-child {
+  color: var(--lab-ink);
+  background: #fff;
+  border-color: #cbd5e1;
+}
+.simulation-buttons button:last-child:hover { background: var(--lab-surface); }
+[data-classroom-simulation] #status {
+  min-height: 0;
+  margin: 7px 0 0;
+  font-size: 14px;
+}
+[data-classroom-simulation] #status:empty { display: none; }
+
+[data-classroom-simulation] #simulation-comparison {
+  display: flex;
+  flex-direction: column;
+  padding: 26px 30px;
+  border-radius: 12px;
+  background: var(--lab-surface);
+}
+.simulation-stage-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px 15px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--lab-line);
+}
+.simulation-stage-heading h2 { margin: 0; color: var(--lab-ink); font-size: 25px; }
+.simulation-run-state {
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: var(--lab-tint);
+  color: var(--lab-accent-ink);
+  font-weight: 650;
+  font-size: 15px;
+}
+[data-run-state=ended] .simulation-run-state { color: #166534; background: #dcfce7; }
+.simulation-plot {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 20px;
+}
+.simulation-tracks {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.simulation-track {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--lab-line);
+  border-radius: 9px;
+  background: white;
+}
+.simulation-track[aria-current=true] { border-color: #93c5fd; background: #eff6ff; }
+.simulation-track-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px 16px;
+}
+.simulation-track-label {
+  color: var(--lab-ink);
+  font-size: 17px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.simulation-track-value {
+  color: #334155;
+  font: 700 24px/1.15 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.simulation-track-canvas {
+  display: block;
+  width: 100%;
+  height: 53px;
+  margin-top: 9px;
+}
+.simulation-axis {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 23px 0;
+  color: var(--lab-muted);
+  font: 14px/1.4 ui-monospace, monospace;
+}
+[data-classroom-simulation] #simulation-comparison details {
+  padding-block: 9px;
+  border-top: 1px solid var(--lab-line);
+  color: var(--lab-muted);
+  font-size: 15px;
+}
+[data-classroom-simulation] summary { cursor: pointer; }
+[data-classroom-simulation] details p { margin: 5px 0; }
+.simulation-layout [data-teacher-focus],
+.simulation-variable:has(.simulation-visually-hidden[data-teacher-focus]) select {
+  outline: 3px solid #8b5cf6;
+  outline-offset: 1px;
+}
+.simulation-layout #teacher-note:not(:empty) {
+  margin: 12px 0 0;
+  padding: 9px 12px;
+  border-left: 3px solid #8b5cf6;
+  background: #f5f3ff;
+  color: #4c1d95;
+  font-size: 16px;
+}
+.simulation-layout #teacher-note:empty { display: none; }
+@media (max-width: 680px) {
+  [data-classroom-simulation] body { padding: 9px; }
+  .simulation-layout { height: auto; grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .simulation-controls, [data-classroom-simulation] #simulation-comparison { padding: 14px; }
+  .simulation-controls h1, .simulation-stage-heading h2 { font-size: 21px; }
+  .simulation-track { padding: 10px; }
+  .simulation-track-value { font-size: 19px; }
+  .simulation-plot { padding-block: 15px; }
+}

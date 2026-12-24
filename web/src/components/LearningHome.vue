@@ -1,28 +1,180 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { ensureCatalogSession, loadCatalog, type CatalogListing } from '../api/catalog';
-import { createCourse, listCourses, readStored, writeStored, type CourseSummary, type CreatedCourse, type CreateCourse } from '../api/freeCourses';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { CatalogRequestError, ensureCatalogSession, readCatalogIdentity } from '../api/catalog';
+import { listCourses, readCourse, readScene, FreeCourseError, readStored, writeStored, type CourseSummary } from '../api/freeCourses';
+import { listUnfinishedGenerationJobs, readCourseGenerationJob, submitCourseGenerationJob, type CourseGenerationJob } from '../api/courseGenerationJobs';
+import { continuationHint, generationFailure } from '../lessons/generationStatus';
+import { fixedClassroomJob, followSnapshot, watchSnapshotReconnect } from '../lessons/courseSnapshots';
+import { bookmarkIndex, readBookmark, saveBookmark } from '../lessons/bookmark';
+import { bindClassroom, planFor } from '../lessons/registry';
+import { illustrationFor, illustrationOrder, normalizeCourseSearch } from '../lessons/courseCards';
+import CourseCardIllustration from './CourseCardIllustration.vue';
 import WorkspaceState from './WorkspaceState.vue';
-const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string }>(), {active:true,suggestedGoal:''});
-const emit = defineEmits<{ open: [course: string, operation: string]; catalog: [];clearSuggestion:[] }>();
-const goal = ref(''); const language = ref<'c' | ''>('c'); const owner = ref('');
+const props = withDefaults(defineProps<{ mode: 'catalog_only' | 'dynamic'; active?: boolean; suggestedGoal?:string; courseGenerationAvailable?: boolean; testCourseCatalog?: boolean }>(), {active:true,suggestedGoal:'',courseGenerationAvailable:false});
+const emit = defineEmits<{ open: [course: string, operation: string]; classroom: [course: string, operation: string,resume?:boolean]; manage:[course:string,operation:string]; catalog: []; history: []; clearSuggestion:[]; generationJob: [courseId: string] }>();
+const goal = ref(''); const owner = ref('');
 const loading = ref(true); const busy = ref(false); const error = ref(''); const listError = ref('');
-const courses = ref<CourseSummary[]>([]); const cursor = ref<string | null>(null); const catalog = ref<CatalogListing>();
-let epoch = 0; const controller = new AbortController();
-type Pending = { signature: string; key: string; body: CreateCourse; receipt?: CreatedCourse };
-watch([goal, language], () => { if (owner.value) writeStored(`edumind:free:goal:${owner.value}`, { goal: goal.value, language: language.value }); });
+const courses = ref<CourseSummary[]>([]); const cursor = ref<string | null>(null);
+const generationEnabled = computed(() => props.mode === 'dynamic' && props.courseGenerationAvailable);
+const canGenerate = generationEnabled;
+const unfinished = ref<CourseGenerationJob[]>([]);
+const jobsError = ref(false);
+const jobLabels = { queued: '排队中', running: '生成中', failed: '生成失败', succeeded: '已完成' };
+const pendingOm = new Map<string, string>();
+const recent = ref<{course:string;name:string;cue:number;canOpenLesson:boolean}>();
+const recentPlan = computed(() => recent.value && planFor(recent.value.course));
+const recentRound = computed(() => {
+  const plan = recentPlan.value;
+  const cue = plan?.cues[recent.value?.cue ?? -1];
+  return cue && plan?.rounds[cue.round]?.title;
+});
+const recentError = ref('');
+async function loadRecent(token:number) {
+  const id = owner.value;
+  const saved = readBookmark(id);
+  if (!saved || saved.demo) return;
+  let accessibleName: string | undefined;
+  try {
+    const course = await readCourse(saved.course, controller.signal);
+    if (token !== epoch) return;
+    accessibleName = course.om_classroom?.title ?? course.original_goal;
+    const plan = planFor(saved.course);
+    const index = bookmarkIndex(saved, saved.course);
+    let cue = -1;
+    let canOpenLesson = false;
+    if (plan && course.head?.version === plan.version &&
+        course.head.scenes.some(item => item.scene_id === plan.scene && item.scene_version_id === plan.sceneVersion)) {
+      const projection = await readScene(saved.course, plan.version, plan.scene, controller.signal);
+      canOpenLesson = Boolean(bindClassroom(projection));
+      if (canOpenLesson) cue = index;
+    }
+    if (token === epoch) recent.value = { course: saved.course, name: accessibleName, cue, canOpenLesson };
+  } catch (failure) {
+    if (token !== epoch) return;
+    if (accessibleName && failure instanceof FreeCourseError && [404,409].includes(failure.status)) {
+      recent.value = {course:saved.course,name:accessibleName,cue:-1,canOpenLesson:false};
+    } else if (failure instanceof FreeCourseError && failure.status === 404) {
+      try {
+        const job = await readCourseGenerationJob(saved.course, controller.signal);
+        if (token === epoch) recent.value = { course: saved.course, name: job.goal, cue: -1, canOpenLesson: false };
+      } catch (error) {
+        if (token !== epoch) return;
+        if (error instanceof FreeCourseError && [401, 403, 404].includes(error.status)) saveBookmark(id, null);
+        else recentError.value = '上次学习的位置暂时无法读取，请重新读取。';
+      }
+    } else if (failure instanceof FreeCourseError && [401,403].includes(failure.status)) saveBookmark(id,null);
+    else recentError.value = '上次学习的位置暂时无法读取，请重新读取。';
+  }
+}
+function resumeRecent() {
+  const entry = recent.value;
+  if (!entry) return;
+  const op = readStored<string>(`edumind:free:operation:${owner.value}:${entry.course}`) ?? '';
+  if (entry.canOpenLesson) emit('classroom',entry.course,op,entry.cue >= 0);
+  else emit('classroom', entry.course, op, true);
+}
+let epoch = 0;
+let controller = new AbortController();
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+let stopReconnect: (() => void) | undefined;
+function scheduleJobsRefresh() {
+  clearTimeout(refreshTimer);
+  if (props.active && (jobsError.value || unfinished.value.some(job =>
+    job.status === 'running' || job.status === 'queued' || job.resume_blocker === 'RETRY_AFTER'))) {
+    refreshTimer = setTimeout(() => void observeHome(), 3000);
+  }
+}
+async function observeHome(reloadCatalog = false) {
+  if (!props.active) return;
+  clearTimeout(refreshTimer);
+  if (busy.value || loading.value) {
+    refreshTimer = setTimeout(() => void observeHome(reloadCatalog), 1000);
+    return;
+  }
+  const token = epoch;
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+  loading.value = true;
+  try {
+    const identity = await readCatalogIdentity(signal);
+    if (token !== epoch) return;
+    if (identity.owner !== owner.value) {
+      await initialize();
+      return;
+    }
+    if (!props.courseGenerationAvailable && !props.testCourseCatalog) return;
+    const incoming = await listUnfinishedGenerationJobs(signal);
+    const previous = new Map(unfinished.value.map(job => [job.job_id, job]));
+    const merged = await Promise.all(incoming.map(async latest => {
+      const current = previous.get(latest.job_id);
+      let initial = true;
+      return await followSnapshot(current, () => {
+        if (!initial) return readCourseGenerationJob(latest.course_id, signal);
+        initial = false;
+        return Promise.resolve(latest);
+      }, value => value, fixedClassroomJob) ?? current ?? latest;
+    }));
+    if (token !== epoch) return;
+    if (reloadCatalog || merged.some(job => job.status === 'succeeded')
+      || unfinished.value.some(job => !merged.some(value => value.job_id === job.job_id))) {
+      // A published job leaves the unfinished page. Read its course card before dropping the job.
+      const drafts = await listCourses('', signal);
+      if (token !== epoch) return;
+      courses.value = drafts.items;
+      cursor.value = drafts.next_cursor;
+    }
+    unfinished.value = merged.filter(job => job.status !== 'succeeded');
+    jobsError.value = false;
+  } catch (failure) {
+    if (token !== epoch) return;
+    if (failure instanceof CatalogRequestError && [401, 403].includes(failure.status)) {
+      courses.value = [];
+      unfinished.value = [];
+      recent.value = undefined;
+      owner.value = '';
+    }
+    jobsError.value = true;
+  } finally {
+    if (token === epoch) {
+      loading.value = false;
+      scheduleJobsRefresh();
+    }
+  }
+}
+watch(goal, () => { if (owner.value) writeStored(`edumind:free:goal:${owner.value}`, { goal: goal.value }); });
 async function initialize(): Promise<void> {
-  const token = ++epoch; loading.value = true; listError.value = '';
+  clearTimeout(refreshTimer);
+  controller.abort();
+  controller = new AbortController();
+  const token = ++epoch; loading.value = true; listError.value = ''; jobsError.value = false; recent.value = undefined; recentError.value = '';
   try {
     const session = await ensureCatalogSession(); if (token !== epoch) return;
-    if (owner.value !== session.owner) { courses.value = []; cursor.value = null; goal.value = ''; owner.value = session.owner; const saved = readStored<{goal: string; language: string}>(`edumind:free:goal:${owner.value}`); if (saved && typeof saved.goal === 'string') { goal.value = saved.goal; language.value = saved.language === '' ? '' : 'c'; } }
-    const results = await Promise.allSettled([listCourses('', controller.signal), loadCatalog()]);
+    if (owner.value !== session.owner) { unfinished.value = []; courses.value = []; cursor.value = null; goal.value = ''; owner.value = session.owner; const saved = readStored<{goal: string; language: string}>(`edumind:free:goal:${owner.value}`); if (saved && typeof saved.goal === 'string') { goal.value = saved.goal; } }
+    const signal = controller.signal;
+    const jobsRead = Promise.allSettled([
+      props.courseGenerationAvailable || props.testCourseCatalog
+        ? listUnfinishedGenerationJobs(signal) : [],
+    ] as const);
+    // Read courses after unfinished jobs so a concurrent publication appears in at least one.
+    const [[jobs], [drafts]] = await Promise.all([
+      jobsRead,
+      jobsRead.then(() => Promise.allSettled([listCourses('', signal), loadRecent(token)] as const)),
+    ]);
     if (token !== epoch) return;
-    const [drafts, signed] = results;
-    if (drafts.status === 'fulfilled') { courses.value = drafts.value.items; cursor.value = drafts.value.next_cursor; } else listError.value = '暂时无法读取草稿记录。重新读取不会生成。';
-    if (signed.status === 'fulfilled') catalog.value = signed.value; else listError.value += ' 签核目录未能读取。';
+    if (jobs.status === 'fulfilled') {
+      const published = new Set(drafts.status === 'fulfilled'
+        ? drafts.value.items.filter(course => course.om_classroom_title).map(course => course.course_id)
+        : []);
+      unfinished.value = jobs.value.filter(job => !published.has(job.course_id));
+    }
+    else jobsError.value = true;
+    if (drafts.status === 'fulfilled') {
+      courses.value = drafts.value.items;
+      cursor.value = drafts.value.next_cursor;
+    } else {
+      listError.value = '暂时无法读取个人课程，请重新读取。';
+    }
   } catch { if (token === epoch) listError.value = '无法读取当前学习身份，请重试。'; }
-  finally { if (token === epoch) loading.value = false; }
+  finally { if (token === epoch) { loading.value = false; scheduleJobsRefresh(); } }
 }
 async function more(): Promise<void> {
   if (loading.value || !cursor.value) return; const token = epoch; loading.value = true;
@@ -31,142 +183,341 @@ async function more(): Promise<void> {
   finally { if (token === epoch) loading.value = false; }
 }
 async function start(): Promise<void> {
-  if (busy.value || !goal.value.trim() || goal.value.trim().length > 4000) return;
-  if (props.mode !== 'dynamic') { error.value = '当前只开放签核课程，目标已保留。'; return; }
+  const target = goal.value.trim();
+  if (busy.value || !target || target.length > 4000) return;
+  if (!generationEnabled.value) {
+    const saved = writeStored(`edumind:free:goal:${owner.value}`, { goal: goal.value });
+    error.value = saved ? '目标已保存在此标签页。' : '未能保存，刷新前请复制目标。';
+    return;
+  }
   busy.value = true; error.value = ''; const token = epoch;
   try {
     const session = await ensureCatalogSession(); if (token !== epoch) return;
     if (session.owner !== owner.value) { error.value = '学习身份已变化，请重新读取后提交。'; courses.value = []; return; }
-    const body: CreateCourse = { goal: goal.value.trim(), teaching_language: 'zh-CN', code_language: language.value === 'c' ? 'c' : null };
-    const signature = JSON.stringify(body); const key = `edumind:free:create:${owner.value}`;
-    let pending = readStored<Pending>(key);
-    if (!pending || pending.signature !== signature || typeof pending.key !== 'string') pending = { signature, body, key: crypto.randomUUID() };
-    writeStored(key, pending);
-    const receipt = pending.receipt ?? await createCourse(pending.body, session.csrf, pending.key);
-    if (token !== epoch) return;
-    pending.receipt = receipt; writeStored(key, pending); writeStored(`edumind:free:operation:${owner.value}:${receipt.course_id}`, receipt.operation_id);
-    emit('open', receipt.course_id, receipt.operation_id);
-  } catch (failure) { if (token === epoch) error.value = failure instanceof Error ? failure.message : '请求未能确认，输入已保留。'; }
+    const slot = `edumind:om:submit:${session.owner}:${target}`;
+    const saved = pendingOm.get(slot) ?? readStored<string>(slot);
+    const requestKey = typeof saved === 'string' && saved ? saved : crypto.randomUUID();
+    pendingOm.set(slot, requestKey);
+    writeStored(slot, requestKey);
+    const job = await submitCourseGenerationJob(target, session.csrf, requestKey);
+    pendingOm.delete(slot);
+    try { sessionStorage.removeItem(slot); } catch { /* The acknowledged request is already durable. */ }
+    if (token === epoch && props.active) emit('generationJob', job.course_id);
+  } catch (failure) {
+    if (token === epoch) {
+      error.value = failure instanceof FreeCourseError && failure.code === 'OM_GENERATION_DISABLED'
+        ? '当前未开放课程生成，目标已保留。'
+        : '暂时无法确认提交。可以保留目标，重试同一请求。';
+    }
+  }
   finally { if (token === epoch) busy.value = false; }
 }
-function openCourse(course: CourseSummary): void { emit('open', course.course_id, readStored<string>(`edumind:free:operation:${owner.value}:${course.course_id}`) ?? ''); }
-watch(() => props.active, value => { if (value) void initialize(); });
-onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); });
+const keyword = ref('');
+const appliedKeyword = ref('');
+watch(keyword, value => { if (!value.trim()) appliedKeyword.value = ''; });
+const cards = computed(() => {
+  return courses.value
+    .filter(course => !props.testCourseCatalog || course.om_classroom_title)
+    .map(course => {
+      const illustration = illustrationFor(course.course_id, course.head_version);
+      return {
+        id: course.course_id, course,
+        title: illustration?.title ?? course.om_classroom_title ?? course.original_goal,
+        goal: course.original_goal, version: illustration?.plan.version ?? course.head_version, illustration,
+      };
+    })
+    .sort((a, b) => illustrationOrder(a.illustration) - illustrationOrder(b.illustration));
+});
+const matches = computed(() => cards.value.filter(({goal, illustration, title}) => {
+  const term = appliedKeyword.value;
+  return normalizeCourseSearch(title).includes(term) || normalizeCourseSearch(goal).includes(term) ||
+    illustration?.keywords.some(alias => term.includes(alias));
+}));
+const visibleCards = computed(() => matches.value.length ? matches.value : cards.value);
+function openCard(card: typeof cards.value[number]): void {
+  const course = card.course;
+  const operation = readStored<string>(`edumind:free:operation:${owner.value}:${course.course_id}`) ?? '';
+  if (card.illustration || course.om_classroom_title) emit('classroom', course.course_id, operation);
+  else emit('open', course.course_id, operation);
+}
+watch(() => props.active, value => {
+  if (value) void initialize();
+  else { epoch += 1; controller.abort(); clearTimeout(refreshTimer); loading.value = false; busy.value = false; }
+});
+onMounted(() => {
+  stopReconnect = watchSnapshotReconnect(() => { void observeHome(true); });
+  if (props.active) void initialize();
+});
+onBeforeUnmount(() => {
+  epoch += 1;
+  controller.abort();
+  clearTimeout(refreshTimer);
+  stopReconnect?.();
+});
 </script>
 <template>
-  <main class="learning-home page-view">
-    <p class="page-eyebrow">
-      从一个真实问题开始
-    </p><h1>今天，你想弄懂什么？</h1><p class="page-lead">
-      说说你的目标。无需先选知识点，也不用填写一张画像问卷。
-    </p>
+  <main class="learning-home">
     <section
-      v-if="suggestedGoal"
-      class="surface"
-      aria-label="待确认节点目标"
+      class="surface goal-card"
+      aria-labelledby="goal-title"
     >
-      <h2>从图谱带来的目标</h2><p>{{ suggestedGoal }}</p><p>仅在确认后放入输入框；已有输入将被替换，课程与生成不会自动开始。</p><button
-        class="secondary"
-        type="button"
-        @click="goal = suggestedGoal; emit('clearSuggestion')"
+      <h1 id="goal-title">
+        今天，你想弄懂什么？
+      </h1>
+      <div
+        v-if="suggestedGoal"
+        class="goal-suggestion"
+        aria-label="待确认节点目标"
+        role="region"
       >
-        确认替换目标输入
-      </button><button
-        class="secondary"
-        type="button"
-        @click="emit('clearSuggestion')"
-      >
-        保留原输入
-      </button>
+        <h2>从图谱带来的目标</h2>
+        <p>{{ suggestedGoal }}</p>
+        <p>确认后将替换当前目标。</p>
+        <div class="action-row">
+          <button
+            class="secondary"
+            type="button"
+            @click="goal = suggestedGoal; emit('clearSuggestion')"
+          >
+            确认替换目标输入
+          </button>
+          <button
+            class="secondary"
+            type="button"
+            @click="emit('clearSuggestion')"
+          >
+            保留原输入
+          </button>
+        </div>
+      </div>
+      <form @submit.prevent="start">
+        <label for="learning-goal">这次学习的目标</label>
+        <textarea
+          id="learning-goal"
+          v-model="goal"
+          rows="3"
+          maxlength="4000"
+          :readonly="busy"
+          placeholder="例如：我懂 C 的基础语法，想看明白链表头插法的指针变化"
+        />
+        <div class="goal-footer">
+          <button
+            class="primary"
+            type="submit"
+            :disabled="busy || loading || !goal.trim()"
+          >
+            {{ busy ? '正在确认请求…' : generationEnabled ? '生成我的课程' : '保存学习目标' }}
+          </button>
+        </div>
+        <p
+          v-if="!canGenerate"
+          class="goal-mode"
+        >
+          课程生成暂停，可继续学习已有课程。
+        </p>
+        <p
+          v-if="error"
+          class="home-error"
+          :role="generationEnabled ? 'alert' : 'status'"
+        >
+          {{ error }}
+        </p>
+      </form>
     </section>
-    <form
-      class="goal-card surface"
-      @submit.prevent="start"
-    >
-      <label for="learning-goal">这次学习的目标</label>
-      <textarea
-        id="learning-goal"
-        v-model="goal"
-        rows="3"
-        maxlength="4000"
-        placeholder="例如：我懂 C 的基础语法，想看明白链表头插法的指针变化"
-        :readonly="busy"
-      />
-      <details>
-        <summary>学习偏好（可选）</summary><label for="code-language">代码语言</label><select
-          id="code-language"
-          v-model="language"
-          :disabled="busy"
+
+    <section aria-labelledby="recent-title">
+      <div class="home-section-heading">
+        <h2 id="recent-title">
+          继续学习
+        </h2>
+        <button
+          class="text-action"
+          type="button"
+          @click="emit('history')"
         >
-          <option value="c">
-            C 语言
-          </option><option value="">
-            不指定代码语言
-          </option>
-        </select><p>只使用你提供的信息，未提供的学情保持未知。</p>
-      </details>
-      <div class="goal-footer">
-        <small>{{ mode === 'catalog_only' ? '当前仅开放签核课程，目标仍可保留。' : 'AI 草稿可能有误；第一节就绪即可开始。' }}</small><button
+          查看学习记录
+        </button>
+      </div>
+      <div
+        v-if="recent"
+        class="surface recent-course"
+      >
+        <div class="recent-description">
+          <h3>{{ recent.cue >= 0 ? recentPlan?.title : '上次打开 · '+recent.name }}</h3>
+          <p>{{ recent.cue >= 0 ? recentRound : '仅有课程记录，将重新打开课程。' }}</p>
+        </div>
+        <button
           class="primary"
-          type="submit"
-          :disabled="busy || loading || !goal.trim()"
+          type="button"
+          @click="resumeRecent"
         >
-          {{ busy ? '正在确认请求…' : '组织我的课程 →' }}
+          {{ recent.cue >= 0 ? '继续学习' : '再次打开' }}
         </button>
       </div>
       <p
-        v-if="error"
-        role="alert"
+        v-else-if="recentError"
+        class="surface recent-empty"
+        role="status"
       >
-        {{ error }}
+        {{ recentError }}
       </p>
-    </form>
-    <section aria-labelledby="continue-title">
-      <div class="section-heading">
-        <h2 id="continue-title">
-          继续你的学习
-        </h2><button
-          class="secondary"
+      <p
+        v-else
+        class="surface recent-empty"
+      >
+        {{ loading ? '正在读取上次学习的位置…' : '打开课程后，可以从这里继续。' }}
+      </p>
+    </section>
+
+    <section
+      v-if="unfinished.length || jobsError"
+      aria-labelledby="generation-records-title"
+    >
+      <div class="home-section-heading">
+        <h2 id="generation-records-title">
+          课程生成记录
+        </h2>
+        <button
+          class="text-action"
           type="button"
-          :disabled="loading"
+          :disabled="loading || busy"
           @click="initialize"
         >
-          重新读取
+          刷新生成记录
         </button>
       </div>
+      <p
+        v-if="jobsError"
+        class="surface recent-empty"
+        role="status"
+      >
+        暂时无法读取生成记录。
+      </p>
+      <ul class="generation-records">
+        <li
+          v-for="job in unfinished"
+          :key="job.job_id"
+          class="surface recent-course"
+        >
+          <div class="recent-description">
+            <h3>{{ job.goal }}</h3>
+            <p>
+              {{ jobLabels[job.status] }}<template v-if="job.progress?.scenes.length">
+                · 已保存 {{ job.progress.completed }} / {{ job.progress.scenes.length }} 幕
+              </template>
+            </p>
+            <p v-if="job.status === 'failed'">
+              <template v-if="job.progress?.scene_order">
+                第 {{ job.progress.scene_order }} 幕 ·
+              </template>{{ generationFailure(job) }}{{ continuationHint(job, job.progress?.completed ?? 0) }}
+            </p>
+          </div>
+          <button
+            class="secondary"
+            type="button"
+            @click="emit('generationJob', job.course_id)"
+          >
+            进入课堂
+          </button>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="course-list-title">
+      <div class="home-section-heading">
+        <h2 id="course-list-title">
+          课程
+        </h2>
+        <button
+          class="text-action"
+          type="button"
+          @click="emit('catalog')"
+        >
+          {{ testCourseCatalog ? '打开测试课程目录' : '打开签核课程目录' }}
+        </button>
+      </div>
+      <form
+        v-if="cards.length"
+        class="course-search"
+        role="search"
+        aria-label="查找已加载的课程"
+        @submit.prevent="appliedKeyword = normalizeCourseSearch(keyword)"
+      >
+        <label
+          class="visually-hidden"
+          for="course-keyword"
+        >课程关键词</label>
+        <input
+          id="course-keyword"
+          v-model="keyword"
+          type="search"
+          placeholder="例如：出栈、查找"
+          autocomplete="off"
+        >
+        <button
+          class="secondary"
+          type="submit"
+        >
+          找课程
+        </button>
+      </form>
+      <p
+        v-if="appliedKeyword && cards.length"
+        class="search-feedback"
+        role="status"
+      >
+        {{ matches.length ? `找到 ${matches.length} 门相关课程。` : '暂时没有匹配的课程，下面是已加载的课程。' }}
+      </p>
       <WorkspaceState
-        v-if="loading && !courses.length"
+        v-if="loading && !cards.length"
         kind="loading"
-        detail="正在读取自己的课程记录。"
+        detail="正在读取课程。"
       />
       <WorkspaceState
         v-if="listError"
         kind="error"
         :detail="listError"
+        retry
+        @retry="initialize"
       />
       <WorkspaceState
-        v-else-if="!loading && !courses.length"
+        v-else-if="!loading && !cards.length"
         kind="empty"
-        detail="还没有自由课程。你的第一门课程会从这里继续。"
+        :detail="unfinished.length ? '生成完成后，课程会出现在这里。' : testCourseCatalog ? '还没有个人课程。' : '还没有自由课程。你的第一门课程会从这里继续。'"
       />
-      <div class="course-cards">
+      <div
+        v-if="visibleCards.length"
+        class="course-cards"
+      >
         <article
-          v-for="course in courses"
-          :key="course.course_id"
-          class="surface"
+          v-for="card in visibleCards"
+          :key="card.id"
+          :data-course-key="card.id"
+          class="surface course-card"
         >
-          <span class="badge warning">AI 生成草稿 · 未签核</span><h3>{{ course.original_goal }}</h3><p>生成版本：{{ course.head_version === null ? '尚无可学场景' : `v${course.head_version}` }}</p><p>学习进度：尚未提供课程内进度，打开后恢复本机阅读位置。</p><button
-            class="secondary"
-            type="button"
-            @click="openCourse(course)"
-          >
-            继续学习 →
-          </button>
+          <CourseCardIllustration
+            v-if="card.illustration"
+            :kind="card.illustration.kind"
+          />
+          <div class="course-details">
+            <small class="course-state">AI 生成草稿 · 未签核 · {{ card.course.om_classroom_title ? '可播放' : card.version === null ? '尚无可学场景' : `v${card.version}` }}</small>
+            <h3>{{ card.title }}</h3>
+            <p v-if="card.illustration">
+              {{ card.illustration?.plan.goal ?? card.goal }}
+            </p>
+            <button
+              :class="card.illustration || card.course.om_classroom_title ? 'primary' : 'secondary'"
+              type="button"
+              @click="openCard(card)"
+            >
+              {{ card.illustration || card.course.om_classroom_title ? '进入课堂' : '继续学习 →' }}
+            </button>
+          </div>
         </article>
       </div>
       <button
         v-if="cursor"
-        class="secondary"
+        class="secondary more-courses"
         type="button"
         :disabled="loading"
         @click="more"
@@ -174,38 +525,61 @@ onMounted(initialize); onBeforeUnmount(() => { epoch += 1; controller.abort(); }
         读取更多课程
       </button>
     </section>
-    <section aria-labelledby="catalog-title">
-      <div class="section-heading">
-        <h2 id="catalog-title">
-          已有签核课程
-        </h2><button
-          class="secondary"
-          type="button"
-          @click="$emit('catalog')"
-        >
-          打开签核目录
-        </button>
-      </div>
-      <WorkspaceState
-        v-if="catalog?.status === 'not_ready' || catalog?.releases.length === 0"
-        kind="empty"
-        detail="还没有可用的签核课程。"
-      />
-      <div class="course-cards">
-        <article
-          v-for="release in catalog?.releases"
-          :key="release.id"
-          class="surface"
-        >
-          <span class="badge">签核课程 · {{ release.version }}</span><h3>{{ release.package_id }}</h3><p>{{ release.nodes.map(n => n.name).join('、') }}</p><p>{{ release.nodes.length }} 个可学习知识点</p><button
-            class="secondary"
-            type="button"
-            @click="$emit('catalog')"
-          >
-            查看此目录
-          </button>
-        </article>
-      </div>
-    </section>
   </main>
 </template>
+
+<style scoped>
+.learning-home { max-width:1510px; margin:auto; padding:clamp(20px,2.6vw,35px) clamp(18px,3vw,42px) 36px; }
+.learning-home > section + section { margin-top:20px; }
+.learning-home h2,.learning-home h3,.learning-home p { margin:0; }
+.learning-home h1 { margin:0 0 15px; font-family:inherit; font-size:clamp(26px,3vw,38px); font-weight:760; line-height:1.2; letter-spacing:-.045em; }
+.goal-card { padding:clamp(17px,2.6vw,26px); }
+.goal-card label { display:block; font-size:14px; font-weight:650; }
+.goal-card textarea,.goal-card select,.course-search input { border:1px solid #acb7cf; border-radius:8px; background:var(--surface); color:var(--ink); }
+.goal-card textarea { display:block; width:100%; min-height:84px; margin-top:6px; padding:10px 12px; resize:vertical; }
+.goal-footer,.home-section-heading,.recent-course,.recent-description { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 14px; }
+.goal-footer { align-items:flex-start; margin-top:12px; }
+.goal-footer .primary { margin-inline-start:auto; }
+.goal-preferences { padding-top:7px; font-size:14px; }
+.goal-preferences summary { cursor:pointer; }
+.goal-preferences label { margin-top:8px; }
+.goal-preferences select { margin-top:4px; padding:6px; }
+.learning-home .goal-mode,.learning-home .home-error { margin-top:10px; font-size:13px; }
+.goal-mode { color:var(--muted); }
+.home-error { color:#a12830; }
+.goal-suggestion { margin-bottom:14px; padding:12px; background:var(--accent-soft); border-radius:8px; }
+
+.home-section-heading { align-items:baseline; margin-bottom:10px; }
+.text-action { padding:0; color:var(--accent); border:0; background:none; }
+.text-action:hover { text-decoration:underline; }
+.recent-course { align-items:center; padding:11px 16px; }
+.recent-description { justify-content:flex-start; align-items:baseline; }
+.recent-description h3 { font-size:15px; }
+.recent-description p,.recent-empty,.search-feedback { color:var(--muted); font-size:14px; }
+.recent-empty { padding:12px 16px; }
+.generation-records { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.generation-records h3 { overflow-wrap:anywhere; }
+
+.course-search { display:flex; gap:7px; max-width:375px; }
+.course-search input { flex:1; width:0; min-width:0; padding:7px 10px; }
+.course-search button { flex:none; }
+.learning-home .search-feedback { margin-top:7px; }
+.course-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:10px; }
+.course-card { display:flex; flex-direction:column; padding:10px; }
+.course-details { flex:1; display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:center; align-items:center; gap:3px 10px; padding:10px 5px 4px; }
+.course-state,.course-details h3,.course-details p { grid-column:1; }
+.course-state { color:var(--warning); font-size:12px; }
+.course-details h3 { font-size:20px; font-weight:720; }
+.course-details p { color:var(--muted); font-size:14px; line-height:1.5; }
+.course-details button { grid-column:2; grid-row:1 / span 3; white-space:nowrap; }
+.more-courses { margin-top:12px; }
+.learning-home .workspace-state { margin:10px 0 0; }
+.visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+
+@media (max-width:720px) {
+  .course-cards { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:480px) {
+  .course-details button { padding-inline:9px; }
+}
+</style>

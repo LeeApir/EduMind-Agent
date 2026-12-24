@@ -16,10 +16,11 @@ from test_free_plan_objective_contract import correct_example, original
 from test_p15_split_provider import only_pg_network as only_pg_network
 
 from app.agents import free_course_planning as current
+from legacy_generation.free_course_planning_sender import plan_once
 from app.models.free_course_planning import FreeCoursePlanningResult
 from app.services import free_course_planning as storage
-from app.services.free_course_recovery import Recovery
-from app.services.free_course_scheduler import POLICY
+from legacy_generation.free_course_recovery import Recovery
+from legacy_generation.free_course_scheduler import POLICY
 from app.services.free_course_snapshots import SnapshotError, SnapshotRepository
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -112,7 +113,7 @@ def test_v1_failure_and_v2_guidance_keep_owner_idempotency_and_immutable_source(
             data = await storage.load_inputs(db, owner, cid, fence.operation_id)
             await db.commit()
         g = Gateway(correct_example())
-        second_outcome = await current.plan_once(g, data, authorize_send=authorize)
+        second_outcome = await plan_once(g, data, authorize_send=authorize)
         assert second_outcome.state == "ready"
         async with AsyncSession(engine) as db:
             second = await storage.persist_outcome(

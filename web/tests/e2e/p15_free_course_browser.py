@@ -66,7 +66,7 @@ def main():
             capture("settings-return")
             page.get_by_role("button", name="← 返回原页面", exact=True).click()
             expect(entry).to_have_value(goal)
-            page.get_by_role("button", name="组织我的课程 →", exact=True).click()
+            page.get_by_role("button", name="组织我的课程", exact=True).click()
             page.get_by_text("明确 Mock：原始场景 1。", exact=False).wait_for(
                 timeout=20000
             )
@@ -148,11 +148,11 @@ def main():
                         "签核课程目录": "catalog",
                     }[name]
                 )
-            nav("学习")
+            nav("学习首页")
             page.get_by_label("这次学习的目标", exact=True).fill(
                 "学习数组与单链表，验证后续局部失败仍可阅读"
             )
-            page.get_by_role("button", name="组织我的课程 →", exact=True).click()
+            page.get_by_role("button", name="组织我的课程", exact=True).click()
             page.get_by_text("明确 Mock：原始场景 1。", exact=False).wait_for(
                 timeout=20000
             )

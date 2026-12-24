@@ -54,7 +54,6 @@ def main():
     )
     env = {k: v for k, v in os.environ.items() if not k.startswith("EDUMIND_")}
     env.update(
-        EDUMIND_CATALOG_TEST_PG_CONTAINER="edumind-phase1-t037-pg",
         PYTHONPATH=str(guard),
         T038_NETWORK_AUDIT=str(output / "network-audit.txt"),
     )

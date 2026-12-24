@@ -1,9 +1,9 @@
 'use strict';
 // All state is local fixture state. No fetch, storage, credentials or real scoring.
-let activeView = location.hash.slice(1) || 'home';
+let activeView = location.hash.slice(1).split('?')[0] || 'home';
 let returnView = 'home';
 let detailOpener;
-const viewNames = { home: '学习首页', plan: '生成大纲', course: '课程学习', graph: '图谱与路径', profile: '画像与掌握度', records: '学习记录', settings: '模型设置' };
+const viewNames = { home: '学习首页', plan: '生成大纲', course: '课程学习', graph: '图谱与路径', profile: '画像与掌握度', records: '学习记录', settings: '模型设置', catalog: '签核课程目录' };
 window.addEventListener('prototype:view', (event) => {
   if (event.detail === 'settings' && activeView !== 'settings') returnView = activeView;
   activeView = event.detail;
@@ -26,7 +26,10 @@ $('page-fixture').addEventListener('change', () => {
   }
 });
 $('state-action').addEventListener('click', () => showView(activeView, true));
-$('return-from-settings').addEventListener('click', () => showView(returnView, true));
+$('return-from-settings').addEventListener('click', () => {
+  if (fromLearningHome && returnView === 'home') location.assign(learningHomeUrl());
+  else showView(returnView, true);
+});
 function openDetail(title, body, opener) {
   detailOpener = opener || document.activeElement;
   $('detail-title').textContent = title;

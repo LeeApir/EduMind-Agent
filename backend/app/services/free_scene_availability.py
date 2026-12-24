@@ -10,15 +10,12 @@ from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.free_course_planning import validate_response as validate_plan
 from app.models.free_course import FreeCourseVersion
 from app.models.free_course_progress import FreeCourseEvent, FreeCourseStep
 from app.models.free_course_writes import FreeCourseOperation
 from app.models.free_scene_actions import FreeScenePresentation
 from app.models.free_scene_generation import FreeSceneGenerationResult
 from app.models.free_scene_validation import FreeSceneValidation
-from app.services.free_course_graph_links import suggest_node_links
-from app.services.free_course_planning import load_inputs as load_request
 from app.services.free_course_snapshots import (
     SnapshotError,
     SnapshotRepository,
@@ -26,7 +23,6 @@ from app.services.free_course_snapshots import (
     canonical,
     digest,
 )
-from app.services.free_scene_actions import prepare_presentation
 
 EVENT_SCHEMA = json.loads(Path(__file__).with_suffix(".events.json").read_text())
 FAILURES = {
@@ -133,6 +129,10 @@ async def commit_outline(
     graph_version: str | None = None,
 ) -> dict[str, Any]:
     """Publish a complete empty manifest/step list, never a first learnable scene."""
+    from app.agents.free_course_planning import validate_response as validate_plan
+    from app.services.free_course_graph_links import suggest_node_links
+    from app.services.free_course_planning import load_inputs as load_request
+
     repo = SnapshotRepository(db, owner)
     route = f"availability:outline:{cid}"
     fingerprint = digest(
@@ -217,6 +217,8 @@ async def commit_scene(
     fallback_reason: str | None = None,
 ) -> dict[str, Any]:
     repo = SnapshotRepository(db, owner)
+    from app.services.free_scene_actions import prepare_presentation
+
     route = f"availability:scene:{cid}"
     fingerprint = digest(
         "ready-commit",

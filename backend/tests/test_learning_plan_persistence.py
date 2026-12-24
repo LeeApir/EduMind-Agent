@@ -20,9 +20,7 @@ from app.services.learning_contract import LearningContractError, canonical, val
 from app.services.learning_plans import save_plan
 
 ROOT = Path(__file__).resolve().parents[2]
-SAMPLE = json.loads(
-    (ROOT / "docs/acceptance/phase-1-om-redesign/contract-examples.json").read_text()
-)
+SAMPLE = json.loads((Path(__file__).parent / "fixtures/shared_learning_plan.json").read_text())
 PLAN = SAMPLE["plan_record"]["plan"]
 REFS = {r["reference_id"]: r for r in PLAN["references"]}
 URL = os.getenv("EDUMIND_TEST_DATABASE_URL")

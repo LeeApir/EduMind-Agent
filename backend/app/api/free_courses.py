@@ -5,31 +5,28 @@ import json
 import re
 from collections.abc import AsyncIterator
 from datetime import datetime, timezone
-from os import getenv
 from threading import BoundedSemaphore
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
-from sqlalchemy import select, tuple_
+from sqlalchemy import and_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticated_session
 from app.core.database import database_session_factory
-from app.core.product_mode import catalog_only
+from app.core.product_mode import catalog_only, require_legacy_course_generation
 from app.models.auth import GuestSessionRecord
 from app.models.free_course import FreeCourse, FreeCourseVersion
 from app.services.free_course_answers import Answers, public_exercise
 from app.services.free_course_contract import SCHEMAS, validate
+from app.services.free_course_operations import HistoricalOperations
 from app.services.free_course_quality import Feedback, visibility_state
 from app.services.free_course_records import RecordKind, read_records
-from app.services.free_course_recovery import Recovery
 from app.services.free_course_revision import Revisions
-from app.services.free_course_scheduler import Scheduler
 from app.services.free_course_snapshots import SnapshotError, SnapshotRepository
 from app.services.free_course_tutor import TutorTurns
-from app.services.free_course_tutor_scheduler import TutorRecovery
 from app.services.free_scene_availability import read_events, read_ready_scene
 
 router = APIRouter(prefix="/api/free-courses", tags=["Free Courses"])
@@ -83,27 +80,9 @@ async def manifest(db: AsyncSession, owner: UUID, cid: UUID, version: int) -> di
     )
 
 
-@router.post("", status_code=201)
-async def create(
-    body: dict[str, Any], current: Owner, sessions: Sessions, idempotency_key: Key
-) -> JSONResponse:
-    enabled()
-    validate("CreateCourse", body)
-    code = body.get("code_language", "c")
-    if getenv("EDUMIND_HEAD_GOAL_DEVELOPMENT") == "1":
-        from app.services.head_course_generation import development_enabled, enqueue
-
-        if development_enabled():
-            result = await enqueue(sessions, current.user.id, body, idempotency_key)
-            return reply("CreatedCourse", result, 201)
-    result = await Scheduler(sessions).enqueue(
-        current.user.id,
-        body["goal"],
-        key=idempotency_key,
-        teaching_language=body.get("teaching_language", "zh-CN"),
-        code_language="C" if code == "c" else None,
-    )
-    return reply("CreatedCourse", result, 201)
+@router.post("", status_code=201, dependencies=[Depends(require_legacy_course_generation)])
+async def create() -> None:
+    raise AuthFailure(409, "FREE_COURSE_DISABLED", "Legacy course generation has been retired.")
 
 
 @router.get("")
@@ -114,38 +93,63 @@ async def courses(
     cursor: str | None = None,
 ) -> JSONResponse:
     async with sessions() as db:
-        query = select(FreeCourse).where(FreeCourse.user_id == current.user.id)
+        query = (
+            select(
+                FreeCourse.id,
+                FreeCourse.original_goal,
+                FreeCourse.course_kind,
+                FreeCourse.endorsement,
+                FreeCourse.created_at,
+                FreeCourse.generated_classroom["title"].astext.label("om_classroom_title"),
+                FreeCourseVersion.version.label("head_version"),
+            )
+            .outerjoin(
+                FreeCourseVersion,
+                and_(
+                    FreeCourseVersion.id == FreeCourse.head_version_id,
+                    FreeCourseVersion.course_id == FreeCourse.id,
+                    FreeCourseVersion.user_id == FreeCourse.user_id,
+                ),
+            )
+            .where(FreeCourse.user_id == current.user.id)
+        )
         if cursor:
             try:
                 cid = UUID(cursor)
             except ValueError:
                 raise SnapshotError("INVALID_CURSOR") from None
-            anchor = await db.scalar(
-                select(FreeCourse).where(
-                    FreeCourse.id == cid, FreeCourse.user_id == current.user.id
+            anchor = (
+                await db.execute(
+                    select(FreeCourse.id, FreeCourse.created_at).where(
+                        FreeCourse.id == cid, FreeCourse.user_id == current.user.id
+                    )
                 )
-            )
+            ).one_or_none()
             if anchor is None:
                 raise SnapshotError("INVALID_CURSOR")
             query = query.where(
                 tuple_(FreeCourse.created_at, FreeCourse.id) < (anchor.created_at, anchor.id)
             )
         rows = (
-            await db.scalars(
+            await db.execute(
                 query.order_by(FreeCourse.created_at.desc(), FreeCourse.id.desc()).limit(limit + 1)
             )
         ).all()
         items = []
         for row in rows[:limit]:
-            owned = await SnapshotRepository(db, current.user.id).get_course(row.id)
             items.append(
                 dict(
                     course_id=str(row.id),
                     original_goal=row.original_goal,
                     course_kind=row.course_kind,
                     endorsement=row.endorsement,
-                    head_version=owned["head_version"],
+                    head_version=row.head_version,
                     created_at=row.created_at.isoformat(),
+                    **(
+                        {"om_classroom_title": row.om_classroom_title}
+                        if row.om_classroom_title
+                        else {}
+                    ),
                 )
             )
         return reply(
@@ -250,59 +254,20 @@ async def scene(
         return reply("SceneProjection", value)
 
 
-@router.post("/{course_id}/operations", status_code=202)
-async def operation(
-    course_id: UUID, body: dict[str, Any], current: Owner, sessions: Sessions, idempotency_key: Key
-) -> JSONResponse:
-    enabled()
-    kind = body.get("kind")
-    schema = {
-        "clarify": "ClarifyRequest",
-        "resume": "ResumeRequest",
-        "revise_scene": "ReviseRequest",
-        "adjust_outline": "AdjustRequest",
-    }.get(str(kind))
-    if schema is None:
-        raise SnapshotError("INVALID_API_INPUT")
-    validate(schema, body)
-    if kind in ("resume", "clarify"):
-        result = await Recovery(sessions).start(
-            current.user.id,
-            course_id,
-            kind=kind,
-            source_operation_id=UUID(body["source_operation_id"]),
-            expected_head=body["expected_head_version"],
-            supplement=body.get("supplement"),
-            key=idempotency_key,
-        )
-    else:
-        result = await Revisions(sessions).start(
-            current.user.id,
-            course_id,
-            kind=str(kind),
-            base=body["expected_head_version"],
-            scene_id=UUID(body["scene_id"]) if kind == "revise_scene" else None,
-            instruction=body["instruction"],
-            impact_digest=body["impact_digest"],
-            key=idempotency_key,
-        )
-    return reply("AcceptedOperation", result, 202)
-
-
-async def operation_recovery(
-    sessions: async_sessionmaker[AsyncSession], owner: UUID, cid: UUID, oid: UUID
-) -> Recovery:
-    async with sessions() as db:
-        op = await SnapshotRepository(db, owner)._operation(cid, oid)
-        tutor = op.kind == "tutor_turn"
-    return TutorRecovery(sessions) if tutor else Recovery(sessions)
+@router.post(
+    "/{course_id}/operations",
+    status_code=202,
+    dependencies=[Depends(require_legacy_course_generation)],
+)
+async def operation() -> None:
+    raise AuthFailure(409, "FREE_COURSE_DISABLED", "Legacy course generation has been retired.")
 
 
 @router.get("/{course_id}/operations/{operation_id}")
 async def operation_read(
     course_id: UUID, operation_id: UUID, current: Owner, sessions: Sessions
 ) -> JSONResponse:
-    service = await operation_recovery(sessions, current.user.id, course_id, operation_id)
+    service = HistoricalOperations(sessions)
     view = await service.read_operation(current.user.id, course_id, operation_id)
     return reply("TutorOperation" if view["kind"] == "tutor_turn" else "Operation", view)
 
@@ -317,8 +282,14 @@ async def cancel(
     idempotency_key: Key,
 ) -> JSONResponse:
     validate("CancelRequest", body)
-    service = await operation_recovery(sessions, current.user.id, course_id, operation_id)
-    view = await service.cancel(current.user.id, course_id, operation_id, key=idempotency_key)
+    service = HistoricalOperations(sessions)
+    view = await service.cancel(
+        current.user.id,
+        course_id,
+        operation_id,
+        key=idempotency_key,
+        finish_if_idle=True,
+    )
     return reply("TutorOperation" if view["kind"] == "tutor_turn" else "Operation", view)
 
 
@@ -403,7 +374,7 @@ async def raw_event_frames(
                 events = await read_events(db, owner, cid, oid, after=after)
             except SnapshotError:
                 return
-        service = await operation_recovery(sessions, owner, cid, oid)
+        service = HistoricalOperations(sessions)
         view = await service.read_operation(owner, cid, oid)
         for event in events:
             validate("TutorEvent" if view["kind"] == "tutor_turn" else "Event", event)
@@ -452,7 +423,7 @@ async def events(
     cursor = last if last is not None else after or 0
     async with sessions() as db:
         await read_events(db, current.user.id, course_id, operation_id, after=cursor)
-    service = await operation_recovery(sessions, current.user.id, course_id, operation_id)
+    service = HistoricalOperations(sessions)
     view = await service.read_operation(current.user.id, course_id, operation_id)
     if view["state"] in TERMINAL and cursor == view["last_event_id"]:
         return Response(status_code=204, headers={"Cache-Control": "no-store"})
@@ -473,16 +444,13 @@ async def events(
     )
 
 
-@router.post("/{course_id}/tutor-turns", status_code=202)
-async def tutor_create(
-    course_id: UUID, body: dict[str, Any], current: Owner, sessions: Sessions, idempotency_key: Key
-) -> JSONResponse:
-    enabled()
-    return reply(
-        "TutorReceipt",
-        await TutorTurns(sessions).enqueue(current.user.id, course_id, body, key=idempotency_key),
-        202,
-    )
+@router.post(
+    "/{course_id}/tutor-turns",
+    status_code=202,
+    dependencies=[Depends(require_legacy_course_generation)],
+)
+async def tutor_create() -> None:
+    raise AuthFailure(409, "FREE_COURSE_DISABLED", "Legacy course generation has been retired.")
 
 
 @router.get("/{course_id}/tutor-turns/{turn_id}")

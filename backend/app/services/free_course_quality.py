@@ -497,7 +497,7 @@ class Maintenance:
                         )
                     )
                 if action == "confirm_defect":
-                    from app.services.free_course_scheduler import Lease, Scheduler
+                    from app.services.free_course_operations import Lease, OperationLedger
 
                     for oid in impact["operation_ids"]:
                         op = await repo._operation(cid, UUID(oid))
@@ -507,7 +507,7 @@ class Maintenance:
                         op.cancel_requested_at = await repo._now()
                         op.lease_epoch += 1
                         op.lease_token = op.lease_expires_at = None
-                        await Scheduler(self.sessions)._event(
+                        await OperationLedger()._event(
                             db,
                             Lease(owner, cid, WriteFence(op.id, op.lease_epoch, uuid4())),
                             "cancel_requested",

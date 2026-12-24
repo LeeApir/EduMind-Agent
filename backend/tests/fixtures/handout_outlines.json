@@ -1,0 +1,33 @@
+{
+  "melody": [
+    {"id": "scene_1", "type": "slide", "order": 1, "title": "什么是旋律"},
+    {"id": "scene_2", "type": "slide", "order": 2, "title": "音阶与音高材料"},
+    {"id": "scene_3", "type": "interactive", "order": 3, "title": "动手拼旋律：音高与节奏的组合", "widget_type": "simulation"},
+    {"id": "scene_4", "type": "slide", "order": 4, "title": "旋律的走向与轮廓"},
+    {"id": "scene_5", "type": "quiz", "order": 5, "title": "阶段小测：旋律基础"},
+    {"id": "scene_6", "type": "slide", "order": 6, "title": "乐句、动因与重复"},
+    {"id": "scene_7", "type": "slide", "order": 7, "title": "终止与旋律的收束"},
+    {"id": "scene_8", "type": "quiz", "order": 8, "title": "综合测验：旋律构成"},
+    {"id": "scene_9", "type": "slide", "order": 9, "title": "总结：写出好听旋律的要点"}
+  ],
+  "insertion": [
+    {"id": "scene_1", "type": "slide", "order": 1, "title": "课程导入：什么是单链表？"},
+    {"id": "scene_2", "type": "slide", "order": 2, "title": "初始状态：空链表 head = NULL"},
+    {"id": "scene_3", "type": "slide", "order": 3, "title": "头插法核心：为什么顺序不能反？"},
+    {"id": "scene_4", "type": "interactive", "order": 4, "title": "交互演示：一步步执行头插法", "widget_type": "code", "widget_language": "c"},
+    {"id": "scene_5", "type": "quiz", "order": 5, "title": "小测验：头插法步骤理解"},
+    {"id": "scene_6", "type": "slide", "order": 6, "title": "完整示例：插入 4 和 7"},
+    {"id": "scene_7", "type": "slide", "order": 7, "title": "总结与常见错误"}
+  ],
+  "threads": [
+    {"id": "scene_1", "type": "slide", "order": 1, "title": "课程导入：为什么需要并发"},
+    {"id": "scene_2", "type": "slide", "order": 2, "title": "什么是进程（Process）"},
+    {"id": "scene_3", "type": "slide", "order": 3, "title": "什么是线程（Thread）"},
+    {"id": "scene_4", "type": "quiz", "order": 4, "title": "随堂检测：概念辨析"},
+    {"id": "scene_5", "type": "slide", "order": 5, "title": "核心区别：资源、开销与通信"},
+    {"id": "scene_6", "type": "interactive", "order": 6, "title": "交互演示：进程与线程的切换开销", "widget_type": "simulation"},
+    {"id": "scene_7", "type": "slide", "order": 7, "title": "实战选型：何时用进程，何时用线程"},
+    {"id": "scene_8", "type": "quiz", "order": 8, "title": "综合测验：场景判断与应用"},
+    {"id": "scene_9", "type": "slide", "order": 9, "title": "总结与延伸"}
+  ]
+}

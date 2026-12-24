@@ -28,30 +28,20 @@ describe('durable course outline',()=>{
   it('stays in management when reopened from history, while keeping a readable scene entry',async()=>{
     fixture.ready=true;const w=mount(Outline,{props:{courseId:'c',operationId:'op',mode:'dynamic',autoEnter:false}});await flushPromises();expect(w.emitted('learn')).toBeUndefined();expect(w.text()).toContain('第一场景');expect(fixture.posts).toHaveLength(0);w.unmount();
   });
-  it('keeps adjustment text and suppresses automatic navigation while editing; cancel is explicit',async()=>{
-    const w=mount(Outline,{props:{courseId:'c',operationId:'op',mode:'dynamic'}});await flushPromises();await w.findAll('button').find(b=>b.text()==='调整大纲')!.trigger('click');await flushPromises();
-    await w.get('#outline-instruction').setValue('增加基础说明');fixture.ready=true;Stream.instances[0]!.send();await flushPromises();expect(w.emitted('learn')).toBeUndefined();expect(fixture.posts).toHaveLength(0);
-    await w.findAll('button').find(b=>b.text()==='停止当前生成')!.trigger('click');await flushPromises();expect(fixture.posts[0]!.path).toContain('/op/cancel');
-    await w.get('input[type=checkbox]').setValue(true);await w.get('form').trigger('submit');await flushPromises();
-    expect(JSON.parse(String(fixture.posts[1]!.init.body))).toEqual({kind:'adjust_outline',expected_head_version:1,instruction:'增加基础说明',impact_digest:'a'.repeat(64)});expect(w.emitted('operation')?.[0]).toEqual(['op-new']);w.unmount();
-  });
-  it('asks only actual clarification; blocks unknown transport and catalog-only new operations',async()=>{
-    fixture.state='awaiting_clarification';const w=mount(Outline,{props:{courseId:'c',operationId:'op',mode:'dynamic'}});await flushPromises();expect(w.get('#clarification').exists()).toBe(true);expect(Stream.instances).toHaveLength(0);
-    await w.get('#clarification').setValue('头插');await w.get('form').trigger('submit');await flushPromises();expect(JSON.parse(String(fixture.posts[0]!.init.body)).kind).toBe('clarify');w.unmount();
-    fixture.state='failed';fixture.unknown=true;fixture.posts=[];const unknown=mount(Outline,{props:{courseId:'c',operationId:'op',mode:'dynamic'}});await flushPromises();expect(unknown.text()).toContain('后续发送已暂停');expect(unknown.findAll('button').some(b=>b.text()==='确认继续缺失内容')).toBe(false);unknown.unmount();
+  it('allows stopping only the original operation and keeps old clarification visible',async()=>{
+    const w=mount(Outline,{props:{courseId:'c',operationId:'op',mode:'dynamic',autoEnter:false}});await flushPromises();
+    expect(w.text()).not.toContain('调整大纲');
+    await w.findAll('button').find(b=>b.text()==='停止当前生成')!.trigger('click');await flushPromises();
+    expect(fixture.posts.map(p=>p.path)).toEqual(['/api/free-courses/c/operations/op/cancel']);w.unmount();
+    fixture.state='awaiting_clarification';fixture.posts=[];const old=mount(Outline,{props:{courseId:'c',operationId:'op',mode:'dynamic'}});await flushPromises();
+    expect(old.text()).toContain('你希望理解哪种操作？');expect(old.find('form').exists()).toBe(false);expect(fixture.posts).toHaveLength(0);old.unmount();
   });
   it('refreshes same operation without POST; ignores late events after leaving',async()=>{
     let w=mount(Outline,{props:{courseId:'c',operationId:'op',mode:'dynamic'}});await flushPromises();const old=Stream.instances[0]!;w.unmount();fixture.ready=true;old.send();await flushPromises();expect(w.emitted('learn')).toBeUndefined();
     w=mount(Outline,{props:{courseId:'c',operationId:'op',mode:'catalog_only'}});await flushPromises();expect(fixture.posts).toHaveLength(0);expect(w.emitted('learn')?.[0]).toEqual([1,'s']);w.unmount();
   });
-  it('restores an in-progress outline edit across refresh without auto entering',async()=>{
-    sessionStorage.setItem('edumind:free:outline-edit:owner:c',JSON.stringify({editing:true,instruction:'保留修改意图'})); fixture.ready=true;
-    const w=mount(Outline,{props:{courseId:'c',operationId:'op',mode:'dynamic'}});await flushPromises();
-    expect((w.get('#outline-instruction').element as HTMLTextAreaElement).value).toBe('保留修改意图');expect(w.emitted('learn')).toBeUndefined();
-    Stream.instances[0]!.listeners.get('error')?.(new Event('error'));await flushPromises();expect(w.text()).not.toContain('进度事件无效');w.unmount();
-  });
-  it('requires explicit new-operation consent to resume missing content',async()=>{
+  it('does not resume retired missing content even when dynamic is enabled',async()=>{
     fixture.state='cancelled';const w=mount(Outline,{props:{courseId:'c',operationId:'op',mode:'dynamic'}});await flushPromises();
-    expect(fixture.posts).toHaveLength(0);await w.get('input[type=checkbox]').setValue(true);await w.findAll('button').find(b=>b.text()==='确认继续缺失内容')!.trigger('click');await flushPromises();expect(JSON.parse(String(fixture.posts[0]!.init.body))).toEqual({kind:'resume',expected_head_version:1,source_operation_id:'op'});w.unmount();
+    expect(w.text()).not.toContain('确认继续缺失内容');expect(fixture.posts).toHaveLength(0);w.unmount();
   });
 });

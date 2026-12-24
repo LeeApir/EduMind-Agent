@@ -56,11 +56,13 @@ def test_mvp03_writes_are_owner_scoped_csrf_protected_and_idempotent() -> None:
             assert operation["security"] == [{"sessionCookie": []}]
             if method in {"post", "patch", "put", "delete"}:
                 names = _parameter_names(operation)
-                assert {"X-CSRF-Token", "Idempotency-Key"} <= names
+                assert "X-CSRF-Token" in names
+                if path != "/api/learning-units/{learningUnitId}/classroom/messages":
+                    assert "Idempotency-Key" in names
                 assert {"401", "403", "409"} <= set(operation["responses"])
                 request = operation.get("requestBody", {})
                 assert "user_id" not in json.dumps(request).lower()
-    for suffix in ("/mode", "/messages", "/controls", "/debate", "/debate/{resultId}/exit"):
+    for suffix in ("/mode", "/controls", "/debate", "/debate/{resultId}/exit"):
         method = "patch" if suffix == "/mode" else "post"
         operation = SPEC["paths"]["/api/learning-units/{learningUnitId}/classroom" + suffix][method]
         assert "If-Match-Classroom-Revision" in _parameter_names(operation)
@@ -95,10 +97,16 @@ def test_export_is_read_only_and_mvp03_errors_are_stable() -> None:
 def test_model_generation_uses_post_sse_with_recoverable_operation_status() -> None:
     paths = SPEC["paths"]
     base = "/api/learning-units/{learningUnitId}/classroom"
-    for suffix in ("/messages", "/scenes/{sceneKey}/reexplanations", "/debate"):
+    for suffix in ("/scenes/{sceneKey}/reexplanations", "/debate"):
         operation = paths[base + suffix]["post"]
         assert "text/event-stream" in operation["responses"]["200"]["content"]
         assert "operation_id" in operation["description"]
+    retired = paths[base + "/messages"]["post"]
+    assert retired["deprecated"] is True
+    assert set(retired["responses"]) == {"401", "403", "409"}
+    assert "FREE_COURSE_DISABLED" in retired["responses"]["409"]["description"]
+    assert "Idempotency-Key" not in _parameter_names(retired)
+    assert "200" in paths[base + "/messages"]["get"]["responses"]
     assert "agent_start" in SPEC["x-classroom-stream-events"]
     status = paths["/api/classroom-operations/{operationId}"]["get"]
     assert status["security"] == [{"sessionCookie": []}]

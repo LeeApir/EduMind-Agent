@@ -22,9 +22,9 @@ from app.services.free_course_quality import (
     MaintenanceAuthority,
     local_authority,
 )
-from app.services.free_course_recovery import Recovery
-from app.services.free_course_revision import Revisions
-from app.services.free_course_scheduler import Scheduler
+from legacy_generation.free_course_recovery import Recovery
+from legacy_generation.free_course_revision import Revisions
+from legacy_generation.free_course_scheduler import Scheduler
 from app.services.free_course_snapshots import SnapshotError, SnapshotRepository
 from app.services.free_scene_availability import read_availability, read_ready_scene
 
@@ -383,7 +383,7 @@ def test_exercise_defect_disables_only_group_and_necessary_descendants():
     from test_free_scene_generation import response
 
     from app.services.free_course_exercise_identity import exercise_identity
-    from app.services.free_course_scheduler import Reply
+    from legacy_generation.free_course_scheduler import Reply
 
     async def action(r, s, recovery, sessions, owner, other):
         created = await s.enqueue(owner, GOAL, key="create")

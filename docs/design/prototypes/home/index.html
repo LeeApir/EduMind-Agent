@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>学习首页 · EduMind</title>
+  <link rel="stylesheet" href="../stack-v2/bootstrap.min.css">
+  <link rel="stylesheet" href="../stack-v2/studio.css">
+  <link rel="stylesheet" href="../binary-search/binary-search.css">
+  <link rel="stylesheet" href="workspace-shell.css">
+  <link rel="stylesheet" href="home.css">
+</head>
+<body>
+  <div class="learning-shell">
+    <aside class="learning-sidebar" id="workspace-sidebar" hidden></aside>
+    <div class="learning-body">
+      <header class="learning-topline">学习空间 / 学习首页</header>
+      <main class="workspace home home-content">
+        <section class="study-card goal-card" aria-labelledby="goal-title">
+          <h1 id="goal-title">今天，你想弄懂什么？</h1>
+          <form id="goal-form" action="../phase-1.5-learning/index.html?from=home#plan">
+            <label for="learning-goal">这次学习的目标</label>
+            <textarea id="learning-goal" rows="3" maxlength="4000" required placeholder="例如：我懂 C 的基础语法，想看明白链表头插法的指针变化"></textarea>
+            <div class="goal-footer">
+              <details class="goal-preferences">
+                <summary>学习偏好（可选）</summary>
+                <label for="code-language">代码语言</label>
+                <select id="code-language">
+                  <option value="c">C 语言</option>
+                  <option value="">不指定代码语言</option>
+                </select>
+              </details>
+              <button class="primary" type="submit">组织我的课程</button>
+            </div>
+          </form>
+        </section>
+
+        <section aria-labelledby="recent-title">
+          <div class="home-section-heading">
+            <h2 id="recent-title">继续学习</h2>
+            <a class="home-text-link" href="../phase-1.5-learning/index.html?from=home#records" data-workspace-link>查看学习记录</a>
+          </div>
+          <div class="study-card recent-course" id="recent-course" hidden>
+            <div class="recent-description">
+              <span id="recent-course-name"></span>
+              <span id="recent-scene"></span>
+            </div>
+            <a id="recent-link" class="btn primary" href="" aria-describedby="recent-course-name recent-scene"></a>
+          </div>
+          <p class="study-card recent-empty" id="recent-empty">打开课程后，可以从这里继续。</p>
+        </section>
+
+        <section aria-labelledby="course-list-title">
+          <div class="home-section-heading">
+            <h2 id="course-list-title">数据结构课程</h2>
+            <a class="home-text-link" href="../phase-1.5-learning/index.html?from=home#catalog" data-workspace-link>打开签核课程目录</a>
+          </div>
+          <form id="course-search" role="search" aria-label="在体验课程中查找">
+            <label class="visually-hidden" for="course-keyword">课程关键词</label>
+            <input id="course-keyword" type="search" placeholder="例如：出栈、查找" autocomplete="off">
+            <button type="submit">找课程</button>
+          </form>
+          <p class="search-feedback" role="status"></p>
+          <div class="course-grid">
+            <article class="study-card course-card" data-course="stack-v2" aria-labelledby="stack-title">
+              <div class="stage-plot course-preview"></div>
+              <div class="course-details">
+                <small class="course-state">AI 生成草稿 · 未签核</small>
+                <h3 id="stack-title">栈与后进先出</h3>
+                <p>看懂栈顶如何随入栈、出栈而变化。</p>
+                <a class="btn primary course-entry" href="../stack-v2/classroom.html" aria-describedby="stack-title">进入课堂</a>
+              </div>
+            </article>
+            <article class="study-card course-card" data-course="binary-search" aria-labelledby="binary-title">
+              <div class="stage-plot binary-stage course-preview"></div>
+              <div class="course-details">
+                <small class="course-state">AI 生成草稿 · 未签核</small>
+                <h3 id="binary-title">二分查找</h3>
+                <p>用升序关系解释每次为什么能排除一段区间。</p>
+                <a class="btn primary course-entry" href="../binary-search/classroom.html" aria-describedby="binary-title">进入课堂</a>
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../stack-v2/lesson.js"></script>
+  <script src="../stack-v2/plates.js"></script>
+  <script src="../binary-search/course.js"></script>
+  <script src="../binary-search/lesson.js"></script>
+  <script src="../binary-search/diagram.js"></script>
+  <script src="../stack-v2/progress.js"></script>
+  <script src="workspace-shell.js"></script>
+  <script src="home.js"></script>
+</body>
+</html>

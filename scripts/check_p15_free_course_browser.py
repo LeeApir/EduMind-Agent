@@ -104,7 +104,6 @@ def run(run_id):
     output.mkdir(exist_ok=False)
     import run_catalog_db_tests
 
-    run_catalog_db_tests.CONTAINER = "edumind-phase1-t037-pg"
     database = "edumind_catalog_p15_t036_" + run_id
     env = run_catalog_db_tests.test_environment(database)
     env = {

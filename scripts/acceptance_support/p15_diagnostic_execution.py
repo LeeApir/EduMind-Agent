@@ -201,7 +201,7 @@ async def run_slot(slot, sessions, adapter, ledger, batch, package):
     from app.models.free_course_scheduler import FreeCourseAttempt, FreeCourseSettlement
     from app.models.free_course_writes import FreeCourseOperation
     from app.models.learning import StudentProfile
-    from app.services.free_course_scheduler import Scheduler
+    from legacy_generation.free_course_scheduler import Scheduler
     from app.services.provider_gateway import ChatMessage, StructuredRequest, TextRequest
 
     if slot["kind"] == "probe":

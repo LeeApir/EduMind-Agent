@@ -1,0 +1,123 @@
+.learning-shell {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  min-height: 100vh;
+}
+.learning-sidebar[hidden] { display: none; }
+.learning-sidebar {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: auto;
+  padding: 32px 15px 20px;
+  border-right: 1px solid var(--edumind-line);
+  background: #fff;
+  color: var(--edumind-ink);
+  font: 15px/1.6 var(--edumind-font);
+}
+.workspace-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0 10px 42px;
+  color: var(--edumind-ink);
+  font-size: 19px;
+  font-weight: 740;
+  line-height: 1.1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.workspace-brand-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  border-radius: 14px 4px 14px 4px;
+  background: var(--edumind-blue);
+  color: white;
+  font-size: 26px;
+}
+.workspace-brand small {
+  display: block;
+  margin-top: 6px;
+  color: var(--edumind-muted);
+  font-size: 10px;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+.workspace-nav-title {
+  margin: 0 12px 10px;
+  color: var(--edumind-muted);
+  font-size: 12px;
+}
+.workspace-navigation {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.workspace-navigation a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 45px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  color: var(--edumind-ink);
+  font-size: 14px;
+  text-decoration: none;
+}
+.workspace-navigation svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.workspace-navigation a:hover { background: var(--edumind-canvas); }
+.workspace-navigation a[aria-current="page"] {
+  background: var(--edumind-tint);
+  color: var(--edumind-blue);
+  font-weight: 680;
+}
+.workspace-settings { margin-top: auto; padding-top: 32px; }
+.workspace-settings nav { padding-top: 15px; border-top: 1px solid var(--edumind-line); }
+
+.learning-body { min-width: 0; }
+.learning-topline {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-height: 67px;
+  padding: 0 clamp(18px, 3vw, 42px);
+  border-bottom: 1px solid var(--edumind-line);
+  background: #fff;
+  color: var(--edumind-muted);
+  font: 13px/1.6 var(--edumind-font);
+}
+.learning-topline a { margin-left: auto; color: var(--edumind-blue); text-decoration: none; }
+.learning-topline a:hover { text-decoration: underline; }
+.learning-sidebar a:focus-visible, .learning-topline a:focus-visible {
+  outline: 2px solid var(--edumind-focus);
+  outline-offset: 3px;
+}
+
+@media (max-width: 850px) {
+  .learning-shell { grid-template-columns: minmax(0, 1fr); }
+  .learning-sidebar { position: static; height: auto; padding: 15px 18px; border-width: 0 0 1px; border-style: solid; }
+  .workspace-brand { margin: 0 0 14px; }
+  .workspace-nav-title { margin-left: 0; }
+  .workspace-navigation { display: flex; flex-wrap: wrap; }
+  .workspace-navigation a { min-height: 36px; padding-inline: 8px; }
+  .workspace-settings { padding-top: 10px; }
+  .workspace-settings nav { padding-top: 10px; }
+  .learning-topline { min-height: 46px; }
+}

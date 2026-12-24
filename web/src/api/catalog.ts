@@ -33,12 +33,23 @@ function invalid(): never { throw new CatalogRequestError("课程响应无效，
 function commandHeaders(csrf: string, key: string): Record<string, string> {
   return { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": key };
 }
-export async function loadProductMode(fetchImpl: FetchLike = fetch): Promise<"catalog_only" | "dynamic"> {
+export async function loadRuntimeScope(fetchImpl: FetchLike = fetch):
+  Promise<{ mode: "catalog_only" | "dynamic"; courseGenerationAvailable: boolean; testCourseCatalog: boolean }> {
   const data = await request("/api/runtime", {}, fetchImpl);
-  if (!object(data) || !["catalog_only", "dynamic"].includes(String(data.mode))) invalid();
-  return data.mode as "catalog_only" | "dynamic";
+  if (!object(data) || (data.mode !== "catalog_only" && data.mode !== "dynamic")) invalid();
+  return {
+    mode: data.mode,
+    courseGenerationAvailable: data.mode === "dynamic" && data.om_generation_available === true,
+    testCourseCatalog: data.test_course_catalog === true,
+  };
+}
+export async function loadProductMode(fetchImpl: FetchLike = fetch): Promise<"catalog_only" | "dynamic"> {
+  return (await loadRuntimeScope(fetchImpl)).mode;
 }
 const pendingSessions = new WeakMap<FetchLike, Promise<{ owner: string; csrf: string }>>();
+export async function readCatalogIdentity(signal?: AbortSignal, fetchImpl: FetchLike = fetch) {
+  return catalogIdentity(await request("/api/auth/session", { signal }, fetchImpl));
+}
 export function ensureCatalogSession(fetchImpl: FetchLike = fetch): Promise<{ owner: string; csrf: string }> {
   const pending = pendingSessions.get(fetchImpl);
   if (pending) return pending;
@@ -53,6 +64,9 @@ async function readCatalogSession(fetchImpl: FetchLike): Promise<{ owner: string
     if (!(error instanceof CatalogRequestError) || error.status !== 401) throw error;
     data = await request("/api/auth/guest", { method: "POST" }, fetchImpl);
   }
+  return catalogIdentity(data);
+}
+function catalogIdentity(data: unknown) {
   if (!object(data) || !object(data.user) || typeof data.user.id !== "string"
     || typeof data.csrf_token !== "string" || !data.csrf_token) invalid();
   return { owner: data.user.id, csrf: data.csrf_token };

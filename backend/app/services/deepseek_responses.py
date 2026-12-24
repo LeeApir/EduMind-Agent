@@ -25,6 +25,7 @@ from app.services.provider_gateway import (
     OutputTextCounts,
     ProviderError,
     ProviderErrorCode,
+    RejectionEvidence,
     StructuredRequest,
     StructuredResult,
     TextDelta,
@@ -112,7 +113,29 @@ def _retry_after_seconds(raw: str | None) -> float | None:
     return seconds if math.isfinite(seconds) and seconds >= 0 else None
 
 
-def _check_status(response: httpx.Response) -> None:
+async def _check_stream_status(response: httpx.Response) -> None:
+    evidence = None
+    if response.status_code == 429:
+        # Only explicit machine codes are evidence. Do not store vendor messages.
+        raw = bytearray()
+        try:
+            async for chunk in response.aiter_bytes():
+                if len(raw) + len(chunk) > 8192:
+                    break
+                raw.extend(chunk)
+            else:
+                payload = json.loads(raw)
+                reason = payload.get("error", {}).get("code")
+                if reason in ("insufficient_quota", "insufficient_balance"):
+                    evidence = RejectionEvidence.BALANCE
+                elif reason == "rate_limit_exceeded":
+                    evidence = RejectionEvidence.RATE_LIMIT
+        except (ValueError, AttributeError, RecursionError, httpx.HTTPError):
+            pass
+    _check_status(response, evidence)
+
+
+def _check_status(response: httpx.Response, evidence: RejectionEvidence | None = None) -> None:
     status = response.status_code
     if status in {401, 403}:
         raise ProviderError(ProviderErrorCode.AUTHENTICATION_FAILED)
@@ -121,6 +144,7 @@ def _check_status(response: httpx.Response) -> None:
     if status == 429:
         raise ProviderError(
             ProviderErrorCode.RATE_LIMITED,
+            rejection=evidence,
             retry_after_seconds=_retry_after_seconds(response.headers.get("Retry-After")),
         )
     if status in {408, 504}:
@@ -247,7 +271,11 @@ def _result(payload: object) -> TextResult:
             parts.append(part["text"])
     text = "".join(parts)
     if not text:
-        raise ProviderError(ProviderErrorCode.INVALID_OUTPUT)
+        raise ProviderError(
+            ProviderErrorCode.INVALID_OUTPUT,
+            output_failure_reason=OutputFailureReason.EMPTY_TEXT,
+            usage=_usage(payload),
+        )
     return TextResult(
         text=text,
         model_id=model,
@@ -357,7 +385,14 @@ class DeepSeekResponsesAdapter:
             },
         )
 
-    async def _response(self, body: dict[str, object]) -> TextResult:
+    async def _response(
+        self, body: dict[str, object], remaining: float | None = None
+    ) -> TextResult:
+        timeout = (
+            _TIMEOUT
+            if remaining is None
+            else httpx.Timeout(min(10.0, remaining), read=min(60.0, remaining))
+        )
         target, url, headers = self._target()
         body["model"] = self._settings.model
         headers["Accept"] = "application/json"
@@ -366,13 +401,13 @@ class DeepSeekResponsesAdapter:
                 transport=self._transport,
                 trust_env=False,
                 follow_redirects=False,
-                timeout=_TIMEOUT,
+                timeout=timeout,
             ) as client:
                 request = client.build_request("POST", url, headers=headers, json=body)
                 request.extensions["sni_hostname"] = target.hostname
                 response = await client.send(request, stream=True, follow_redirects=False)
                 try:
-                    _check_status(response)
+                    await _check_stream_status(response)
                     chunks: list[bytes] = []
                     size = 0
                     async for chunk in response.aiter_bytes():
@@ -411,7 +446,9 @@ class DeepSeekResponsesAdapter:
         return replace(_result(payload), transport_audit=audit)
 
     async def generate_text(self, request: TextRequest) -> TextResult:
-        return await self._response(_request_body(request, reasoning_effort=self._reasoning_effort))
+        return await self._response(
+            _request_body(request, reasoning_effort=self._reasoning_effort), request.step_timeout
+        )
 
     async def generate_structured(self, request: StructuredRequest) -> StructuredResult:
         try:
@@ -508,7 +545,7 @@ class DeepSeekResponsesAdapter:
                 wire_request.extensions["sni_hostname"] = target.hostname
                 response = await client.send(wire_request, stream=True, follow_redirects=False)
                 try:
-                    _check_status(response)
+                    await _check_stream_status(response)
                     saw_text = False
                     terminal = False
                     async for data in _sse_data(response.aiter_bytes()):

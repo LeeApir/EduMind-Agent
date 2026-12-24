@@ -8,9 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.auth import (
     COOKIE_NAME,
+    LOCAL_COOKIE_NAME,
     SESSION_LIFETIME_SECONDS,
     AuthenticatedSession,
+    AuthFailure,
     csrf_for_token,
+    local_workspace_owner,
     require_authenticated_session,
     token_hash,
     verify_origin,
@@ -36,16 +39,24 @@ async def create_guest_session(
     response: Response,
     session_factory: async_sessionmaker[AsyncSession] = Depends(database_session_factory),
 ) -> dict[str, object]:
-    """Create an anonymous user and durable server-side session in one transaction."""
-    verify_origin(request)
+    """Create a durable session for the local owner or a new anonymous user."""
+    local_owner = local_workspace_owner(request)
+    local = local_owner is not None
+    if not local:
+        verify_origin(request)
     now = datetime.now(timezone.utc)
     token = token_urlsafe(32)
-    user = User(is_guest=True, email=None, password_hash=None)
     async with session_factory() as db:
-        db.add(user)
-        await db.flush()
+        if local_owner is None:
+            user = User(is_guest=True, email=None, password_hash=None)
+            db.add(user)
+            await db.flush()
+        else:
+            user = await db.get(User, local_owner)
+            if user is None:
+                raise AuthFailure(503, "LOCAL_WORKSPACE_UNAVAILABLE", "The local owner is missing.")
         record = GuestSessionRecord(
-            token_hash=token_hash(token),
+            token_hash=token_hash(token, local=local),
             user_id=user.id,
             created_at=now,
             expires_at=now + timedelta(seconds=SESSION_LIFETIME_SECONDS),
@@ -53,7 +64,7 @@ async def create_guest_session(
         db.add(record)
         await db.commit()
     response.set_cookie(
-        key=COOKIE_NAME,
+        key=LOCAL_COOKIE_NAME if local else COOKIE_NAME,
         value=token,
         max_age=SESSION_LIFETIME_SECONDS,
         path="/",

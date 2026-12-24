@@ -1,16 +1,26 @@
 # 课程目录版部署说明
 
-## 阶段切换不代表部署授权（2026-10-21）
+## 运行范围
 
-P1已按[收敛交付范围](acceptance/phase-1-closeout-20261021/README.md)结束；Phase 1.5只完成活动账本切换，尚未启动开发、部署或试用。继续默认catalog_only及原签核清单，不得以旧冻结包、诊断成绩或本说明中的历史命令自动启用dynamic、追加真实Provider调用或导入未签核课程。T040质量和T041旧链性能均blocked；新链性能按新契约独立验收。
+Phase 2 的 5217 本地工作区按 [README](../README.md#5217-本地学习工作区) 运行，收尾和核验见[执行日志](../process_2.txt)。以下目录版步骤沿用 `catalog_only` 和原签核清单。阶段范围见 [PRD](PRD.md)。
 
-当前交付范围以 [PRD §0](PRD.md) 和 [ADR-0007](ADR/0007-curated-course-catalog.md) 为准。以下是未来获授权后的本地运行说明，本次T034只核对文档，未执行部署、迁移、课程导入或撤回。当前Compose使用Vite开发服务器和回环端口，不是公网生产部署方案。
+以下步骤用于本地目录版开发。Compose 使用 Vite 开发服务器和回环端口。历史隔离环境结果适用于各次记录的版本与范围。
 
 ## 配置与启动
 
 后端依赖使用 `backend/uv.lock`，前端使用 `web/pnpm-lock.yaml`。安装和Compose启动见[README](../README.md)。私有 `.env` 只配置本地数据库密码；目录版显式设置 `EDUMIND_PRODUCT_MODE=catalog_only` 并将三项 `EDUMIND_PROVIDER_*` 连接凭据置空。缺少或无效产品模式也关闭动态能力；`dynamic` 只保留给另行授权的历史开发回归，不用于目录交付。
 
-Compose的API启动先执行 `alembic upgrade head`；目录版退出时迁移链到 `0017_catalog_immutability`；Phase 1 开发链现增量到 `0025_animation_dsl_media`（目标部署仍需另行核验）。API、Web、PostgreSQL只绑定 `127.0.0.1` 的8000、5173、15432，可用配置覆盖端口。数据目录和媒体只读挂给API；学生无上传课程或在线发布接口。健康检查只表示服务活着，不表示已登记课程。
+Compose 项目为 `edumind`。目录版默认通过 `edumind-backend`、`edumind-web` 和 `edumind-postgres` 监听回环端口 8000、5173、15432。API 启动时执行 `alembic upgrade head`。运行前执行 `alembic heads` 核对源码版本，升级后对目标库执行 `alembic current`。数据目录和媒体只读挂给 API，课程需单独核验登记状态。
+
+## 批准附件回归的 Git 历史前提
+
+`test_free_course_compatibility.py` 的冻结附件检查及 `check_p15_free_course_integration.py::integrity` 通过现有恢复索引读取已退役原件。现存文件摘要不符立即失败；只有文件缺失才读取 `acceptance-retirement-trials-20261116.json` 中准确提交的原始字节，不自动恢复或联网获取。当前来源为 `787436a2c3a1b7806dada148c702374f771f536e`。
+
+运行这些检查的本地或 CI checkout 必须包含该提交及对应 blob；使用完整历史（如 GitHub Actions checkout 的 `fetch-depth: 0`），不要只复制工作区或使用 depth=1。仓库目前没有已配置的 CI 工作流，不能据本机结果声称远端 CI 已验证。可先从仓库根目录执行 `backend/.venv/bin/python -m pytest -q scripts/tests/test_archive_paths.py`，其中实际读取 UI／ADR0028 批准来源，并验证浅克隆明确失败、完整历史成功。缺少 Git 来源时报 `EVIDENCE_GIT_SOURCE_UNAVAILABLE`，不得跳过或用当前文件重新生成批准摘要。
+
+`python3 scripts/check_p15_free_course_integration.py --check` 仅核对批准附件和 T021 baseline 中的46份迁移源码完整性，不验证历史任务状态、旧日志、旧测试成绩或当前产品行为。输出中的通过只限这两类完整性检查。
+
+该脚本的 `--run rNN --output /tmp/edumind-p15-t035-rNN` 保留隔离分组执行能力；须另行获准后运行。汇总只写本次输出目录的 `summary.json`，并校验该次日志/XML摘要、退出码、失败/错误/跳过、测试数及实际case状态，不再覆盖或回读历史T035结果。T021/T035原件保持原范围，仅供追溯；本次入口调整未执行整套T035。
 
 ## 人工签核和受信登记
 
@@ -20,10 +30,10 @@ Compose的API启动先执行 `alembic upgrade head`；目录版退出时迁移�
 
 ```bash
 python3 scripts/verify_catalog_release.py
-python3 scripts/verify_catalog_exit.py
+python3 scripts/check_catalog_workflow.py
 ```
 
-预检应返回 `HUMAN_APPROVED`、审核人Lee和上述准确摘要。预检不写数据库；API启动也不会自动导入。现有发布入口是受信本地Python服务 `app.services.catalog_publication.publish_catalog`，没有一键生产导入CLI。部署操作者在获得目标数据库写入授权后，从宿主后端环境调用它：使用 `load_package` 读取包，使用 `trusted_release` 读取独立allowlist，将对应approval和受信digest传入，事务成功后显式commit。不得从学生请求或待导入包自动推导可信digest，不能用TEST_ONLY测试批准代替人工签核。
+`verify_catalog_release.py` 应返回 `HUMAN_APPROVED`、审核人Lee和上述准确摘要。`check_catalog_workflow.py`用于工作流静态检查；`verify_catalog_exit.py`依赖原环境及历史实验，仅用于追溯，不是通用部署预检。上述检查不写数据库；API启动也不会自动导入。现有发布入口是受信本地Python服务 `app.services.catalog_publication.publish_catalog`，没有一键生产导入CLI。部署操作者在获得目标数据库写入授权后，从宿主后端环境调用它：使用 `load_package` 读取包，使用 `trusted_release` 读取独立allowlist，将对应approval和受信digest传入，事务成功后显式commit。不得从学生请求或待导入包自动推导可信digest，不能用TEST_ONLY测试批准代替人工签核。
 
 登记后登录匿名会话读取 `GET /api/catalog`，确认版本/10节点；以CSRF及幂等键执行 `POST /api/catalog/sessions` 创建绑定该版本的单元。相同版本不能换内容；更改内容需新版本和新人工签核。同版本相同digest重复登记幂等，撤回后不能以旧签核重新批准。T046仅在独立测试库登记并最终撤回，并没有为开发或生产数据库完成这一步。
 
@@ -41,6 +51,27 @@ uv run --env-file ../.env.worker python scripts/run_animation_worker.py
 没有Worker时缓存媒体仍可读，新渲染会排队。Job写PostgreSQL，Worker重启回收过期租约，最多自动尝试两次；取消或旧尝试迟到结果不能发布。媒体必须经认证API获取MP4/SRT；学习单元撤回后已有资源、笔记、演示、新计分和对应媒体绑定均停止授权。
 
 Phase 1 T020增加固定Celery消费者与独立宿主控制器，运行接口、共享token锁目录、账本迁移和故障恢复边界见[动画队列说明](ANIMATION_QUEUE.md#t020消费者与宿主恢复)。消费者复用现有模板/容器限制，PG仍是任务事实来源；Worker父进程或子进程死亡后由独立控制器回收过期租约与残留容器。默认pg_poll及catalog_only不变，未执行生产切换。启用Celery时必须分别监管publisher、消费者和控制器；不能只启动Redis/消费者而遗漏宿主清理。
+
+### Celery操作步骤
+
+仅在另行获准、当前源码迁移完成、固定镜像就绪及私有ACL/broker配置存在后运行。默认仍为`pg_poll`，以下命令不自动授权切换现有Job。事务投递、租约、取消、路由切换与回滚机制统一见[动画队列](ANIMATION_QUEUE.md)。
+
+publisher可由Compose的`animation-queue` profile监管，或从后端目录显式运行（`--once`只执行一轮巡检/投递）：
+
+```bash
+cd backend
+uv run --frozen python scripts/run_animation_dispatcher.py
+```
+
+消费者与宿主控制器需两个独立终端或进程服务，在同一可信POSIX宿主及Docker daemon运行，使用同一私有媒体目录和`EDUMIND_RENDER_LOCK_ROOT`：
+
+```bash
+cd backend
+uv run --frozen --env-file ../.env.worker python scripts/run_animation_host_controller.py
+uv run --frozen --env-file ../.env.worker python -m app.workers.animation_consumer
+```
+
+publisher提供专用broker URL与数据库配置；消费者使用worker专用broker凭据，控制器只需数据库、Docker及目录配置，不复制API/Provider密钥环境。Compose不自动启动宿主消费者和控制器，不能只启动Redis和publisher就认为渲染链可用。
 
 ## Phase 1 审核 DSL 的隔离渲染（T027）
 
@@ -60,7 +91,7 @@ DSL当前使用T037固定字体镜像，构建和准确摘要见[DSL运行时](.
 
 受信操作者通过 `revoke_catalog(db, release_id)` 并commit撤回；没有学生撤回或管理后台。撤回不删除既有进度证据，不改历史评分；恢复教学须建立新的批准版本，不能修改已撤回release。
 
-数据库和媒体 `approved/entries`、`approved/objects` 同时间点成对备份/恢复，保留版本、签核和allowlist。具体命令见[README备份说明](../README.md#本地数据备份与恢复)及[容器恢复证据](acceptance/mvp-0.3-t031-compose-recovery.md)。恢复后核验批准版本、owner隔离、媒体摘要和撤回状态。`docker compose down`保留数据，`down -v`会删卷；当前没有自动备份、跨主机复制或生产灾备。
+数据库和媒体 `approved/entries`、`approved/objects` 同时间点成对备份/恢复，保留版本、签核和allowlist。具体命令见[README备份说明](../README.md#本地数据备份与恢复)及容器恢复证据（历史路径 `acceptance/mvp-0.3-t031-compose-recovery.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。恢复后核验批准版本、owner隔离、媒体摘要和撤回状态。`docker compose down`保留数据，`down -v`会删卷；当前没有自动备份、跨主机复制或生产灾备。
 
 ## 已知限制与部署前工作
 
@@ -68,8 +99,16 @@ DSL当前使用T037固定字体镜像，构建和准确摘要见[DSL运行时](.
 
 性能证据适用于本机单并发、固定浏览器/镜像和冻结工作树；“冷首屏”是新owner/浏览器/单元，API/DB进程仍热。不能据此承诺公网、高并发或全进程冷启动性能。详细门槛、原始结果及失败记录见[退出报告](acceptance/mvp-0.3-catalog-exit-20261003.md)。
 
-T034验收工作树中仍保留未提交的旧T033代码和证据；它们未纳入T034提交。当时的hash核验只证明冻结工作树一致。之后已对交付提交 `c7831d1` 建立干净checkout，锁定依赖新安装、生产Web构建、目录离线回归、新隔离库迁移及构建产物浏览器冒烟通过，见[已提交版本验证](acceptance/mvp-0.3-clean-checkout-20261003.md)。旧退出脚本依赖原 `.env` 和历史实验，不能直接在该checkout通过，原失败及冻结文件保留。此次不重跑媒体渲染/性能矩阵、不构建新部署镜像；未来部署前仍需固定实际发布源码、迁移/依赖/镜像及签核配置，补目标环境验证，不得自动启用动态能力、重开Provider测试或启动Phase 1。
+T034验收工作树中仍保留未提交的旧T033代码和证据；它们未纳入T034提交。当时的hash核验只证明冻结工作树一致。之后已对交付提交 `c7831d1` 建立干净checkout，锁定依赖新安装、生产Web构建、目录离线回归、新隔离库迁移及构建产物浏览器冒烟通过，见已提交版本验证（历史路径 `acceptance/mvp-0.3-clean-checkout-20261003.md`，见[来源与恢复](acceptance/ARCHIVE.md)）。旧退出脚本依赖原 `.env` 和历史实验，不能直接在该checkout通过，原失败及冻结文件保留。此次不重跑媒体渲染/性能矩阵、不构建新部署镜像；未来部署前仍需固定实际发布源码、迁移/依赖/镜像及签核配置，补目标环境验证，不得自动启用动态能力、重开Provider测试或启动Phase 1。
 
 ## T028 DSL Job开发实现
 
 [DSL Job v1](agents/animation-dsl-jobs-v1.md)新增API准备/SSE和owner私有Job/media来源；默认catalog_only拒绝动态路由，服务端DSL模型预算默认拒绝。临时凭据仅API内存，Worker无Provider权限，显式pg_poll/celery切换仍用旧运维函数名route_queued_template_jobs并兼容DSL资格。私有DSL缓存部署目录必须持久保存且只由API/Worker维护；显式GC以同namespace/key锁及非锁定PG引用检查保留正式文件，旧孤儿最短24h。0024/0025有保留新来源时拒绝降级；生产迁移/清理/部署未执行。T028验收为隔离PG、Redis、实际Linux容器和mock模型，不能替代真实模型画面/开放验收。
+
+## 本地重启与历史恢复检查的区别
+
+获准维护现有本地环境时，`docker compose restart postgres`及`docker compose restart api`保留现有容器与命名卷；每次重启后用`docker compose ps`观察状态，确认数据库就绪后再检查API。健康状态不证明课程、权限或媒体恢复正确，仍需按实际影响核对既有批准内容和owner读取。不要用`down -v`代替重启；数据库与媒体备份操作沿用[README](../README.md#本地数据备份与恢复)。
+
+原`compose-recovery.md`记录MVP 0.1-T033在当时OrbStack环境对已发布资源的重启读取验证，不证明当前版本、在途生成、课堂或动画Job恢复，也不替代生产备份演练。原文和完整命令可从[恢复索引](acceptance/ARCHIVE.md)按原路径取得。
+
+其`backend/tests/compose_recovery_check.py seed/check`是写入合成审核资源的历史实验工具，不是通用运维预检，本轮不执行、不修改。它在API容器`/tmp`保存一次性测试状态，不输出会话token；状态只适用于同一容器的restart，重建或down后不能据旧状态声称恢复通过。若另行授权复现实验，只在隔离环境重新seed；不要在真实学习数据库写入这些夹具。原验证保留测试资源以证明持久化，不能把删数据当作恢复成功。

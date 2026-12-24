@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.api import hybrid_learning
+from legacy_generation import hybrid_learning
 from app.services.knowledge_graph import default_knowledge_graph_repository
 
 

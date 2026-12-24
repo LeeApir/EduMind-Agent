@@ -15,11 +15,15 @@ CONTRACT: dict[str, Any] = json.loads(
 SCHEMAS: dict[str, Any] = CONTRACT["components"]["schemas"]
 
 
-def validate(name: str, value: Any) -> None:
+def contract_validator(name: str) -> Draft202012Validator:
     schema = json.loads(
         json.dumps({**SCHEMAS[name], "$defs": SCHEMAS}).replace("#/components/schemas/", "#/$defs/")
     )
-    if not Draft202012Validator(schema, format_checker=FormatChecker()).is_valid(value):
+    return Draft202012Validator(schema, format_checker=FormatChecker())
+
+
+def validate(name: str, value: Any) -> None:
+    if not contract_validator(name).is_valid(value):
         raise SnapshotError("INVALID_API_INPUT")
 
 
@@ -36,8 +40,21 @@ def public_openapi(base: dict[str, Any]) -> dict[str, Any]:
         base.setdefault("components", {}).setdefault(kind, {}).update(
             {"FreeCourse" + k: v for k, v in values.items()}
         )
+    retired_posts = {
+        "/api/free-courses",
+        "/api/free-courses/{course_id}/operations",
+        "/api/free-courses/{course_id}/tutor-turns",
+    }
     for path, methods in extra["paths"].items():
         for method, item in methods.items():
+            if method == "post" and path in retired_posts:
+                item["deprecated"] = True
+                item["description"] = "Legacy course generation has been retired."
+                item["responses"] = {
+                    code: response
+                    for code, response in item["responses"].items()
+                    if not code.startswith("2")
+                }
             # Authentication is cookie-backed; security scheme name references are keys.
             for security in item.get("security", []):
                 for key in list(security):

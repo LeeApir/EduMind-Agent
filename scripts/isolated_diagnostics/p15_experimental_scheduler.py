@@ -8,7 +8,7 @@ from copy import deepcopy
 from dataclasses import asdict, replace
 from uuid import UUID, uuid4
 from sqlalchemy import select, func
-from app.services.free_course_scheduler import (
+from legacy_generation.free_course_scheduler import (
     Adapter,
     Scheduler,
     Lease,
@@ -45,7 +45,7 @@ class ExperimentalScheduler(Scheduler):
             raise SnapshotError("EXECUTION_NOT_AUTHORIZED")
         async with self.sessions() as db, db.begin():
             repo, course, op = await self._locked(db, lease)
-            from app.services import free_course_revision as revisions
+            from legacy_generation import free_course_revision as revisions
 
             revision = await revisions.context(db, op.id)
             if revision is not None:

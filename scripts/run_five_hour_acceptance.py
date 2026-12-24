@@ -153,7 +153,6 @@ def isolated_environment():
     # Reuse an existing allowlisted test-only container; never discover a production DB URL.
     import run_catalog_db_tests as isolated
 
-    isolated.CONTAINER = "edumind-phase1-t037-pg"
     return isolated.test_environment(DATABASE)
 
 

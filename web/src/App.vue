@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref } from "vue";
-import { NButton, NInput, NTag } from "naive-ui";
+import { computed, onMounted, onBeforeUnmount, ref, watch } from "vue";
+import { NButton } from "naive-ui";
 
-import { LearningRequestError, errorFromPayload, startLearningSession, type GoalCandidate, type LearningEvent } from "./api/learningSessions";
+import { LearningRequestError, errorFromPayload, type GoalCandidate } from "./api/learningSessions";
 import { readHybridOperation, watchHybridOperation } from "./api/hybridReview";
 import TeachingNodeSummary from "./components/TeachingNodeSummary.vue";
-import type { TeachingBindingStatus, TeachingContext, TeachingMode } from "./api/teachingContext";
+import type { TeachingBindingStatus, TeachingContext } from "./api/teachingContext";
 import { ensureProfileSession } from "./api/profile";
 import LearningProgressPanel, {
   type PublishedResource,
@@ -21,8 +21,6 @@ import DebatePanel from "./components/DebatePanel.vue";
 import LearningControlsPanel from "./components/LearningControlsPanel.vue";
 import NotesDownload from "./components/NotesDownload.vue";
 import { ClassroomSpeechError, controlClassroom, loadClassroom, type LearningResourceType } from "./api/classroom";
-
-type StartLearningRequest = (goal: string) => Promise<void>;
 
 interface Resource extends PublishedResource {
   content: Record<string, unknown>;
@@ -53,11 +51,6 @@ interface SceneVersion {
   resources: Resource[];
 }
 
-const props = defineProps<{ startLearningRequest?: StartLearningRequest }>();
-const goal = ref("");
-const submittedGoal = ref("");
-const teachingMode = ref<TeachingMode>("target");
-const submittedTeachingMode = ref<TeachingMode>("target");
 const teachingContext = ref<TeachingContext | null>(null);
 const publishedTeachingContext = ref<TeachingContext | null>(null);
 const bindingStatus = ref<TeachingBindingStatus>(null);
@@ -72,7 +65,6 @@ const animationNodeId = ref("");
 const classroomRefreshToken = ref(0);
 const debateActive = ref(false);
 const operationId = ref("");
-const idempotencyKey = ref("");
 const csrfToken = ref("");
 const profileRefreshToken = ref(0);
 const pathTargetNodeId = ref("");
@@ -84,26 +76,23 @@ const goalCandidates = ref<GoalCandidate[]>([]);
 const clarificationReason = ref("");
 const approvalSource = ref("");
 const publicationVersion = ref<number | undefined>();
-let readyPublicationVersion: number | undefined;
-let generationController: AbortController | undefined;
 let stopReviewWatch: (() => void) | undefined;
 const phaseLabel = computed(() => ({ planning: "正在准备教学计划", generating: "正在生成场景内容",
   reviewing: "正在审核内容", consistency_check: "正在核对整堂课", awaiting_human: "等待人工复核",
   publishing: "正在发布正式课程" })[generationPhase.value] ?? "");
-onBeforeUnmount(() => { stopReviewWatch?.(); generationController?.abort(); learningGeneration += 1; });
+onBeforeUnmount(() => { stopReviewWatch?.(); learningGeneration += 1; });
 let learningGeneration = 0;
 let pendingResourceSelection: {
   signature: string;
   key: string;
   revision: number;
 } | null = null;
-const canSubmit = computed(() => Boolean(goal.value.trim())
-  && (requestState.value !== "loading" || goal.value.trim() !== submittedGoal.value));
 const selectedScene = computed(() => scenes.value.find((scene) => scene.id === selectedSceneId.value));
 const resources = computed<Resource[]>(() => publicationVersion.value
   ? scenes.value.flatMap((scene) => scene.resources) : selectedScene.value?.resources ?? []);
+const emit = defineEmits<{ courseActive: [active: boolean] }>();
+watch(() => resources.value.length > 0, active => emit('courseActive', active));
 const animationSceneVersion = computed(() => selectedScene.value?.version ?? 0);
-const classroomSceneVersion = computed(() => scenes.value.find((scene) => scene.isCurrent && ["intro", "explanation"].includes(scene.sceneKey))?.version ?? animationSceneVersion.value);
 const publishedResources = computed<PublishedResource[]>(() =>
   resources.value.map(({ id, type, version }) => ({ id, type, version })),
 );
@@ -115,14 +104,6 @@ function selectScene(sceneId: string): void {
   try { sessionStorage.setItem(selectionStorageKey(learningUnitId.value), sceneId); } catch { /* Optional. */ }
 }
 
-async function startLearning(): Promise<void> {
-  if (!canSubmit.value) return;
-  submittedGoal.value = goal.value.trim();
-  submittedTeachingMode.value = teachingMode.value;
-  resetAttempt();
-  await submitLearningRequest();
-}
-
 async function retryLearning(): Promise<void> {
   if (requestState.value === "loading") return;
   requestError.value = "";
@@ -130,6 +111,7 @@ async function retryLearning(): Promise<void> {
     const generation = learningGeneration;
     requestState.value = "loading";
     try {
+      await ensureSession();
       await recoverPublishedOperation(generation);
       if (generation === learningGeneration) requestState.value = "idle";
     } catch (error) {
@@ -139,137 +121,6 @@ async function retryLearning(): Promise<void> {
     }
     return;
   }
-  await submitLearningRequest();
-}
-
-async function regenerateLearning(): Promise<void> {
-  if (!submittedGoal.value || requestState.value === "loading") return;
-  submittedTeachingMode.value = teachingMode.value;
-  resetAttempt();
-  await submitLearningRequest();
-}
-
-function resetAttempt(): void {
-  teachingContext.value = null;
-  bindingStatus.value = null;
-  generationController?.abort();
-  stopReviewWatch?.();
-  readyPublicationVersion = undefined;
-  generationPhase.value = "";
-  goalCandidates.value = [];
-  clarificationReason.value = "";
-  learningGeneration += 1;
-  restoringUnit.value = false;
-  restoreUnitError.value = "";
-  requestError.value = "";
-  temporaryText.value = "";
-  reviewState.value = "idle";
-  pendingResourceSelection = null;
-  classroomRefreshToken.value += 1;
-  operationId.value = "";
-  try { sessionStorage.removeItem("edumind:last-learning-operation"); } catch { /* Optional. */ }
-  idempotencyKey.value = crypto.randomUUID();
-}
-
-async function submitLearningRequest(): Promise<void> {
-  const generation = learningGeneration;
-  const requestGoal = submittedGoal.value;
-  const requestKey = idempotencyKey.value;
-  let recoveryAttempted = false;
-  requestState.value = "loading";
-  try {
-    if (props.startLearningRequest) {
-      await props.startLearningRequest(requestGoal);
-      if (generation !== learningGeneration) return;
-      profileRefreshToken.value += 1;
-      requestState.value = "idle";
-      return;
-    }
-    const csrf = await ensureSession();
-    if (generation !== learningGeneration) return;
-    let readyUnitId = "";
-    generationController = new AbortController();
-    await startLearningSession({
-      signal: generationController.signal,
-      goal: requestGoal,
-      teachingMode: submittedTeachingMode.value,
-      csrfToken: csrf,
-      idempotencyKey: requestKey,
-      onEvent: (event) => {
-        if (generation !== learningGeneration) return;
-        readyUnitId = applyLearningEvent(event) || readyUnitId;
-      },
-    });
-    if (generation !== learningGeneration) return;
-    if (readyUnitId) {
-      await loadPublishedUnit(readyUnitId, generation, undefined, readyPublicationVersion);
-    } else if (operationId.value) {
-      recoveryAttempted = true;
-      await recoverPublishedOperation(generation);
-    } else {
-      throw new Error("未收到操作状态，请恢复原请求。");
-    }
-    if (generation === learningGeneration) requestState.value = "idle";
-  } catch (error: unknown) {
-    if (generation !== learningGeneration) return;
-    if (error instanceof LearningRequestError && error.operationId) operationId.value = error.operationId;
-    let recoveryError: unknown;
-    if (operationId.value && !recoveryAttempted
-      && !(error instanceof LearningRequestError && !error.retryable)) {
-      try {
-        await recoverPublishedOperation(generation);
-        if (generation === learningGeneration) requestState.value = "idle";
-        return;
-      } catch (failure) {
-        recoveryError = failure;
-      }
-    }
-    if (generation !== learningGeneration) return;
-    const failure = recoveryError ?? error;
-    requestError.value = failure instanceof Error && failure.message
-      ? failure.message
-      : "暂时无法开始学习，请检查网络后重试。";
-    generationPhase.value = "";
-    if (failure instanceof LearningRequestError && !failure.retryable) temporaryText.value = "";
-    if (failure instanceof LearningRequestError && failure.code === "GOAL_CLARIFICATION_REQUIRED") {
-      goalCandidates.value = failure.candidates;
-      clarificationReason.value = failure.reason ?? "unknown";
-    }
-    requestState.value = "error";
-  }
-}
-
-function applyLearningEvent(event: LearningEvent): string {
-  const eventOperationId = stringValue(event.data.operation_id);
-  if (eventOperationId) {
-    operationId.value = eventOperationId;
-    if (event.type === "agent_start") {
-      try { sessionStorage.setItem("edumind:last-learning-operation", eventOperationId); } catch { /* Optional. */ }
-    }
-  }
-  if (event.type === "stage_changed" || event.type === "agent_start") generationPhase.value = stringValue(event.data.phase || event.data.stage);
-  if (event.type === "teaching_selected") {
-    teachingContext.value = event.data.teaching_context as TeachingContext;
-    bindingStatus.value = "bound";
-  }
-  if (event.type === "review_required") {
-    reviewState.value = "awaiting_human";
-    temporaryText.value = "";
-  }
-  if (event.type === "agent_start" && event.data.stage === "preparing") {
-    profileRefreshToken.value += 1;
-  } else if (event.type === "token" && event.data.temporary === true) {
-    temporaryText.value += stringValue(event.data.delta);
-  } else if (event.type === "stage_changed" && event.data.stage === "reviewing") {
-    reviewState.value = "reviewing";
-  } else if (event.type === "review_reject") {
-    reviewState.value = "rejected";
-  } else if (event.type === "scene_ready") {
-    reviewState.value = "published";
-    readyPublicationVersion = typeof event.data.publication_version === "number" ? event.data.publication_version : undefined;
-    return stringValue(event.data.learning_unit_id);
-  }
-  return "";
 }
 
 async function ensureSession(): Promise<string> {
@@ -326,9 +177,9 @@ async function recoverPublishedOperation(generation: number): Promise<void> {
       requestError.value = "本次课程未发布，已有课程仍可学习。";
       return;
     }
-    throw new Error("原请求已失败或取消。恢复不会再次生成；需要新内容请明确选择“重新生成”。");
+    throw new Error("原请求已失败或取消。可以从学习首页生成新课程。");
   }
-  throw new Error("原请求尚未发布，请等待后重试恢复；不会重复生成。");
+  throw new Error("原请求尚未发布，可以重新读取状态。");
 }
 
 async function loadPublishedUnit(
@@ -432,19 +283,18 @@ async function restoreRecentUnit(): Promise<void> {
     const savedVersion = Number(sessionStorage.getItem(`edumind:publication:${unitId}`));
     await loadPublishedUnit(unitId, token, undefined, Number.isSafeInteger(savedVersion) && savedVersion > 0 ? savedVersion : undefined);
   } catch {
-    if (token === learningGeneration) restoreUnitError.value = "上次学习资源暂时无法读取。可以重试读取或开始新目标。";
+    if (token === learningGeneration) restoreUnitError.value = "上次学习资源暂时无法读取。可以重试读取。";
   } finally {
     if (token === learningGeneration) restoringUnit.value = false;
   }
 }
 onMounted(async () => {
-  if (props.startLearningRequest) return;
   await restoreRecentUnit();
   let saved = "";
   try { saved = sessionStorage.getItem("edumind:last-learning-operation") ?? ""; } catch { /* Optional. */ }
   if (!/^[A-Za-z0-9_-]{4,128}$/.test(saved)) return;
   operationId.value = saved;
-  try { await recoverPublishedOperation(learningGeneration); } catch { /* Explicit recovery stays available. */ }
+  try { await ensureSession(); await recoverPublishedOperation(learningGeneration); } catch (error) { requestState.value = "error"; requestError.value = error instanceof Error ? error.message : "原记录暂时无法读取。"; }
 });
 
 function handleQuizSubmitted(): void {
@@ -487,82 +337,20 @@ function stringValue(value: unknown): string {
         学习入口
       </p>
       <h1 id="page-title">
-        你现在想<br><em>弄懂什么？</em>
+        原学习记录
       </h1>
-      <p class="lead">
-        说出卡住的知识点、考试目标，或想先看的代码。启智会从第一段讲起。
-      </p>
-      <form
-        class="goal-form"
-        @submit.prevent="startLearning"
-      >
-        <label for="learning-goal">学习目标</label>
-        <NInput
-          v-model:value="goal"
-          type="textarea"
-          placeholder="例如：链表插入的指针总是搞混，想先看 C 代码"
-          :autosize="{ minRows: 3, maxRows: 5 }"
-          :input-props="{ id: 'learning-goal' }"
-        />
-        <label for="teaching-mode">本节安排</label>
-        <select
-          id="teaching-mode"
-          v-model="teachingMode"
-          :disabled="requestState === 'loading'"
-        >
-          <option value="target">
-            直接学习目标
-          </option>
-          <option value="recommended">
-            先按路径建议补前置
-          </option>
-        </select>
-        <div class="form-footer">
-          <span>不需要先填写画像</span>
-          <NButton
-            type="primary"
-            attr-type="submit"
-            :disabled="!canSubmit"
-          >
-            开始学习 →
-          </NButton>
-        </div>
-      </form>
     </section>
     <TeachingNodeSummary
       :context="teachingContext"
       :binding-status="bindingStatus"
     />
-    <section
-      class="cue-strip"
-      aria-label="可直接使用的学习方式"
-    >
-      <NTag
-        round
-        :bordered="false"
-      >
-        先看代码
-      </NTag>
-      <NTag
-        round
-        :bordered="false"
-      >
-        换个例子
-      </NTag>
-      <NTag
-        round
-        :bordered="false"
-      >
-        补 C 指针
-      </NTag>
-    </section>
     <aside
       v-if="requestState === 'loading'"
       class="next-state"
       aria-live="polite"
       data-testid="loading-state"
     >
-      正在为“{{ submittedGoal }}”准备第一段讲解。无需先填写画像。
+      正在读取原学习记录…
     </aside>
     <aside
       v-else-if="requestState === 'error'"
@@ -574,7 +362,7 @@ function stringValue(value: unknown): string {
         v-if="clarificationReason"
         data-testid="goal-clarification"
       >
-        <p>请选择本次主要目标，或编辑原文说明主次后重新提交。</p>
+        <p>原请求中的目标澄清选项：</p>
         <ul>
           <li
             v-for="candidate in goalCandidates"
@@ -585,20 +373,13 @@ function stringValue(value: unknown): string {
         </ul>
       </div>
       <NButton
+        v-if="operationId"
         size="small"
         @click="retryLearning"
       >
         重试恢复原请求
       </NButton>
     </aside>
-    <NButton
-      v-if="submittedGoal && requestState !== 'loading'"
-      size="small"
-      data-testid="regenerate-learning"
-      @click="regenerateLearning"
-    >
-      重新生成（新请求）
-    </NButton>
     <LearningProgressPanel
       :phase-label="phaseLabel"
       :approval-source="approvalSource"
@@ -660,7 +441,6 @@ function stringValue(value: unknown): string {
         v-if="resources.length && learningUnitId && csrfToken"
         :unit-id="learningUnitId"
         :csrf-token="csrfToken"
-        :scene-version="classroomSceneVersion"
         :refresh-token="classroomRefreshToken"
       />
     </div>

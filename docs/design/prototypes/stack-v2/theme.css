@@ -1,0 +1,11 @@
+:root {
+  --edumind-ink: #222e46;
+  --edumind-muted: #536078;
+  --edumind-blue: #354ab7;
+  --edumind-blue-hover: #283d9b;
+  --edumind-focus: #465bd1;
+  --edumind-tint: #edf0ff;
+  --edumind-line: #dce2ed;
+  --edumind-canvas: #f5f7fb;
+  --edumind-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}

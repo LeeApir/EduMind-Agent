@@ -15,11 +15,8 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.free_course_planning import (
-    SCHEMA,
-    build_request,
-    plan_once,
-)
+from app.agents.free_course_planning import SCHEMA, build_request
+from legacy_generation.free_course_planning_sender import plan_once
 from app.core.database import create_database_engine
 from app.models.auth import User
 from app.models.free_course import FreeCoursePlan, FreeCourseSceneVersion

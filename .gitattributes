@@ -1,3 +1,6 @@
 
 # Preserve the byte-exact failed pytest output in the superseded, never-activated freeze.
 docs/acceptance/phase-1-plan-admission-execution-r01/offline-tests-*.txt -whitespace
+
+# Preserve the self-contained OpenMAIC player export byte for byte.
+web/src/assets/openmaic/head-insertion.html.txt binary

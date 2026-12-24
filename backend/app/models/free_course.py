@@ -82,6 +82,11 @@ class FreeCourse(Identity, Base):
         CheckConstraint(
             "course_kind = 'ai_draft' AND endorsement = 'unendorsed'", name="ck_free_course_draft"
         ),
+        CheckConstraint(
+            "om_classroom IS NULL OR "
+            "(head_version_id IS NULL AND jsonb_typeof(om_classroom) = 'object')",
+            name="ck_free_course_om_classroom",
+        ),
         Index("ix_free_course_owner_created", "user_id", "created_at", "id"),
     )
     user_id: Mapped[UUID] = mapped_column(
@@ -91,6 +96,9 @@ class FreeCourse(Identity, Base):
     teaching_language: Mapped[str] = mapped_column(String(16), server_default="zh-CN")
     code_language: Mapped[str | None] = mapped_column(String(16))
     head_version_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    generated_classroom: Mapped[dict[str, object] | None] = mapped_column(
+        "om_classroom", JSONB(none_as_null=True)
+    )
     course_kind: Mapped[str] = mapped_column(String(24), server_default="ai_draft")
     endorsement: Mapped[str] = mapped_column(String(24), server_default="unendorsed")
 

@@ -10,20 +10,26 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text
+from legacy_generation.free_course_recovery import Recovery
+from legacy_generation.free_course_scheduler import Reply, Scheduler
+from sqlalchemy import func, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from test_free_course_answers import practice
 from test_free_course_feedback import applied, draft
-from test_free_course_scheduler import GOAL, PROOF, FakeAdapter
+from test_free_course_scheduler import GOAL, PROOF, FakeAdapter, expire
 from test_free_scene_generation import response
 
 from app.core.database import create_database_engine
 from app.main import app
+from app.models.free_course_scheduler import (
+    FreeCourseAttempt,
+    FreeCourseCapacity,
+    FreeCourseDispatch,
+)
 from app.models.free_course_writes import FreeCourseOperation
 from app.services.free_course_contract import CONTRACT, validate
 from app.services.free_course_quality import Maintenance, local_authority
-from app.services.free_course_scheduler import Reply, Scheduler
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -327,16 +333,12 @@ def test_cancel_resume_clarify_guard_and_catalog_read_only_recovery(api, monkeyp
     url = f"/api/free-courses/{cid}"
     monkeypatch.setenv("EDUMIND_PRODUCT_MODE", "catalog_only")
     cancel = client.post(f"{url}/operations/{oid}/cancel", json={}, headers=headers)
-    assert cancel.status_code == 200 and cancel.json()["state"] == "cancel_requested"
+    assert cancel.status_code == 200 and cancel.json()["state"] == "cancelled"
     assert (
         client.post(f"{url}/operations/{oid}/cancel", json={}, headers=headers).json()
         == cancel.json()
     )
 
-    async def reconcile(sessions):
-        await Scheduler(sessions).reconcile()
-
-    dbwork(reconcile)
     assert client.get(f"{url}/operations/{oid}").json()["state"] == "cancelled"
     resume = dict(kind="resume", expected_head_version=None, source_operation_id=oid)
     assert (
@@ -369,6 +371,108 @@ def test_cancel_resume_clarify_guard_and_catalog_read_only_recovery(api, monkeyp
         ).status_code
         == 409
     )
+
+
+@pytest.mark.parametrize(("claimed", "reserved"), [(False, False), (True, False), (True, True)])
+def test_retry_of_existing_cancel_ack_preserves_receipt_and_claimed_isolation(
+    api, claimed, reserved
+):
+    client, owner, headers = api()
+    created = client.post("/api/free-courses", json={"goal": GOAL}, headers=headers).json()
+    cid, oid = UUID(created["course_id"]), UUID(created["operation_id"])
+    url = f"/api/free-courses/{cid}/operations/{oid}"
+    adapter = FakeAdapter()
+
+    async def request_stop_before_upgrade(sessions):
+        if claimed:
+            scheduler = Scheduler(sessions)
+            lease = await scheduler.claim()
+            assert lease and lease.fence.operation_id == oid
+            if reserved:
+                assert await scheduler.prepare(lease, adapter) is not None
+        return await Recovery(sessions).cancel(owner, cid, oid, key=headers["Idempotency-Key"])
+
+    ack = dbwork(request_stop_before_upgrade)
+    assert ack["state"] == "cancel_requested"
+    for _ in range(2):
+        stopped = client.post(url + "/cancel", json={}, headers=headers)
+        assert stopped.status_code == 200 and stopped.json() == ack
+    status = client.get(url).json()
+    if not claimed:
+        assert status["state"] == "cancelled"
+        assert status["last_event_id"] == ack["last_event_id"] + 1
+        return
+    assert status == ack
+    if not reserved:
+        assert status["budget"]["attempts_used"] == 0
+        return
+    assert status["budget"]["usage_unknown"]
+    assert status["budget"]["attempts_used"] == 1
+
+    async def reconcile_claimed(sessions):
+        assert await Scheduler(sessions).reconcile() == 1
+        async with sessions() as db:
+            slot = await db.scalar(
+                select(FreeCourseCapacity).where(FreeCourseCapacity.operation_id == oid)
+            )
+            assert slot is not None and slot.state == "quarantined"
+            assert slot.pending_attempt_id is not None
+
+    dbwork(reconcile_claimed)
+    assert not adapter.calls
+
+
+@pytest.mark.parametrize("previous_stop", [False, True])
+def test_stop_requeued_operation_once_without_dispatch(api, monkeypatch, previous_stop):
+    client, owner, headers = api()
+
+    async def counts(sessions):
+        async with sessions() as db:
+            return [
+                await db.scalar(
+                    select(func.count()).select_from(model).where(model.user_id == owner)
+                )
+                for model in (FreeCourseAttempt, FreeCourseDispatch, FreeCourseCapacity)
+            ]
+
+    async def requeue(sessions):
+        scheduler = Scheduler(sessions)
+        created = await scheduler.enqueue(owner, GOAL, key="old-requeued")
+        cid, oid = UUID(created["course_id"]), UUID(created["operation_id"])
+        lease = await scheduler.claim()
+        assert lease and lease.fence.operation_id == oid
+        await expire(sessions, lease)
+        assert await scheduler.reconcile() == 1
+        return cid, oid
+
+    cid, oid = dbwork(requeue)
+    url = f"/api/free-courses/{cid}/operations/{oid}"
+    assert client.get(url).json()["state"] == "queued"
+    assert dbwork(counts) == [0, 0, 0]
+    ack = None
+    if previous_stop:
+
+        async def request_old_stop(sessions):
+            return await Recovery(sessions).cancel(owner, cid, oid, key=headers["Idempotency-Key"])
+
+        ack = dbwork(request_old_stop)
+        assert ack["state"] == "cancel_requested"
+    monkeypatch.setenv("EDUMIND_PRODUCT_MODE", "catalog_only")
+    first = client.post(url + "/cancel", json={}, headers=headers)
+    assert first.status_code == 200
+    assert client.get(url).json()["state"] == "cancelled"
+    assert client.post(url + "/cancel", json={}, headers=headers).json() == first.json()
+    again = client.post(
+        url + "/cancel", json={}, headers={**headers, "Idempotency-Key": str(uuid4())}
+    )
+    assert again.status_code == 200 and again.json()["state"] == "cancelled"
+    assert first.json() == (ack if previous_stop else again.json())
+    with TestClient(app, base_url="https://testserver", cookies=client.cookies) as reopened:
+        assert reopened.get(url).json() == again.json()
+        stream = reopened.get(url + "/events")
+        assert stream.status_code == 200
+        assert stream.text.count("event: done\n") == 1
+    assert dbwork(counts) == [0, 0, 0]
 
 
 def test_sse_replay_order_reconnect_terminal_204_and_bad_cursor(api):
@@ -455,11 +559,25 @@ def test_pagination_openapi_contract_and_disabled_surface(api):
         assert path in spec["paths"]
         assert set(spec["paths"][path]) == set(methods)
         for method, value in methods.items():
-            assert spec["paths"][path][method]["responses"] == json.loads(
+            actual = spec["paths"][path][method]
+            expected = json.loads(
                 json.dumps(value["responses"]).replace(
                     "#/components/schemas/", "#/components/schemas/FreeCourse"
                 )
             )
+            if method == "post" and path in {
+                "/api/free-courses",
+                "/api/free-courses/{course_id}/operations",
+                "/api/free-courses/{course_id}/tutor-turns",
+            }:
+                assert actual["deprecated"] is True
+                assert "409" in actual["responses"]
+                expected = {
+                    code: response
+                    for code, response in expected.items()
+                    if not code.startswith("2")
+                }
+            assert actual["responses"] == expected
     assert "/api/free-courses/{course_id}/tutor-turns" in spec["paths"]
     assert "/api/free-courses/{course_id}/tutor-turns/{turn_id}" in spec["paths"]
     assert client.post(f"{url}/attestations", json={}, headers=headers).status_code == 404
