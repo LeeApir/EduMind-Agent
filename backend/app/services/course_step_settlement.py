@@ -64,7 +64,7 @@ class Reservation:
     max_tokens: int
 
 
-async def _lock_capacity(
+async def lock_capacity(
     db: AsyncSession, grant: UUID, pools: tuple[UUID, ...]
 ) -> tuple[RowMapping, Sequence[RowMapping]]:
     authorization = await one(
@@ -97,7 +97,7 @@ async def _lock_capacity(
 
 async def reserve_dispatch(db: AsyncSession, reservation: Reservation) -> None:
     """Run before writing the business attempt in the same transaction."""
-    grant, pools = await _lock_capacity(db, reservation.grant, reservation.pools)
+    grant, pools = await lock_capacity(db, reservation.grant, reservation.pools)
     check_grant(grant, calls=1, prompt_bytes=reservation.input_bytes, tokens=reservation.max_tokens)
     if len(pools) != 4 or reservation.input_bytes <= 0 or reservation.max_tokens <= 0:
         raise DispatchUnavailable("invalid reservation")
@@ -158,7 +158,7 @@ async def enter_dispatch(
     dependencies: str,
     reservation: Reservation,
 ) -> None:
-    grant, pools = await _lock_capacity(db, reservation.grant, reservation.pools)
+    grant, pools = await lock_capacity(db, reservation.grant, reservation.pools)
     # The reservation already contributes its usage. Recheck current explicit
     # authorization before converting it to the unique dispatch intent.
     check_grant(grant)

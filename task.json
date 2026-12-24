@@ -6398,7 +6398,8 @@
       "id": "PHASE-2-T165",
       "phase": "Phase 2",
       "title": "服务重启后安全接管未完成步骤",
-      "status": "todo",
+      "status": "done",
+      "started_at": "2026-12-24T12:38:38",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T164"
@@ -6415,7 +6416,15 @@
         "隔离 PG 实际终止并重启执行进程，在派发前后、课件接受后、写入前后与讲义执行中分别验证接管，核对旧写拒绝、重复派发和最终状态。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T165",
-      "execution_gate": "开发对话按授权串行领取，交接 T168 前停止。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "开发对话按授权串行领取，交接 T168 前停止。仅隔离验证，不调用真实模型、不写原课。",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_step_recovery.py tests/test_course_protocol.py",
+          "result": "40 passed。9 种实际 SIGKILL 场景，隔离库推进租期，四执行者竞争及旧代次拒绝。未发零结算、候选本地重放、未知占槽、仅有回执暂停、讲义独立恢复；接管次数、撤销授权和已停止检查通过。",
+          "evidence": "/tmp/em-t165/verified.log"
+        }
+      ],
+      "completed_at": "2026-12-24T12:45:34"
     },
     {
       "id": "PHASE-2-T166",

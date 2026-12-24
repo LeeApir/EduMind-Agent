@@ -32,6 +32,7 @@ from app.services.course_runtime import (
     pause_refused_pool,
     read_dispatch_scope,
 )
+from app.services.course_step_recovery import TAKEOVER_REPLAY
 from app.services.course_step_retry import HARD_STOP, TRANSIENT, remaining_wait, schedule_retry
 from app.services.course_step_settlement import (
     CapacityBusy,
@@ -1245,13 +1246,14 @@ class LimitedStepWorker:
                   AND ((t.epoch=:epoch AND t.state IN ('returned','local'))
                      OR (t.epoch<:epoch AND t.state='failed'
                        AND t.result_code IN ('GENERATION_FAILED','GENERATION_TIMEOUT',
-                                             'INTERRUPTED')))
+                                             'INTERRUPTED',:replay)))
                 ORDER BY t.attempt_no DESC LIMIT 1
             """,
                 **self.scope.params(),
                 step=step,
                 epoch=lease.epoch,
                 digest=dependencies,
+                replay=TAKEOVER_REPLAY,
             )
             if checkpoint is not None:
                 body = dict(checkpoint["body"])
@@ -1273,6 +1275,18 @@ class LimitedStepWorker:
                 lease.branch == "handout" and job.progress["handout"].get("local_candidate_step")
             ):
                 raise StepConflict("expected local candidate unavailable")
+            if await one(
+                db,
+                """
+                SELECT 1 FROM om_run_attempts a WHERE a.step_id=:step
+                  AND a.attempt_no=(SELECT max(attempt_no) FROM om_run_attempts
+                                    WHERE step_id=:step)
+                  AND a.state='failed' AND a.result_code=:replay
+                """,
+                step=step,
+                replay=TAKEOVER_REPLAY,
+            ):
+                raise CourseEngineError("RESULT_MISSING")
             version = await one(db, "SELECT revision FROM om_run_steps WHERE id=:step", step=step)
             assert version is not None
         if handout_prompt is not None:
@@ -1706,6 +1720,15 @@ class LimitedStepWorker:
             if accepted and apply is not None:
                 await apply(db, row, artifact)
             if accepted:
+                await query(
+                    db,
+                    """
+                    UPDATE om_run_branches SET takeovers=0
+                    WHERE owner_id=:owner AND job_id=:job AND branch=:branch AND takeovers<>0
+                    """,
+                    **self.scope.params(),
+                    branch=lease.branch,
+                )
                 await audit(db, row, lease, attempt["id"], "committed")
                 if lease.branch == "classroom":
                     if work.kind in {"outline", "content", "actions"} and work.anchor is None:
@@ -1752,6 +1775,7 @@ class LimitedStepWorker:
             db,
             """
             UPDATE om_run_branches SET state=:state, holder=NULL, lease_until=NULL,
+              takeovers=CASE WHEN :state='succeeded' THEN 0 ELSE takeovers END,
               pause_reason=:reason WHERE owner_id=:owner AND job_id=:job AND branch=:branch
               AND epoch=:epoch AND holder=:holder
         """,

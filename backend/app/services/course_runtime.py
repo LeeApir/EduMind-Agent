@@ -343,7 +343,20 @@ async def dispatch_next(
 ) -> bool:
     """Select and claim one turn. Only the settlement store can grant model capacity."""
     from app.core import provider_factory
+    from app.services.course_step_recovery import expired_branch, recover_expired
     from app.services.course_step_worker import LimitedStepWorker
+
+    if course_generation_enabled():
+        async with sessions.begin() as db:
+            expired = await expired_branch(db, branch)
+            if expired is not None:
+                scope = await read_dispatch_scope(
+                    db, JobScope(expired["owner_id"], expired["job_id"])
+                )
+                if scope is not None and await recover_expired(
+                    db, scope, expired["branch"], expired["epoch"]
+                ):
+                    return True
 
     async with sessions.begin() as db:
         item = await one(
