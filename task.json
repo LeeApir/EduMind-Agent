@@ -6274,7 +6274,8 @@
       "id": "PHASE-2-T164",
       "phase": "Phase 2",
       "title": "独立复验受控并行与连续学习",
-      "status": "todo",
+      "status": "blocked",
+      "started_at": "2026-12-24T10:39:04",
       "priority": "P1",
       "depends_on": [
         "PHASE-2-T161",
@@ -6293,7 +6294,30 @@
         "独立复跑多执行者隔离测试及 Vue 断点续学，对照派发时序、课程摘要和学生可见结果。"
       ],
       "commit_lookup": "Task-Completed: PHASE-2-T164",
-      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。"
+      "execution_gate": "仅用户指定的独立评审对话领取。P0/P1 阻止放行，原任务返工后复验。仅隔离验证，不调用真实模型、不写原课。",
+      "blocked_reason": "P1 T162。预取课件收到明确临时限流后，轮到该幕时丢失重试时点与自动重试资格。1 秒冷却到期仍停课，400 秒冷却中 Vue 允许续做，重读后两次 POST 都返回 409。交回 T162 修复，暂停 T165。",
+      "verification_results": [
+        {
+          "command": "backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/edu164.D4KxSJ/vite.mjs --host 127.0.0.1 --port 5693 --strictPort' --port 5693 --timeout 45 -- backend/.venv/bin/python -u /tmp/edu164.D4KxSJ/live.py",
+          "result": "真实 Vue 首页、FastAPI 和隔离 PG 固定响应，保留默认自动纠正。第 10 幕先存，第 9 幕两次失败仍显示 8/10，未就绪幕不能播放或覆盖书签。关闭预取，同 ID 手动续做复用第 10 幕，前八幕不变，相邻讲稿及各幕唯一提交、刷新、讲义往返和首页重开均通过。",
+          "evidence": "/tmp/edu164.D4KxSJ/live.log:154–179、waiting.png、complete.png"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py tests/test_course_step_store.py tests/test_course_runtime.py tests/test_course_prefetch.py tests/test_course_protocol.py tests/test_course_engine_steps.py tests/test_generated_classrooms.py；backend/.venv/bin/python /tmp/edu164.D4KxSJ/restart.py；backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu164.D4KxSJ/mixed.py",
+          "result": "75 项回归及独立竞争用例通过。四执行者两用户含讲义，峰值 2，16 次派发对应 16 个不同步骤，结束无占槽。四进程新旧共池失联保留一槽，安全槽仍可用，满池停发，重复回执只释放一次。git diff --check 2b3bfbce..3cd5a78b 及 python3 scripts/check_catalog_workflow.py 通过。",
+          "evidence": "/tmp/edu164.D4KxSJ/suite.log、mixed.log:60–69、restart.log"
+        },
+        {
+          "command": "backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu164.D4KxSJ/edge.py；backend/.venv/bin/python /tmp/em120/pg.py -s /tmp/edu164.D4KxSJ/control.py",
+          "result": "独立对照 4 通过、2 失败，另串行限流 2 通过。同输入串行峰值 1、并行 2，顺序与讲稿摘要一致。早幕先失败、晚幕后返回仍可复用。P1 T162，明确 RATE_LIMIT 且 Retry-After 为 1 秒时串行自动补齐，预取在期限已过后停在 2/3。400 秒时预取剩约 398 秒却允许续做，串行正确阻止。course_step_worker.py:855–940 将失败尝试结束并单存 next_at，700–704 再抛错误时没有保留冷却，1873–1884 无活动尝试跳过重试，1976 写入零。应按原步骤保留限流证据、绝对到期时间和次数，成为当前幕后按统一策略恢复，不能提前阻塞前一幕。",
+          "evidence": "/tmp/edu164.D4KxSJ/edge.log:60–70、control.log:60–71"
+        },
+        {
+          "command": "backend/.venv/bin/python /Users/apir/.agents/skills/webapp-testing/scripts/with_server.py --server 'pnpm --dir web exec vite preview --config /tmp/edu164.D4KxSJ/vite.mjs --host 127.0.0.1 --port 5693 --strictPort' --port 5693 --timeout 45 -- backend/.venv/bin/python -u /tmp/edu164.D4KxSJ/rate.py",
+          "result": "P1 真实 Vue 复现。预取第 3 幕被要求等待 400 秒，第 2 幕已可学。GET 显示可继续，点击、重新读取再点击均为 409 OM_RESUME_UNAVAILABLE，未发生额外派发。api/course_generation_jobs.py:146 与 course_step_commands.py:68–73 判断依据不一致。复验要求冷却期读写一致、到期可恢复、短限流按剩余次数自动补齐，重复操作不重复派发。初次页面断言等候 5 秒未到目标状态，改为等待失败状态后复现。",
+          "evidence": "/tmp/edu164.D4KxSJ/rate-ui.log:93–111、rate-before.png、rate-after.png"
+        }
+      ]
     },
     {
       "id": "PHASE-2-T165",
