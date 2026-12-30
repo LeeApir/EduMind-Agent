@@ -44,7 +44,8 @@ async def _session(
     db: AsyncSession, owner: UUID, session_hash: str, now: datetime
 ) -> GuestSessionRecord:
     row = await db.get(GuestSessionRecord, session_hash, populate_existing=True)
-    if row is None or row.user_id != owner or row.expires_at <= now:
+    if (row is None or row.user_id != owner or row.expires_at <= now
+            or row.revoked_at is not None or row.kind != "account"):
         raise AnimationTargetUnavailable()
     return row
 

@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -18,6 +19,8 @@ from app.core.product_mode import course_generation_enabled, procedural_skill_en
 from app.models.course_generation_job import CourseGenerationJob as Job
 from app.services import course_generation_jobs as jobs
 from app.services import course_handouts as handouts
+from app.services import course_output_recovery as recovery
+from app.services.course_continuation import continuation_available
 from app.services.course_engine import (
     SIMULATION_REPAIR_GUIDANCE,
     CourseEngineError,
@@ -26,6 +29,7 @@ from app.services.course_engine import (
     validate_engine_plan,
 )
 from app.services.course_failures import record_failure
+from app.services.course_future_output import CONFIRMATION, branch_output, future_output
 from app.services.course_runtime import (
     POOL_REFUSALS,
     DispatchScope,
@@ -34,15 +38,30 @@ from app.services.course_runtime import (
     read_dispatch_scope,
 )
 from app.services.course_step_recovery import TAKEOVER_REPLAY
-from app.services.course_step_retry import HARD_STOP, TRANSIENT, remaining_wait, schedule_retry
+from app.services.course_step_retry import (
+    ACTIONS_SECONDS,
+    HARD_STOP,
+    OUTLINE_DEADLINE_KEY,
+    OUTLINE_SECONDS,
+    RISK_AUTHORIZED_KEY,
+    TRANSIENT,
+    continuation_enabled,
+    remaining_wait,
+    schedule_retry,
+)
 from app.services.course_step_settlement import (
     CapacityBusy,
     DispatchUnavailable,
     GrantUnavailable,
+    ProbeConsentRequired,
     Reservation,
     TerminalReceipt,
     check_grant,
+    check_slot_capacity,
     enter_dispatch,
+    lock_capacity,
+    protect_classroom_loss,
+    record_classroom_probe_reply,
     record_return,
     release_ended,
     reserve_dispatch,
@@ -73,14 +92,20 @@ from app.services.generated_classrooms import (
     bind_generated_scene,
     check_code_source,
     check_generated_course_size,
+    delivered_outline,
+    diagram_explanation,
     generated_classroom_prefix,
     save_generated_classroom,
 )
+from app.services.generation_dispatch import FrozenOutput, account_output
+from app.services.generation_output_policy import OutputUnavailable
 from app.services.handout_json import MAX_BYTES as MAX_HANDOUT_BYTES
 from app.services.handout_json import DraftError
 from app.services.playback_diagnostics import (
+    REPAIRABLE_DIAGRAM_REASONS,
     PlaybackCheckError,
     PlaybackDiagnostic,
+    native_diagram_outline,
     repair_instruction,
     safe_diagnostic,
 )
@@ -89,6 +114,7 @@ from app.services.provider_gateway import (
     OutputFailureReason,
     ProviderError,
     ProviderErrorCode,
+    ProviderGateway,
     RejectionEvidence,
     TextRequest,
     TextResult,
@@ -273,6 +299,8 @@ def failure_code(error: Exception, policy: str | None) -> str:
         return "GENERATION_TIMEOUT"
     if isinstance(error, StepConflict):
         return "CHECKPOINT_INVALID"
+    if isinstance(error, ProviderError) and error.response_too_large:
+        return "OUTPUT_SIZE_LIMIT"
     if isinstance(error, (SnapshotError, ProviderError, ConnectionError)):
         return "ARTIFACT_REJECTED"
     return "GENERATION_FAILED"
@@ -310,7 +338,7 @@ async def audit(
     attempt: UUID,
     outcome: str,
     reason: str | None = None,
-    **counts: int | None,
+    **counts: str | int | None,
 ) -> None:
     meta = await one(
         db,
@@ -344,8 +372,8 @@ def remaining_seconds() -> float:
 
 
 @asynccontextmanager
-async def step_deadline(kind: str) -> AsyncIterator[None]:
-    end = asyncio.get_running_loop().time() + Timeouts[kind]
+async def step_deadline(kind: str, seconds: float | None = None) -> AsyncIterator[None]:
+    end = asyncio.get_running_loop().time() + (Timeouts[kind] if seconds is None else seconds)
     token = _deadline.set(end)
     try:
         async with asyncio.timeout_at(end):
@@ -363,6 +391,7 @@ class LimitedStepWorker:
         *,
         managed: bool = False,
         check_provider: Callable[[], None] | None = None,
+        output_gateway: Callable[[], ProviderGateway] | None = None,
     ) -> None:
         self.sessions = sessions
         self.authorization = authorization
@@ -370,6 +399,7 @@ class LimitedStepWorker:
         self.fixed_reply = fixed_reply
         self.managed = managed
         self.check_provider = check_provider
+        self.output_gateway = output_gateway
         self._stopped = False
         self._active: set[asyncio.Task[None]] = set()
         self._lookahead: tuple[dict[str, Any], Work] | None = None
@@ -472,8 +502,9 @@ class LimitedStepWorker:
             if self._stopped:
                 raise asyncio.CancelledError
             await self._guard(lease)
-        except (CapacityBusy, PendingAdmission):
-            # Reservation rolled back before begin_attempt. Yield to the next queue poll.
+        except CapacityBusy:
+            await self._yield_turn(lease, capacity_wait=True)
+        except PendingAdmission:
             await self._yield_turn(lease)
         except asyncio.CancelledError:
             await self._pause(lease, CourseEngineError("INTERRUPTED"))
@@ -497,10 +528,30 @@ class LimitedStepWorker:
             self._active.discard(current)
         return True
 
-    async def _yield_turn(self, lease: StepLease) -> None:
+    async def _yield_turn(self, lease: StepLease, *, capacity_wait: bool = False) -> None:
         async with self.sessions.begin() as db:
             row = await _locked_job(db, self.scope)
             await lock_lease(db, lease)
+            if lease.branch == "classroom" and continuation_enabled(row.class_policy, row.progress):
+                progress = {**row.progress}
+                started = progress.pop("continuation_capacity_since", None)
+                if capacity_wait:
+                    clock = await one(db, "SELECT clock_timestamp() AS now")
+                    assert clock is not None
+                    now = clock["now"]
+                    since = datetime.fromisoformat(started) if started is not None else now
+                    if now - since >= timedelta(minutes=15):
+                        progress["resume_blocker"] = None
+                        row.progress = progress
+                        row.state, row.deadline_at, row.failure_code = (
+                            "failed", None, "CAPACITY_WAIT_TIMEOUT",
+                        )
+                        row.class_rev += 1
+                        await self._branch_status(db, lease, "paused", row.failure_code)
+                        await record_failure(db, row, lease.branch, "failed", row.failure_code)
+                        return
+                    progress["continuation_capacity_since"] = since.isoformat()
+                row.progress = progress
             await self._requeue(db, lease, row)
 
     async def _requeue(self, db: AsyncSession, lease: StepLease, row: Job) -> None:
@@ -545,6 +596,12 @@ class LimitedStepWorker:
                         await self._handout(lease, job)
                 else:
                     await self._classroom(lease, job)
+                return
+            except ProbeConsentRequired:
+                # Another course may have lost a request after this command was accepted.
+                if lease.branch != "classroom" or not continuation_enabled(policy, job.progress):
+                    raise
+                await self._pause(lease, CourseEngineError("COURSE_COST_CONFIRMATION_REQUIRED"))
                 return
             except (CourseEngineError, PlaybackCheckError, DraftError) as error:
                 if not await self._pause(lease, error):
@@ -613,7 +670,13 @@ class LimitedStepWorker:
         if plan is None:
             inputs = {**base, "autoProceduralSkill": True} if auto_skill else base
             outline = Work("outline", 0, None, inputs)
-            async with step_deadline("outline"):
+            seconds = None
+            if continuation_enabled(job.class_policy, job.progress):
+                seconds = (
+                    30 if job.progress.get("local_candidate_step")
+                    else await self._outline_time(lease)
+                )
+            async with step_deadline("outline", seconds):
                 artifact = await self._step(lease, job, outline)
                 plan = validate_engine_plan(artifact)
                 await self._accept_outline(lease, job, outline, artifact, plan)
@@ -635,6 +698,7 @@ class LimitedStepWorker:
                 and job.prefix_count > 0
                 and len(remaining) > 1
                 and course_content_prefetch_enabled()
+                and not continuation_enabled(job.class_policy, job.progress)
                 and not job.progress.get("repair_code")
                 and not job.progress.get("manual_attempt")
             ):
@@ -662,6 +726,32 @@ class LimitedStepWorker:
             await self._scene(lease, job, item, frozen)
         async with step_deadline("publish"):
             await self._publish(lease)
+
+    async def _outline_time(self, lease: StepLease) -> float:
+        async with self.sessions.begin() as db:
+            grant, pools = await lock_capacity(
+                db, self.authorization.grant, self.authorization.pools,
+            )
+            check_grant(grant)
+            row = await _locked_job(db, self.scope)
+            await lock_lease(db, lease)
+            clock = await one(db, "SELECT clock_timestamp() AS now")
+            assert clock is not None
+            now = clock["now"]
+            saved = row.progress.get(OUTLINE_DEADLINE_KEY)
+            if saved is None:
+                check_grant(grant, calls=1, prompt_bytes=1, tokens=1)
+                await check_slot_capacity(
+                    db, pools, classroom_continuation=row.progress.get(RISK_AUTHORIZED_KEY) is True,
+                )
+                end = now + timedelta(seconds=OUTLINE_SECONDS)
+                row.progress = {**row.progress, OUTLINE_DEADLINE_KEY: end.isoformat()}
+            else:
+                end = datetime.fromisoformat(saved)
+            remaining = (end - now).total_seconds()
+            if remaining <= 0:
+                raise TimeoutError
+            return remaining
 
     @staticmethod
     def _check_permission(skill: bool) -> None:
@@ -737,17 +827,26 @@ class LimitedStepWorker:
         if self.managed and prepared:
             return
         assembly = self._content_inputs(job, key, raw)
-        prior = await self._previous_speeches(lease, order)
-        key = Work("actions", order, outline, {**frozen, "content": raw, "previousSpeeches": prior})
-        async with step_deadline("actions"):
-            actions = await self._step(lease, job, key)
-            work = Work("assemble", order, outline, {**assembly, **actions})
-            if not await self._accepted(key):
-                probe = await run_engine_step(
-                    self._binding(lease, job, work, uuid4()), work.inputs, None
-                )
-                self._admit(job, item, probe)
-                await self._commit(lease, job, key, actions)
+        explanation = raw.get("diagramExplanation") is True
+        if explanation:
+            work = Work("assemble", order, outline, assembly)
+        else:
+            prior = await self._previous_speeches(lease, order)
+            key = Work(
+                "actions", order, outline, {**frozen, "content": raw, "previousSpeeches": prior},
+            )
+            seconds = (
+                ACTIONS_SECONDS if continuation_enabled(job.class_policy, job.progress) else None
+            )
+            async with step_deadline("actions", seconds):
+                actions = await self._step(lease, job, key)
+                work = Work("assemble", order, outline, {**assembly, **actions})
+                if not await self._accepted(key):
+                    probe = await run_engine_step(
+                        self._binding(lease, job, work, uuid4()), work.inputs, None
+                    )
+                    self._admit(job, item, probe)
+                    await self._commit(lease, job, key, actions)
         async with step_deadline("assemble"):
             candidate = await self._step(lease, job, work)
             scene, source = self._admit(job, item, candidate)
@@ -769,6 +868,14 @@ class LimitedStepWorker:
                     "scenes": prefix,
                     "code_lab_sources": sources,
                     "scenes_completed": order,
+                    "diagram_explanation_order": None,
+                    "diagram_explained_orders": [
+                        *progress.get("diagram_explained_orders", []),
+                        *([order] if explanation else []),
+                    ],
+                    "remaining_step_calls": max(
+                        0, progress["remaining_step_calls"] - int(explanation),
+                    ),
                     "repair_code": None,
                     "repair_diagnostic": None,
                     "scene_order": following,
@@ -853,6 +960,9 @@ class LimitedStepWorker:
             raw = await self._step(lease, job, work)
             if await self._accepted(work):
                 return raw, False
+            if raw.get("diagramExplanation") is True:
+                await self._commit(lease, job, work, raw)
+                return raw, True
             provisional = Work(
                 "assemble",
                 work.order,
@@ -978,7 +1088,7 @@ class LimitedStepWorker:
         scene = admit_generated_scene(job.course_id, candidate["scene"])
         source = candidate.get("codeSource")
         check_code_source(scene, source)
-        bind_generated_scene(outline, scene)
+        bind_generated_scene(delivered_outline(job.course_id, outline, scene), scene)
         return scene, source
 
     async def _local_write(
@@ -1048,8 +1158,23 @@ class LimitedStepWorker:
     ) -> None:
         async with self.sessions.begin() as db:
             row = await _locked_job(db, self.scope)
+            from app.services.account_course_output import JOB_BINDINGS, get_binding
+            from app.services.account_dispatch_scope import recheck_binding
+            from app.core.credential_crypto import CredentialFailure
+
+            if JOB_BINDINGS in row.progress:
+                try:
+                    await recheck_binding(db, get_binding(row, lease.branch))
+                except CredentialFailure:
+                    raise CourseEngineError("PROVIDER_CAPABILITY_UNAVAILABLE") from None
             await lock_lease(db, lease)
             p = row.progress
+            if CONFIRMATION in p:
+                self._check_permission(jobs.requires_procedural_skill(p))
+                try:
+                    await future_output(db, row, "classroom")
+                except ProviderError as error:
+                    raise CourseEngineError(f"PROVIDER_{error.code.value}") from None
             course_digest = work.inputs["courseDigest"]
             if (
                 document_digest(generated_classroom_prefix(row.course_id, p["plan"], p["scenes"]))
@@ -1081,6 +1206,7 @@ class LimitedStepWorker:
                     "scenes": artifact["scenes"],
                 },
                 admitted_tables=True,
+                prepare_quiz=True,
             )
             receipt = await save_candidate(
                 db, lease, step, dependencies, attempt, {"digest": course_digest}
@@ -1108,6 +1234,9 @@ class LimitedStepWorker:
                 {
                     **row.progress["handout"],
                     "status": "ready",
+                    "automatic_recovery_step": None,
+                    "mapping_failure": None,
+                    "repair_core_mapping": False,
                     "draft": draft,
                     "error": None,
                     "local_candidate_step": None,
@@ -1271,6 +1400,11 @@ class LimitedStepWorker:
                 body = dict(checkpoint["body"])
                 if document_digest(body) != checkpoint["digest"]:
                     raise StepConflict("checkpoint digest mismatch")
+                if handout_prompt is not None:
+                    try:
+                        body = handouts.validate_saved_draft(body, job.progress["plan"]["outlines"])
+                    except DraftError as error:
+                        raise CourseEngineError("CHECKPOINT_INVALID") from error
                 if checkpoint["epoch"] < lease.epoch:
                     await begin_attempt(
                         db,
@@ -1303,19 +1437,40 @@ class LimitedStepWorker:
             assert version is not None
         if handout_prompt is not None:
             response = await self._ask(
-                lease, job, work, step, attempt, handout_prompt["system"], handout_prompt["user"]
+                lease,
+                job,
+                work,
+                step,
+                attempt,
+                handout_prompt["system"] + handouts.mapping_guidance(job),
+                handout_prompt["user"],
             )
             draft = await asyncio.to_thread(
                 handouts.validate_draft, response, job.progress["plan"]["outlines"]
             )
             return await self._record_candidate(lease, work, step, attempt, draft)
-        model_step = work.kind != "assemble"
+        order = work.order
+        plan = job.progress.get("plan", {})
+        native_diagram = (
+            lease.branch == "classroom" and native_diagram_outline(plan, order) == work.outline
+            and work.outline is not None
+        )
+        local_content = (
+            native_diagram and work.kind == "content"
+            and job.progress.get("diagram_explanation_order") == order
+        )
+        model_step = work.kind != "assemble" and not local_content
 
         async def ask(stage: str, order: int | None, system: str, user: str) -> str:
             return await self._ask(lease, job, work, step, attempt, system, user)
 
         if not model_step:
             async with self.sessions.begin() as db:
+                if local_content:
+                    grant, _ = await lock_capacity(
+                        db, self.authorization.grant, self.authorization.pools,
+                    )
+                    check_grant(grant)
                 await begin_attempt(
                     db,
                     lease,
@@ -1325,13 +1480,84 @@ class LimitedStepWorker:
                     input_digest=dependencies,
                     seconds=remaining_seconds(),
                 )
-        async with asyncio.timeout(Timeouts[work.kind]):
-            artifact = await run_engine_step(
-                self._binding(lease, job, work, attempt, version["revision"]),
-                work.inputs,
-                ask if model_step else None,
+        binding = self._binding(lease, job, work, attempt, version["revision"])
+        if local_content:
+            artifact = {"diagramExplanation": True}
+        elif native_diagram and work.kind == "assemble" and (
+            work.inputs.get("content", {}).get("diagramExplanation") is True
+        ):
+            artifact = diagram_explanation(
+                job.course_id, plan["outlines"][order - 1], plan["generation_outlines"][order - 1],
             )
+        else:
+            try:
+                artifact = await run_engine_step(binding, work.inputs, ask if model_step else None)
+                if native_diagram and work.kind == "content":
+                    probe = Work("assemble", order, work.outline, {
+                        **self._content_inputs(job, work, artifact),
+                        "actions": [{"id": "check", "type": "speech", "text": "课件校验"}],
+                    })
+                    self._admit(job, plan["outlines"][order - 1], await run_engine_step(
+                        self._binding(lease, job, probe, uuid4()), probe.inputs, None,
+                    ))
+            except (CourseEngineError, PlaybackCheckError) as error:
+                if not native_diagram or work.kind not in {"content", "actions"}:
+                    raise
+                diagnostic = error.diagnostic
+                code = failure_code(error, job.class_policy)
+                output_rejected = code in {
+                    "ENGINE_REJECTED_OUTPUT", "ARTIFACT_REJECTED", "OUTPUT_TRUNCATED",
+                }
+                if not output_rejected or (
+                    diagnostic is not None
+                    and diagnostic.reason in {"SIZE_LIMIT", "COURSE_STRUCTURE", "SCENE_BINDING"}
+                ):
+                    raise
+                if work.kind == "content":
+                    artifact = {"diagramExplanation": True}
+                else:
+                    explanation = diagram_explanation(
+                        job.course_id, plan["outlines"][order - 1],
+                        plan["generation_outlines"][order - 1],
+                    )
+                    artifact = {"actions": explanation["scene"]["actions"]}
+                if not await self._record_diagram_replacement(
+                    lease, work, step, attempt, code, diagnostic, artifact,
+                ):
+                    raise
+                return artifact
         return await self._record_candidate(lease, work, step, attempt, artifact)
+
+    async def _record_diagram_replacement(
+        self, lease: StepLease, work: Work, step: UUID, attempt: UUID,
+        code: str, diagnostic: PlaybackDiagnostic | None, artifact: dict[str, Any],
+    ) -> bool:
+        applied = False
+
+        async def write() -> None:
+            nonlocal applied
+            async with self.sessions.begin() as db:
+                row = await _locked_job(db, self.scope)
+                dependencies = document_digest(work.inputs)
+                await lock_attempt(db, lease, step, dependencies, attempt)
+                settled = await one(db, """
+                    SELECT 1 FROM om_run_attempts a JOIN om_run_settlements r
+                      ON r.attempt_id=a.settlement_ref AND r.grant_id=:grant
+                    WHERE a.id=:attempt AND a.state='returned' AND r.dispatch_state='returned'
+                      AND r.calls=1 AND r.settled_at IS NOT NULL AND r.detached_at IS NULL
+                      AND r.tokens<=r.reserved_tokens
+                """, attempt=attempt, grant=self.authorization.grant)
+                if settled is None:
+                    return
+                await save_candidate(db, lease, step, dependencies, attempt, artifact)
+                await record_failure(
+                    db, row, lease.branch, "failed", code, attempt=attempt, diagnostic=diagnostic,
+                    stop="DIAGRAM_EXPLANATION",
+                )
+                applied = True
+
+        await self._local_write(lease, work, artifact, write, attempt)
+        return applied
 
     async def _record_candidate(
         self,
@@ -1387,23 +1613,108 @@ class LimitedStepWorker:
                 **self.scope.params(),
             ):
                 raise DispatchUnavailable("unresolved request")
+            try:
+                output, permit = await branch_output(
+                    db, current, lease.branch, required=continuation_available(current),
+                )
+            except ProviderError as error:
+                raise CourseEngineError(f"PROVIDER_{error.code.value}") from None
+        branch_data = progress["handout"] if lease.branch == "handout" else progress
+        previous = recovery.read(branch_data, work.kind, work.order, current.plan_revision)
+        if previous is not None:
+            async with self.sessions() as db:
+                if previous["dependencies"] != dependencies or not await recovery.known_truncation(
+                    db, owner=self.scope.owner, job=self.scope.job,
+                    grant=self.authorization.grant, attempt=UUID(previous["attempt"]),
+                ):
+                    raise CourseEngineError("CHECKPOINT_INVALID")
+        compact = bool(previous and previous["compact"])
+
+        def compact_prompt() -> None:
+            nonlocal system, compact
+            system += "\n\nThe previous output was truncated. Return a complete, shorter result. "
+            system += recovery.COMPACT[work.kind]
+            compact = True
+
+        if compact:
+            compact_prompt()
         if lease.branch == "classroom":
             diagnostic = safe_diagnostic(progress.get("repair_diagnostic"))
             repair_code = progress.get("repair_code")
             if diagnostic and work.kind in {"content", "actions"}:
                 user += repair_instruction(diagnostic, STAGES[work.kind])
+            if (
+                previous is None and output is None and repair_code == "OUTPUT_TRUNCATED"
+                and jobs.simulation_content(progress, work.kind, work.order)
+            ):
+                repair_code = "SIMULATION_OUTPUT_TRUNCATED"
             if work.kind == "content" and repair_code in SIMULATION_REPAIR_GUIDANCE:
                 user += "\n\n" + SIMULATION_REPAIR_GUIDANCE[repair_code]
-        size = len(system.encode()) + len(user.encode())
-        reservation = Reservation(
-            attempt,
-            self.authorization.grant,
-            self.authorization.pools,
-            size,
-            size + P0_DEFAULT_MAX_OUTPUT_TOKENS,
-        )
+        plan: FrozenOutput | None = None
+        request = jobs.course_text_request(system, user)
+        reservation = None
+        if output is None:
+            output_limit = jobs.step_output_limit(progress, work.kind, work.order)
+            if previous is not None and output_limit <= previous["limit"]:
+                if compact:
+                    raise CourseEngineError("OUTPUT_RECOVERY_EXHAUSTED")
+                compact_prompt()
+            request = replace(
+                jobs.course_text_request(system, user), max_output_tokens=output_limit,
+            )
+            size = len(system.encode()) + len(user.encode())
+            reservation = Reservation(
+                attempt, self.authorization.grant, self.authorization.pools, size,
+                size + output_limit,
+            )
+        elif self.output_gateway is None:
+            raise CourseEngineError("PROVIDER_CAPABILITY_UNAVAILABLE")
         try:
             async with self.sessions.begin() as db:
+                if not await one(
+                    db, "SELECT 1 FROM users WHERE id=:owner AND kind='account'",
+                    owner=self.scope.owner,
+                ):
+                    raise DispatchUnavailable("account required")
+                if output is not None:
+                    assert self.output_gateway is not None
+                    grant, _ = await lock_capacity(
+                        db, self.authorization.grant, self.authorization.pools,
+                    )
+                    gateway = self.output_gateway()
+                    allowance = grant if permit is None else permit.bounded_grant(grant)
+
+                    def freeze() -> tuple[TextRequest, FrozenOutput]:
+                        try:
+                            prompt = jobs.course_text_request(system, user)
+                            return output.freeze(
+                                gateway, replace(prompt, max_output_tokens=None),
+                                allowance, attempt=attempt, step=work.kind,
+                                deadline=datetime.now(timezone.utc)
+                                + timedelta(seconds=remaining_seconds()),
+                            )
+                        except OutputUnavailable as exc:
+                            raise CourseEngineError(f"PROVIDER_{exc.blocker.value}") from None
+
+                    request, plan = freeze()
+                    output_limit = plan.decision.output_tokens
+                    if previous is not None and output_limit <= previous["limit"]:
+                        if compact:
+                            raise CourseEngineError("OUTPUT_RECOVERY_EXHAUSTED")
+                        compact_prompt()
+                        request, plan = freeze()
+                        output_limit = plan.decision.output_tokens
+                    reservation = plan.reservation(
+                        self.authorization.grant, self.authorization.pools,
+                    )
+                assert reservation is not None
+                if (
+                    output is not None and lease.branch == "classroom"
+                    and continuation_enabled(current.class_policy, progress)
+                    and progress.get(RISK_AUTHORIZED_KEY) is True
+                ):
+                    reservation = replace(reservation, classroom_continuation=True)
+                size = reservation.input_bytes
                 await reserve_dispatch(db, reservation)
                 if work.anchor is not None:
                     await self._check_prefetch(db, lease, work)
@@ -1439,12 +1750,16 @@ class LimitedStepWorker:
                     step,
                     dependencies,
                     attempt=attempt,
-                    input_digest=document_digest([dependencies, system, user]),
+                    input_digest=(plan.wire_digest if plan is not None else
+                                  document_digest([dependencies, system, user])),
                     seconds=remaining_seconds(),
                     reserved=True,
                 )
             remaining_seconds()
-            await self._dispatch_intent(lease, job, work, step, dependencies, reservation)
+            await self._dispatch_intent(
+                lease, job, work, step, dependencies, reservation, plan,
+                future_confirmation=permit.digest() if permit is not None else None,
+            )
         except (CapacityBusy, PendingAdmission):
             raise
         except (Exception, asyncio.CancelledError):
@@ -1472,30 +1787,59 @@ class LimitedStepWorker:
                 self._prefetch(lease, job, item, replace(ahead, anchor=attempt))
             )
         failure = None
+        provider_error = None
         try:
-            request = replace(
-                jobs.course_text_request(system, user), step_timeout=remaining_seconds()
-            )
-            answer = await self.fixed_reply(request)
+            answer = await self.fixed_reply(replace(request, step_timeout=remaining_seconds()))
             usage = answer.usage
         except ProviderError as exc:
+            provider_error = exc
             failure = terminal_failure(exc)
-            if failure is None:
+            if (
+                plan is not None and lease.branch == "classroom"
+                and continuation_enabled(current.class_policy, progress)
+                and exc.unsent and exc.code == ProviderErrorCode.TIMEOUT
+            ):
+                failure = Refusal("PROVIDER_NOT_ACCEPTED")
+            if failure is None and plan is None:
                 raise
             usage = exc.usage
         reported_in = usage.input_tokens if usage else None
         reported_out = usage.output_tokens if usage else None
         complete = reported_in is not None and reported_out is not None
-        tokens = (
-            reported_in + reported_out
-            if reported_in is not None and reported_out is not None
-            else None
-        )
-        receipt = TerminalReceipt("provider_terminal", 1, size, tokens)
+        accounting = None
+        if plan is not None:
+            accounting = account_output(plan, reservation, provider_error or answer)
+            if accounting.receipt is None:
+                assert provider_error is not None
+                raise provider_error
+            receipt = accounting.receipt
+            if accounting.reason == "USAGE_EXCEEDS_RESERVATION":
+                failure = Refusal(accounting.reason)
+            elif not accounting.publishable and failure is None:
+                failure = Refusal(accounting.reason)
+        else:
+            tokens = reported_in + reported_out if complete else None
+            receipt = TerminalReceipt("provider_terminal", 1, size, tokens)
         is_h = lease.branch == "handout"
+        provider_rejection = (
+            receipt.calls == 0 and provider_error is not None
+            and (provider_error.rejection is not None
+                 or (failure is not None and failure.code == "PROVIDER_NOT_ACCEPTED"))
+        )
+        unsent = receipt.calls == 0 and not provider_rejection
 
         async def settle(db: AsyncSession) -> None:
             await settle_dispatch(db, attempt, receipt)
+            if reservation.classroom_continuation:
+                await record_classroom_probe_reply(
+                    db, self.authorization.pools[1], attempt,
+                    success=provider_error is None and failure is None,
+                    retry_after=(
+                        min(failure.delay, 1e10)
+                        if failure and failure.code == "PROVIDER_RATE_LIMITED" and failure.delay
+                        else 0
+                    ),
+                )
             await pause_refused_pool(
                 db, self.authorization.pools[1], failure.code if failure else None
             )
@@ -1505,6 +1849,8 @@ class LimitedStepWorker:
 
         async def returned(db: AsyncSession) -> bool:
             _, _, _, current = await lock_attempt(db, lease, step, dependencies, attempt)
+            if unsent and current["state"] == "unsent":
+                return True
             if not current["within_deadline"] or current["state"] not in {
                 "dispatching",
                 "returned",
@@ -1513,17 +1859,41 @@ class LimitedStepWorker:
             return bool(current["state"] == "returned")
 
         async def record(db: AsyncSession) -> None:
-            if not await record_return(db, lease, step, dependencies, attempt):
+            if unsent:
+                await lock_attempt(db, lease, step, dependencies, attempt)
+                await query(
+                    db, "UPDATE om_run_attempts SET state='unsent' WHERE id=:id", id=attempt,
+                )
+            elif not await record_return(
+                db, lease, step, dependencies, attempt, provider_rejection=provider_rejection,
+            ):
                 return
             row = await _locked_job(db, self.scope)
             counters = dict(row.progress["handout"] if is_h else row.progress)
             remaining = await self._pending(db, lease)
             counters["pending" if is_h else "request_pending"] = remaining > 0
+            if receipt.calls == 0:
+                key = "calls" if is_h else "calls_used"
+                counters[key] -= 1
+                key = "bytes" if is_h else "prompt_bytes"
+                counters[key] -= size
             for key, count in (("input_tokens", reported_in), ("output_tokens", reported_out)):
                 if count is not None:
                     counters[key] = counters.get(key, 0) + count
             field = "usage_reported_calls" if complete else "missing_usage"
-            counters[field] = counters.get(field, 0) + 1
+            if receipt.calls:
+                counters[field] = counters.get(field, 0) + 1
+            if (
+                failure is not None and failure.code == "OUTPUT_TRUNCATED" and complete
+                and receipt.calls == 1 and receipt.tokens is not None
+                and receipt.tokens <= reservation.max_tokens
+            ):
+                recovery.write(
+                    counters, work.kind, work.order,
+                    recovery.checkpoint(
+                        attempt, dependencies, row.plan_revision, output_limit, compact,
+                    ),
+                )
             if is_h:
                 handouts.save(row, counters)
                 row.handout_rev += 1
@@ -1541,6 +1911,10 @@ class LimitedStepWorker:
                 reported_output=reported_out,
                 missing_usage=counters.get("missing_usage", 0),
                 pending_count=remaining,
+                output_limit=plan.decision.output_tokens if plan else None,
+                output_model=plan.decision.capability.route.model if plan else None,
+                output_protocol=plan.decision.capability.route.protocol.value if plan else None,
+                output_outcome=accounting.reason if accounting else None,
             )
 
         try:
@@ -1582,7 +1956,8 @@ class LimitedStepWorker:
 
     async def _dispatch_intent(
         self, lease: StepLease, job: Job, work: Work, step: UUID, dependencies: str,
-        reservation: Reservation,
+        reservation: Reservation, plan: FrozenOutput | None = None,
+        *, future_confirmation: str | None = None,
     ) -> None:
         size = reservation.input_bytes
         async with self.sessions.begin() as db:
@@ -1592,6 +1967,21 @@ class LimitedStepWorker:
                 # Locking and the dispatch intent are still within the same transaction.
                 await self._check_prefetch(db, lease, work)
             row = await _locked_job(db, self.scope)
+            try:
+                output, permit = await branch_output(
+                    db, row, lease.branch, required=continuation_available(row),
+                )
+            except ProviderError as error:
+                raise CourseEngineError(f"PROVIDER_{error.code.value}") from None
+            if (output is None) != (plan is None):
+                raise CourseEngineError("PROVIDER_CAPABILITY_UNAVAILABLE")
+            if (permit.digest() if permit is not None else None) != future_confirmation:
+                raise CourseEngineError("PROVIDER_CAPABILITY_UNAVAILABLE")
+            if output is not None and plan is not None and (
+                output.capability(plan.decision.capability.route.protocol)
+                != plan.decision.capability
+            ):
+                raise CourseEngineError("PROVIDER_CAPABILITY_UNAVAILABLE")
             policy = row.class_policy if lease.branch == "classroom" else row.handout_policy
             if policy == "limited":
                 budget = jobs.shared_budget(row)
@@ -1630,6 +2020,9 @@ class LimitedStepWorker:
             await audit(
                 db, row, lease, reservation.attempt, "dispatch",
                 pending_count=await self._pending(db, lease),
+                output_limit=plan.decision.output_tokens if plan else None,
+                output_model=plan.decision.capability.route.model if plan else None,
+                output_protocol=plan.decision.capability.route.protocol.value if plan else None,
             )
 
     async def _pending(self, db: AsyncSession, lease: StepLease) -> int:
@@ -1703,6 +2096,15 @@ class LimitedStepWorker:
     ) -> None:
         async with self.sessions.begin() as db:
             row = await _locked_job(db, self.scope)
+            from app.services.account_course_output import JOB_BINDINGS, get_binding
+            from app.services.account_dispatch_scope import recheck_binding
+            from app.core.credential_crypto import CredentialFailure
+
+            if JOB_BINDINGS in row.progress:
+                try:
+                    await recheck_binding(db, get_binding(row, lease.branch))
+                except CredentialFailure:
+                    raise CourseEngineError("PROVIDER_CAPABILITY_UNAVAILABLE") from None
             await lock_lease(db, lease)
             step = await self._lookup(db, work)
             if step is None:
@@ -1746,6 +2148,7 @@ class LimitedStepWorker:
                     if work.kind in {"outline", "content", "actions"} and work.anchor is None:
                         row.progress = {
                             **row.progress,
+                            "automatic_recovery_step": None,
                             "manual_attempt": False,
                             "local_candidate_step": None,
                             "repair_code": None,
@@ -1817,7 +2220,7 @@ class LimitedStepWorker:
             """
             SELECT s.id, s.kind, s.scene_order, s.plan_revision, s.next_at,
                    t.id AS attempt, t.state, t.result_code, t.finished_at, t.epoch,
-                   a.body, a.digest, r.dispatch_state, r.released_at
+                   a.body, a.digest, r.dispatch_state, r.end_evidence, r.released_at
             FROM om_run_steps s JOIN om_run_attempts t ON t.step_id=s.id
             LEFT JOIN om_run_settlements r ON r.attempt_id=t.settlement_ref
               AND r.grant_id=:grant AND r.detached_at IS NULL
@@ -1842,12 +2245,25 @@ class LimitedStepWorker:
             or active["result_code"] != error.code
             or active["finished_at"] is None
             or active["epoch"] >= lease.epoch
-            or active["dispatch_state"] != "returned"
+            or not (
+                active["dispatch_state"] == "returned"
+                or (error.code in TRANSIENT and active["dispatch_state"] == "unsent"
+                    and active["end_evidence"] == "provider_not_accepted")
+            )
             or active["released_at"] is None
             or (failed.get("attempt") and failed["attempt"] != str(active["attempt"]))
         ):
             return None
         return active
+
+    async def _mark_unknown_settlement(self, db: AsyncSession, lease: StepLease) -> None:
+        await query(db, """
+            UPDATE om_run_settlements r SET dispatch_state='unknown'
+            FROM om_run_attempts t JOIN om_run_steps s ON s.id=t.step_id
+            WHERE t.settlement_ref=r.attempt_id AND s.owner_id=:owner AND s.job_id=:job
+              AND (s.kind='handout')=:handout AND t.epoch=:epoch AND t.state='unknown'
+              AND r.dispatch_state='dispatching'
+        """, **self.scope.params(), handout=lease.branch == "handout", epoch=lease.epoch)
 
     async def _pause(self, lease: StepLease, error: Exception) -> bool:
         async with self.sessions.begin() as db:
@@ -1861,6 +2277,10 @@ class LimitedStepWorker:
             pending = await self._pending(db, lease)
             unknown = pending > 0
             policy = row.class_policy if lease.branch == "classroom" else row.handout_policy
+            continuation = lease.branch == "classroom" and continuation_enabled(policy, progress)
+            managed_output = "generation_output_binding" in progress or CONFIRMATION in (
+                handout if lease.branch == "handout" else progress
+            )
             code = "UNKNOWN_RESULT" if unknown else failure_code(error, policy)
             diagnostic = (
                 error.diagnostic
@@ -1871,7 +2291,7 @@ class LimitedStepWorker:
                 db,
                 """
                 SELECT s.id, s.kind, s.scene_order, s.plan_revision,
-                       t.id AS attempt, t.state, a.body, a.digest
+                       t.id AS attempt, t.state, s.next_at, a.body, a.digest
                 FROM om_run_steps s JOIN om_run_attempts t ON t.step_id=s.id
                 LEFT JOIN om_run_artifacts a ON a.attempt_id=t.id AND a.step_id=s.id
                   AND a.owner_id=s.owner_id AND a.job_id=s.job_id AND a.role='candidate'
@@ -1900,13 +2320,16 @@ class LimitedStepWorker:
             local_failure = code in {"GENERATION_FAILED", "GENERATION_TIMEOUT", "INTERRUPTED"}
             retry = code in TRANSIENT or code in {
                 "ENGINE_REJECTED_OUTPUT",
+                "COURSE_COST_CONFIRMATION_REQUIRED",
                 "ARTIFACT_REJECTED",
                 "ENGINE_UNAVAILABLE",
                 "REQUIRED_TEMPLATE_UNAVAILABLE",
                 "PROVIDER_CONFIGURATION_MISSING",
                 "PROVIDER_INVALID_TARGET",
                 *SIMULATION_REPAIR_GUIDANCE,
-            } or isinstance(error, DraftError)
+            } or isinstance(error, DraftError) or (
+                continuation and code == "PROVIDER_CAPABILITY_UNAVAILABLE"
+            )
             reusable = (
                 local_failure
                 and active is not None
@@ -1914,6 +2337,14 @@ class LimitedStepWorker:
                 and active["body"] is not None
                 and document_digest(active["body"]) == active["digest"]
             )
+            if code == "OUTPUT_TRUNCATED" and active is not None and returned:
+                branch_data = handout if lease.branch == "handout" else progress
+                checkpoint = recovery.read(
+                    branch_data, active["kind"], active["scene_order"], row.plan_revision,
+                )
+                retry = (
+                    checkpoint is not None and checkpoint["attempt"] == str(active["attempt"])
+                )
             if local_failure:
                 # A returned request with a lost candidate cannot be silently replayed.
                 retry = (active is None and lease.branch == "classroom") or (
@@ -1921,6 +2352,13 @@ class LimitedStepWorker:
                 )
                 if not retry and returned:
                     code = "RESULT_MISSING"
+            if diagnostic is not None and diagnostic.reason in REPAIRABLE_DIAGRAM_REASONS:
+                retry = (
+                    code == "ENGINE_REJECTED_OUTPUT" and returned and active is not None
+                    and lease.branch == "classroom" and active["kind"] == "content"
+                    and native_diagram_outline(progress.get("plan", {}), active["scene_order"])
+                    is not None
+                )
             if code in HARD_STOP or (
                 diagnostic
                 and diagnostic.reason
@@ -1969,7 +2407,13 @@ class LimitedStepWorker:
                 )
                 try:
                     check_grant(
-                        grant, calls=1, prompt_bytes=1, tokens=P0_DEFAULT_MAX_OUTPUT_TOKENS + 1
+                        grant,
+                        calls=1,
+                        prompt_bytes=1,
+                        tokens=(1 if managed_output else
+                                jobs.step_output_limit(
+                                    progress, active["kind"], active["scene_order"],
+                                ) + 1),
                     )
                 except GrantUnavailable as denied:
                     retry, trial_blocker = False, denied.code
@@ -1989,7 +2433,12 @@ class LimitedStepWorker:
                     code,
                     diagnostic,
                     delay,
-                    allow_automatic=retry,
+                    allow_automatic=retry and (
+                        code != "OUTPUT_TRUNCATED" or managed_output
+                    ),
+                    continuation=lease.branch == "classroom" and continuation_enabled(
+                        row.class_policy, progress,
+                    ),
                 )
                 if automatic and deferred:
                     progress = {**progress, "prefetch_failure": None}
@@ -2009,15 +2458,47 @@ class LimitedStepWorker:
                 epoch=lease.epoch,
                 code=code,
             )
+            if unknown:
+                await self._mark_unknown_settlement(db, lease)
+            if unknown and continuation and active is not None and active["state"] == "dispatching":
+                protection = await protect_classroom_loss(
+                    db, active["attempt"], self.authorization.grant,
+                )
+                can_retry = (
+                    protection is not None and progress.get(RISK_AUTHORIZED_KEY) is True
+                    and course_generation_enabled()
+                    and (not jobs.requires_procedural_skill(progress)
+                         or procedural_skill_enabled())
+                    and (
+                        isinstance(error, (TimeoutError, ConnectionError))
+                        or (isinstance(error, ProviderError) and error.code in {
+                            ProviderErrorCode.TIMEOUT, ProviderErrorCode.TEMPORARILY_UNAVAILABLE,
+                        })
+                    )
+                )
+                if can_retry:
+                    automatic, due, stop = await schedule_retry(
+                        db, lease, active, progress, code, None, None,
+                        allow_automatic=True, continuation=True, protection_until=protection,
+                    )
+                    if automatic:
+                        # Independent accounting stays unknown. Retire only the old write attempt.
+                        await query(db, """
+                            UPDATE om_run_attempts SET state='failed' WHERE id=:attempt
+                              AND state='unknown'
+                        """, attempt=active["attempt"])
+                        progress = {**progress, "request_pending": False}
             if automatic and active is not None:
                 if lease.branch == "classroom":
                     row.progress = {
                         **progress,
+                        "automatic_recovery_step": active["kind"],
                         "repair_code": code,
                         "repair_diagnostic": diagnostic.model_dump() if diagnostic else None,
                     }
                     row.class_rev += 1
                 else:
+                    handouts.save(row, {**handout, "automatic_recovery_step": "handout"})
                     row.handout_rev += 1
                 await record_failure(
                     db, row, lease.branch, "retry_wait", code,
@@ -2039,20 +2520,6 @@ class LimitedStepWorker:
                 state="unknown" if unknown else "paused",
                 fingerprint=document_digest(code),
             )
-            if unknown:
-                await query(
-                    db,
-                    """
-                    UPDATE om_run_settlements r SET dispatch_state='unknown'
-                    FROM om_run_attempts t JOIN om_run_steps s ON s.id=t.step_id
-                    WHERE t.settlement_ref=r.attempt_id AND s.owner_id=:owner AND s.job_id=:job
-                      AND (s.kind='handout')=:handout AND t.epoch=:epoch AND t.state='unknown'
-                      AND r.dispatch_state='dispatching'
-                """,
-                    **self.scope.params(),
-                    handout=lease.branch == "handout",
-                    epoch=lease.epoch,
-                )
             await self._branch_status(db, lease, "unknown" if unknown else "paused", code)
             if lease.branch == "handout":
                 handouts.save(
@@ -2063,6 +2530,10 @@ class LimitedStepWorker:
                         "error": code,
                         "retry_allowed": retry,
                         "retry_blocker": trial_blocker,
+                        "mapping_failure": (
+                            handouts.mapping_failure(row, error) if isinstance(error, DraftError)
+                            else handout.get("mapping_failure")
+                        ),
                         "local_candidate_step": (
                             str(active["id"]) if reusable and active is not None else None
                         ),

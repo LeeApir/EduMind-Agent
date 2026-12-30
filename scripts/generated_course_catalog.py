@@ -2,12 +2,16 @@
 
 import argparse
 import json
+from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from uuid import UUID
 
 from app.services.free_course_snapshots import SnapshotError
-from app.services.generated_classrooms import MAX_COURSE_BYTES, admit_generated_classroom
+from app.services.generated_classrooms import (
+    MAX_COURSE_BYTES,
+    admit_generated_classroom,
+)
 
 DIRECTORY = Path(__file__).resolve().parents[1] / "data" / "test-courses"
 REVIEWS = ("pending", "passed", "teaching_failed")
@@ -52,15 +56,38 @@ def shared_view(course_id: UUID, artifact: dict, review: str) -> dict:
     }
 
 
-def read_shared_classroom(course_id: UUID) -> dict | None:
+def read_shared_classroom(course_id: UUID, digest: str | None = None) -> dict | None:
     path = DIRECTORY / f"{course_id}.json"
     if path.is_symlink():
         return None
     try:
-        saved = read_json(path)
+        if digest is not None:
+            with path.open("rb") as file:
+                raw = file.read(MAX_COURSE_BYTES + 1)
+            if len(raw) > MAX_COURSE_BYTES or sha256(raw).hexdigest() != digest:
+                return None
+            saved = json.loads(raw)
+        else:
+            saved = read_json(path)
         return shared_view(course_id, saved["om_classroom"], saved["review"])
     except (OSError, ValueError, SnapshotError, KeyError, AttributeError):
         return None
+
+
+def test_manifest() -> dict[UUID, str]:
+    path = DIRECTORY / "manifest.json"
+    if path.is_symlink() or not path.is_file():
+        return {}
+    try:
+        entries = read_json(path)
+        if any(
+            str(UUID(key)) != key or not isinstance(value, str) or len(value) != 64
+            for key, value in entries.items()
+        ):
+            return {}
+        return {UUID(key): value for key, value in entries.items()}
+    except (ValueError, OSError):
+        return {}
 
 
 def list_shared_classrooms():

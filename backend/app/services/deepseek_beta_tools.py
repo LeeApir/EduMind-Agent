@@ -15,7 +15,10 @@ from app.services.deepseek_responses import (
     _TIMEOUT,
     DeepSeekResponsesAdapter,
     _check_status,
+    _check_stream_status,
 )
+from app.services.generation_dispatch import FrozenOutput, OutputWire, output_endpoint
+from app.services.generation_output_policy import OutputProtocol, OutputRoute
 from app.services.provider_gateway import (
     OutputFailureReason,
     ProviderError,
@@ -109,11 +112,9 @@ def tool_arguments(payload: Any) -> TextResult:
 
 
 class _BetaStructuredTransport(DeepSeekResponsesAdapter):
-    async def _response(self, body: dict[str, Any]) -> TextResult:
-        target, url, headers = self._target()
-        url = url.removesuffix("/responses") + "/chat/completions"
+    def _chat_body(self, body: dict[str, Any]) -> dict[str, object]:
         schema = typed_constants(body["text"]["format"]["schema"])
-        chat = {
+        return {
             "model": self._settings.model,
             "messages": body["input"],
             "stream": False,
@@ -133,21 +134,51 @@ class _BetaStructuredTransport(DeepSeekResponsesAdapter):
             ],
             "tool_choice": {"type": "function", "function": {"name": "edumind_result"}},
         }
+    def _output_wire(self, body: dict[str, object], base_url: str) -> OutputWire:
+        route = self._output_route
+        if (
+            route is None or route.protocol is not OutputProtocol.BETA_TOOLS
+            or route.endpoint != output_endpoint(base_url, "/chat/completions")
+            or route.model != self._settings.model
+            or "text" not in body
+        ):
+            raise ProviderError(ProviderErrorCode.CAPABILITY_UNAVAILABLE, unsent=True)
+        return OutputWire(route, "max_tokens", "none", "tool_schema", self._chat_body(body))
+
+    async def _response(
+        self, body: dict[str, object], remaining: float | None = None,
+        plan: FrozenOutput | None = None,
+    ) -> TextResult:
+        target, url, headers = self._target()
+        url = url.removesuffix("/responses") + "/chat/completions"
+        if plan is not None:
+            wire = self._output_wire(body, target.url)
+            plan.check_wire(wire)
+            chat = dict(wire.body)
+        else:
+            chat = self._chat_body(body)
         try:
+            timeout = (_TIMEOUT if remaining is None else
+                       httpx.Timeout(min(10.0, remaining), read=min(60.0, remaining)))
             async with httpx.AsyncClient(
-                transport=self._transport, trust_env=False, follow_redirects=False, timeout=_TIMEOUT
+                transport=self._transport, trust_env=False, follow_redirects=False, timeout=timeout
             ) as client:
                 request = client.build_request("POST", url, headers=headers, json=chat)
                 request.extensions["sni_hostname"] = target.hostname
                 response = await client.send(request, stream=True, follow_redirects=False)
                 try:
-                    _check_status(response)
+                    if plan is not None:
+                        await _check_stream_status(response)
+                    else:
+                        _check_status(response)
                     chunks: list[bytes] = []
                     size = 0
                     async for chunk in response.aiter_bytes():
                         size += len(chunk)
                         if size > _MAX_RESPONSE_BYTES:
-                            raise ProviderError(ProviderErrorCode.INVALID_OUTPUT)
+                            raise ProviderError(
+                                ProviderErrorCode.INVALID_OUTPUT, response_too_large=True,
+                            )
                         chunks.append(chunk)
                 finally:
                     await response.aclose()
@@ -158,7 +189,12 @@ class _BetaStructuredTransport(DeepSeekResponsesAdapter):
         try:
             payload = json.loads(b"".join(chunks))
         except (UnicodeError, ValueError):
-            raise ProviderError(ProviderErrorCode.INVALID_OUTPUT) from None
+            reason = OutputFailureReason.RESPONSE_JSON_INVALID if plan is not None else None
+            raise ProviderError(
+                ProviderErrorCode.INVALID_OUTPUT, output_failure_reason=reason,
+            ) from None
+        if plan is not None:
+            plan.validate_model(payload.get("model") if isinstance(payload, dict) else None)
         return tool_arguments(payload)
 
 
@@ -171,6 +207,8 @@ class DeepSeekBetaToolsAdapter:
         guard: ProviderTargetGuard,
         *,
         transport: httpx.AsyncBaseTransport | None = None,
+        responses_route: OutputRoute | None = None,
+        beta_route: OutputRoute | None = None,
     ) -> None:
         parsed = urlsplit(settings.base_url)
         if (
@@ -185,8 +223,16 @@ class DeepSeekBetaToolsAdapter:
             guard.policy,
             resolver=guard.resolver,
         )
-        self._ordinary = DeepSeekResponsesAdapter(settings, guard, transport=transport)
-        self._structured = _BetaStructuredTransport(beta_settings, beta_guard, transport=transport)
+        self._ordinary = DeepSeekResponsesAdapter(
+            settings, guard, transport=transport, output_route=responses_route,
+        )
+        self._structured = _BetaStructuredTransport(
+            beta_settings, beta_guard, transport=transport, output_route=beta_route,
+        )
+
+    def output_wire(self, request: TextRequest | StructuredRequest) -> OutputWire:
+        adapter = self._structured if isinstance(request, StructuredRequest) else self._ordinary
+        return adapter.output_wire(request)
 
     async def generate_text(self, request: TextRequest) -> TextResult:
         return await self._ordinary.generate_text(request)

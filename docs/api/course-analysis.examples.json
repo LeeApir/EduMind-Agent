@@ -1,0 +1,684 @@
+{
+  "contract": "ADR0079-course-analysis-proposed",
+  "shared_input": "mastery.examples.json",
+  "note": "沿用 learner-01 与两课作答别名。版本 1 是共享样例的当前发布摘要别名。基础卷线上 attempt_id 为 submission_id:question_id。",
+  "cases": {
+    "stack": {
+      "input": {
+        "owner_id": "learner-01",
+        "case_from_mastery": "stack-degrade-and-recover 的子序列",
+        "included_attempts": ["stack-a1", "stack-a2", "stack-a3", "stack-a5", "stack-a6", "stack-hinted"],
+        "manifest": [{"topic_id": "stack-order", "target_ids": ["pop-order", "empty-stack"]}, {"topic_id": "stack-index", "target_ids": ["track-index"]}],
+        "notes": ["从共享情景取子序列，省略未提供原卷绑定的变式及无可核实错题本来源的重做，不改作答事实。", "清单补充 stack-index/track-index 和未评的 empty-stack；测验分组、题型与材料引用是接口假设。"],
+        "paper_fixture": {"submission_id": "stack-sub-1", "paper_id": "stack-paper-1", "items": [{"attempt_id": "stack-a5", "kind": "fill"}]}
+      },
+      "responses": {
+        "GET /api/courses/stack/analysis": {
+          "course_id": "stack",
+          "course_version": 1,
+          "topics_state": "ready",
+          "quiz_stats_state": "ready",
+          "topics": [
+            {"topic_id": "stack-order", "name": "栈的进出顺序", "level": "basic", "assessed_target_count": 1, "target_count": 2, "review_suggested": true},
+            {"topic_id": "stack-index", "name": "栈顶下标", "level": "unassessed", "assessed_target_count": 0, "target_count": 1, "review_suggested": false}
+          ],
+          "distribution": {"total": 2, "proficient": 0, "basic": 1, "initial": 0, "not_mastered": 0, "unassessed": 1},
+          "coverage": {"assessed_target_count": 1, "target_count": 3},
+          "question_types": [
+            {
+              "kind": "single",
+              "counts": {"issued_count": 0, "answered_count": 0, "correct": 0, "incorrect": 0, "blank": 0, "self": 0, "objective_answered": 0, "accuracy": null}
+            },
+            {
+              "kind": "multiple",
+              "counts": {"issued_count": 0, "answered_count": 0, "correct": 0, "incorrect": 0, "blank": 0, "self": 0, "objective_answered": 0, "accuracy": null}
+            },
+            {
+              "kind": "judge",
+              "counts": {"issued_count": 0, "answered_count": 0, "correct": 0, "incorrect": 0, "blank": 0, "self": 0, "objective_answered": 0, "accuracy": null}
+            },
+            {
+              "kind": "fill",
+              "counts": {"issued_count": 1, "answered_count": 1, "correct": 0, "incorrect": 1, "blank": 0, "self": 0, "objective_answered": 1, "accuracy": 0.0}
+            },
+            {
+              "kind": "essay",
+              "counts": {"issued_count": 0, "answered_count": 0, "correct": 0, "incorrect": 0, "blank": 0, "self": 0, "objective_answered": 0, "accuracy": null}
+            }
+          ]
+        },
+        "GET /api/courses/stack/analysis/topics/stack-order?course_version=1": {
+          "course_id": "stack",
+          "course_version": 1,
+          "topic": {"topic_id": "stack-order", "name": "栈的进出顺序", "level": "basic", "assessed_target_count": 1, "target_count": 2, "review_suggested": true},
+          "targets": [
+            {
+              "target_id": "pop-order",
+              "level": "basic",
+              "correct_count": 2,
+              "evidence_count": 3,
+              "correct_streak": 0,
+              "error_streak": 1,
+              "review_suggested": true
+            },
+            {
+              "target_id": "empty-stack",
+              "level": "unassessed",
+              "correct_count": 0,
+              "evidence_count": 0,
+              "correct_streak": 0,
+              "error_streak": 0,
+              "review_suggested": false
+            }
+          ],
+          "attempts": [
+            {
+              "ref": {"course_id": "stack", "course_version": 1, "source": "personalized", "attempt_id": "stack-hinted"},
+              "question_id": "stack-q-hinted",
+              "question_version": 1,
+              "position": 1,
+              "submitted_at": "2026-12-27T02:06:30Z",
+              "result": "incorrect",
+              "role": "assisted",
+              "counted_target_ids": []
+            },
+            {
+              "ref": {"course_id": "stack", "course_version": 1, "source": "personalized", "attempt_id": "stack-a6"},
+              "question_id": "stack-q6",
+              "question_version": 1,
+              "position": 1,
+              "submitted_at": "2026-12-27T02:06:00Z",
+              "result": "incorrect",
+              "role": "counted",
+              "counted_target_ids": ["pop-order"]
+            },
+            {
+              "ref": {"course_id": "stack", "course_version": 1, "source": "basic_quiz", "attempt_id": "stack-a5"},
+              "question_id": "stack-q5",
+              "question_version": 1,
+              "position": 1,
+              "submitted_at": "2026-12-27T02:05:00Z",
+              "result": "incorrect",
+              "role": "equivalent",
+              "counted_target_ids": []
+            },
+            {
+              "ref": {"course_id": "stack", "course_version": 1, "source": "personalized", "attempt_id": "stack-a3"},
+              "question_id": "stack-q3",
+              "question_version": 1,
+              "position": 1,
+              "submitted_at": "2026-12-27T02:03:00Z",
+              "result": "correct",
+              "role": "counted",
+              "counted_target_ids": ["pop-order"]
+            },
+            {
+              "ref": {"course_id": "stack", "course_version": 1, "source": "personalized", "attempt_id": "stack-a2"},
+              "question_id": "stack-q2",
+              "question_version": 1,
+              "position": 1,
+              "submitted_at": "2026-12-27T02:02:00Z",
+              "result": "correct",
+              "role": "equivalent",
+              "counted_target_ids": []
+            },
+            {
+              "ref": {"course_id": "stack", "course_version": 1, "source": "personalized", "attempt_id": "stack-a1"},
+              "question_id": "stack-q1",
+              "question_version": 1,
+              "position": 1,
+              "submitted_at": "2026-12-27T02:01:00Z",
+              "result": "correct",
+              "role": "counted",
+              "counted_target_ids": ["pop-order"]
+            }
+          ],
+          "page": {"next_cursor": null},
+          "review_links": [
+            {"kind": "classroom", "state": "ready", "target": {"scene_id": "scene-1", "course_version": 1}},
+            {"kind": "handout", "state": "unavailable", "target": null},
+            {"kind": "targeted_practice", "state": "ready", "target": {"course_version": 1, "topic_id": "stack-order"}}
+          ]
+        },
+        "GET /api/courses/stack/analysis/quizzes?submission_id=stack-sub-1": {
+          "course_id": "stack",
+          "course_version": 1,
+          "items": [
+            {
+              "submission_id": "stack-sub-1",
+              "paper_id": "stack-paper-1",
+              "course_version": 1,
+              "submitted_at": "2026-12-27T02:05:00Z",
+              "version_state": "current",
+              "detail_state": "full",
+              "counts": {"issued_count": 1, "answered_count": 1, "correct": 0, "incorrect": 1, "blank": 0, "self": 0, "objective_answered": 1, "accuracy": 0.0},
+              "attempts": [
+                {
+                  "ref": {"course_id": "stack", "course_version": 1, "source": "basic_quiz", "attempt_id": "stack-a5"},
+                  "question_id": "stack-q5",
+                  "question_version": 1,
+                  "position": 1,
+                  "submitted_at": "2026-12-27T02:05:00Z",
+                  "result": "incorrect",
+                  "role": "equivalent",
+                  "counted_target_ids": []
+                }
+              ]
+            }
+          ],
+          "page": {"next_cursor": null}
+        }
+      }
+    },
+    "banker": {
+      "input": {
+        "owner_id": "learner-01",
+        "case_from_mastery": "banker-first-errors-and-correction 至 a5，增加可读的 banker-legacy",
+        "included_attempts": ["banker-a4", "banker-adjusted", "banker-a5", "banker-legacy", "banker-analysis-blank", "banker-analysis-self"],
+        "manifest": [
+          {"topic_id": "banker-safety", "target_ids": ["safety-check", "compute-need"]},
+          {"topic_id": "banker-request", "target_ids": ["request-check"]}
+        ],
+        "notes": [
+          "banker-a5 的原件为 a4，adjusted 是 a4 重做。banker-legacy 已有冻结客观分数，缺少分级归因。",
+          "banker-request/request-check 清单、卷分组、题型和另两项空题与自评是补充假设。共享 banker-self 属于其他情景。"
+        ],
+        "paper_fixture": {
+          "submission_id": "banker-sub-1",
+          "paper_id": "banker-paper-1",
+          "items": [
+            {"attempt_id": "banker-a4", "kind": "fill"},
+            {"attempt_id": "banker-legacy", "kind": "fill"},
+            {"attempt_id": "banker-analysis-blank", "kind": "fill"},
+            {"attempt_id": "banker-analysis-self", "kind": "essay"}
+          ]
+        }
+      },
+      "responses": {
+        "GET /api/courses/banker/analysis": {
+          "course_id": "banker",
+          "course_version": 1,
+          "topics_state": "ready",
+          "quiz_stats_state": "ready",
+          "topics": [
+            {
+              "topic_id": "banker-safety",
+              "name": "安全性算法",
+              "level": "not_mastered",
+              "assessed_target_count": 1,
+              "target_count": 2,
+              "review_suggested": true
+            },
+            {
+              "topic_id": "banker-request",
+              "name": "资源请求算法",
+              "level": "unassessed",
+              "assessed_target_count": 0,
+              "target_count": 1,
+              "review_suggested": false
+            }
+          ],
+          "distribution": {"total": 2, "proficient": 0, "basic": 0, "initial": 0, "not_mastered": 1, "unassessed": 1},
+          "coverage": {"assessed_target_count": 1, "target_count": 3},
+          "question_types": [
+            {
+              "kind": "single",
+              "counts": {"issued_count": 0, "answered_count": 0, "correct": 0, "incorrect": 0, "blank": 0, "self": 0, "objective_answered": 0, "accuracy": null}
+            },
+            {
+              "kind": "multiple",
+              "counts": {"issued_count": 0, "answered_count": 0, "correct": 0, "incorrect": 0, "blank": 0, "self": 0, "objective_answered": 0, "accuracy": null}
+            },
+            {
+              "kind": "judge",
+              "counts": {"issued_count": 0, "answered_count": 0, "correct": 0, "incorrect": 0, "blank": 0, "self": 0, "objective_answered": 0, "accuracy": null}
+            },
+            {
+              "kind": "fill",
+              "counts": {"issued_count": 3, "answered_count": 2, "correct": 1, "incorrect": 1, "blank": 1, "self": 0, "objective_answered": 2, "accuracy": 0.5}
+            },
+            {
+              "kind": "essay",
+              "counts": {"issued_count": 1, "answered_count": 1, "correct": 0, "incorrect": 0, "blank": 0, "self": 1, "objective_answered": 0, "accuracy": null}
+            }
+          ]
+        },
+        "GET /api/courses/banker/analysis/topics/banker-safety?course_version=1": {
+          "course_id": "banker",
+          "course_version": 1,
+          "topic": {
+            "topic_id": "banker-safety",
+            "name": "安全性算法",
+            "level": "not_mastered",
+            "assessed_target_count": 1,
+            "target_count": 2,
+            "review_suggested": true
+          },
+          "targets": [
+            {
+              "target_id": "safety-check",
+              "level": "not_mastered",
+              "correct_count": 0,
+              "evidence_count": 2,
+              "correct_streak": 0,
+              "error_streak": 0,
+              "review_suggested": true
+            },
+            {
+              "target_id": "compute-need",
+              "level": "unassessed",
+              "correct_count": 0,
+              "evidence_count": 0,
+              "correct_streak": 0,
+              "error_streak": 0,
+              "review_suggested": false
+            }
+          ],
+          "attempts": [
+            {
+              "ref": {"course_id": "banker", "course_version": 1, "source": "variant", "attempt_id": "banker-a5"},
+              "question_id": "banker-q5",
+              "question_version": 1,
+              "position": 1,
+              "submitted_at": "2026-12-27T02:05:00Z",
+              "result": "incorrect",
+              "role": "counted",
+              "counted_target_ids": ["safety-check"]
+            },
+            {
+              "ref": {"course_id": "banker", "course_version": 1, "source": "redo", "attempt_id": "banker-adjusted"},
+              "question_id": "banker-q4",
+              "question_version": 1,
+              "position": 1,
+              "submitted_at": "2026-12-27T02:04:30Z",
+              "result": "correct",
+              "role": "redo",
+              "counted_target_ids": []
+            },
+            {
+              "ref": {"course_id": "banker", "course_version": 1, "source": "basic_quiz", "attempt_id": "banker-a4"},
+              "question_id": "banker-q4",
+              "question_version": 1,
+              "position": 1,
+              "submitted_at": "2026-12-27T02:04:00Z",
+              "result": "incorrect",
+              "role": "counted",
+              "counted_target_ids": ["safety-check"]
+            },
+            {
+              "ref": {"course_id": "banker", "course_version": 1, "source": "basic_quiz", "attempt_id": "banker-legacy"},
+              "question_id": "banker-q-legacy",
+              "question_version": 1,
+              "position": 2,
+              "submitted_at": "2026-12-27T02:04:00Z",
+              "result": "correct",
+              "role": "unverified",
+              "counted_target_ids": []
+            },
+            {
+              "ref": {"course_id": "banker", "course_version": 1, "source": "basic_quiz", "attempt_id": "banker-analysis-blank"},
+              "question_id": "banker-analysis-q-blank",
+              "question_version": 1,
+              "position": 3,
+              "submitted_at": "2026-12-27T02:04:00Z",
+              "result": "blank",
+              "role": "non_objective",
+              "counted_target_ids": []
+            },
+            {
+              "ref": {"course_id": "banker", "course_version": 1, "source": "basic_quiz", "attempt_id": "banker-analysis-self"},
+              "question_id": "banker-analysis-q-self",
+              "question_version": 1,
+              "position": 4,
+              "submitted_at": "2026-12-27T02:04:00Z",
+              "result": "self",
+              "role": "non_objective",
+              "counted_target_ids": []
+            }
+          ],
+          "page": {"next_cursor": null},
+          "review_links": [
+            {"kind": "classroom", "state": "ready", "target": {"scene_id": "scene-1", "course_version": 1}},
+            {"kind": "handout", "state": "ready", "target": {"scene_id": "scene-1", "chapter": "ch1", "course_version": 1}},
+            {"kind": "targeted_practice", "state": "ready", "target": {"course_version": 1, "topic_id": "banker-safety"}}
+          ]
+        },
+        "GET /api/courses/banker/analysis/quizzes?submission_id=banker-sub-1": {
+          "course_id": "banker",
+          "course_version": 1,
+          "items": [
+            {
+              "submission_id": "banker-sub-1",
+              "paper_id": "banker-paper-1",
+              "course_version": 1,
+              "submitted_at": "2026-12-27T02:04:00Z",
+              "version_state": "current",
+              "detail_state": "full",
+              "counts": {"issued_count": 4, "answered_count": 3, "correct": 1, "incorrect": 1, "blank": 1, "self": 1, "objective_answered": 2, "accuracy": 0.5},
+              "attempts": [
+                {
+                  "ref": {"course_id": "banker", "course_version": 1, "source": "basic_quiz", "attempt_id": "banker-a4"},
+                  "question_id": "banker-q4",
+                  "question_version": 1,
+                  "position": 1,
+                  "submitted_at": "2026-12-27T02:04:00Z",
+                  "result": "incorrect",
+                  "role": "counted",
+                  "counted_target_ids": ["safety-check"]
+                },
+                {
+                  "ref": {"course_id": "banker", "course_version": 1, "source": "basic_quiz", "attempt_id": "banker-legacy"},
+                  "question_id": "banker-q-legacy",
+                  "question_version": 1,
+                  "position": 2,
+                  "submitted_at": "2026-12-27T02:04:00Z",
+                  "result": "correct",
+                  "role": "unverified",
+                  "counted_target_ids": []
+                },
+                {
+                  "ref": {"course_id": "banker", "course_version": 1, "source": "basic_quiz", "attempt_id": "banker-analysis-blank"},
+                  "question_id": "banker-analysis-q-blank",
+                  "question_version": 1,
+                  "position": 3,
+                  "submitted_at": "2026-12-27T02:04:00Z",
+                  "result": "blank",
+                  "role": "non_objective",
+                  "counted_target_ids": []
+                },
+                {
+                  "ref": {"course_id": "banker", "course_version": 1, "source": "basic_quiz", "attempt_id": "banker-analysis-self"},
+                  "question_id": "banker-analysis-q-self",
+                  "question_version": 1,
+                  "position": 4,
+                  "submitted_at": "2026-12-27T02:04:00Z",
+                  "result": "self",
+                  "role": "non_objective",
+                  "counted_target_ids": []
+                }
+              ]
+            }
+          ],
+          "page": {"next_cursor": null}
+        },
+        "GET /api/courses/banker/analysis/quizzes?submission_id=banker-old-sub": {
+          "course_id": "banker",
+          "course_version": 1,
+          "page": {"next_cursor": null},
+          "items": [
+            {
+              "submission_id": "banker-old-sub",
+              "paper_id": "banker-old-paper",
+              "course_version": "historical",
+              "submitted_at": "2026-12-26T02:04:00Z",
+              "version_state": "historical",
+              "detail_state": "summary_only",
+              "counts": null,
+              "attempts": []
+            }
+          ]
+        }
+      }
+    }
+  },
+  "lookups": [
+    {
+      "request": "GET /api/courses/stack/analysis/attempts/basic_quiz/stack-a5?course_version=1",
+      "status": 200,
+      "note": "等价题仍可查看原答。",
+      "response": {
+        "ref": {"course_id": "stack", "course_version": 1, "source": "basic_quiz", "attempt_id": "stack-a5"},
+        "question_id": "stack-q5",
+        "question_version": 1,
+        "position": 1,
+        "submitted_at": "2026-12-27T02:05:00Z",
+        "result": "incorrect",
+        "version_state": "current",
+        "detail_state": "feedback",
+        "question": {"question_id": "stack-q5", "version": 1, "kind": "fill", "prompt": "A 入栈后，B 入栈又出栈，再压入 C。弹空时顺序是什么？"},
+        "origin_ref": null,
+        "review_links": [
+          {"kind": "handout", "state": "unavailable", "target": null},
+          {"kind": "variant", "state": "ready", "target": {"course_id": "stack", "course_version": 1, "source": "basic_quiz", "attempt_id": "stack-a5"}}
+        ],
+        "original_quiz": {"submission_id": "stack-sub-1", "question_id": "stack-q5"},
+        "feedback": {
+          "question": {"question_id": "stack-q5", "version": 1, "kind": "fill", "prompt": "A 入栈后，B 入栈又出栈，再压入 C。弹空时顺序是什么？"},
+          "result": "incorrect",
+          "response": "A、C",
+          "reference": "C、A",
+          "explanation": "按题给出的条件逐步核对。",
+          "topics": [{"id": "stack-order", "name": "栈的进出顺序", "scene": "scene-1", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      }
+    },
+    {
+      "request": "GET /api/courses/stack/analysis/attempts/personalized/stack-a1?course_version=1",
+      "status": 200,
+      "note": "本人已交个性化练习，无需错题索引或基础卷。",
+      "response": {
+        "ref": {"course_id": "stack", "course_version": 1, "source": "personalized", "attempt_id": "stack-a1"},
+        "question_id": "stack-q1",
+        "question_version": 1,
+        "position": 1,
+        "submitted_at": "2026-12-27T02:01:00Z",
+        "result": "correct",
+        "version_state": "current",
+        "detail_state": "feedback",
+        "question": {"question_id": "stack-q1", "version": 1, "kind": "fill", "prompt": "A、B 依次入栈，谁先出栈？"},
+        "origin_ref": null,
+        "review_links": [{"kind": "handout", "state": "unavailable", "target": null}],
+        "original_quiz": null,
+        "feedback": {
+          "question": {"question_id": "stack-q1", "version": 1, "kind": "fill", "prompt": "A、B 依次入栈，谁先出栈？"},
+          "result": "correct",
+          "response": "B",
+          "reference": "B",
+          "explanation": "按题给出的条件逐步核对。",
+          "topics": [{"id": "stack-order", "name": "栈的进出顺序", "scene": "scene-1", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      }
+    },
+    {
+      "request": "GET /api/courses/banker/analysis/attempts/variant/banker-a5?course_version=1",
+      "status": 200,
+      "note": "变式优先返回实际新题与同一原卷关系。",
+      "response": {
+        "ref": {"course_id": "banker", "course_version": 1, "source": "variant", "attempt_id": "banker-a5"},
+        "question_id": "banker-q5",
+        "question_version": 1,
+        "position": 1,
+        "submitted_at": "2026-12-27T02:05:00Z",
+        "result": "incorrect",
+        "version_state": "current",
+        "detail_state": "feedback",
+        "question": {
+          "question_id": "banker-q5",
+          "version": 1,
+          "kind": "fill",
+          "prompt": "Work=1。P0 的 Need=1、Allocation=1，P1 的 Need=3、Allocation=2。P0 完成后 P1 能完成吗？"
+        },
+        "origin_ref": {"course_id": "banker", "course_version": 1, "source": "basic_quiz", "attempt_id": "banker-a4"},
+        "review_links": [{"kind": "handout", "state": "unavailable", "target": null}],
+        "original_quiz": null,
+        "feedback": {
+          "question": {
+            "question_id": "banker-q5",
+            "version": 1,
+            "kind": "fill",
+            "prompt": "Work=1。P0 的 Need=1、Allocation=1，P1 的 Need=3、Allocation=2。P0 完成后 P1 能完成吗？"
+          },
+          "result": "incorrect",
+          "response": "能",
+          "reference": "不能",
+          "explanation": "按题给出的条件逐步核对。",
+          "topics": [{"id": "banker-safety", "name": "安全性算法", "scene": "scene-1", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      }
+    },
+    {
+      "request": "GET /api/courses/banker/analysis/attempts/redo/banker-adjusted?course_version=1",
+      "status": 200,
+      "note": "定位重做的真实作答，保留首答错误。",
+      "response": {
+        "ref": {"course_id": "banker", "course_version": 1, "source": "redo", "attempt_id": "banker-adjusted"},
+        "question_id": "banker-q4",
+        "question_version": 1,
+        "position": 1,
+        "submitted_at": "2026-12-27T02:04:30Z",
+        "result": "correct",
+        "version_state": "current",
+        "detail_state": "feedback",
+        "question": {"question_id": "banker-q4", "version": 1, "kind": "fill", "prompt": "Work=1。两个进程的 Need 分别为 2、3，且无进程能先完成。存在安全序列吗？"},
+        "origin_ref": {"course_id": "banker", "course_version": 1, "source": "basic_quiz", "attempt_id": "banker-a4"},
+        "review_links": [{"kind": "handout", "state": "unavailable", "target": null}],
+        "original_quiz": null,
+        "feedback": {
+          "question": {"question_id": "banker-q4", "version": 1, "kind": "fill", "prompt": "Work=1。两个进程的 Need 分别为 2、3，且无进程能先完成。存在安全序列吗？"},
+          "result": "correct",
+          "response": "不存在",
+          "reference": "不存在",
+          "explanation": "按题给出的条件逐步核对。",
+          "topics": [{"id": "banker-safety", "name": "安全性算法", "scene": "scene-1", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      }
+    },
+    {
+      "request": "GET /api/courses/banker/analysis/attempts/basic_quiz/banker-legacy?course_version=1",
+      "status": 200,
+      "note": "原件可核验，但缺分级依据。",
+      "response": {
+        "ref": {"course_id": "banker", "course_version": 1, "source": "basic_quiz", "attempt_id": "banker-legacy"},
+        "question_id": "banker-q-legacy",
+        "question_version": 1,
+        "position": 2,
+        "submitted_at": "2026-12-27T02:04:00Z",
+        "result": "correct",
+        "version_state": "current",
+        "detail_state": "feedback",
+        "question": {
+          "question_id": "banker-q-legacy",
+          "version": 1,
+          "kind": "fill",
+          "prompt": "Work=1，P0 的 Need=1、Allocation=2，P1 的 Need=3、Allocation=1。存在安全序列吗？"
+        },
+        "origin_ref": null,
+        "review_links": [{"kind": "handout", "state": "unavailable", "target": null}],
+        "original_quiz": {"submission_id": "banker-sub-1", "question_id": "banker-q-legacy"},
+        "feedback": {
+          "question": {
+            "question_id": "banker-q-legacy",
+            "version": 1,
+            "kind": "fill",
+            "prompt": "Work=1，P0 的 Need=1、Allocation=2，P1 的 Need=3、Allocation=1。存在安全序列吗？"
+          },
+          "result": "correct",
+          "response": "存在",
+          "reference": "存在",
+          "explanation": "按题给出的条件逐步核对。",
+          "topics": [{"id": "banker-safety", "name": "安全性算法", "scene": "scene-1", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      }
+    },
+    {
+      "request": "GET /api/courses/banker/analysis/attempts/basic_quiz/banker-analysis-blank?course_version=1",
+      "status": 200,
+      "note": "已交卷空题只给题面。",
+      "response": {
+        "ref": {"course_id": "banker", "course_version": 1, "source": "basic_quiz", "attempt_id": "banker-analysis-blank"},
+        "question_id": "banker-analysis-q-blank",
+        "question_version": 1,
+        "position": 3,
+        "submitted_at": "2026-12-27T02:04:00Z",
+        "result": "blank",
+        "version_state": "current",
+        "detail_state": "question_only",
+        "question": {"question_id": "banker-analysis-q-blank", "version": 1, "kind": "fill", "prompt": "试分配后能找到安全序列吗？"},
+        "origin_ref": null,
+        "review_links": [{"kind": "handout", "state": "unavailable", "target": null}],
+        "original_quiz": null
+      }
+    },
+    {
+      "request": "GET /api/courses/stack/analysis/attempts/personalized/stack-old-version?course_version=2",
+      "status": 200,
+      "note": "独立场景，旧版原答仍获准，讲义不可定位。",
+      "response": {
+        "ref": {"course_id": "stack", "course_version": 2, "source": "personalized", "attempt_id": "stack-old-version"},
+        "question_id": "stack-q9",
+        "question_version": 1,
+        "position": 1,
+        "submitted_at": "2026-12-27T02:07:45Z",
+        "result": "correct",
+        "version_state": "historical",
+        "detail_state": "feedback",
+        "question": {"question_id": "stack-q9", "version": 1, "kind": "fill", "prompt": "A、B 入栈，连续两次执行弹出再原样压回。最后弹空的顺序是什么？"},
+        "origin_ref": null,
+        "review_links": [{"kind": "handout", "state": "unavailable", "target": null}],
+        "original_quiz": null,
+        "feedback": {
+          "question": {"question_id": "stack-q9", "version": 1, "kind": "fill", "prompt": "A、B 入栈，连续两次执行弹出再原样压回。最后弹空的顺序是什么？"},
+          "result": "correct",
+          "response": "B、A",
+          "reference": "B、A",
+          "explanation": "按题给出的条件逐步核对。",
+          "topics": [{"id": "stack-order", "name": "栈的进出顺序", "scene": "scene-1", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      }
+    },
+    {
+      "request": "GET /api/courses/stack/analysis/attempts/personalized/stack-old-version?course_version=1",
+      "status": 404,
+      "note": "错配原件版本。",
+      "response": {"code": "NOT_FOUND"}
+    },
+    {
+      "request": "GET /api/courses/banker/analysis/attempts/personalized/banker-a4?course_version=1",
+      "status": 404,
+      "note": "错来源。",
+      "response": {"code": "NOT_FOUND"}
+    },
+    {
+      "request": "GET /api/courses/banker/analysis/attempts/basic_quiz/banker-other-owner?course_version=1",
+      "status": 404,
+      "note": "同一账号猜测他人交卷。",
+      "response": {"code": "NOT_FOUND"}
+    },
+    {
+      "request": "GET /api/courses/banker/analysis/attempts/personalized/banker-a1?course_version=1",
+      "status": 404,
+      "note": "独立情景 other-course-and-revoked，撤权后。",
+      "response": {"code": "NOT_FOUND"}
+    },
+    {
+      "request": "GET /api/courses/banker/analysis/attempts/personalized/banker-analysis-ready?course_version=1",
+      "status": 404,
+      "note": "本人已准备但未答。",
+      "response": {"code": "NOT_FOUND"}
+    },
+    {
+      "request": "GET /api/courses/banker/analysis/attempts/basic_quiz/banker-a4?course_version=1",
+      "status": 404,
+      "note": "独立情景，该提交来源已删除。",
+      "response": {"code": "NOT_FOUND"}
+    },
+    {
+      "request": "GET /api/courses/stack/analysis/attempts/personalized/stack-a1?course_version=1",
+      "status": 401,
+      "note": "无会话。",
+      "response": {"code": "UNAUTHORIZED"}
+    },
+    {
+      "request": "GET /api/courses/stack/analysis/attempts/personalized/stack-a1?course_version=1",
+      "status": 403,
+      "note": "访客。",
+      "response": {"code": "LOGIN_REQUIRED"}
+    }
+  ]
+}

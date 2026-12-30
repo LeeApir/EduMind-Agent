@@ -9,6 +9,8 @@ from typing import Any
 
 from app.services.free_course_snapshots import SnapshotError
 
+_DIAGRAM_EXTERNAL_CSS = re.compile(r"@import|url\(\s*(?!['\"]?#)", re.IGNORECASE)
+
 
 def unique(items: list[tuple[str, Any]]) -> dict[str, Any]:
     if len(dict(items)) != len(items):
@@ -17,9 +19,12 @@ def unique(items: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 class Manifest(HTMLParser):
-    def __init__(self, *, game: bool) -> None:
+    def __init__(self, *, game: bool, standalone_diagram: bool) -> None:
         super().__init__()
         self.game = game
+        self.standalone_diagram = standalone_diagram
+        self.in_style = False
+        self.surface = False
         self.messages = False
         self.ids: set[str] = set()
         self.targets: set[str] = set()
@@ -51,6 +56,14 @@ class Manifest(HTMLParser):
             raise ValueError
         if "http-equiv" in fields or "src" in fields or "srcset" in fields:
             raise ValueError
+        if self.standalone_diagram:
+            self.surface |= tag in ("svg", "canvas")
+            self.in_style = tag == "style"
+            if (
+                {"ping", "formaction", "action"}.intersection(fields)
+                or _DIAGRAM_EXTERNAL_CSS.search(fields.get("style") or "")
+            ):
+                raise ValueError
         for key, value in attrs:
             if key in ("href", "xlink:href") and not (value or "").startswith("#"):
                 raise ValueError
@@ -73,20 +86,30 @@ class Manifest(HTMLParser):
                 "application/javascript",
                 "module",
             )
-            self.in_config = name == "widget-config"
+            if self.standalone_diagram and (fields.get("type") or "").strip().lower() in {
+                "importmap", "speculationrules",
+            }:
+                raise ValueError
+            self.in_config = not self.standalone_diagram and name == "widget-config"
             if self.in_config and fields.get("type") != "application/json":
                 raise ValueError
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "style":
+            self.in_style = False
         if tag == "script":
             self.in_script = False
             self.in_config = False
 
     def handle_data(self, data: str) -> None:
+        if self.in_style and _DIAGRAM_EXTERNAL_CSS.search(data):
+            raise ValueError
         if self.in_config:
             self.config = json.loads(data, object_pairs_hook=unique)
         elif self.in_script:
-            if re.search(r"addEventListener|\.on\w+\s*=", data):
+            if (self.standalone_diagram and data.strip()) or re.search(
+                r"addEventListener|\.on\w+\s*=", data,
+            ):
                 self.interactive = True
             if re.search(r"""\bonmessage\s*=|addEventListener\s*\(\s*['"]message['"]""", data):
                 self.messages = True
@@ -95,14 +118,22 @@ class Manifest(HTMLParser):
 def check_native_widget(data: dict[str, Any]) -> None:
     source = data["html"]
     game = data["messageProfile"] in ("game-v1", "three-v1", "skill-v1")
-    manifest = Manifest(game=game)
+    standalone = data["messageProfile"] == "diagram-v1" and data["config"] is None
+    manifest = Manifest(game=game, standalone_diagram=standalone)
     try:
         manifest.feed(source.replace("\r\n", "\n").replace("\r", "\n"))
         manifest.close()
         config = manifest.config
-        if not isinstance(config, dict):
+        if standalone:
+            if (
+                not manifest.surface
+                or not re.search(r"<html[\s>]", source, re.IGNORECASE)
+                or not re.search(r"</html\s*>\s*$", source, re.IGNORECASE)
+            ):
+                raise ValueError
+        elif not isinstance(config, dict):
             raise ValueError
-        if game:
+        elif game:
             if not manifest.messages or not manifest.targets:
                 raise ValueError
             _check_game_config(config)

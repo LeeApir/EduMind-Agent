@@ -1,0 +1,1353 @@
+{
+  "proposal": "ADR0077",
+  "fixture_only": true,
+  "identity_note": "课程、版本、练习、题目、作答和观察者字段为样例别名。与 B 联用的填空题可附展示用作答格式说明。actor 与测试期望均为回放元数据。写命令默认带已验证会话、Origin 和 CSRF。非 HTTP 字段不得发送。每个场景独立回放，含 fixture_question 的事件从相应题目样例引用 exchange。POST 只入队，单次消费过程调用数记在 expected_effects。",
+  "evidence_contract": "mastery.examples.json · ADR0078",
+  "courses": [
+    {"course_id": "stack", "course_version": 1, "title": "栈"},
+    {"course_id": "banker", "course_version": 1, "title": "银行家算法"}
+  ],
+  "submissions": [
+    {
+      "label": "栈 · stack-q1",
+      "review_fixture_only": true,
+      "submission_time": "2026-12-27T02:01:00Z",
+      "generate": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/stack/personalized-practice",
+        "expected_dispatch_delta": 0,
+        "request": {"course_version": 1, "mode": "smart", "topic_id": null},
+        "headers": {"Idempotency-Key": "create-stack-practice1-fixed"},
+        "status": 202,
+        "response": {"exercise_id": "stack-practice1", "generation": 1, "state": "running"}
+      },
+      "ready": {
+        "actor": "learner-01",
+        "method": "GET",
+        "path": "/api/courses/stack/personalized-practice/stack-practice1",
+        "expected_dispatch_delta": 0,
+        "status": 200,
+        "response": {
+          "exercise_id": "stack-practice1",
+          "course_version": 1,
+          "generation": 1,
+          "state": "ready",
+          "question": {"question_id": "stack-q1", "version": 1, "kind": "fill", "prompt": "A、B 依次入栈，谁先出栈？"}
+        }
+      },
+      "submit": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/stack/personalized-practice/stack-practice1/answer",
+        "expected_dispatch_delta": 0,
+        "request": {
+          "course_version": 1,
+          "generation": 1,
+          "answer": {"question_id": "stack-q1", "version": 1, "value": "B"}
+        },
+        "headers": {"Idempotency-Key": "answer-stack-practice1-fixed"},
+        "status": 200,
+        "response": {
+          "exercise_id": "stack-practice1",
+          "generation": 1,
+          "state": "submitted",
+          "attempt_id": "stack-a1",
+          "feedback": {
+            "question": {"question_id": "stack-q1", "version": 1, "kind": "fill", "prompt": "A、B 依次入栈，谁先出栈？"},
+            "response": "B",
+            "result": "correct",
+            "reference": "B",
+            "explanation": "后进先出，B 后入栈，所以先出栈。",
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"},
+            "topics": [{"id": "stack-order", "name": "出栈顺序", "scene": "scene-stack", "chapter": "ch1"}]
+          }
+        }
+      },
+      "expected_wrong_book_source": null,
+      "evidence_link": {
+        "course": "stack",
+        "course_version": 1,
+        "learner": "learner-01",
+        "question": "stack-q1",
+        "attempt": "stack-a1",
+        "topic_id": "stack-order",
+        "target": "pop-order",
+        "case": "verified_first",
+        "fact": "本课首卷未作答且没有历史。按课堂目标出题，本题首次且未显示提示。"
+      }
+    },
+    {
+      "label": "栈 · stack-q2",
+      "review_fixture_only": true,
+      "submission_time": "2026-12-27T02:02:00Z",
+      "generate": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/stack/personalized-practice",
+        "expected_dispatch_delta": 0,
+        "request": {
+          "course_version": 1,
+          "mode": "custom",
+          "topic_id": "stack-order",
+          "preferences": {"difficulty": "基础理解", "importance": "核心", "novelty": "条件变式", "breadth": "单知识点"}
+        },
+        "headers": {"Idempotency-Key": "create-stack-practice2-fixed"},
+        "status": 202,
+        "response": {"exercise_id": "stack-practice2", "generation": 1, "state": "running"}
+      },
+      "ready": {
+        "actor": "learner-01",
+        "method": "GET",
+        "path": "/api/courses/stack/personalized-practice/stack-practice2",
+        "expected_dispatch_delta": 0,
+        "status": 200,
+        "response": {
+          "exercise_id": "stack-practice2",
+          "course_version": 1,
+          "generation": 1,
+          "state": "ready",
+          "question": {"question_id": "stack-q2", "version": 1, "kind": "fill", "prompt": "7、9 依次入栈，谁先出栈？"}
+        }
+      },
+      "submit": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/stack/personalized-practice/stack-practice2/answer",
+        "expected_dispatch_delta": 0,
+        "request": {
+          "course_version": 1,
+          "generation": 1,
+          "answer": {"question_id": "stack-q2", "version": 1, "value": "9"}
+        },
+        "headers": {"Idempotency-Key": "answer-stack-practice2-fixed"},
+        "status": 200,
+        "response": {
+          "exercise_id": "stack-practice2",
+          "generation": 1,
+          "state": "submitted",
+          "attempt_id": "stack-a2",
+          "feedback": {
+            "question": {"question_id": "stack-q2", "version": 1, "kind": "fill", "prompt": "7、9 依次入栈，谁先出栈？"},
+            "response": "9",
+            "result": "correct",
+            "reference": "9",
+            "explanation": "后进先出，9 后入栈，所以先出栈。",
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"},
+            "topics": [{"id": "stack-order", "name": "出栈顺序", "scene": "scene-stack", "chapter": "ch1"}]
+          }
+        }
+      },
+      "expected_wrong_book_source": null,
+      "evidence_link": {
+        "course": "stack",
+        "course_version": 1,
+        "learner": "learner-01",
+        "question": "stack-q2",
+        "attempt": "stack-a2",
+        "topic_id": "stack-order",
+        "target": "pop-order",
+        "case": "same_family",
+        "fact": "仅把 q1 的元素标签换成数字，操作序列和判断结构一致。题号与创新度选择均不重置等价关系。"
+      }
+    },
+    {
+      "label": "栈 · stack-q3",
+      "review_fixture_only": true,
+      "submission_time": "2026-12-27T02:03:00Z",
+      "generate": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/stack/personalized-practice",
+        "expected_dispatch_delta": 0,
+        "request": {"course_version": 1, "mode": "challenge", "topic_id": "stack-order"},
+        "headers": {"Idempotency-Key": "create-stack-practice3-fixed"},
+        "status": 202,
+        "response": {"exercise_id": "stack-practice3", "generation": 1, "state": "running"}
+      },
+      "ready": {
+        "actor": "learner-01",
+        "method": "GET",
+        "path": "/api/courses/stack/personalized-practice/stack-practice3",
+        "expected_dispatch_delta": 0,
+        "status": 200,
+        "response": {
+          "exercise_id": "stack-practice3",
+          "course_version": 1,
+          "generation": 1,
+          "state": "ready",
+          "question": {
+            "question_id": "stack-q3",
+            "version": 1,
+            "kind": "fill",
+            "prompt": "A、B 入栈后弹出 B，再压入 C。接下来两次出栈的顺序是什么？ 填写元素顺序，用顿号分隔。"
+          }
+        }
+      },
+      "submit": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/stack/personalized-practice/stack-practice3/answer",
+        "expected_dispatch_delta": 0,
+        "request": {
+          "course_version": 1,
+          "generation": 1,
+          "answer": {"question_id": "stack-q3", "version": 1, "value": "C、A"}
+        },
+        "headers": {"Idempotency-Key": "answer-stack-practice3-fixed"},
+        "status": 200,
+        "response": {
+          "exercise_id": "stack-practice3",
+          "generation": 1,
+          "state": "submitted",
+          "attempt_id": "stack-a3",
+          "feedback": {
+            "question": {
+              "question_id": "stack-q3",
+              "version": 1,
+              "kind": "fill",
+              "prompt": "A、B 入栈后弹出 B，再压入 C。接下来两次出栈的顺序是什么？ 填写元素顺序，用顿号分隔。"
+            },
+            "response": "C、A",
+            "result": "correct",
+            "reference": "C、A",
+            "explanation": "中途已弹出 B。C 再入栈后，依次弹出 C、A。填写两个元素，用顿号分隔。",
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"},
+            "topics": [{"id": "stack-order", "name": "出栈顺序", "scene": "scene-stack", "chapter": "ch1"}]
+          }
+        }
+      },
+      "expected_wrong_book_source": null,
+      "evidence_link": {
+        "course": "stack",
+        "course_version": 1,
+        "learner": "learner-01",
+        "question": "stack-q3",
+        "attempt": "stack-a3",
+        "topic_id": "stack-order",
+        "target": "pop-order",
+        "case": "distinct_family",
+        "fact": "插入弹出后再入栈的操作，判断需跟踪中途状态。未显示提示，首次独立答对。"
+      }
+    },
+    {
+      "label": "栈 · stack-q-practice-extra",
+      "review_fixture_only": true,
+      "submission_time": "2026-12-27T02:04:00Z",
+      "generate": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/stack/personalized-practice",
+        "expected_dispatch_delta": 0,
+        "request": {"course_version": 1, "mode": "weak", "topic_id": null, "accept_course_basics": true},
+        "headers": {"Idempotency-Key": "create-stack-practice4-fixed"},
+        "status": 202,
+        "response": {"exercise_id": "stack-practice4", "generation": 1, "state": "running"}
+      },
+      "ready": {
+        "actor": "learner-01",
+        "method": "GET",
+        "path": "/api/courses/stack/personalized-practice/stack-practice4",
+        "expected_dispatch_delta": 0,
+        "status": 200,
+        "response": {
+          "exercise_id": "stack-practice4",
+          "course_version": 1,
+          "generation": 1,
+          "state": "ready",
+          "question": {
+            "question_id": "stack-q-practice-extra",
+            "version": 1,
+            "kind": "single",
+            "prompt": "空栈压入 A、B，弹出一次，再压入 C、D 并弹出一次。此时栈顶是什么？",
+            "options": [
+              {"id": "stack-q-practice-extra-o1", "label": "A"},
+              {"id": "stack-q-practice-extra-o2", "label": "B"},
+              {"id": "stack-q-practice-extra-o3", "label": "C"}
+            ]
+          }
+        }
+      },
+      "submit": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/stack/personalized-practice/stack-practice4/answer",
+        "expected_dispatch_delta": 0,
+        "request": {
+          "course_version": 1,
+          "generation": 1,
+          "answer": {
+            "question_id": "stack-q-practice-extra",
+            "version": 1,
+            "value": ["stack-q-practice-extra-o2"]
+          }
+        },
+        "headers": {"Idempotency-Key": "answer-stack-practice4-fixed"},
+        "status": 200,
+        "response": {
+          "exercise_id": "stack-practice4",
+          "generation": 1,
+          "state": "submitted",
+          "attempt_id": "stack-practice-extra",
+          "feedback": {
+            "question": {
+              "question_id": "stack-q-practice-extra",
+              "version": 1,
+              "kind": "single",
+              "prompt": "空栈压入 A、B，弹出一次，再压入 C、D 并弹出一次。此时栈顶是什么？",
+              "options": [
+                {"id": "stack-q-practice-extra-o1", "label": "A"},
+                {"id": "stack-q-practice-extra-o2", "label": "B"},
+                {"id": "stack-q-practice-extra-o3", "label": "C"}
+              ]
+            },
+            "response": ["stack-q-practice-extra-o2"],
+            "result": "incorrect",
+            "reference": ["stack-q-practice-extra-o3"],
+            "explanation": "两次分别弹出 B 和 D，C 是现在的栈顶。",
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"},
+            "topics": [{"id": "stack-order", "name": "出栈顺序", "scene": "scene-stack", "chapter": "ch1"}]
+          }
+        }
+      },
+      "expected_wrong_book_source": "stack-practice-extra",
+      "evidence_link": {
+        "course": "stack",
+        "course_version": 1,
+        "learner": "learner-01",
+        "question": "stack-q-practice-extra",
+        "attempt": "stack-practice-extra",
+        "topic_id": "stack-order",
+        "target": "pop-order",
+        "comparison_attempt": "banker-legacy",
+        "case": "missing_evidence",
+        "fact": "评分键和课堂引用已审核，等价关系无法核实。判错入本，按 ADR0078 排除该证据。"
+      }
+    },
+    {
+      "label": "银行家算法 · banker-q1",
+      "review_fixture_only": true,
+      "submission_time": "2026-12-27T02:01:00Z",
+      "generate": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/banker/personalized-practice",
+        "expected_dispatch_delta": 0,
+        "request": {"course_version": 1, "mode": "weak", "topic_id": null, "accept_course_basics": true},
+        "headers": {"Idempotency-Key": "create-banker-practice1-fixed"},
+        "status": 202,
+        "response": {"exercise_id": "banker-practice1", "generation": 1, "state": "running"}
+      },
+      "ready": {
+        "actor": "learner-01",
+        "method": "GET",
+        "path": "/api/courses/banker/personalized-practice/banker-practice1",
+        "expected_dispatch_delta": 0,
+        "status": 200,
+        "response": {
+          "exercise_id": "banker-practice1",
+          "course_version": 1,
+          "generation": 1,
+          "state": "ready",
+          "question": {
+            "question_id": "banker-q1",
+            "version": 1,
+            "kind": "fill",
+            "prompt": "Work=1，P0 的 Need=1、Allocation=2，P1 的 Need=3、Allocation=1。存在安全序列吗？ 填写存在或不存在。"
+          }
+        }
+      },
+      "submit": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/banker/personalized-practice/banker-practice1/answer",
+        "expected_dispatch_delta": 0,
+        "request": {
+          "course_version": 1,
+          "generation": 1,
+          "answer": {"question_id": "banker-q1", "version": 1, "value": "存在"}
+        },
+        "headers": {"Idempotency-Key": "answer-banker-practice1-fixed"},
+        "status": 200,
+        "response": {
+          "exercise_id": "banker-practice1",
+          "generation": 1,
+          "state": "submitted",
+          "attempt_id": "banker-a1",
+          "feedback": {
+            "question": {
+              "question_id": "banker-q1",
+              "version": 1,
+              "kind": "fill",
+              "prompt": "Work=1，P0 的 Need=1、Allocation=2，P1 的 Need=3、Allocation=1。存在安全序列吗？ 填写存在或不存在。"
+            },
+            "response": "存在",
+            "result": "correct",
+            "reference": "存在",
+            "explanation": "P0 可先完成并归还 2，Work=3，P1 可完成。填写存在或不存在。",
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"},
+            "topics": [{"id": "banker-safety", "name": "安全性检查", "scene": "scene-banker", "chapter": "ch1"}]
+          }
+        }
+      },
+      "expected_wrong_book_source": null,
+      "evidence_link": {
+        "course": "banker",
+        "course_version": 1,
+        "learner": "learner-01",
+        "question": "banker-q1",
+        "attempt": "banker-a1",
+        "topic_id": "banker-safety",
+        "target": "safety-check",
+        "case": "verified_first",
+        "fact": "无可核实薄弱历史，经确认练本课基础目标。首次独立答对安全性检查。"
+      }
+    },
+    {
+      "label": "银行家算法 · banker-q2",
+      "review_fixture_only": true,
+      "submission_time": "2026-12-27T02:02:00Z",
+      "generate": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/banker/personalized-practice",
+        "expected_dispatch_delta": 0,
+        "request": {
+          "course_version": 1,
+          "mode": "custom",
+          "topic_id": "banker-safety",
+          "preferences": {"difficulty": "基础理解", "importance": "核心", "novelty": "条件变式", "breadth": "单知识点"}
+        },
+        "headers": {"Idempotency-Key": "create-banker-practice2-fixed"},
+        "status": 202,
+        "response": {"exercise_id": "banker-practice2", "generation": 1, "state": "running"}
+      },
+      "ready": {
+        "actor": "learner-01",
+        "method": "GET",
+        "path": "/api/courses/banker/personalized-practice/banker-practice2",
+        "expected_dispatch_delta": 0,
+        "status": 200,
+        "response": {
+          "exercise_id": "banker-practice2",
+          "course_version": 1,
+          "generation": 1,
+          "state": "ready",
+          "question": {
+            "question_id": "banker-q2",
+            "version": 1,
+            "kind": "fill",
+            "prompt": "Work=2，P0 的 Need=2、Allocation=3，P1 的 Need=5、Allocation=2。存在安全序列吗？ 填写存在或不存在。"
+          }
+        }
+      },
+      "submit": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/banker/personalized-practice/banker-practice2/answer",
+        "expected_dispatch_delta": 0,
+        "request": {
+          "course_version": 1,
+          "generation": 1,
+          "answer": {"question_id": "banker-q2", "version": 1, "value": "存在"}
+        },
+        "headers": {"Idempotency-Key": "answer-banker-practice2-fixed"},
+        "status": 200,
+        "response": {
+          "exercise_id": "banker-practice2",
+          "generation": 1,
+          "state": "submitted",
+          "attempt_id": "banker-a2",
+          "feedback": {
+            "question": {
+              "question_id": "banker-q2",
+              "version": 1,
+              "kind": "fill",
+              "prompt": "Work=2，P0 的 Need=2、Allocation=3，P1 的 Need=5、Allocation=2。存在安全序列吗？ 填写存在或不存在。"
+            },
+            "response": "存在",
+            "result": "correct",
+            "reference": "存在",
+            "explanation": "P0 完成归还 3，Work=5，P1 可完成。填写存在或不存在。",
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"},
+            "topics": [{"id": "banker-safety", "name": "安全性检查", "scene": "scene-banker", "chapter": "ch1"}]
+          }
+        }
+      },
+      "expected_wrong_book_source": null,
+      "evidence_link": {
+        "course": "banker",
+        "course_version": 1,
+        "learner": "learner-01",
+        "question": "banker-q2",
+        "attempt": "banker-a2",
+        "topic_id": "banker-safety",
+        "target": "safety-check",
+        "case": "same_family",
+        "fact": "仅更换 q1 的数值，判断结构仍相同。"
+      }
+    },
+    {
+      "label": "银行家算法 · banker-q3",
+      "review_fixture_only": true,
+      "submission_time": "2026-12-27T02:03:00Z",
+      "generate": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/banker/personalized-practice",
+        "expected_dispatch_delta": 0,
+        "request": {"course_version": 1, "mode": "challenge", "topic_id": "banker-safety"},
+        "headers": {"Idempotency-Key": "create-banker-practice3-fixed"},
+        "status": 202,
+        "response": {"exercise_id": "banker-practice3", "generation": 1, "state": "running"}
+      },
+      "ready": {
+        "actor": "learner-01",
+        "method": "GET",
+        "path": "/api/courses/banker/personalized-practice/banker-practice3",
+        "expected_dispatch_delta": 0,
+        "status": 200,
+        "response": {
+          "exercise_id": "banker-practice3",
+          "course_version": 1,
+          "generation": 1,
+          "state": "ready",
+          "question": {
+            "question_id": "banker-q3",
+            "version": 1,
+            "kind": "fill",
+            "prompt": "Work=(1,1)，P0 的 Need=(1,2)、Allocation=(2,0)，P1 的 Need=(1,0)、Allocation=(0,1)。哪条序列可行？ 填写进程序列，用顿号分隔。"
+          }
+        }
+      },
+      "submit": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/banker/personalized-practice/banker-practice3/answer",
+        "expected_dispatch_delta": 0,
+        "request": {
+          "course_version": 1,
+          "generation": 1,
+          "answer": {"question_id": "banker-q3", "version": 1, "value": "P1、P0"}
+        },
+        "headers": {"Idempotency-Key": "answer-banker-practice3-fixed"},
+        "status": 200,
+        "response": {
+          "exercise_id": "banker-practice3",
+          "generation": 1,
+          "state": "submitted",
+          "attempt_id": "banker-a3",
+          "feedback": {
+            "question": {
+              "question_id": "banker-q3",
+              "version": 1,
+              "kind": "fill",
+              "prompt": "Work=(1,1)，P0 的 Need=(1,2)、Allocation=(2,0)，P1 的 Need=(1,0)、Allocation=(0,1)。哪条序列可行？ 填写进程序列，用顿号分隔。"
+            },
+            "response": "P1、P0",
+            "result": "correct",
+            "reference": "P1、P0",
+            "explanation": "第一轮只有 P1 的两个资源需求均可满足，归还 Allocation 后 Work=(1,2)，才可模拟 P0。填写进程序列，用顿号分隔。",
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"},
+            "topics": [{"id": "banker-safety", "name": "安全性检查", "scene": "scene-banker", "chapter": "ch1"}]
+          }
+        }
+      },
+      "expected_wrong_book_source": null,
+      "evidence_link": {
+        "course": "banker",
+        "course_version": 1,
+        "learner": "learner-01",
+        "question": "banker-q3",
+        "attempt": "banker-a3",
+        "topic_id": "banker-safety",
+        "target": "safety-check",
+        "case": "distinct_family",
+        "fact": "改为两类资源并逐分量判断。仅比较单个资源或总数均不足以确定下一步，首次独立作答。"
+      }
+    },
+    {
+      "label": "银行家算法 · banker-q-practice-extra",
+      "review_fixture_only": true,
+      "submission_time": "2026-12-27T02:04:00Z",
+      "generate": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/banker/personalized-practice",
+        "expected_dispatch_delta": 0,
+        "request": {"course_version": 1, "mode": "smart", "topic_id": "banker-safety"},
+        "headers": {"Idempotency-Key": "create-banker-practice4-fixed"},
+        "status": 202,
+        "response": {"exercise_id": "banker-practice4", "generation": 1, "state": "running"}
+      },
+      "ready": {
+        "actor": "learner-01",
+        "method": "GET",
+        "path": "/api/courses/banker/personalized-practice/banker-practice4",
+        "expected_dispatch_delta": 0,
+        "status": 200,
+        "response": {
+          "exercise_id": "banker-practice4",
+          "course_version": 1,
+          "generation": 1,
+          "state": "ready",
+          "question": {
+            "question_id": "banker-q-practice-extra",
+            "version": 1,
+            "kind": "essay",
+            "prompt": "说明为何检查一个进程的 Need 后，不能立刻判定整个系统安全。"
+          }
+        }
+      },
+      "submit": {
+        "actor": "learner-01",
+        "method": "POST",
+        "path": "/api/courses/banker/personalized-practice/banker-practice4/answer",
+        "expected_dispatch_delta": 0,
+        "request": {
+          "course_version": 1,
+          "generation": 1,
+          "answer": {"question_id": "banker-q-practice-extra", "version": 1, "value": "还要检查其他进程。"}
+        },
+        "headers": {"Idempotency-Key": "answer-banker-practice4-fixed"},
+        "status": 200,
+        "response": {
+          "exercise_id": "banker-practice4",
+          "generation": 1,
+          "state": "submitted",
+          "attempt_id": "banker-practice-extra",
+          "feedback": {
+            "question": {
+              "question_id": "banker-q-practice-extra",
+              "version": 1,
+              "kind": "essay",
+              "prompt": "说明为何检查一个进程的 Need 后，不能立刻判定整个系统安全。"
+            },
+            "response": "还要检查其他进程。",
+            "result": "self",
+            "reference": "需验证所有进程可依次完成，模拟每次完成归还 Allocation，直到得到完整序列。",
+            "explanation": "一项可满足仅说明这一步可行，安全性需要完整序列。",
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"},
+            "topics": [{"id": "banker-safety", "name": "安全性检查", "scene": "scene-banker", "chapter": "ch1"}]
+          }
+        }
+      },
+      "expected_wrong_book_source": null,
+      "evidence_link": {
+        "course": "banker",
+        "course_version": 1,
+        "learner": "learner-01",
+        "question": "banker-q-practice-extra",
+        "attempt": "banker-practice-extra",
+        "topic_id": "banker-safety",
+        "target": "safety-check",
+        "comparison_attempt": "banker-self",
+        "case": "self_assessment",
+        "fact": "主观参考解仅自评，原答可从最近练习回看。"
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "before-first-quiz",
+      "precondition": "本人有两门已完成的课程，均未提交首卷且从未作答。错题本为空。",
+      "events": [
+        {
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/personalized-practice",
+          "expected_dispatch_delta": 0,
+          "status": 200,
+          "response": {
+            "courses": [
+              {"course_id": "stack", "course_version": 1, "title": "栈"},
+              {"course_id": "banker", "course_version": 1, "title": "银行家算法"}
+            ],
+            "recent": []
+          }
+        },
+        {
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/courses/stack/personalized-practice?course_version=1",
+          "expected_dispatch_delta": 0,
+          "status": 200,
+          "response": {
+            "course_id": "stack",
+            "course_version": 1,
+            "available_modes": ["smart", "weak", "challenge", "custom"],
+            "generation_available": true,
+            "active": null,
+            "topics": [],
+            "topic_basis": "classroom"
+          }
+        },
+        {"fixture_question": "stack-q1", "exchange": "generate"},
+        {"fixture_question": "stack-q1", "exchange": "ready"},
+        {"fixture_question": "stack-q1", "exchange": "submit"}
+      ],
+      "ui_expectation": "个性化入口可用。未有知识点清单时可按课堂默认范围主动生成一道。"
+    },
+    {
+      "id": "topic-carry-clear-switch",
+      "precondition": "已有两课各自的同版核实知识点清单。没有进行中的任务。",
+      "events": [
+        {
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/courses/stack/personalized-practice?course_version=1",
+          "expected_dispatch_delta": 0,
+          "status": 200,
+          "response": {
+            "course_id": "stack",
+            "course_version": 1,
+            "available_modes": ["smart", "weak", "challenge", "custom"],
+            "generation_available": true,
+            "active": null,
+            "topics": [{"id": "stack-order", "name": "出栈顺序"}],
+            "topic_basis": "manifest"
+          }
+        },
+        {
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/courses/banker/personalized-practice?course_version=1",
+          "expected_dispatch_delta": 0,
+          "status": 200,
+          "response": {
+            "course_id": "banker",
+            "course_version": 1,
+            "available_modes": ["smart", "weak", "challenge", "custom"],
+            "generation_available": true,
+            "active": null,
+            "topics": [{"id": "banker-safety", "name": "安全性检查"}],
+            "topic_basis": "manifest"
+          }
+        },
+        {
+          "actor": "learner-01",
+          "method": "POST",
+          "path": "/api/courses/banker/personalized-practice",
+          "expected_dispatch_delta": 0,
+          "request": {"course_version": 1, "mode": "weak", "topic_id": "stack-order", "accept_course_basics": true},
+          "headers": {"Idempotency-Key": "invalid-bank-topic-fixed"},
+          "status": 422,
+          "response": {"code": "INVALID_INPUT"}
+        }
+      ],
+      "ui_steps": [
+        {"action": "select_topic", "course": "stack", "topic": "stack-order"},
+        {"action": "open_custom", "course": "stack", "topic": "stack-order"},
+        {"action": "clear_topic", "course": "stack", "topic": null},
+        {"action": "select_topic", "course": "stack", "topic": "stack-order"},
+        {"action": "switch_course", "course": "banker", "topic": null},
+        {"action": "discard_old_response", "course": "banker", "topic": null}
+      ]
+    },
+    {
+      "id": "deduplicate-start-and-submit",
+      "precondition": "重放首次栈练习的请求。两个同键点击并发，初始受理在重放前完成。",
+      "events": [
+        {"fixture_question": "stack-q1", "exchange": "generate"},
+        {"fixture_question": "stack-q1", "exchange": "generate"},
+        {
+          "actor": "learner-01",
+          "method": "POST",
+          "path": "/api/courses/stack/personalized-practice",
+          "expected_dispatch_delta": 0,
+          "request": {"course_version": 1, "mode": "smart", "topic_id": null},
+          "headers": {"Idempotency-Key": "create-stack-dupe-fixed"},
+          "status": 409,
+          "response": {"code": "NOT_READY"}
+        },
+        {
+          "actor": "learner-01",
+          "method": "POST",
+          "path": "/api/courses/stack/personalized-practice",
+          "expected_dispatch_delta": 0,
+          "request": {"course_version": 1, "mode": "challenge", "topic_id": null},
+          "headers": {"Idempotency-Key": "create-stack-practice1-fixed"},
+          "status": 409,
+          "response": {"code": "KEY_REUSED"}
+        },
+        {"fixture_question": "stack-q1", "exchange": "ready"},
+        {"fixture_question": "stack-q1", "exchange": "submit"},
+        {"fixture_question": "stack-q1", "exchange": "submit"},
+        {
+          "actor": "learner-01",
+          "method": "POST",
+          "path": "/api/courses/stack/personalized-practice/stack-practice1/answer",
+          "expected_dispatch_delta": 0,
+          "request": {
+            "course_version": 1,
+            "generation": 1,
+            "answer": {"question_id": "stack-q1", "version": 1, "value": "B"}
+          },
+          "headers": {"Idempotency-Key": "after-answer-dupe-fixed"},
+          "status": 409,
+          "response": {"code": "ALREADY_SUBMITTED"}
+        }
+      ],
+      "expected_effects": {"jobs": 1, "initial_generation_dispatches": 1, "review_dispatches": 1, "attempts": 1}
+    },
+    {
+      "id": "recent-feedback-and-wrong-book",
+      "precondition": "已保存两课的八项样例作答，所有来源当前可读。只列本人最近五条。",
+      "events": [
+        {
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/personalized-practice",
+          "expected_dispatch_delta": 0,
+          "status": 200,
+          "response": {
+            "courses": [
+              {"course_id": "stack", "course_version": 1, "title": "栈"},
+              {"course_id": "banker", "course_version": 1, "title": "银行家算法"}
+            ],
+            "recent": [
+              {
+                "exercise_id": "stack-practice4",
+                "attempt_id": "stack-practice-extra",
+                "course_id": "stack",
+                "course_version": 1,
+                "mode": "weak",
+                "topic_name": "出栈顺序",
+                "result": "incorrect",
+                "submitted_at": "2026-12-27T02:04:00Z",
+                "href": "/api/courses/stack/personalized-practice/stack-practice4"
+              },
+              {
+                "exercise_id": "banker-practice4",
+                "attempt_id": "banker-practice-extra",
+                "course_id": "banker",
+                "course_version": 1,
+                "mode": "smart",
+                "topic_name": "安全性检查",
+                "result": "self",
+                "submitted_at": "2026-12-27T02:04:00Z",
+                "href": "/api/courses/banker/personalized-practice/banker-practice4"
+              },
+              {
+                "exercise_id": "stack-practice3",
+                "attempt_id": "stack-a3",
+                "course_id": "stack",
+                "course_version": 1,
+                "mode": "challenge",
+                "topic_name": "出栈顺序",
+                "result": "correct",
+                "submitted_at": "2026-12-27T02:03:00Z",
+                "href": "/api/courses/stack/personalized-practice/stack-practice3"
+              },
+              {
+                "exercise_id": "banker-practice3",
+                "attempt_id": "banker-a3",
+                "course_id": "banker",
+                "course_version": 1,
+                "mode": "challenge",
+                "topic_name": "安全性检查",
+                "result": "correct",
+                "submitted_at": "2026-12-27T02:03:00Z",
+                "href": "/api/courses/banker/personalized-practice/banker-practice3"
+              },
+              {
+                "exercise_id": "stack-practice2",
+                "attempt_id": "stack-a2",
+                "course_id": "stack",
+                "course_version": 1,
+                "mode": "custom",
+                "topic_name": "出栈顺序",
+                "result": "correct",
+                "submitted_at": "2026-12-27T02:02:00Z",
+                "href": "/api/courses/stack/personalized-practice/stack-practice2"
+              }
+            ]
+          }
+        },
+        {
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/courses/stack/personalized-practice/stack-practice4",
+          "expected_dispatch_delta": 0,
+          "status": 200,
+          "response": {
+            "exercise_id": "stack-practice4",
+            "generation": 1,
+            "state": "submitted",
+            "attempt_id": "stack-practice-extra",
+            "feedback": {
+              "question": {
+                "question_id": "stack-q-practice-extra",
+                "version": 1,
+                "kind": "single",
+                "prompt": "空栈压入 A、B，弹出一次，再压入 C、D 并弹出一次。此时栈顶是什么？",
+                "options": [
+                  {"id": "stack-q-practice-extra-o1", "label": "A"},
+                  {"id": "stack-q-practice-extra-o2", "label": "B"},
+                  {"id": "stack-q-practice-extra-o3", "label": "C"}
+                ]
+              },
+              "response": ["stack-q-practice-extra-o2"],
+              "result": "incorrect",
+              "reference": ["stack-q-practice-extra-o3"],
+              "explanation": "两次分别弹出 B 和 D，C 是现在的栈顶。",
+              "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"},
+              "topics": [{"id": "stack-order", "name": "出栈顺序", "scene": "scene-stack", "chapter": "ch1"}]
+            },
+            "course_version": 1
+          }
+        }
+      ],
+      "expected_effects": {"personalized_mistake_sources": ["stack-practice-extra"], "extra_attempts": 0}
+    },
+    {
+      "id": "permission-and-stale-before-replay",
+      "precondition": "栈练习归 learner-01。每个事件用独立权限变体。",
+      "events": [
+        {
+          "actor": "learner-02",
+          "method": "GET",
+          "path": "/api/courses/stack/personalized-practice/stack-practice1",
+          "expected_dispatch_delta": 0,
+          "status": 404,
+          "response": {"code": "NOT_FOUND"}
+        },
+        {
+          "actor": "learner-01-material-revoked",
+          "method": "POST",
+          "path": "/api/courses/stack/personalized-practice/stack-practice1/answer",
+          "expected_dispatch_delta": 0,
+          "request": {
+            "course_version": 1,
+            "generation": 1,
+            "answer": {"question_id": "stack-q1", "version": 1, "value": "B"}
+          },
+          "headers": {"Idempotency-Key": "answer-stack-practice1-fixed"},
+          "status": 404,
+          "response": {"code": "NOT_FOUND"}
+        },
+        {
+          "actor": "learner-01-course-v2",
+          "method": "POST",
+          "path": "/api/courses/stack/personalized-practice/stack-practice1/answer",
+          "expected_dispatch_delta": 0,
+          "request": {
+            "course_version": 1,
+            "generation": 1,
+            "answer": {"question_id": "stack-q1", "version": 1, "value": "B"}
+          },
+          "headers": {"Idempotency-Key": "answer-stack-practice1-fixed"},
+          "status": 409,
+          "response": {"code": "STALE_VERSION"}
+        },
+        {
+          "actor": "guest",
+          "method": "POST",
+          "path": "/api/courses/stack/personalized-practice",
+          "expected_dispatch_delta": 0,
+          "request": {"course_version": 1, "mode": "smart", "topic_id": null},
+          "headers": {"Idempotency-Key": "guest-stack-start-fixed"},
+          "status": 403,
+          "response": {"code": "LOGIN_REQUIRED"}
+        },
+        {
+          "actor": "learner-01-new-generation-disabled",
+          "method": "POST",
+          "path": "/api/courses/stack/personalized-practice",
+          "expected_dispatch_delta": 0,
+          "request": {"course_version": 1, "mode": "smart", "topic_id": null},
+          "headers": {"Idempotency-Key": "no-budget-stack-fixed"},
+          "status": 409,
+          "response": {"code": "GENERATION_DISABLED"}
+        }
+      ]
+    },
+    {
+      "id": "unknown-and-audit-resume",
+      "precondition": "银行家练习已保存候选，随后发出的审核请求曾未决，核清后确认可安全恢复审核。",
+      "events": [
+        {
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/courses/banker/personalized-practice/banker-practice1",
+          "expected_dispatch_delta": 0,
+          "status": 200,
+          "response": {"exercise_id": "banker-practice1", "course_version": 1, "generation": 1, "state": "unknown"}
+        },
+        {
+          "actor": "learner-01",
+          "method": "POST",
+          "path": "/api/courses/banker/personalized-practice/banker-practice1/continue",
+          "expected_dispatch_delta": 0,
+          "request": {"course_version": 1, "generation": 1},
+          "headers": {"Idempotency-Key": "wait-unknown-banker-fixed"},
+          "status": 409,
+          "response": {"code": "UNKNOWN_DISPATCH"}
+        },
+        {
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/courses/banker/personalized-practice/banker-practice1",
+          "expected_dispatch_delta": 0,
+          "status": 200,
+          "response": {
+            "exercise_id": "banker-practice1",
+            "course_version": 1,
+            "generation": 1,
+            "state": "failed",
+            "retryable": true,
+            "reason": "review"
+          }
+        },
+        {
+          "actor": "learner-01",
+          "method": "POST",
+          "path": "/api/courses/banker/personalized-practice/banker-practice1/continue",
+          "expected_dispatch_delta": 0,
+          "request": {"course_version": 1, "generation": 1},
+          "headers": {"Idempotency-Key": "resume-review-banker-fixed"},
+          "status": 202,
+          "response": {"exercise_id": "banker-practice1", "generation": 2, "state": "running"}
+        },
+        {
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/courses/banker/personalized-practice/banker-practice1",
+          "expected_dispatch_delta": 0,
+          "status": 200,
+          "response": {
+            "exercise_id": "banker-practice1",
+            "course_version": 1,
+            "generation": 2,
+            "state": "ready",
+            "question": {
+              "question_id": "banker-q1",
+              "version": 1,
+              "kind": "fill",
+              "prompt": "Work=1，P0 的 Need=1、Allocation=2，P1 的 Need=3、Allocation=1。存在安全序列吗？ 填写存在或不存在。"
+            }
+          }
+        }
+      ],
+      "expected_effects": {
+        "jobs": 1,
+        "additional_generation_dispatches": 0,
+        "additional_review_dispatches": 1,
+        "attempts": 0
+      }
+    },
+    {
+      "id": "mistake-list-view-compatibility",
+      "precondition": "learner-01 的栈课有一份原卷错题、一道已巩固的卷内变式错题及一条个性化错题。stack-v1 是课版 1 在错题列表的字符串别名。三项当前可读，个性化项最新，旧条目顺序为原卷再变式。每个权限反例独立施加。",
+      "events": [
+        {
+          "case": "legacy-default",
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/mistakes",
+          "status": 200,
+          "response_headers": {"Cache-Control": "no-store"},
+          "response": {
+            "groups": [
+              {
+                "course_id": "stack",
+                "title": "栈",
+                "entries": [
+                  {
+                    "course_id": "stack",
+                    "course_version": "stack-v1",
+                    "version": 1,
+                    "topics": [{"id": "stack-order", "name": "出栈顺序"}],
+                    "incorrect_count": 1,
+                    "consolidated": false,
+                    "revision": 1,
+                    "paper_id": "00000000-0000-4000-8000-000000000071",
+                    "submission_id": "00000000-0000-4000-8000-000000000072",
+                    "question_id": "stack-quiz-original-1",
+                    "origin": "original",
+                    "prompt": "入栈和出栈遵循哪些顺序规则？请选择所有适用项。",
+                    "kind": "multiple",
+                    "difficulty": "基础理解"
+                  },
+                  {
+                    "course_id": "stack",
+                    "course_version": "stack-v1",
+                    "version": 1,
+                    "topics": [{"id": "stack-order", "name": "出栈顺序"}],
+                    "incorrect_count": 1,
+                    "consolidated": true,
+                    "revision": 2,
+                    "paper_id": "00000000-0000-4000-8000-000000000071",
+                    "submission_id": "00000000-0000-4000-8000-000000000072",
+                    "question_id": "stack-quiz-original-1",
+                    "origin": "variant",
+                    "prompt": "撤销栈中先记录甲再记录乙。哪些关于撤销顺序的陈述成立？",
+                    "kind": "multiple",
+                    "difficulty": "常规应用"
+                  }
+                ]
+              }
+            ]
+          },
+          "expected_dispatch_delta": 0
+        },
+        {
+          "case": "explicit-mixed",
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/mistakes?view=mixed",
+          "status": 200,
+          "response_headers": {"Cache-Control": "no-store"},
+          "response": {
+            "view": "mixed",
+            "groups": [
+              {
+                "course_id": "stack",
+                "title": "栈",
+                "entries": [
+                  {
+                    "course_id": "stack",
+                    "course_version": "stack-v1",
+                    "version": 1,
+                    "topics": [{"id": "stack-order", "name": "出栈顺序"}],
+                    "incorrect_count": 1,
+                    "consolidated": false,
+                    "revision": 1,
+                    "origin": "personalized",
+                    "attempt_id": "stack-practice-extra",
+                    "question_id": "stack-q-practice-extra",
+                    "prompt": "空栈压入 A、B，弹出一次，再压入 C、D 并弹出一次。此时栈顶是什么？",
+                    "kind": "single",
+                    "difficulty": "基础理解"
+                  },
+                  {
+                    "course_id": "stack",
+                    "course_version": "stack-v1",
+                    "version": 1,
+                    "topics": [{"id": "stack-order", "name": "出栈顺序"}],
+                    "incorrect_count": 1,
+                    "consolidated": false,
+                    "revision": 1,
+                    "paper_id": "00000000-0000-4000-8000-000000000071",
+                    "submission_id": "00000000-0000-4000-8000-000000000072",
+                    "question_id": "stack-quiz-original-1",
+                    "origin": "original",
+                    "prompt": "入栈和出栈遵循哪些顺序规则？请选择所有适用项。",
+                    "kind": "multiple",
+                    "difficulty": "基础理解"
+                  },
+                  {
+                    "course_id": "stack",
+                    "course_version": "stack-v1",
+                    "version": 1,
+                    "topics": [{"id": "stack-order", "name": "出栈顺序"}],
+                    "incorrect_count": 1,
+                    "consolidated": true,
+                    "revision": 2,
+                    "paper_id": "00000000-0000-4000-8000-000000000071",
+                    "submission_id": "00000000-0000-4000-8000-000000000072",
+                    "question_id": "stack-quiz-original-1",
+                    "origin": "variant",
+                    "prompt": "撤销栈中先记录甲再记录乙。哪些关于撤销顺序的陈述成立？",
+                    "kind": "multiple",
+                    "difficulty": "常规应用"
+                  }
+                ]
+              }
+            ]
+          },
+          "expected_dispatch_delta": 0
+        },
+        {
+          "case": "legacy-filter",
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/mistakes?kind=single",
+          "status": 200,
+          "response_headers": {"Cache-Control": "no-store"},
+          "response": {"groups": []},
+          "expected_dispatch_delta": 0
+        },
+        {
+          "case": "mixed-filter",
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/mistakes?view=mixed&kind=single",
+          "status": 200,
+          "response_headers": {"Cache-Control": "no-store"},
+          "response": {
+            "view": "mixed",
+            "groups": [
+              {
+                "course_id": "stack",
+                "title": "栈",
+                "entries": [
+                  {
+                    "course_id": "stack",
+                    "course_version": "stack-v1",
+                    "version": 1,
+                    "topics": [{"id": "stack-order", "name": "出栈顺序"}],
+                    "incorrect_count": 1,
+                    "consolidated": false,
+                    "revision": 1,
+                    "origin": "personalized",
+                    "attempt_id": "stack-practice-extra",
+                    "question_id": "stack-q-practice-extra",
+                    "prompt": "空栈压入 A、B，弹出一次，再压入 C、D 并弹出一次。此时栈顶是什么？",
+                    "kind": "single",
+                    "difficulty": "基础理解"
+                  }
+                ]
+              }
+            ]
+          },
+          "expected_dispatch_delta": 0
+        },
+        {
+          "case": "personalized-history",
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/mistakes/personalized/stack-practice-extra",
+          "status": 200,
+          "response_headers": {"Cache-Control": "no-store"},
+          "response": {
+            "entry": {
+              "course_id": "stack",
+              "course_version": "stack-v1",
+              "version": 1,
+              "topics": [{"id": "stack-order", "name": "出栈顺序"}],
+              "incorrect_count": 1,
+              "consolidated": false,
+              "revision": 1,
+              "origin": "personalized",
+              "attempt_id": "stack-practice-extra",
+              "question_id": "stack-q-practice-extra",
+              "prompt": "空栈压入 A、B，弹出一次，再压入 C、D 并弹出一次。此时栈顶是什么？",
+              "kind": "single",
+              "difficulty": "基础理解"
+            },
+            "attempts": [
+              {
+                "source": "personalized",
+                "at": "2026-12-27T02:04:00Z",
+                "feedback": {
+                  "question": {
+                    "question_id": "stack-q-practice-extra",
+                    "version": 1,
+                    "kind": "single",
+                    "prompt": "空栈压入 A、B，弹出一次，再压入 C、D 并弹出一次。此时栈顶是什么？",
+                    "options": [
+                      {"id": "stack-q-practice-extra-o1", "label": "A"},
+                      {"id": "stack-q-practice-extra-o2", "label": "B"},
+                      {"id": "stack-q-practice-extra-o3", "label": "C"}
+                    ]
+                  },
+                  "response": ["stack-q-practice-extra-o2"],
+                  "result": "incorrect",
+                  "reference": ["stack-q-practice-extra-o3"],
+                  "explanation": "两次分别弹出 B 和 D，C 是现在的栈顶。",
+                  "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"},
+                  "topics": [{"id": "stack-order", "name": "出栈顺序", "scene": "scene-stack", "chapter": "ch1"}]
+                }
+              }
+            ]
+          },
+          "expected_dispatch_delta": 0
+        },
+        {
+          "case": "personalized-redo-route",
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/mistakes/personalized/stack-practice-extra/redo",
+          "status": 200,
+          "response_headers": {"Cache-Control": "no-store"},
+          "response": {
+            "revision": 1,
+            "question": {
+              "question_id": "stack-q-practice-extra",
+              "version": 1,
+              "kind": "single",
+              "prompt": "空栈压入 A、B，弹出一次，再压入 C、D 并弹出一次。此时栈顶是什么？",
+              "options": [
+                {"id": "stack-q-practice-extra-o1", "label": "A"},
+                {"id": "stack-q-practice-extra-o2", "label": "B"},
+                {"id": "stack-q-practice-extra-o3", "label": "C"}
+              ]
+            }
+          },
+          "expected_dispatch_delta": 0
+        },
+        {
+          "case": "view-empty",
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/mistakes?view=",
+          "status": 422,
+          "response_headers": {"Cache-Control": "no-store"},
+          "response": {"code": "INVALID_INPUT"},
+          "expected_dispatch_delta": 0
+        },
+        {
+          "case": "view-unknown",
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/mistakes?view=personalized",
+          "status": 422,
+          "response_headers": {"Cache-Control": "no-store"},
+          "response": {"code": "INVALID_INPUT"},
+          "expected_dispatch_delta": 0
+        },
+        {
+          "case": "view-repeated",
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/mistakes?view=mixed&view=mixed",
+          "status": 422,
+          "response_headers": {"Cache-Control": "no-store"},
+          "response": {"code": "INVALID_INPUT"},
+          "expected_dispatch_delta": 0
+        },
+        {
+          "case": "personalized-detail-other-owner",
+          "actor": "learner-02",
+          "method": "GET",
+          "path": "/api/mistakes/personalized/stack-practice-extra",
+          "status": 404,
+          "response_headers": {"Cache-Control": "no-store"},
+          "response": {"code": "NOT_FOUND"},
+          "expected_dispatch_delta": 0
+        },
+        {
+          "case": "personalized-detail-revoked",
+          "actor": "learner-01-stack-revoked",
+          "method": "GET",
+          "path": "/api/mistakes/personalized/stack-practice-extra",
+          "status": 404,
+          "response_headers": {"Cache-Control": "no-store"},
+          "response": {"code": "NOT_FOUND"},
+          "expected_dispatch_delta": 0
+        },
+        {
+          "case": "mixed-list-revoked",
+          "actor": "learner-01-stack-revoked",
+          "method": "GET",
+          "path": "/api/mistakes?view=mixed",
+          "status": 200,
+          "response_headers": {"Cache-Control": "no-store"},
+          "response": {"view": "mixed", "groups": []},
+          "expected_dispatch_delta": 0
+        },
+        {
+          "case": "original-submission-as-practice-attempt",
+          "actor": "learner-01",
+          "method": "GET",
+          "path": "/api/mistakes/personalized/00000000-0000-4000-8000-000000000072",
+          "status": 404,
+          "response_headers": {"Cache-Control": "no-store"},
+          "response": {"code": "NOT_FOUND"},
+          "expected_dispatch_delta": 0
+        }
+      ]
+    }
+  ]
+}

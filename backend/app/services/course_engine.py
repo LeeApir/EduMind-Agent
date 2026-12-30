@@ -1,6 +1,7 @@
 """Talk to the installed classroom generator over its bounded, text-only protocol."""
 
 import asyncio
+import base64
 import hashlib
 import json
 from collections.abc import Awaitable, Callable
@@ -281,6 +282,19 @@ class EngineStep:
         }
 
 
+def _step_line(bound: dict[str, Any], kind: str, seq: int, field: str, text: str) -> bytes:
+    """Keep the existing line cap even when a JSON string doubles the escapes."""
+    header = {**bound, "type": kind, "seq": seq}
+    line = document_bytes({**header, field: text}) + b"\n"
+    if len(line) <= MAX_WIRE_LINE:
+        return line
+    encoded = base64.b64encode(text.encode()).decode("ascii")
+    line = document_bytes({**header, f"{field}Base64": encoded}) + b"\n"
+    if len(line) > MAX_WIRE_LINE:
+        raise CourseEngineError("OUTPUT_SIZE_LIMIT" if field == "text" else "INPUT_SIZE_LIMIT")
+    return line
+
+
 async def run_engine_step(
     step: EngineStep,
     inputs: dict[str, Any],
@@ -302,11 +316,8 @@ async def run_engine_step(
     stdin, stdout = process.stdin, process.stdout
     assert stdin is not None and stdout is not None
 
-    async def send_frame(kind: str, seq: int, **payload: Any) -> None:
-        line = document_bytes({**bound, "type": kind, "seq": seq, **payload}) + b"\n"
-        if len(line) > MAX_WIRE_LINE:
-            raise protocol()
-        stdin.write(line)
+    async def send_frame(kind: str, seq: int, field: str, text: str) -> None:
+        stdin.write(_step_line(bound, kind, seq, field, text))
         await stdin.drain()
 
     async def receive(seq: int) -> dict[str, Any]:
@@ -335,7 +346,7 @@ async def run_engine_step(
     try:
         if (ask is None) != (step.kind in {"assemble", "preflight"}):
             raise protocol()
-        await send_frame("step", 0, inputs=encoded.decode())
+        await send_frame("step", 0, "inputs", encoded.decode())
         result = await receive(1)
         requested = result.get("type") == "model_request"
         if requested:
@@ -352,9 +363,11 @@ async def run_engine_step(
             ):
                 raise protocol()
             answer = await ask(stage, order, system, user)
-            if not answer.strip() or len(answer.encode()) > MAX_RESULT_BYTES:
+            if len(answer.encode()) > MAX_RESULT_BYTES:
+                raise CourseEngineError("OUTPUT_SIZE_LIMIT", stage)
+            if not answer.strip():
                 raise CourseEngineError("ENGINE_REJECTED_OUTPUT", stage)
-            await send_frame("model_response", 2, text=answer)
+            await send_frame("model_response", 2, "text", answer)
             result = await receive(3)
         if result.get("type") == "error":
             failure_stage = result.get("stage")
@@ -366,6 +379,8 @@ async def run_engine_step(
             ):
                 raise protocol()
             code = result.get("code")
+            if code in ("output_size_limit", "input_size_limit"):
+                raise CourseEngineError(code.upper(), stage)
             if code == "required_template_unavailable" and stage == "outline":
                 raise CourseEngineError("REQUIRED_TEMPLATE_UNAVAILABLE", stage)
             if (
@@ -384,10 +399,11 @@ async def run_engine_step(
             result.get("type") != "result"
             or requested != (ask is not None)
             or not isinstance(artifact, dict)
-            or len(document_bytes(artifact)) > MAX_RESULT_BYTES
             or await end() != 0
         ):
             raise protocol()
+        if len(document_bytes(artifact)) > MAX_RESULT_BYTES:
+            raise CourseEngineError("OUTPUT_SIZE_LIMIT", stage)
         return artifact
     except (BrokenPipeError, ConnectionResetError, ValueError, UnicodeError):
         raise protocol() from None

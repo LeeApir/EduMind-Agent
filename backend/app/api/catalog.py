@@ -11,6 +11,7 @@ from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticat
 from app.core.database import database_session_factory
 from app.services.catalog_demo import control_preset_demo, preset_demo
 from app.services.catalog_package import CatalogError
+from app.services.catalog_publication import approved_release, release_package
 from app.services.catalog_sessions import catalog_listing, create_catalog_session
 from app.services.classroom import (
     ClassroomNotFound,
@@ -37,6 +38,34 @@ async def get_catalog(
     response.headers["Cache-Control"] = "no-store"
     async with session_factory() as db:
         return await catalog_listing(db)
+
+
+@router.get("/api/shared-courses")
+async def shared_courses(
+    response: Response,
+    sessions: async_sessionmaker[AsyncSession] = Depends(database_session_factory),
+) -> dict[str, object]:
+    response.headers["Cache-Control"] = "no-store"
+    async with sessions() as db:
+        return await catalog_listing(db)
+
+
+@router.get("/api/shared-courses/{release_id}")
+async def shared_course(
+    release_id: UUID,
+    response: Response,
+    sessions: async_sessionmaker[AsyncSession] = Depends(database_session_factory),
+) -> dict[str, object]:
+    response.headers["Cache-Control"] = "no-store"
+    async with sessions() as db:
+        release = await approved_release(db, release_id)
+        if release is None:
+            raise AuthFailure(404, "NOT_FOUND", "Course unavailable.")
+        package = release_package(release)
+        return {"id": str(release.id), "version": release.version, "digest": package.digest,
+                "nodes": [{"id": key, "resources": {
+                    name: node[name] for name in ("explanation", "code") if name in node
+                }} for key, node in package.nodes.items()]}
 
 
 @router.post("/api/catalog/sessions")

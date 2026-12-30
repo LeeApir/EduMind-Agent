@@ -17,6 +17,8 @@ from jsonschema.exceptions import SchemaError, ValidationError  # type: ignore[i
 
 from app.core.config import ProviderSettings
 from app.core.provider_target import ApprovedTarget, ProviderTargetGuard, TargetValidationError
+from app.services.generation_dispatch import FrozenOutput, OutputWire, output_endpoint
+from app.services.generation_output_policy import OutputProtocol, OutputRoute
 from app.services.provider_gateway import (
     P0_DEFAULT_MAX_OUTPUT_TOKENS,
     JsonExtraDataKind,
@@ -138,13 +140,14 @@ async def _check_stream_status(response: httpx.Response) -> None:
 def _check_status(response: httpx.Response, evidence: RejectionEvidence | None = None) -> None:
     status = response.status_code
     if status in {401, 403}:
-        raise ProviderError(ProviderErrorCode.AUTHENTICATION_FAILED)
+        raise ProviderError(ProviderErrorCode.AUTHENTICATION_FAILED, http_refusal=True)
     if response.is_redirect:
         raise ProviderError(ProviderErrorCode.INVALID_TARGET)
     if status == 429:
         raise ProviderError(
             ProviderErrorCode.RATE_LIMITED,
             rejection=evidence,
+            http_refusal=True,
             retry_after_seconds=_retry_after_seconds(response.headers.get("Retry-After")),
         )
     if status in {408, 504}:
@@ -362,6 +365,7 @@ class DeepSeekResponsesAdapter:
         *,
         transport: httpx.AsyncBaseTransport | None = None,
         reasoning_effort: str = "none",
+        output_route: OutputRoute | None = None,
     ) -> None:
         if reasoning_effort not in {"none", "low", "high", "max"}:
             raise ProviderError(ProviderErrorCode.CONFIGURATION_MISSING)
@@ -369,6 +373,7 @@ class DeepSeekResponsesAdapter:
         self._guard = guard
         self._transport = transport
         self._reasoning_effort = reasoning_effort
+        self._output_route = output_route
 
     def _target(self) -> tuple[ApprovedTarget, str, dict[str, str]]:
         try:
@@ -385,8 +390,29 @@ class DeepSeekResponsesAdapter:
             },
         )
 
+    def _output_wire(self, body: dict[str, object], base_url: str) -> OutputWire:
+        route = self._output_route
+        if (
+            route is None or route.protocol is not OutputProtocol.RESPONSES
+            or route.endpoint != output_endpoint(base_url, "/responses")
+            or route.model != self._settings.model
+        ):
+            raise ProviderError(ProviderErrorCode.CAPABILITY_UNAVAILABLE, unsent=True)
+        return OutputWire(
+            route, "max_output_tokens", self._reasoning_effort,
+            "json_schema" if "text" in body else None, {**body, "model": self._settings.model},
+        )
+
+    def output_wire(self, request: TextRequest | StructuredRequest) -> OutputWire:
+        if isinstance(request, StructuredRequest):
+            body = self._structured_body(request)
+        else:
+            body = _request_body(request, reasoning_effort=self._reasoning_effort)
+        return self._output_wire(body, self._guard.base_url)
+
     async def _response(
-        self, body: dict[str, object], remaining: float | None = None
+        self, body: dict[str, object], remaining: float | None = None,
+        plan: FrozenOutput | None = None,
     ) -> TextResult:
         timeout = (
             _TIMEOUT
@@ -395,6 +421,8 @@ class DeepSeekResponsesAdapter:
         )
         target, url, headers = self._target()
         body["model"] = self._settings.model
+        if plan is not None:
+            plan.check_wire(self._output_wire(body, target.url))
         headers["Accept"] = "application/json"
         try:
             async with httpx.AsyncClient(
@@ -413,12 +441,17 @@ class DeepSeekResponsesAdapter:
                     async for chunk in response.aiter_bytes():
                         size += len(chunk)
                         if size > _MAX_RESPONSE_BYTES:
-                            raise ProviderError(ProviderErrorCode.INVALID_OUTPUT)
+                            raise ProviderError(
+                                ProviderErrorCode.INVALID_OUTPUT, response_too_large=True,
+                            )
                         chunks.append(chunk)
                 finally:
                     await response.aclose()
         except ProviderError:
             raise
+        except (httpx.ConnectTimeout, httpx.PoolTimeout):
+            known_unsent = plan is not None and plan.step in {"outline", "content", "actions"}
+            raise ProviderError(ProviderErrorCode.TIMEOUT, unsent=known_unsent) from None
         except httpx.TimeoutException:
             raise ProviderError(ProviderErrorCode.TIMEOUT) from None
         except httpx.RequestError:
@@ -443,18 +476,25 @@ class DeepSeekResponsesAdapter:
             hashlib.sha256(b"".join(chunks)).hexdigest(),
             hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest(),
         )
+        if plan is not None:
+            plan.validate_model(payload.get("model") if isinstance(payload, dict) else None)
         return replace(_result(payload), transport_audit=audit)
 
     async def generate_text(self, request: TextRequest) -> TextResult:
         return await self._response(
-            _request_body(request, reasoning_effort=self._reasoning_effort), request.step_timeout
+            _request_body(request, reasoning_effort=self._reasoning_effort),
+            request.step_timeout, request.output_plan,
         )
 
-    async def generate_structured(self, request: StructuredRequest) -> StructuredResult:
+    def _structured_body(self, request: StructuredRequest) -> dict[str, object]:
         try:
             schema = dict(request.json_schema)
             _reject_external_schema_refs(schema)
             Draft202012Validator.check_schema(schema)
+            envelope = request.response_envelope_schema
+            if envelope is not None:
+                _reject_external_schema_refs(envelope)
+                Draft202012Validator.check_schema(envelope)
         except ProviderError:
             raise
         except (TypeError, ValueError, SchemaError):
@@ -472,7 +512,15 @@ class DeepSeekResponsesAdapter:
                 "schema": schema,
             }
         }
-        result = await self._response(body)
+        return body
+
+    async def generate_structured(self, request: StructuredRequest) -> StructuredResult:
+        body = self._structured_body(request)
+        schema = dict(request.json_schema)
+        envelope = request.response_envelope_schema
+        plan = request.prompt.output_plan
+        remaining = request.prompt.step_timeout if plan is not None else None
+        result = await self._response(body, remaining, plan)
         try:
             value = json.loads(result.text)
         except (UnicodeError, ValueError) as cause:
@@ -492,7 +540,7 @@ class DeepSeekResponsesAdapter:
                 output_text_counts=result.output_text_counts,
             )
         try:
-            Draft202012Validator(schema).validate(value)
+            Draft202012Validator(envelope if envelope is not None else schema).validate(value)
         except (ValidationError, SchemaError) as cause:
             keyword = getattr(cause, "validator", None)
             safe_keyword = (
@@ -529,6 +577,8 @@ class DeepSeekResponsesAdapter:
         )
 
     async def stream_text(self, request: TextRequest) -> AsyncIterator[TextDelta]:
+        if request.output_plan is not None:
+            raise ProviderError(ProviderErrorCode.CAPABILITY_UNAVAILABLE, unsent=True)
         target, url, headers = self._target()
         body = _request_body(request, reasoning_effort=self._reasoning_effort)
         body["model"] = self._settings.model

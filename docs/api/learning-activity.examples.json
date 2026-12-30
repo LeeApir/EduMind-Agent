@@ -1,0 +1,322 @@
+{
+  "schema": "learning-activity-proposal-v1",
+  "fixture_note": "离线合成活动快照。owner、course、version、event、locator 均为别名。attempt_refs 查同目录 mastery.examples.json 的 defaults 与对应 attempts，保留原时间、题号、来源和结果。额外日期、课程当前知识点清单、旧材料与课堂/讲义行为为 T079 固定假设。normalized_events 是授权和幂等校验后的事实，暂不含副作用写入。 banker-paper-submission 的分组和复习来源 K 是本样例新增绑定，用于走查同一原卷与独立重做。",
+  "snapshot": {
+    "owner_id": "learner-01",
+    "time_zone": "Asia/Shanghai",
+    "as_of": "2026-12-27T16:08:00Z",
+    "watermark": 25,
+    "idle_break_minutes": 30
+  },
+  "event_columns": ["event_id", "ingest_seq", "occurred_at", "course_id", "course_version", "type", "detail"],
+  "courses": {
+    "stack": {
+      "title": "栈",
+      "current_version": 1,
+      "topics": [
+        {"topic_id": "stack-order", "name": "出栈顺序", "level": "basic", "assessed_targets": 1, "target_count": 1, "review_suggested": false},
+        {"topic_id": "stack-boundary", "name": "边界条件", "level": "unassessed", "assessed_targets": 0, "target_count": 1, "review_suggested": false}
+      ]
+    },
+    "banker": {
+      "title": "银行家算法",
+      "current_version": 1,
+      "topics": [
+        {"topic_id": "banker-safety", "name": "安全性检查", "level": "initial", "assessed_targets": 1, "target_count": 1, "review_suggested": true},
+        {"topic_id": "banker-need", "name": "剩余需求", "level": "unassessed", "assessed_targets": 0, "target_count": 1, "review_suggested": false},
+        {"topic_id": "banker-boundary", "name": "边界条件", "level": "unassessed", "assessed_targets": 0, "target_count": 1, "review_suggested": false}
+      ]
+    }
+  },
+  "normalized_events": [
+    ["e01", 1, "2026-09-15T04:00:00Z", "stack", 0, "practice", {"extra_attempt": {"id": "stack-old-practice", "result": "correct", "mastery_excluded": "different_version"}}],
+    ["e02", 2, "2026-09-29T16:00:00Z", "banker", 1, "handout", {"locator": {"kind": "handout", "anchor": "chapter-need"}}],
+    ["e03", 3, "2026-11-28T16:00:00Z", "stack", 1, "practice", {"extra_attempt": {"id": "stack-old-unverified", "result": "incorrect", "mastery_excluded": "missing_attribution"}}],
+    ["e04", 4, "2026-12-21T16:00:00Z", "banker", 1, "classroom", {"locator": {"kind": "classroom", "scene": "scene-2", "scene_index": 2, "scene_count": 10}}],
+    ["e05", 5, "2026-12-26T02:00:00Z", "stack", 1, "handout", {"locator": {"kind": "handout", "anchor": "chapter-order"}}],
+    ["e06", 6, "2026-12-27T02:01:00Z", "stack", 1, "practice", {"attempt_refs": ["stack-a1"]}],
+    ["e07", 7, "2026-12-27T02:01:00Z", "banker", 1, "practice", {"attempt_refs": ["banker-a1"]}],
+    ["e08", 8, "2026-12-27T02:02:00Z", "stack", 1, "practice", {"attempt_refs": ["stack-a2"]}],
+    ["e09", 9, "2026-12-27T02:02:00Z", "banker", 1, "practice", {"attempt_refs": ["banker-a2"]}],
+    ["e10", 10, "2026-12-27T02:03:00Z", "stack", 1, "practice", {"attempt_refs": ["stack-a3"]}],
+    ["e11", 11, "2026-12-27T02:03:00Z", "banker", 1, "practice", {"attempt_refs": ["banker-a3"]}],
+    ["e12", 12, "2026-12-27T02:04:00Z", "banker", 1, "quiz", {"submission_id": "banker-paper-submission", "attempt_refs": ["banker-a4", "banker-legacy"], "extra_items": [{"id": "banker-example-paper-self", "question_id": "banker-example-reflection", "result": "self"}, {"id": "banker-example-paper-blank", "question_id": "banker-example-unanswered", "result": "blank"}], "result_counts": {"correct": 1, "incorrect": 1, "self": 1, "blank": 1}, "locator": {"kind": "quiz_review", "submission_id": "banker-paper-submission", "question_id": "banker-q4"}}],
+    ["e13", 13, "2026-12-27T02:04:30Z", "banker", 1, "review", {"attempt_refs": ["banker-adjusted"], "locator": {"kind": "mistake_history", "source": "original", "submission_id": "banker-paper-submission", "question_id": "banker-q4", "attempt_id": "banker-adjusted"}}],
+    ["e14", 14, "2026-12-27T02:05:00Z", "banker", 1, "review", {"attempt_refs": ["banker-a5"], "locator": {"kind": "mistake_history", "source": "variant", "submission_id": "banker-paper-submission", "question_id": "banker-q4", "attempt_id": "banker-a5"}}],
+    ["e15", 15, "2026-12-27T02:06:30Z", "stack", 1, "practice", {"attempt_refs": ["stack-hinted"]}],
+    ["e16", 16, "2026-12-27T12:00:00Z", "banker", 1, "classroom", {"locator": {"kind": "classroom", "scene": "scene-6", "scene_index": 6, "scene_count": 10}}],
+    ["e17", 17, "2026-12-27T12:01:00Z", "banker", 1, "classroom", {"locator": {"kind": "classroom", "scene": "scene-7", "scene_index": 7, "scene_count": 10}}],
+    ["e18", 18, "2026-12-27T12:02:00Z", "banker", 1, "classroom", {"locator": {"kind": "classroom", "scene": "scene-8", "scene_index": 8, "scene_count": 10}}],
+    ["e19", 19, "2026-12-27T12:03:00Z", "stack", 1, "classroom", {"locator": {"kind": "classroom", "scene": "scene-stack-2"}}],
+    ["e20", 20, "2026-12-27T12:04:00Z", "banker", 1, "classroom", {"locator": {"kind": "classroom", "scene": "scene-8", "speech_elapsed_ms": 13000}}],
+    ["e21", 21, "2026-12-27T12:05:00Z", "banker", 1, "handout", {"locator": {"kind": "handout", "anchor": "chapter-safety"}}],
+    ["e22", 22, "2026-12-27T12:06:00Z", "banker", 1, "classroom", {"locator": {"kind": "classroom", "scene": "scene-8", "speech_elapsed_ms": 16000}}],
+    ["e23", 23, "2026-12-27T15:59:58Z", "banker", 1, "classroom", {"locator": {"kind": "classroom", "scene": "scene-9", "scene_index": 9, "scene_count": 10}}],
+    ["e24", 24, "2026-12-27T16:00:00Z", "banker", 1, "classroom", {"locator": {"kind": "classroom", "scene": "scene-10", "scene_index": 10, "scene_count": 10}}],
+    ["e25", 25, "2026-12-27T16:04:00Z", "stack", 1, "handout", {"locator": {"kind": "handout", "anchor": "chapter-order"}}]
+  ],
+  "excluded_inputs": [
+    {"source": "position-replay", "same_event_as": "e18", "reason": "same_key_and_payload"},
+    {"source": "submission-replay", "same_event_as": "e12", "reason": "same_frozen_submission"},
+    {"source": "original-mistake-history", "same_event_as": "e12", "reason": "source_reference_only"},
+    {
+      "source": "browser_position_only",
+      "course_id": "banker",
+      "locator": {"kind": "handout", "anchor": "chapter-need"},
+      "reason": "resume_only_no_verified_time"
+    },
+    {"source": "legacy_progress", "course_id": "stack", "reason": "generation_state_never_used_as_activity"},
+    {"source": "foreign_attempt", "attempt_ref": "banker-other-owner", "reason": "foreign_owner"},
+    {"source": "unsuccessful_variant", "attempt_ref": "banker-blank", "reason": "variant_requires_nonempty_successful_submission"},
+    {"source": "mastery_fixture_interaction", "attempt_ref": "banker-parts", "reason": "activity_source_not_approved_in_first_batch"},
+    {"source": "mistake_mark_and_bookmark", "reason": "no_completed_answer"},
+    {"source": "failed_personalized_generation", "reason": "no_completed_answer"}
+  ],
+  "overview_columns": ["range", "start_day", "days_on_chart", "study_days", "active_courses", "completed_exercises", "reviewed_mistakes", "stack_exercises", "banker_exercises"],
+  "overview_expected": [
+    ["7", "2026-12-22", 7, 4, 2, 12, 2, 4, 8],
+    ["30", "2026-11-29", 30, 5, 2, 13, 2, 5, 8],
+    ["90", "2026-09-30", 90, 6, 2, 13, 2, 5, 8],
+    ["all", "2026-09-15", 105, 7, 2, 14, 2, 6, 8]
+  ],
+  "chart_nonzero_expected": [
+    {
+      "day": "2026-09-15",
+      "by_course": {"stack": 1},
+      "total": 1
+    },
+    {
+      "day": "2026-11-29",
+      "by_course": {"stack": 1},
+      "total": 1
+    },
+    {
+      "day": "2026-12-27",
+      "by_course": {"stack": 4, "banker": 8},
+      "total": 12
+    }
+  ],
+  "chart_note": "只列非零日期，其余范围内日期均为零。9/30、12/22、12/26、12/28 四个只有观看或阅读的日期计入学习天数，但柱高为零。按日计算后的分课和等于柱高，各课程跨日题数等于课程行。",
+  "current_expected": {
+    "level_order": ["proficient", "basic", "initial", "not_mastered", "unassessed"],
+    "distribution": {
+      "all": [0, 1, 1, 0, 3],
+      "stack": [0, 1, 0, 0, 1],
+      "banker": [0, 0, 1, 0, 2]
+    },
+    "recent": {"stack": "e25", "banker": "e24"},
+    "basis": {
+      "stack": {
+        "eligible_attempt_refs": ["stack-a1", "stack-a3"],
+        "excluded_attempt_refs": ["stack-a2", "stack-hinted"]
+      },
+      "banker": {
+        "eligible_attempt_refs": ["banker-a1", "banker-a3", "banker-a4", "banker-a5"],
+        "excluded_attempt_refs": ["banker-a2", "banker-legacy", "banker-adjusted"]
+      }
+    },
+    "note": "使用同一快照的完整已核实作答。栈二连对为基本，提示后答错不降级。银行家先二连对为基本，再同目标错两次为初步。另三个知识点是样例新增的待评估条目，两个“边界条件”分别计数。缺证、重做、等价、不同版本及自评只影响各自原事实。"
+  },
+  "course_action_cases": [
+    {"source":"private","complete":true,"readable":true,"studied":false,"action":"analysis"},
+    {"source":"shared","complete":true,"readable":true,"studied":true,"action":"resume","distribution":null},
+    {"source":"shared","complete":true,"readable":true,"studied":false,"excluded":true},
+    {"source":"shared","complete":true,"readable":false,"studied":true,"excluded":true},
+    {"source":"test","complete":true,"readable":true,"studied":true,"excluded":true},
+    {"source":"private","complete":false,"readable":true,"studied":true,"excluded":true}
+  ],
+  "zero_recent_case": {
+    "as_of": "2027-01-10T03:00:00Z",
+    "range": "7",
+    "start_day": "2027-01-04",
+    "counts": [0, 0, 0, 0],
+    "keep_current_expected": true
+  },
+  "timeline_expected": {
+    "range": "7",
+    "typed_merge": {
+      "tail": "e18",
+      "members": ["e16", "e17", "e18"],
+      "atomic_count": 3,
+      "local_day": "2026-12-27",
+      "start_at": "2026-12-27T12:00:00Z",
+      "tail_at": "2026-12-27T12:02:00Z",
+      "last_locator": {"kind": "classroom", "scene": "scene-8", "scene_index": 8, "scene_count": 10}
+    },
+    "day_groups": [
+      {
+        "day": "2026-12-28",
+        "ids": ["e25", "e24"]
+      },
+      {
+        "day": "2026-12-27",
+        "ids": ["e23", "e22", "e21", "e20", "e19", "e18", "e15", "e14", "e13", "e12", "e11", "e10", "e09", "e08", "e07", "e06"]
+      },
+      {
+        "day": "2026-12-26",
+        "ids": ["e05"]
+      },
+      {
+        "day": "2026-12-22",
+        "ids": ["e04"]
+      }
+    ],
+    "limit_4_pages": [
+      ["e25", "e24", "e23", "e22"],
+      ["e21", "e20", "e19", "e18"],
+      ["e15", "e14", "e13", "e12"],
+      ["e11", "e10", "e09", "e08"],
+      ["e07", "e06", "e05", "e04"]
+    ],
+    "after_first_page": {
+      "cursor_tail": "e22",
+      "cursor_high_watermark": 25,
+      "late_event": {"event_id": "e26", "occurred_at": "2026-12-27T12:05:30Z", "ingest_seq": 26, "type": "practice", "course_id": "stack", "course_version": 1},
+      "old_cursor_next_ids": ["e21", "e20", "e19", "e18"],
+      "new_snapshot_next_ids": ["e26", "e21", "e20", "e19"]
+    },
+    "banker_classroom_ids": ["e24", "e23", "e22", "e20", "e18", "e04"],
+    "rollover_case": {"before": "e23", "after": "e24", "utc_gap_seconds": 2, "keep_separate": true},
+    "equal_time_case": {
+      "events": ["e06", "e07"],
+      "descending": ["e07", "e06"]
+    },
+    "utc_boundary_case": {"as_of": "2026-12-27T16:08:00Z", "excluded_at_as_of": true},
+    "dst_case": {"time_zone": "America/New_York", "as_of": "2026-03-08T16:00:00Z", "range": "7", "start_day": "2026-03-02", "start_utc": "2026-03-02T05:00:00Z", "tomorrow_local_midnight_utc": "2026-03-09T04:00:00Z", "elapsed_calendar_window_hours": 167},
+    "version_change_case": {
+      "inputs": [
+        ["version-one", 1, "2026-12-27T12:00:00Z", "banker", 1, "classroom", {"locator": {"kind": "classroom", "scene": "old-scene"}}],
+        ["version-two", 2, "2026-12-27T12:00:01Z", "banker", 2, "classroom", {"locator": {"kind": "classroom", "scene": "new-scene"}}]
+      ],
+      "expected_separate_ids": ["version-two", "version-one"]
+    }
+  },
+  "api_examples": {
+    "position_write": {
+      "method": "POST",
+      "path": "/api/courses/banker/learning-position",
+      "idempotency_key": "example-position-e18",
+      "request": {
+        "course_version": 1,
+        "position_revision": 17,
+        "lease": "position-lease-example",
+        "action": "scene_playback",
+        "locator": {"kind": "classroom", "scene": "scene-8"}
+      },
+      "response": {"activity_id": "e18", "position_revision": 18, "accepted_at": "2026-12-27T12:02:00Z"}
+    },
+    "access_cases": [
+      {"actor": "anonymous", "endpoint": "overview", "status": 401},
+      {"actor": "guest", "endpoint": "history", "status": 403, "code": "LOGIN_REQUIRED"},
+      {"actor": "learner-02", "endpoint": "course position with learner-01 private course", "status": 404},
+      {
+        "actor": "learner-01",
+        "endpoint": "history with banker read access revoked",
+        "course_ids": ["stack"],
+        "start_over_code": "CURSOR_STALE"
+      },
+      {"actor": "learner-01", "endpoint": "history with a retired locator and readable old feedback", "keep_activity": true, "locator": null},
+      {"actor": "learner-01", "endpoint": "scoped write with position_revision=17 after a later write", "status": 409, "code": "POSITION_CHANGED"},
+      {"actor": "learner-01", "endpoint": "nonexpired same-key position replay", "same_receipt": true, "additional_activity": 0},
+      {"actor": "learner-01", "endpoint": "same position key with different locator", "status": 409, "code": "KEY_REUSED"}
+    ],
+    "overview_response": {
+      "range": "7",
+      "time_zone": "Asia/Shanghai",
+      "coverage": "complete_for_enabled_sources",
+      "as_of": "2026-12-27T16:08:00Z",
+      "range_start": "2026-12-21T16:00:00Z",
+      "totals": {"study_days": 4, "active_courses": 2, "completed_exercises": 12, "reviewed_mistakes": 2},
+      "current": {
+        "level_order": ["proficient", "basic", "initial", "not_mastered", "unassessed"],
+        "distribution": [0, 1, 1, 0, 3]
+      },
+      "days": [
+        {
+          "day": "2026-12-22",
+          "by_course": {},
+          "total": 0
+        },
+        {
+          "day": "2026-12-23",
+          "by_course": {},
+          "total": 0
+        },
+        {
+          "day": "2026-12-24",
+          "by_course": {},
+          "total": 0
+        },
+        {
+          "day": "2026-12-25",
+          "by_course": {},
+          "total": 0
+        },
+        {
+          "day": "2026-12-26",
+          "by_course": {},
+          "total": 0
+        },
+        {
+          "day": "2026-12-27",
+          "by_course": {"stack": 4, "banker": 8},
+          "total": 12
+        },
+        {
+          "day": "2026-12-28",
+          "by_course": {},
+          "total": 0
+        }
+      ],
+      "courses": [
+        {
+          "course_id": "stack",
+          "title": "栈",
+          "course_version": 1,
+          "completed_exercises": 4,
+          "distribution": [0, 1, 0, 0, 1],
+          "action": "analysis",
+          "latest_activity": {"activity_id": "e25", "occurred_at": "2026-12-27T16:04:00Z"}
+        },
+        {
+          "course_id": "banker",
+          "title": "银行家算法",
+          "course_version": 1,
+          "completed_exercises": 8,
+          "distribution": [0, 0, 1, 0, 2],
+          "action": "analysis",
+          "latest_activity": {"activity_id": "e24", "occurred_at": "2026-12-27T16:00:00Z"}
+        }
+      ]
+    },
+    "filtered_history_response": {
+      "query": {"course_id": "banker", "type": "quiz", "range": "7", "time_zone": "Asia/Shanghai"},
+      "response": {
+        "as_of": "2026-12-27T16:08:00Z",
+        "time_zone": "Asia/Shanghai",
+        "days": [
+          {
+            "day": "2026-12-27",
+            "items": [
+              {
+                "activity_id": "e12",
+                "course_id": "banker",
+                "course_version": 1,
+                "type": "quiz",
+                "atomic_count": 1,
+                "completed_exercises": 3,
+                "reviewed_mistakes": 0,
+                "local_day": "2026-12-27",
+                "start_at": "2026-12-27T02:04:00Z",
+                "tail_at": "2026-12-27T02:04:00Z",
+                "results": {"correct": 1, "incorrect": 1, "self": 1, "blank": 1},
+                "locator": {"kind": "quiz_review", "submission_id": "banker-paper-submission", "question_id": "banker-q4"}
+              }
+            ]
+          }
+        ],
+        "next_cursor": null
+      }
+    }
+  }
+}

@@ -184,6 +184,15 @@ async def submit_quiz_attempt(
         content=resource.content,
         answers=answers,
     )
+    fixed_answers = (
+        {
+            item["id"]: item["answer"]
+            for item in cast(list[dict[str, str]], resource.content["items"])
+        }
+        if resource.origin_type == "curated"
+        else {}
+    )
+    submitted = {answer["question_id"] for answer in answers}
     payload: dict[str, object] = {
         "answers": sorted(answers, key=lambda item: item["question_id"]),
         "score": scored.score,
@@ -192,6 +201,11 @@ async def submit_quiz_attempt(
         "question_results": [
             {
                 "question_id": result.question_id,
+                **(
+                    {"reference_answer": fixed_answers[result.question_id]}
+                    if result.question_id in fixed_answers and result.question_id in submitted
+                    else {}
+                ),
                 "correct": result.correct,
                 "explanation": result.explanation,
                 "error_patterns": list(result.error_patterns),

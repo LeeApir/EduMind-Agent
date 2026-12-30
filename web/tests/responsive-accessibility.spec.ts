@@ -15,16 +15,34 @@ afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
 describe('responsive keyboard integration',()=>{
  it('includes the close control in both directions and makes background content inert',async()=>{
   const w=mount(Shell,{props:{page:'learning'},slots:{default:'<h1>学习</h1><input aria-label="目标" />'},attachTo:document.body});
-  const menu=w.get('.mobile-menu');await menu.trigger('click');const nav=w.findAll('nav button');expect(document.activeElement).toBe(nav[0]!.element);expect(w.get('.workspace-body').attributes('inert')).toBeDefined();expect(w.get('.skip-link').attributes('inert')).toBeDefined();
-  (menu.element as HTMLElement).focus();await menu.trigger('keydown',{key:'Tab',shiftKey:true});expect(document.activeElement).toBe(nav.at(-1)!.element);
-  await nav.at(-1)!.trigger('keydown',{key:'Tab'});expect(document.activeElement).toBe(menu.element);
-  await menu.trigger('keydown',{key:'Escape'});await flushPromises();expect(menu.attributes('aria-expanded')).toBe('false');expect(w.get('.workspace-body').attributes('inert')).toBeUndefined();expect(document.activeElement).toBe(menu.element);w.unmount();
+  await flushPromises();
+  const brand = w.get('.workspace-brand');
+  expect(w.get('.workspace-sidebar-panel').attributes('inert')).toBeDefined();
+  await brand.trigger('click');
+  const close = w.get('.workspace-sidebar-toggle');
+  expect(w.findAll('nav[aria-label="主导航"] button').map(button => button.text()))
+    .toEqual(['学习首页', '学习分析', '错题本']);
+  const last = w.get('.workspace-account button');
+  expect(document.activeElement).toBe(close.element);
+  expect(w.get('.workspace-body').attributes('inert')).toBeDefined();
+  expect(w.get('.skip-link').attributes('inert')).toBeDefined();
+  brand.element.focus();
+  await brand.trigger('keydown', { key: 'Tab', shiftKey: true });
+  expect(document.activeElement).toBe(last.element);
+  await last.trigger('keydown', { key: 'Tab' });
+  expect(document.activeElement).toBe(brand.element);
+  await close.trigger('keydown', { key: 'Escape' });
+  await flushPromises();
+  expect(brand.attributes('aria-expanded')).toBe('false');
+  expect(w.get('.workspace-body').attributes('inert')).toBeUndefined();
+  expect(document.activeElement).toBe(brand.element);
+  w.unmount();
  });
  it('closes expansion on navigation and focuses the visible destination heading',async()=>{
-  const w=mount(Shell,{props:{page:'learning'},slots:{default:'<section style="display: none;"><h1>旧页</h1></section><h1>当前页面</h1>'},attachTo:document.body});await w.get('.mobile-menu').trigger('click');await w.setProps({page:'history'});await flushPromises();expect(w.get('.mobile-menu').attributes('aria-expanded')).toBe('false');expect(w.get('.workspace-body').attributes('inert')).toBeUndefined();expect(document.activeElement?.textContent).toBe('当前页面');w.unmount();
+  const w=mount(Shell,{props:{page:'learning'},slots:{default:'<section style="display: none;"><h1>旧页</h1></section><h1>当前页面</h1>'},attachTo:document.body});await w.get('.workspace-brand').trigger('click');await w.setProps({page:'history'});await flushPromises();expect(w.get('.workspace-sidebar').classes()).not.toContain('is-open');expect(w.get('.workspace-body').attributes('inert')).toBeUndefined();expect(document.activeElement?.textContent).toBe('当前页面');w.unmount();
  });
  it('releases background content when resizing to desktop and unregisters the listener',async()=>{
-  const w=mount(Shell,{props:{page:'learning'}});await w.get('.mobile-menu').trigger('click');query.matches=false;change!();await flushPromises();expect(w.get('.mobile-menu').attributes('aria-expanded')).toBe('false');expect(w.get('.workspace-body').attributes('inert')).toBeUndefined();w.unmount();expect(query.removeEventListener).toHaveBeenCalledWith('change',change);
+  const w=mount(Shell,{props:{page:'learning'}});await w.get('.workspace-brand').trigger('click');query.matches=false;change!();await flushPromises();expect(w.get('.workspace-brand').attributes('aria-expanded')).toBe('false');expect(w.get('.workspace-body').attributes('inert')).toBeUndefined();w.unmount();expect(query.removeEventListener).toHaveBeenCalledWith('change',change);
  });
  it('distinguishes loading, unknown, empty, error and unavailable with text and read-only retries',async()=>{
   const labels=new Set<string>();for(const kind of ['loading','unknown','empty','error','invalid','forbidden'] as const){const w=mount(State,{props:{kind,retry:true}});labels.add(w.get('h2').text());expect(w.attributes('role')).toBe(['error','forbidden'].includes(kind)?'alert':'status');await w.get('button').trigger('click');expect(w.emitted('retry')).toEqual([[]]);w.unmount();}expect(labels.size).toBe(6);

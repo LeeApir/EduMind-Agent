@@ -2820,7 +2820,28 @@
             }
           }
         },
-        "required": ["id", "stageId", "outlineId", "type", "order", "title", "content", "actions"]
+        "required": ["id", "stageId", "outlineId", "type", "order", "title", "content", "actions"],
+        "if": {
+          "properties": {
+            "content": {
+              "required": ["data"],
+              "properties": {
+                "data": {
+                  "required": ["messageProfile", "config"],
+                  "properties": {
+                    "messageProfile": {"const": "diagram-v1"},
+                    "config": {"type": "null"}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "actions": {"items": {"$ref": "#/components/schemas/OmWidgetSpeech"}}
+          }
+        }
       },
       "OmCodeLab": {
         "type": "object",
@@ -2877,7 +2898,8 @@
           "targets": {"$ref": "#/components/schemas/OmSimulationHtml/properties/targets"},
           "eventHashes": {"$ref": "#/components/schemas/OmSimulationHtml/properties/eventHashes"},
           "config": {
-            "type": "object", "additionalProperties": false,
+            "description": "Null for a standalone diagram with no verified teacher controls.",
+            "type": ["object", "null"], "additionalProperties": false,
             "properties": {
               "type": {"const": "diagram"},
               "nodes": {"$ref": "#/components/schemas/OmDiagram/properties/nodes"},

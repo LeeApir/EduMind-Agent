@@ -1,4 +1,4 @@
-import type { ClassroomScene } from '../api/freeCourses';
+import { isBasicNativeDiagram, type ClassroomScene } from '../api/freeCourses';
 import { restoredSimulation } from '../lessons/simulationStates';
 
 const types = {
@@ -6,8 +6,14 @@ const types = {
   widget_highlight: 'HIGHLIGHT_ELEMENT', widget_reveal: 'REVEAL_ELEMENT',
 };
 
+export function playableActions(scene: ClassroomScene) {
+  return isBasicNativeDiagram(scene)
+    ? scene.actions.filter(action => (action as { type: string } | null)?.type === 'speech')
+    : scene.actions;
+}
+
 function messages(scene: ClassroomScene, limit = scene.actions.length, restoring = false) {
-  return scene.actions.slice(0, limit).flatMap(item => {
+  return playableActions(scene).slice(0, limit).flatMap(item => {
     const { type, id: _id, ...params } = item as { id: string; type: keyof typeof types };
     if (restoring && type !== 'widget_setState' && type !== 'widget_reveal') return [];
     return Object.hasOwn(types, type) ? [{ type: types[type], ...params, widgetSceneId: scene.id }] : [];
@@ -15,7 +21,7 @@ function messages(scene: ClassroomScene, limit = scene.actions.length, restoring
 }
 
 export function restoreWidget(scene: ClassroomScene | undefined, index: number) {
-  if (scene?.type !== 'interactive' || index <= 0) return [];
+  if (scene?.type !== 'interactive' || index <= 0 || isBasicNativeDiagram(scene)) return [];
   const simulation = restoredSimulation(scene, index);
   if (scene.content.data.kind !== 'widget_html') return simulation ? [simulation] : [];
   return messages(scene, index, true);

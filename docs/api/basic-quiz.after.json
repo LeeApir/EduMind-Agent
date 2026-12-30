@@ -1,0 +1,602 @@
+[
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "submitted",
+      "submission_id": "submission0",
+      "items": [
+        {
+          "question": {
+            "question_id": "q0_1",
+            "version": 1,
+            "kind": "single",
+            "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+            "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+          },
+          "response": ["a"],
+          "result": "incorrect",
+          "reference": ["b"],
+          "explanation": "栈顶是最后压入的 B。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q0_2",
+            "version": 1,
+            "kind": "judge",
+            "prompt": "栈按后进先出访问。",
+            "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+          },
+          "response": ["a"],
+          "result": "correct",
+          "reference": ["a"],
+          "explanation": "入栈和出栈都在栈顶。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"},
+          "response": "从末尾撤销",
+          "result": "self",
+          "reference": "最近的操作先被撤销。",
+          "explanation": "每次操作入栈，撤销时弹出栈顶并逆向执行。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      ],
+      "generation": 2
+    },
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-submitQuiz-18"
+    },
+    "body": {"course_id": "stack", "course_version": "v1", "paper_id": "paper0", "revision": 2, "confirm_blanks": false},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "submitted",
+      "submission_id": "submission0",
+      "items": [
+        {
+          "question": {
+            "question_id": "q0_1",
+            "version": 1,
+            "kind": "single",
+            "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+            "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+          },
+          "response": ["a"],
+          "result": "incorrect",
+          "reference": ["b"],
+          "explanation": "栈顶是最后压入的 B。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q0_2",
+            "version": 1,
+            "kind": "judge",
+            "prompt": "栈按后进先出访问。",
+            "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+          },
+          "response": ["a"],
+          "result": "correct",
+          "reference": ["a"],
+          "explanation": "入栈和出栈都在栈顶。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"},
+          "response": "从末尾撤销",
+          "result": "self",
+          "reference": "最近的操作先被撤销。",
+          "explanation": "每次操作入栈，撤销时弹出栈顶并逆向执行。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      ],
+      "generation": 2
+    },
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-submitQuiz-18"
+    },
+    "body": {"course_id": "stack", "course_version": "v1", "paper_id": "paper0", "revision": 2, "confirm_blanks": false},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "submitted",
+      "submission_id": "submission0",
+      "items": [
+        {
+          "question": {
+            "question_id": "q0_1",
+            "version": 1,
+            "kind": "single",
+            "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+            "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+          },
+          "response": ["a"],
+          "result": "incorrect",
+          "reference": ["b"],
+          "explanation": "栈顶是最后压入的 B。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q0_2",
+            "version": 1,
+            "kind": "judge",
+            "prompt": "栈按后进先出访问。",
+            "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+          },
+          "response": ["a"],
+          "result": "correct",
+          "reference": ["a"],
+          "explanation": "入栈和出栈都在栈顶。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"},
+          "response": "从末尾撤销",
+          "result": "self",
+          "reference": "最近的操作先被撤销。",
+          "explanation": "每次操作入栈，撤销时弹出栈顶并逆向执行。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      ],
+      "generation": 2
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "submitted",
+      "submission_id": "submission0",
+      "items": [
+        {
+          "question": {
+            "question_id": "q0_1",
+            "version": 1,
+            "kind": "single",
+            "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+            "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+          },
+          "response": ["a"],
+          "result": "incorrect",
+          "reference": ["b"],
+          "explanation": "栈顶是最后压入的 B。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q0_2",
+            "version": 1,
+            "kind": "judge",
+            "prompt": "栈按后进先出访问。",
+            "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+          },
+          "response": ["a"],
+          "result": "correct",
+          "reference": ["a"],
+          "explanation": "入栈和出栈都在栈顶。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"},
+          "response": "从末尾撤销",
+          "result": "self",
+          "reference": "最近的操作先被撤销。",
+          "explanation": "每次操作入栈，撤销时弹出栈顶并逆向执行。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      ],
+      "generation": 2
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "outsider",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0",
+    "status": 404,
+    "response": {"code": "NOT_FOUND"},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz/submissions/wrong",
+    "status": 404,
+    "response": {"code": "NOT_FOUND"},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "POST",
+    "path": "/api/courses/banker/basic-quiz/submissions",
+    "status": 200,
+    "response": {
+      "course_id": "banker",
+      "course_version": "v1",
+      "paper_id": "paper1",
+      "state": "submitted",
+      "submission_id": "submission1",
+      "items": [
+        {
+          "question": {"question_id": "q1_1", "version": 1, "kind": "fill", "prompt": "最大需求为 6，已分配 2，还可能需要多少？用整数回答。"},
+          "response": "4",
+          "result": "correct",
+          "reference": "4",
+          "explanation": "剩余需求为最大需求减已分配量，即 6 − 2 = 4。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q1_2",
+            "version": 1,
+            "kind": "multiple",
+            "prompt": "银行家算法中，哪些量用于计算剩余需求？",
+            "options": [{"id": "a", "label": "最大需求"}, {"id": "b", "label": "已分配量"}, {"id": "c", "label": "进程编号"}]
+          },
+          "response": ["b", "a"],
+          "result": "correct",
+          "reference": ["a", "b"],
+          "explanation": "Need = Max − Allocation。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q1_3",
+            "version": 1,
+            "kind": "judge",
+            "prompt": "请求量小于可用量就一定可以分配。",
+            "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+          },
+          "response": null,
+          "result": "blank",
+          "reference": ["b"],
+          "explanation": "还需验证需求边界和试分配后的安全性。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {"question_id": "q1_4", "version": 1, "kind": "essay", "prompt": "安全性检查中为什么可以模拟回收资源？"},
+          "response": "假定进程能完成",
+          "result": "self",
+          "reference": "可满足剩余需求的进程能够完成并归还已占用资源。",
+          "explanation": "模拟回收后再检查下一进程，逐步寻找安全序列。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      ],
+      "generation": 2
+    },
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentB",
+      "Idempotency-Key": "fixture-banker-submitQuiz-43"
+    },
+    "body": {"course_id": "banker", "course_version": "v1", "paper_id": "paper1", "revision": 2, "confirm_blanks": true},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "POST",
+    "path": "/api/courses/banker/basic-quiz/submissions",
+    "status": 200,
+    "response": {
+      "course_id": "banker",
+      "course_version": "v1",
+      "paper_id": "paper1",
+      "state": "submitted",
+      "submission_id": "submission1",
+      "items": [
+        {
+          "question": {"question_id": "q1_1", "version": 1, "kind": "fill", "prompt": "最大需求为 6，已分配 2，还可能需要多少？用整数回答。"},
+          "response": "4",
+          "result": "correct",
+          "reference": "4",
+          "explanation": "剩余需求为最大需求减已分配量，即 6 − 2 = 4。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q1_2",
+            "version": 1,
+            "kind": "multiple",
+            "prompt": "银行家算法中，哪些量用于计算剩余需求？",
+            "options": [{"id": "a", "label": "最大需求"}, {"id": "b", "label": "已分配量"}, {"id": "c", "label": "进程编号"}]
+          },
+          "response": ["b", "a"],
+          "result": "correct",
+          "reference": ["a", "b"],
+          "explanation": "Need = Max − Allocation。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q1_3",
+            "version": 1,
+            "kind": "judge",
+            "prompt": "请求量小于可用量就一定可以分配。",
+            "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+          },
+          "response": null,
+          "result": "blank",
+          "reference": ["b"],
+          "explanation": "还需验证需求边界和试分配后的安全性。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {"question_id": "q1_4", "version": 1, "kind": "essay", "prompt": "安全性检查中为什么可以模拟回收资源？"},
+          "response": "假定进程能完成",
+          "result": "self",
+          "reference": "可满足剩余需求的进程能够完成并归还已占用资源。",
+          "explanation": "模拟回收后再检查下一进程，逐步寻找安全序列。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      ],
+      "generation": 2
+    },
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentB",
+      "Idempotency-Key": "fixture-banker-submitQuiz-43"
+    },
+    "body": {"course_id": "banker", "course_version": "v1", "paper_id": "paper1", "revision": 2, "confirm_blanks": true},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "banker",
+      "course_version": "v1",
+      "paper_id": "paper1",
+      "state": "submitted",
+      "submission_id": "submission1",
+      "items": [
+        {
+          "question": {"question_id": "q1_1", "version": 1, "kind": "fill", "prompt": "最大需求为 6，已分配 2，还可能需要多少？用整数回答。"},
+          "response": "4",
+          "result": "correct",
+          "reference": "4",
+          "explanation": "剩余需求为最大需求减已分配量，即 6 − 2 = 4。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q1_2",
+            "version": 1,
+            "kind": "multiple",
+            "prompt": "银行家算法中，哪些量用于计算剩余需求？",
+            "options": [{"id": "a", "label": "最大需求"}, {"id": "b", "label": "已分配量"}, {"id": "c", "label": "进程编号"}]
+          },
+          "response": ["b", "a"],
+          "result": "correct",
+          "reference": ["a", "b"],
+          "explanation": "Need = Max − Allocation。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q1_3",
+            "version": 1,
+            "kind": "judge",
+            "prompt": "请求量小于可用量就一定可以分配。",
+            "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+          },
+          "response": null,
+          "result": "blank",
+          "reference": ["b"],
+          "explanation": "还需验证需求边界和试分配后的安全性。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {"question_id": "q1_4", "version": 1, "kind": "essay", "prompt": "安全性检查中为什么可以模拟回收资源？"},
+          "response": "假定进程能完成",
+          "result": "self",
+          "reference": "可满足剩余需求的进程能够完成并归还已占用资源。",
+          "explanation": "模拟回收后再检查下一进程，逐步寻找安全序列。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      ],
+      "generation": 2
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz/submissions/submission1",
+    "status": 200,
+    "response": {
+      "course_id": "banker",
+      "course_version": "v1",
+      "paper_id": "paper1",
+      "state": "submitted",
+      "submission_id": "submission1",
+      "items": [
+        {
+          "question": {"question_id": "q1_1", "version": 1, "kind": "fill", "prompt": "最大需求为 6，已分配 2，还可能需要多少？用整数回答。"},
+          "response": "4",
+          "result": "correct",
+          "reference": "4",
+          "explanation": "剩余需求为最大需求减已分配量，即 6 − 2 = 4。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q1_2",
+            "version": 1,
+            "kind": "multiple",
+            "prompt": "银行家算法中，哪些量用于计算剩余需求？",
+            "options": [{"id": "a", "label": "最大需求"}, {"id": "b", "label": "已分配量"}, {"id": "c", "label": "进程编号"}]
+          },
+          "response": ["b", "a"],
+          "result": "correct",
+          "reference": ["a", "b"],
+          "explanation": "Need = Max − Allocation。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q1_3",
+            "version": 1,
+            "kind": "judge",
+            "prompt": "请求量小于可用量就一定可以分配。",
+            "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+          },
+          "response": null,
+          "result": "blank",
+          "reference": ["b"],
+          "explanation": "还需验证需求边界和试分配后的安全性。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {"question_id": "q1_4", "version": 1, "kind": "essay", "prompt": "安全性检查中为什么可以模拟回收资源？"},
+          "response": "假定进程能完成",
+          "result": "self",
+          "reference": "可满足剩余需求的进程能够完成并归还已占用资源。",
+          "explanation": "模拟回收后再检查下一进程，逐步寻找安全序列。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      ],
+      "generation": 2
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "outsider",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz/submissions/submission1",
+    "status": 404,
+    "response": {"code": "NOT_FOUND"},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz/submissions/wrong",
+    "status": 404,
+    "response": {"code": "NOT_FOUND"},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions",
+    "status": 409,
+    "response": {"code": "ALREADY_SUBMITTED"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "quiz-contract-r2-duplicate"
+    },
+    "body": {"course_id": "stack", "course_version": "v1", "paper_id": "paper0", "revision": 2, "confirm_blanks": false},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 200,
+    "response": {"revision": 1, "focus": "q0_1", "answers": [{"question_id": "q0_1", "version": 1, "value": ["a"]}]},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-prepareQuiz-4"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "revision": 0,
+      "focus": "q0_1",
+      "answers": [{"question_id": "q0_1", "version": 1, "value": ["a"]}]
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 409,
+    "response": {"code": "ALREADY_SUBMITTED"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-post-submit-save"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "revision": 1,
+      "focus": "q0_2",
+      "answers": [
+        {"question_id": "q0_1", "version": 1, "value": ["a"]},
+        {"question_id": "q0_2", "version": 1, "value": ["a"]},
+        {"question_id": "q0_3", "version": 1, "value": "从末尾撤销"}
+      ]
+    },
+    "scenario": "private"
+  }
+]

@@ -52,9 +52,9 @@ it('opens the existing exercise view from the final scene without advancing the 
   const w=mount(Classroom,{props:{lesson:bindLesson(projection())!},slots:{practice:'<p>题组</p>'}});
   await w.get('#binary-rounds button:last-child').trigger('click');
   await w.get('[title="进入随堂练习"]').trigger('click');
-  expect(w.get('.bs-tabs button:last-child').attributes('aria-pressed')).toBe('true');
+  expect(w.get('.lesson-tabs button:last-child').attributes('aria-pressed')).toBe('true');
   expect(w.text()).toContain('题组');
-  await w.get('.bs-tabs button:first-child').trigger('click');
+  await w.get('.lesson-tabs button:first-child').trigger('click');
   expect(w.get('.bs-panel [data-frame]').attributes('data-frame')).toBe('f5');
   w.unmount();
 });

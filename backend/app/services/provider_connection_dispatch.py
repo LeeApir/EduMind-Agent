@@ -20,6 +20,7 @@ from app.core.temporary_credentials import (
     TemporaryCredentialRegistry,
     TemporaryLease,
 )
+from app.services.generation_dispatch import FrozenOutput, output_endpoint
 from app.services.provider_connection_events import subscribe
 from app.services.provider_connections import CredentialIdentity, ProviderConnectionStore
 from app.services.provider_gateway import ProviderError, ProviderErrorCode
@@ -165,6 +166,7 @@ class ConnectionOperation(MemoryOnly):
         self._client: httpx.AsyncClient | None = None
         self._wire: httpx.Request | None = None
         self.provider_type: str | None = None
+        self.output_base_url: str | None = None
 
     def __repr__(self) -> str:
         return "ConnectionOperation(<redacted>)"
@@ -214,6 +216,7 @@ class ConnectionOperation(MemoryOnly):
         }:
             raise ProviderError(ProviderErrorCode.CAPABILITY_UNAVAILABLE)
         self.provider_type = str(view["provider_type"])
+        self.output_base_url = str(view["base_url"])
         if not view["enabled"]:
             raise CredentialFailure("CREDENTIAL_UNAVAILABLE")
         expiry = datetime.fromisoformat(str(view["credential_expires_at"]))
@@ -285,6 +288,7 @@ class ConnectionOperation(MemoryOnly):
         body: dict[str, object] | None,
         *,
         stream: bool = False,
+        output_plan: FrozenOutput | None = None,
     ) -> AsyncIterator[httpx.Response]:
         self._check()
         listing = body is None
@@ -325,6 +329,17 @@ class ConnectionOperation(MemoryOnly):
                     )
                 ):
                     raise ProviderError(ProviderErrorCode.INVALID_TARGET)
+                if output_plan is not None:
+                    output_plan.remaining()
+                    bound = output_plan.decision.capability.route
+                    if (
+                        listing or stream or row.provider_type != "openai-compatible"
+                        or bound.route_id != str(row.id)
+                        or bound.config_version != str(row.config_version)
+                        or bound.endpoint != output_endpoint(target.url, "/chat/completions")
+                        or bound.model != r.route.model_id
+                    ):
+                        raise ProviderError(ProviderErrorCode.CAPABILITY_UNAVAILABLE, unsent=True)
                 await self.store._session(db, r.identity)
                 self._check()
                 # Mandatory injected budget/operation authorization, no default grant.

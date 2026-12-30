@@ -1,7 +1,7 @@
 import { codeLabTargets, codeLanguage } from './code-lab.mjs';
 import { analyze } from 'eslint-scope';
 import { createHash } from 'node:crypto';
-import { inspectWidget, readConfig, supportedSimulationValue } from './simulation.mjs';
+import { inspectWidget, readConfig, SimulationOutputError, supportedSimulationValue } from './simulation.mjs';
 
 const headTopic = /头插|head insertion|insert(?:ion)? at (?:the )?head/i;
 
@@ -36,8 +36,10 @@ export function supportsWidget(outline, goal, legacyCode) {
 }
 
 function diagramData(config, outline) {
-  if (config?.type !== 'diagram' || !arrayOf(config.nodes, 1, 12)
-      || !arrayOf(config.edges, 0, 36) || !arrayOf(config.revealOrder, config.nodes.length, config.nodes.length)) {
+  if (config?.type !== 'diagram') return null;
+  if (!arrayOf(config.nodes, 1, 12)) return null;
+  if (!arrayOf(config.edges, 0, 36)) return null;
+  if (!arrayOf(config.revealOrder, config.nodes.length, config.nodes.length)) {
     return null;
   }
   const nodes = new Map();
@@ -55,7 +57,9 @@ function diagramData(config, outline) {
       key => node[key] !== undefined && node[key] !== nodes.get(node.id)[key],
     ))
   ))) return null;
-  if (!prescribed.length && Number.isInteger(outline.nodeCount) && outline.nodeCount < nodes.size) return null;
+  if (!prescribed.length && Number.isInteger(outline.nodeCount) && outline.nodeCount < nodes.size) {
+    return null;
+  };
   if (new Set(config.revealOrder).size !== nodes.size
       || config.revealOrder.some(id => !nodes.has(id))) return null;
 
@@ -65,14 +69,18 @@ function diagramData(config, outline) {
   for (const edge of config.edges) {
     if (!object(edge)) return null;
     const { from, to, label = '' } = edge;
+    if (!text(label, 0, 100)) return null;
+    if (!nodes.has(from) || !nodes.has(to) || from === to) return null;
     const key = `${from}/${to}`;
-    if (!nodes.has(from) || !nodes.has(to) || from === to || pairs.has(key) || !text(label, 0, 100)) return null;
+    if (pairs.has(key)) return null;
     pairs.add(key);
     connected.get(from).push(to);
     connected.get(to).push(from);
     edges.push({ from, to, label });
   }
-  if (prescribed.some(node => node.parentId && !pairs.has(`${node.parentId}/${node.id}`))) return null;
+  if (prescribed.some(node => node.parentId && !pairs.has(`${node.parentId}/${node.id}`))) {
+    return null;
+  }
   const seen = new Set([config.revealOrder[0]]);
   for (const id of seen) for (const neighbour of connected.get(id)) seen.add(neighbour);
   if (seen.size !== nodes.size) return null;
@@ -118,7 +126,7 @@ export function widgetActionInput(data, widgetType) {
     return { widgetType, html, widgetConfig: data.config };
   }
   if (data.kind === 'widget_html') {
-    return { widgetType, html: data.html, widgetConfig: data.config };
+    return { widgetType, html: data.html, ...(data.config === null ? {} : { widgetConfig: data.config }) };
   }
   const { html = targetIds(data).map(id => `<div id="${id}">${id}</div>`).join(''),
     eventHashes, teacherConfigWarning, ...config } = data;
@@ -130,7 +138,8 @@ function validState(data, state) {
   if (data.kind === 'code_lab') return false;
   const pairs = Object.entries(state);
   if (!pairs.length) return false;
-  if (data.kind === 'widget_html') return data.messageProfile === 'diagram-v1' && pairs.length <= 8 && pairs.every(
+  if (data.kind === 'widget_html') return data.messageProfile === 'diagram-v1'
+    && data.config !== null && pairs.length <= 8 && pairs.every(
     ([key, value]) => data.config.revealOrder.includes(key) && typeof value === 'boolean');
   if (data.kind === 'diagram') return pairs.length === 1 && data.revealOrder.includes(state.node);
   if (data.kind === 'head_insertion') return pairs.every(([key, value]) =>
@@ -160,6 +169,11 @@ function widgetAction(data, action, index) {
   }
   const fields = ['id', 'type', 'content', stateAction ? 'state' : 'target'];
   const position = index + 1;
+  if (data.kind === 'widget_html' && data.messageProfile === 'diagram-v1' && data.config === null) {
+    const field = stateAction ? 'state' : 'target';
+    throw new WidgetActionError(stateAction ? 'INVALID_ACTION_STATE' : 'INVALID_ACTION_TARGET',
+      field, position, type);
+  }
   if (!stateAction && !targetedActions.has(type)) {
     throw new WidgetActionError('INVALID_ACTION_FIELDS', 'type', position, type);
   }
@@ -178,7 +192,7 @@ function widgetAction(data, action, index) {
   return { id, type, ...(stateAction ? { state } : { target }), ...(content === undefined ? {} : { content }) };
 }
 
-export function checkWidgetItems(raw) {
+function readWidgetItems(raw) {
   let items;
   try {
     items = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''));
@@ -188,6 +202,11 @@ export function checkWidgetItems(raw) {
   if (!Array.isArray(items) || items.length > 100) {
     throw new WidgetActionError('INVALID_ACTION_FIELDS', 'actions');
   }
+  return items;
+}
+
+export function checkWidgetItems(raw) {
+  const items = readWidgetItems(raw);
   for (const [index, item] of items.entries()) {
     const type = item?.name ?? item?.tool_name;
     if (!object(item) || (item.type !== 'action' && item.type !== 'text')) {
@@ -202,6 +221,28 @@ export function checkWidgetItems(raw) {
     }
   }
   return items;
+}
+
+export function safeDiagramActions(raw, data) {
+  const items = readWidgetItems(raw);
+  return items.flatMap(item => {
+    if (item?.type === 'text' && text(item.content, 1, 8000)) {
+      return [{ type: 'text', content: item.content }];
+    }
+    if (item?.type !== 'action' || data.config === null) return [];
+    const name = item.name ?? item.tool_name;
+    const params = item.params ?? item.parameters ?? {};
+    if (!object(params) || Object.hasOwn(params, 'type') || Object.hasOwn(params, 'id')) return [];
+    try {
+      widgetAction(data, { ...params, type: name, id: 'validation' }, 0);
+      // Never accept a speech item disguised as a control.
+      if (name !== 'widget_setState' && !targetedActions.has(name)) return [];
+      return [{ type: 'action', name, params }];
+    } catch (error) {
+      if (!(error instanceof WidgetActionError)) throw error;
+      return [];
+    }
+  });
 }
 
 export function checkWidgetActions(data, actions, raw) {
@@ -231,6 +272,25 @@ one <script type="application/json" id="widget-config"> with the diagram schema
 above (type "diagram", nodes, edges, revealOrder). Give every node a matching
 id="node-{id}" and use unique simple IDs. Handle teacher messages and clicks
 through the same display logic. Show annotation text using textContent.`;
+
+// This clarification affects future requests. Keep the original contract and template
+// digest unchanged so accepted diagram checkpoints remain readable and resumable.
+export const nativeDiagramPrompt = `
+
+EduMind native diagram playback (inline-v1):
+Return a complete self-contained HTML document with working local controls,
+inline CSS and JavaScript, and unique nonempty DOM IDs. Do not use imports,
+external assets, network, navigation, workers or generated code execution.
+Use the template's widget-config and message listener for teacher controls
+when they can be bound to actual elements. Keep student interaction working
+independently. Show annotation text using textContent.`;
+
+export class NativeDiagramValidationError extends Error {
+  constructor(reason, field) {
+    super('Native diagram validation failed');
+    this.diagnostic = { reason, field };
+  }
+}
 
 const restricted = new Set([
   'location', 'open', 'fetch', 'XMLHttpRequest', 'WebSocket',
@@ -349,7 +409,7 @@ function localStyle(call, scopes, parents) {
   return assigned && attached;
 }
 
-export function checkNativeScript(program, game = false, allowedImport) {
+export function checkNativeScript(program, game = false, allowedImport, observe) {
   const teachingGame = game === 'game';
   const reject = () => { throw Object.assign(new Error('Unsupported dependency'), { field: 'src' }); };
   const denied = game ? gameRestricted : restricted;
@@ -363,6 +423,7 @@ export function checkNativeScript(program, game = false, allowedImport) {
   const pending = [[program, null]];
   while (pending.length) {
     const [node, parent] = pending.pop();
+    observe?.(node);
     if (teachingGame) parents.set(node, parent);
     if (node.type === 'ImportExpression' || (node.type === 'ImportDeclaration' && !allowedImport?.(node)) ||
         (node.type.startsWith('Export') && node.source)) reject();
@@ -393,47 +454,130 @@ export function checkNativeScript(program, game = false, allowedImport) {
   for (const call of styles) if (!localStyle(call, scopes, parents)) reject();
 }
 
-export function nativeDiagram(response, outline) {
-  const { html, document, targets, eventHashes } = inspectWidget(response, checkNativeScript);
-  const invalid = field => { throw Object.assign(new Error('Invalid native diagram'), { field }); };
+function diagramMarkup(document) {
+  const unsafe = () => { throw Object.assign(new Error('Unsafe native diagram markup'), { field: 'src' }); };
   const ids = new Set();
-  const stack = [document];
-  let svg = false;
-  let click = false;
-  let message = false;
+  const nodeTargets = new Set();
+  const nonTargets = new Set(['defs', 'marker', 'symbol', 'clipPath', 'mask', 'filter', 'pattern']);
+  const stack = [[document, false, false]];
+  let surface = false;
+  let duplicateId = false;
+  let wrongScriptType = false;
   while (stack.length) {
-    const node = stack.pop();
+    const [node, hasSvg, blockedAncestor] = stack.pop();
+    const inSvg = hasSvg || node.tagName === 'svg';
+    const blockedTarget = blockedAncestor || nonTargets.has(node.tagName);
     const attrs = new Map(node.attrs?.map(({ name, value }) => [name, value]));
     const id = attrs.get('id');
-    if (attrs.has('id') && (!id || ids.has(id))) invalid('id');
-    if (id) ids.add(id);
-    if (['base', 'link', 'frame', 'iframe', 'object', 'embed', 'portal', 'fencedframe', 'form', 'template'].includes(node.tagName)
-        || ['src', 'srcset', 'http-equiv'].some(name => attrs.has(name))
-        || ['href', 'xlink:href'].some(name => attrs.has(name) && !attrs.get(name).startsWith('#'))) invalid('src');
-    const css = node.tagName === 'style' ? node.childNodes.map(child => child.value).join('') : attrs.get('style');
-    if (css && /@import|url\(\s*(?!['"]?#)/i.test(css)) invalid('src');
-    if (node.tagName === 'svg') svg = true;
-    if (attrs.get('onclick')?.trim()) click = true;
-    if (node.tagName === 'script' && id !== 'widget-config') {
-      if (attrs.has('nomodule') || !['', 'module', 'text/javascript', 'application/javascript']
-        .includes(attrs.get('type') ?? '')) invalid('html');
-      const code = node.childNodes.map(child => child.value).join('');
-      if (/\.onclick\s*=|addEventListener\s*\(\s*['"]click['"]/.test(code)) click = true;
-      if (/\bonmessage\s*=|addEventListener\s*\(\s*['"]message['"]/.test(code)) message = true;
+    if (attrs.has('id') && (!id || ids.has(id))) duplicateId = true;
+    if (id) {
+      ids.add(id);
+      if (inSvg && !blockedTarget && node.tagName !== 'svg'
+          && node.namespaceURI === 'http://www.w3.org/2000/svg') nodeTargets.add(id);
     }
-    stack.push(...node.childNodes ?? []);
+    if (['base', 'link', 'frame', 'iframe', 'object', 'embed', 'portal', 'fencedframe', 'form', 'template'].includes(node.tagName)
+        || ['src', 'srcset', 'http-equiv', 'action', 'formaction', 'ping'].some(name => attrs.has(name))
+        || ['href', 'xlink:href'].some(name => attrs.has(name) && !attrs.get(name).startsWith('#'))) unsafe();
+    const css = node.tagName === 'style' ? node.childNodes.map(child => child.value).join('') : attrs.get('style');
+    if (css && /@import|url\(\s*(?!['"]?#)/i.test(css)) unsafe();
+    if (!blockedTarget && (node.tagName === 'svg' || node.tagName === 'canvas')) surface = true;
+    if (node.tagName === 'script') {
+      const type = attrs.get('type') ?? '';
+      if (node.namespaceURI !== 'http://www.w3.org/1999/xhtml'
+          || ['importmap', 'speculationrules'].includes(type.trim().toLowerCase())) unsafe();
+      if (attrs.has('nomodule') && /^(?:|(?:application|text)\/(?:java|ecma)script)$/i.test(type.trim())) {
+        wrongScriptType = true;
+      }
+    }
+    for (const child of node.childNodes ?? []) stack.push([child, inSvg, blockedTarget]);
   }
-  if (!svg || !click || !message) invalid('html');
-  const config = readConfig(document);
-  if (!object(config) || Object.keys(config).some(key => !['type', 'nodes', 'edges', 'revealOrder'].includes(key))) invalid('data');
+  return { duplicateId, wrongScriptType, surface, nodeTargets };
+}
+
+function possibleHandler(node) {
+  return node && node.type !== 'Literal'
+    && (node.body?.type !== 'BlockStatement' || node.body.body.length > 0);
+}
+
+function diagramEvent(node) {
+  if (node.type === 'AssignmentExpression' && node.operator === '='
+      && node.left.type === 'MemberExpression' && possibleHandler(node.right)) {
+    const key = propertyKey(node.left);
+    if (typeof key === 'string' && key.startsWith('on')) return key.slice(2);
+  }
+  if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression'
+      && propertyKey(node.callee) === 'addEventListener' && node.arguments.length >= 2
+      && possibleHandler(node.arguments[1]) && node.arguments[0].type === 'Literal') {
+    return node.arguments[0].value;
+  }
+}
+
+function teacherDiagramConfig(document, outline, nodeTargets) {
+  let config;
+  try {
+    config = readConfig(document, { uniqueKeys: true });
+  } catch (error) {
+    if (!(error instanceof SimulationOutputError) || error.code !== 'SIMULATION_CONFIG_INVALID') throw error;
+    return null;
+  }
+  if (!object(config) || Object.keys(config).some(key => !['type', 'nodes', 'edges', 'revealOrder'].includes(key))) {
+    return null;
+  }
   const diagram = diagramData({ type: 'diagram', ...config }, outline.widgetOutline);
-  if (diagram && (config.nodes.some(n => Object.keys(n).some(k => !['id', 'label', 'icon', 'details'].includes(k)))
-      || config.edges.some(e => Object.keys(e).some(k => !['from', 'to', 'label'].includes(k))))) invalid('data');
-  if (!diagram || diagram.nodes.some(node => !targets.includes('node-' + node.id))) invalid('data');
+  if (!diagram
+      || config.nodes.some(n => Object.keys(n).some(k => !['id', 'label', 'icon', 'details'].includes(k)))
+      || config.edges.some(e => Object.keys(e).some(k => !['from', 'to', 'label'].includes(k)))
+      || diagram.nodes.some(node => !nodeTargets.has('node-' + node.id))) {
+    return null;
+  }
   const { nodes, edges, revealOrder } = diagram;
+  return { type: 'diagram', nodes, edges, revealOrder };
+}
+
+const diagramDocumentDiagnostics = new Map([
+  ['SIMULATION_HTML_INCOMPLETE', ['DIAGRAM_HTML_INCOMPLETE', 'html']],
+  ['SIMULATION_INLINE_SCRIPT_MISSING', ['DIAGRAM_SCRIPT_MISSING', 'html']],
+  ['SIMULATION_JS_SYNTAX_ERROR', ['DIAGRAM_SCRIPT_SYNTAX', 'html']],
+  ['SIMULATION_HTML_LIMIT_EXCEEDED', ['SIZE_LIMIT', 'html']],
+  ['SIMULATION_SCRIPT_IMPORT_UNSUPPORTED', ['INVALID_WIDGET', 'src']],
+]);
+
+export function nativeDiagram(response, outline) {
+  const structural = (reason, field = 'html') => {
+    throw new NativeDiagramValidationError(reason, field);
+  };
+  let markup, inspected;
+  let teacherMessages = false;
+  let executable = false;
+  const checkScript = program => checkNativeScript(program, false, undefined, node => {
+    if (diagramEvent(node) === 'message') teacherMessages = true;
+    if (node.type === 'CallExpression' || node.type === 'AssignmentExpression'
+        || node.type === 'UpdateExpression') executable = true;
+  });
+  try {
+    inspected = inspectWidget(response, checkScript, false, document => {
+      markup = diagramMarkup(document);
+    });
+  } catch (error) {
+    if (!(error instanceof SimulationOutputError)) throw error;
+    if (error.code === 'SIMULATION_INLINE_SCRIPT_MISSING' && markup.wrongScriptType) {
+      structural('DIAGRAM_SCRIPT_TYPE', 'html');
+    }
+    const diagnostic = diagramDocumentDiagnostics.get(error.code);
+    if (!diagnostic) throw error;
+    structural(...diagnostic);
+  }
+  const { html, document, targets, eventHashes } = inspected;
+  if (markup.wrongScriptType) structural('DIAGRAM_SCRIPT_TYPE', 'html');
+  if (markup.duplicateId) structural('DIAGRAM_DOM_ID', 'id');
+  if (!/<html[\s>]/i.test(html) || !/<\/html\s*>\s*$/i.test(html)) {
+    structural('DIAGRAM_HTML_INCOMPLETE');
+  }
+  if (!markup.surface || !executable) structural('DIAGRAM_INTERACTION');
+  const config = teacherMessages ? teacherDiagramConfig(document, outline, markup.nodeTargets) : null;
   return {
     kind: 'widget_html', version: 1, html, sha256: createHash('sha256').update(html).digest('hex'),
-    config: { type: 'diagram', nodes, edges, revealOrder }, targets, eventHashes,
+    config, targets, eventHashes,
     assetSet: 'inline-v1', messageProfile: 'diagram-v1',
   };
 }

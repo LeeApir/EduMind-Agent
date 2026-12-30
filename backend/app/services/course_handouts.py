@@ -10,12 +10,13 @@ from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import Select, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.core import provider_factory
 from app.core.product_mode import course_generation_enabled
+from app.models.auth import User
 from app.models.course_generation_job import CourseGenerationJob as Job
 from app.services import course_generation_jobs as jobs
 from app.services.course_engine import ENGINE_DIR
@@ -27,7 +28,7 @@ from app.services.course_runtime import (
     reserve_legacy,
 )
 from app.services.course_step_settlement import TerminalReceipt, settle_dispatch
-from app.services.course_step_store import StepConflict
+from app.services.course_step_store import StepConflict, document_digest
 from app.services.free_course_snapshots import SnapshotError
 from app.services.handout_json import DraftError, parse_response
 from app.services.provider_gateway import OutputFailureReason, ProviderError, ProviderGateway
@@ -86,13 +87,17 @@ class Handout(Strict):
     status: Literal["waiting", "queued", "running", "ready", "failed", "unavailable"]
     error: str | None = None
     retry_available: bool = False
+    auto_recovering: bool = False
     calls_used: int = 0
     retry_blocker: HandoutBlocker | None = None
     draft: Draft | None = None
 
 
 def validate_draft(text: str, outlines: list[dict[str, Any]]) -> dict[str, Any]:
-    raw = parse_response(text)
+    return validate_saved_draft(parse_response(text), outlines)
+
+
+def validate_saved_draft(raw: Any, outlines: list[dict[str, Any]]) -> dict[str, Any]:
     try:
         draft = Draft.model_validate(raw)
     except ValidationError as exc:
@@ -239,6 +244,43 @@ async def retry(db: AsyncSession, owner: UUID, course: UUID, key: str) -> Handou
     return view(job, now)
 
 
+_CORE_MAPPING_GUIDANCE = {
+    "unknown_id": "Use only outline IDs from the supplied outline.",
+    "duplicate_id": "Do not repeat an outline ID across core sections or within a section.",
+    "out_of_order": "Keep each section's outline IDs in the order of the supplied outline.",
+    "missing_id": "Include every supplied outline ID exactly once across the core sections.",
+}
+
+
+def mapping_failure(job: Job, error: DraftError) -> dict[str, Any]:
+    """Keep an outline-bound diagnostic without retaining the rejected response."""
+    if error.code != "CORE_MAPPING" or error.reason not in _CORE_MAPPING_GUIDANCE:
+        return {}
+    return {
+        "outline_digest": document_digest(job.progress["plan"]["outlines"]),
+        "kind": error.reason,
+        "path": error.path,
+    }
+
+
+def mapping_guidance(job: Job) -> str:
+    branch = job.progress["handout"]
+    if not branch.get("repair_core_mapping"):
+        return ""
+    instruction = (
+        "\n\nThe previous handout failed outline mapping. "
+        "Check core outlineIds against the current outline before completing the response."
+    )
+    diagnostic = branch.get("mapping_failure")
+    if isinstance(diagnostic, dict) and diagnostic.get("outline_digest") == document_digest(
+        job.progress["plan"]["outlines"]
+    ):
+        kind = diagnostic.get("kind")
+        if isinstance(kind, str) and kind in _CORE_MAPPING_GUIDANCE:
+            instruction += " " + _CORE_MAPPING_GUIDANCE[kind]
+    return instruction
+
+
 async def render(job: Job) -> dict[str, str]:
     plan = job.progress["plan"]
     data = json.dumps(
@@ -280,11 +322,20 @@ def handout_gateway() -> ProviderGateway:
     return provider_factory.build_default_provider_gateway()
 
 
-async def dispatch(sessions: Sessions) -> bool:
-    candidate_query = select(Job).where(
-        Job.handout_scheduler_version == 1,
-        Job.progress["handout"]["status"].astext == "queued",
+def _queued_account_handouts() -> Select[tuple[Job]]:
+    return (
+        select(Job)
+        .join(User, User.id == Job.user_id)
+        .where(
+            User.kind == "account",
+            Job.handout_scheduler_version == 1,
+            Job.progress["handout"]["status"].astext == "queued",
+        )
     )
+
+
+async def dispatch(sessions: Sessions) -> bool:
+    candidate_query = _queued_account_handouts()
     # A held owner slot or a stale queued retry must not starve unrelated jobs.
     cursor = None
     while True:
@@ -347,13 +398,11 @@ async def _dispatch_candidate(sessions: Sessions, candidate: Job) -> bool:
                 if dispatch_scope is not None and size and provider_error is None
                 else None
             )
+            # Rendering ran outside this transaction. Recheck and lock both rows
+            # until the claim and any dispatch intent are committed together.
             job = await db.scalar(
-                select(Job)
-                .where(
-                    Job.id == candidate.id,
-                    Job.handout_scheduler_version == 1,
-                    Job.progress["handout"]["status"].astext == "queued",
-                )
+                _queued_account_handouts()
+                .where(Job.id == candidate.id, Job.user_id == candidate.user_id)
                 .with_for_update(skip_locked=True)
             )
             if job is None or job.progress.get("plan") != candidate.progress.get("plan"):

@@ -54,6 +54,8 @@ async def authorized_template_fallback(
         .where(
             GuestSessionRecord.token_hash == preparation.originating_session_hash,
             GuestSessionRecord.user_id == original.user_id,
+            GuestSessionRecord.revoked_at.is_(None),
+            GuestSessionRecord.kind == "account",
             GuestSessionRecord.expires_at > func.clock_timestamp(),
             GuestSessionRecord.expires_at == preparation.originating_session_expires_at,
         )

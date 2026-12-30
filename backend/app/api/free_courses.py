@@ -14,7 +14,12 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import and_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticated_session
+from app.core.auth import (
+    AuthenticatedSession,
+    AuthFailure,
+    account_session_active,
+    require_authenticated_session,
+)
 from app.core.database import database_session_factory
 from app.core.product_mode import catalog_only, require_legacy_course_generation
 from app.models.auth import GuestSessionRecord
@@ -367,6 +372,7 @@ async def raw_event_frames(
             if (
                 auth is None
                 or auth.user_id != owner
+                or auth.revoked_at is not None or auth.kind != "account"
                 or auth.expires_at <= datetime.now(timezone.utc)
             ):
                 return
@@ -377,6 +383,8 @@ async def raw_event_frames(
         service = HistoricalOperations(sessions)
         view = await service.read_operation(owner, cid, oid)
         for event in events:
+            if not await account_session_active(sessions, owner, token):
+                return
             validate("TutorEvent" if view["kind"] == "tutor_turn" else "Event", event)
             after = event["seq"]
             data = json.dumps(event, ensure_ascii=False, separators=(",", ":"))

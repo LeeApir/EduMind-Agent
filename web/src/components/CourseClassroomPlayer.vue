@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { useLearningPosition } from '../lessons/learningPosition';
 import type { ThreeBundle } from '../three-runtime/playback';
 import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, ref, watch } from 'vue';
-import { bindWidgetChannel, restoreWidget, widgetGuard } from './widget-channel';
+import { bindWidgetChannel, playableActions, restoreWidget, widgetGuard } from './widget-channel';
 import { plainText, completeCElement } from '../lessons/sceneText';
 import type { SpeechPosition } from '../lessons/bookmark';
 import speechBridge from './classroom-speech-position.js?raw';
@@ -17,24 +18,32 @@ import { simulationDocument } from './classroom-simulation-document';
 import widgetStyle from './classroom-widgets.css?inline';
 
 const CodeLabEditor = defineAsyncComponent(() => import('./CodeLabEditor.vue'));
-const props = defineProps<{ resume?: SpeechPosition; artifact?: GeneratedClassroom; singleScene?: boolean; autoPlay?: boolean; captions?: boolean; codeExecution?: boolean }>();
+const props = defineProps<{ resume?: SpeechPosition; artifact?: GeneratedClassroom; singleScene?: boolean; autoPlay?: boolean; captions?: boolean; codeExecution?: boolean; learningScope?: { owner: string; course: string }; learningVisible?: boolean }>();
+const tracksLegacy = Boolean(props.learningScope);
+const learningPosition = useLearningPosition(() => props.learningVisible ? props.learningScope : undefined, 'classroom');
+let playingScene: string | undefined;
+watch(() => props.learningVisible, visible => {
+  playingScene = undefined;
+  if (visible) void learningPosition.latest();
+}, { immediate: true });
 const emit = defineEmits<{
   speech: [position: SpeechPosition];
   finished: [];
   widgetError: [reason?: string];
   interact: [];
   navigate: [direction: 'previous' | 'next'];
-  playback: [state: { mode: string; label: string; captions: boolean }];
+  playback: [state: { mode: string; label: string; captions: boolean; restored: boolean }];
 }>();
 const playbackToken = crypto.randomUUID();
 // The single-scene component is keyed by scene ID. Only use the preference
 // at mount; toggling captions must not rebuild the playback document.
 const initialPlay = props.autoPlay;
 const restored = props.resume;
-const actionIndex = props.artifact?.scenes?.[0]?.actions.findIndex(action =>
+const firstScene = props.artifact?.scenes?.[0];
+const actionIndex = (firstScene ? playableActions(firstScene) : []).findIndex(action =>
   !!action && typeof action === 'object' && 'type' in action && action.type === 'speech'
-  && 'id' in action && action.id === restored?.id) ?? -1;
-const settings = restoreWidget(props.artifact?.scenes?.[0], actionIndex);
+  && 'id' in action && action.id === restored?.id);
+const settings = restoreWidget(firstScene, actionIndex);
 const initialCaptions = props.captions !== false;
 const framePermission = computed(() => props.singleScene ? "fullscreen 'none'" : 'fullscreen');
 const frame = ref<HTMLIFrameElement>();
@@ -189,7 +198,7 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
       }
       return {
         ...scene,
-        actions: scene.actions.map(action => ({ ...action as object, widgetSceneId: scene.id })),
+        actions: playableActions(scene).map(action => ({ ...action as object, widgetSceneId: scene.id })),
         content: {
           type: 'interactive',
           widgetType,
@@ -259,7 +268,8 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
       .replace(startFocus, '"data-testid":"start-playback",autoFocus:!1')
       .replace(captions, () => `[b,L]=(0,Ya.useState)(${initialCaptions})`)
       .replace(controls, () => `(0,Ya.useEffect)(()=>{
-        edumindNotify("edumind:scene-playback",{mode:x,label:M,captions:b});
+        edumindNotify("edumind:scene-playback",{mode:x,label:M,captions:b,restored:edumindRestoring});
+        if(x==="playing")edumindRestoring=false;
       },[x,M,b]),(0,Ya.useEffect)(()=>{
         const receive=event=>{
           if(event.source!==parent||event.data?.token!==${JSON.stringify(playbackToken)})return;
@@ -270,6 +280,19 @@ function privateDocument(artifact: GeneratedClassroom, nonce: string) {
         window.addEventListener("message",receive);
         return()=>window.removeEventListener("message",receive);
       },[v,L]);${controls}`);
+  } else {
+    const controls = 'let I=t[i],E=a.stage?.name??"";';
+    if (!document.includes(controls)) throw new Error('Classroom player controls hook unavailable');
+    document = document.replace(controls, () => `(0,Ya.useEffect)(()=>{
+      const receive=event=>{
+        if(event.source===parent&&event.data?.token===${JSON.stringify(playbackToken)}
+          &&event.data.type==="edumind:pause")v.pause();
+      };
+      window.addEventListener("message",receive);
+      return()=>window.removeEventListener("message",receive);
+    },[v]);${tracksLegacy ? `(0,Ya.useEffect)(()=>{
+      parent.postMessage({type:"edumind:legacy-playback",token:${JSON.stringify(playbackToken)},mode:x,scene:t[i]?.id},"*");
+    },[x,t,i]);` : ''}${controls}`);
   }
   return document
     // Wrap the fixed standalone renderer and leave its element and action rendering intact.
@@ -302,6 +325,7 @@ const playerDocument = computed(() => {
       return true;
     }
     let edumindController;
+    let edumindRestoring = ${!initialPlay && actionIndex >= 0};
     let edumindSettings = ${settings ? jsonScript(settings) : 'null'};
     let edumindResume = ${actionIndex >= 0 && restored ? jsonScript({ id: restored.id, elapsed: restored.elapsed, index: actionIndex }) : 'null'};
     ${speechBridge}
@@ -332,7 +356,17 @@ function closePlayerDirectory(event: MouseEvent) {
   frame.value?.contentWindow?.postMessage('edumind:close-scene-directory', '*');
 }
 function receivePlayback(event: MessageEvent) {
-  if (!props.singleScene || event.source !== frame.value?.contentWindow || event.data?.token !== playbackToken) return;
+  if (event.source !== frame.value?.contentWindow || event.data?.token !== playbackToken) return;
+  if (!props.singleScene) {
+    if (props.learningVisible && event.data.type === 'edumind:legacy-playback') {
+      const scene = event.data.mode === 'playing' ? event.data.scene : undefined;
+      if (typeof scene === 'string' && scene !== playingScene && props.artifact?.scenes?.some(item => item.id === scene)) {
+        learningPosition.record({ action: 'scene_playback', locator: { kind: 'classroom', scene } });
+      }
+      playingScene = typeof scene === 'string' ? scene : undefined;
+    }
+    return;
+  }
   if (event.data.type === 'edumind:code-guidance') {
     const { scene, action, target, content } = event.data;
     const type = action === 'HIGHLIGHT_ELEMENT' ? 'widget_highlight'
@@ -359,11 +393,11 @@ function receivePlayback(event: MessageEvent) {
   if (event.data.type === 'edumind:scene-playback' && typeof event.data.mode === 'string'
     && typeof event.data.label === 'string' && typeof event.data.captions === 'boolean') {
     narrationMode.value = event.data.mode;
-    emit('playback', { mode: event.data.mode, label: event.data.label, captions: event.data.captions });
+    emit('playback', { mode: event.data.mode, label: event.data.label, captions: event.data.captions, restored: event.data.restored === true });
   }
 }
 function command(type: 'edumind:pause' | 'edumind:toggle-playback' | 'edumind:toggle-captions') {
-  if (props.singleScene) frame.value?.contentWindow?.postMessage({ type, token: playbackToken }, '*');
+  if (props.singleScene || (props.artifact && type === 'edumind:pause')) frame.value?.contentWindow?.postMessage({ type, token: playbackToken }, '*');
 }
 defineExpose({ command });
 onMounted(() => {

@@ -129,7 +129,7 @@ describe("profile API client", () => {
   it("obtains a CSRF token, creating a guest session on first visit", async () => {
     const fetchImpl = vi.fn()
       .mockResolvedValueOnce(jsonResponse({ code: "UNAUTHORIZED", message: "unauthorized" }, 401))
-      .mockResolvedValueOnce(jsonResponse({ csrf_token: "c".repeat(64) }));
+      .mockResolvedValueOnce(jsonResponse({ user: { id: "owner", is_guest: false }, csrf_token: "c".repeat(64) }));
 
     const [token, concurrentToken] = await Promise.all([
       ensureProfileSession({ fetchImpl }),

@@ -1,12 +1,21 @@
 """Exercise the local shared catalog's readiness and version selection."""
 
 import asyncio
+import json
+from hashlib import sha256
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from test_account_isolation import publish, register
+from test_accounts import guest, origin, url
 from test_generated_classrooms import artifact
 
+from app.core.auth import AuthFailure
+from app.main import app, auth_failure_handler
 from scripts import generated_course_catalog
 from scripts import live_demo_courses as demos
 
@@ -58,22 +67,92 @@ def test_complete_shared_version_keeps_every_scene_and_only_question_text(monkey
     assert read_scene.await_count == 2
 
 
-def test_latest_usable_version_wins_when_head_unavailable(monkeypatch):
-    first, second = SimpleNamespace(id=uuid4()), SimpleNamespace(id=uuid4())
-    newest, ready, older = (SimpleNamespace(version=i) for i in [3, 2, 1])
-    rows = [(first, newest), (first, ready), (first, older), (second, newest)]
-    db = SimpleNamespace(execute=AsyncMock(return_value=SimpleNamespace(all=lambda: rows)))
-    read = AsyncMock(side_effect=[None, {"item": {"version": 2}}, {"item": {"version": 3}}])
+def test_only_manifest_version_is_queried(monkeypatch):
+    course = SimpleNamespace(id=uuid4())
+    version = SimpleNamespace(version=2)
+    binding = dict(version=2, topic="head", scene_id="scene", scene_version_id="v2")
+    db = SimpleNamespace(
+        execute=AsyncMock(return_value=SimpleNamespace(one_or_none=lambda: (course, version)))
+    )
+    read = AsyncMock(return_value={"scenes": [{"scene": binding}]})
     monkeypatch.setattr(demos, "read_course_version", read)
 
     async def read_catalog():
-        return [item async for item in demos.ready_courses(db, {})]
+        return [item async for item in demos.ready_courses(db, {course.id: binding})]
 
-    assert asyncio.run(read_catalog()) == [
-        {"item": {"version": 2}},
-        {"item": {"version": 3}},
-    ]
-    assert [call.args[2].version for call in read.await_args_list] == [3, 2, 3]
+    assert len(asyncio.run(read_catalog())) == 1
+    assert read.await_args.args[2].version == 2
+    read.return_value = {"scenes": [{"scene": {**binding, "scene_version_id": "v3"}}]}
+    assert asyncio.run(read_catalog()) == []
+
+
+@pytest.mark.skipif(not url, reason="isolated PostgreSQL needed")
+def test_catalog_permissions(monkeypatch, tmp_path):
+    monkeypatch.setenv("EDUMIND_DATABASE_URL", url)
+    monkeypatch.setattr(generated_course_catalog, "DIRECTORY", tmp_path)
+    api = FastAPI(lifespan=app.router.lifespan_context)
+    api.add_exception_handler(AuthFailure, auth_failure_handler)
+
+    def client():
+        return TestClient(api, base_url=origin, headers={"Origin": origin})
+
+    from test_course_library import fetch_cover
+
+    from app.api import auth, catalog, course_library
+
+    api.include_router(auth.router)
+    api.include_router(catalog.router)
+    api.include_router(course_library.router)
+    demos.mount_test_catalog(api)
+    cid = uuid4()
+    data = artifact(cid, "测试课")
+    generated_course_catalog.register(
+        cid, {"title": "测试课", "language_directive": "中文", "scene": data["scene"]}, "pending"
+    )
+    path = tmp_path / f"{cid}.json"
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({str(cid): sha256(path.read_bytes()).hexdigest()}))
+    release, _ = asyncio.run(publish())
+    base = "/api/demo-courses"
+    with client() as authorized, client() as other, client() as visitor:
+        user = register(authorized)
+        register(other)
+        guest(visitor)
+        for value in ("", "invalid"):
+            monkeypatch.setenv("EDUMIND_TEST_CATALOG_USER_ID", value)
+            assert authorized.get(base).status_code == 404
+        monkeypatch.setenv("EDUMIND_TEST_CATALOG_USER_ID", str(user))
+        for browser, status in [(visitor, 403), (other, 404), (authorized, 200)]:
+            assert browser.get("/api/auth/session").json()["capabilities"][
+                "test_course_catalog"
+            ] == (status == 200)
+            assert browser.get(base).status_code == status
+            assert browser.get(f"{base}/{cid}").status_code == status
+            assert browser.get("/api/shared-courses/" + release).status_code == 200
+            assert "answer" not in browser.get("/api/shared-courses/" + release).text
+            assert browser.get("/api/shared-courses/" + str(cid)).status_code == 404
+            for alias in demos.TITLES:
+                assert browser.get(f"{base}/{alias}").status_code == (
+                    404 if status == 200 else status
+                )
+        items = authorized.get(base).json()["items"]
+        assert len(items) == 1
+        key = items[0]["cover"]["key"]
+        assert items[0]["cover"]["kind"] == "first_scene"
+        assert authorized.get(f"{base}/{cid}").json()["item"]["cover"] == items[0]["cover"]
+        fetch_cover(authorized, "test", cid, key)
+        fetch_cover(other, "test", cid, key, 404)
+        fetch_cover(visitor, "test", cid, key, 404)
+        fetch_cover(authorized, "personal", cid, key, 404)
+        with monkeypatch.context() as revoked:
+            revoked.setenv("EDUMIND_TEST_CATALOG_USER_ID", str(uuid4()))
+            fetch_cover(authorized, "test", cid, key, 404)
+        fetch_cover(authorized, "test", cid, key)
+        assert authorized.get(f"{base}/{uuid4()}").status_code == 404
+        path.write_bytes(path.read_bytes() + b" ")
+        fetch_cover(authorized, "test", cid, key, 404)
+        assert authorized.get(f"{base}/{cid}").status_code == 404
+        assert authorized.get(base).json()["items"] == []
 
 
 def test_explicitly_failed_reviews_are_excluded():

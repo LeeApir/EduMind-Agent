@@ -9,13 +9,14 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from test_course_output import bind_fixed_gateway, configure
 from test_course_prefetch import GOAL, OrderedReplay
 from test_course_runtime import (
     PROTOCOL,
     TestClient,
+    account,
     app,
     dbwork,
-    guest,
     migrate,  # noqa: F401
     owner_scope,
     runtime,  # noqa: F401
@@ -23,16 +24,14 @@ from test_course_runtime import (
     submit,
 )
 
-from app.core import provider_factory
 from app.services.course_runtime import dispatch_next
 from app.services.course_step_store import StepConflict, StepLease, lock_lease
 from app.services.course_step_worker import LimitedStepWorker
-from app.services.provider_gateway import ProviderGateway
 
 
 def dead_worker(boundary, branch, marker):
     replay = OrderedReplay(1)
-    provider_factory.build_default_provider_gateway = lambda: ProviderGateway(replay)
+    bind_fixed_gateway(pytest.MonkeyPatch(), replay)
 
     async def hold():
         marker.touch()
@@ -108,9 +107,9 @@ def test_process_death_recovery(runtime, monkeypatch, tmp_path, boundary):  # no
     adapter, _ = runtime
     replay = OrderedReplay(1)
     monkeypatch.setattr(adapter, "generate_text", replay.generate_text)
-    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    configure(monkeypatch, adapter, window=9000)
     client = TestClient(app, base_url="https://testserver")
-    value = submit(client, {**guest(client), **PROTOCOL}, GOAL).json()
+    value = submit(client, {**account(client), **PROTOCOL}, GOAL).json()
     scope = owner_scope(client, value)
     branch = "handout" if boundary.startswith("handout") else "classroom"
 
@@ -244,9 +243,9 @@ def test_takeover_limit_and_ineligible_branches(runtime, monkeypatch, mode):  # 
     from app.services.course_runtime import read_dispatch_scope
 
     adapter, _ = runtime
-    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    configure(monkeypatch, adapter, window=9000)
     client = TestClient(app, base_url="https://testserver")
-    value = submit(client, {**guest(client), **PROTOCOL}, GOAL).json()
+    value = submit(client, {**account(client), **PROTOCOL}, GOAL).json()
     scope = owner_scope(client, value)
 
     async def exercise(sessions):

@@ -1,3 +1,4 @@
+import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 import type { CodeLanguage, PublicTest } from '../code-lab/localRunner';
 import type { FetchLike } from './catalog';
 export interface CourseSummary { course_id: string; original_goal: string; course_kind: 'ai_draft'; endorsement: 'unendorsed'; head_version: number | null; created_at: string; om_classroom_title?: string }
@@ -38,7 +39,7 @@ export type SimulationHtml = {
 export type NativeWidget = Pick<SimulationHtml, 'html' | 'targets' | 'eventHashes'> & {
   kind: 'widget_html'; version: 1; sha256: string;
 } & ({
-  assetSet: 'inline-v1'; messageProfile: 'diagram-v1'; config: Omit<Diagram, 'kind'> & { type: 'diagram' };
+  assetSet: 'inline-v1'; messageProfile: 'diagram-v1'; config: (Omit<Diagram, 'kind'> & { type: 'diagram' }) | null;
 } | {
   assetSet: 'inline-v1'; messageProfile: 'game-v1'; config: {
     type: 'game'; gameType: 'action' | 'puzzle' | 'strategy' | 'card'; description: string;
@@ -81,6 +82,83 @@ interface ClassroomInteractive extends ClassroomSceneMetadata {
   type: 'interactive';
   content: { type: 'interactive'; widgetType: 'code' | 'simulation' | 'diagram' | 'game' | 'visualization3d' | 'procedural-skill'; data: ClassroomWidgetData };
 }
+
+const widgetTarget = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
+const eventHash = /^[A-Za-z0-9+/]{43}=$/;
+
+function validDiagram(data: Extract<NativeWidget, { messageProfile: 'diagram-v1' }>, actions: unknown[]) {
+  const { config, targets, eventHashes } = data;
+  if (targets.length > 256 || new Set(targets).size !== targets.length
+    || targets.some(target => typeof target !== 'string' || !widgetTarget.test(target))
+    || eventHashes.length > 128 || new Set(eventHashes).size !== eventHashes.length
+    || eventHashes.some(hash => typeof hash !== 'string' || !eventHash.test(hash))) return false;
+  if (config !== null && (config?.type !== 'diagram' || !Array.isArray(config.nodes)
+    || !Array.isArray(config.edges) || !Array.isArray(config.revealOrder)
+    || config.nodes.some(node => !node || typeof node.id !== 'string' || typeof node.label !== 'string'
+      || typeof node.icon !== 'string' || typeof node.details !== 'string' || !targets.includes('node-' + node.id))
+    || config.edges.some(edge => !edge || typeof edge.from !== 'string' || typeof edge.to !== 'string'
+      || typeof edge.label !== 'string')
+    || config.revealOrder.some(id => typeof id !== 'string' || !config.nodes.some(node => node.id === id)))) return false;
+  return actions.every(item => {
+    if (!item || typeof item !== 'object') return false;
+    const action = item as { id?: unknown; type?: unknown; text?: unknown; target?: unknown; state?: unknown };
+    if (typeof action.id !== 'string' || !action.id) return false;
+    switch (action.type) {
+      case 'speech': return typeof action.text === 'string' && !!action.text.trim();
+      case 'widget_highlight':
+      case 'widget_annotation':
+      case 'widget_reveal':
+        return typeof action.target === 'string' && action.target.startsWith('#')
+          && targets.includes(action.target.slice(1));
+      case 'widget_setState': {
+        if (!action.state || typeof action.state !== 'object' || Array.isArray(action.state)) return false;
+        const entries = Object.entries(action.state);
+        return !!entries.length && entries.every(([id, value]) =>
+          typeof value === 'boolean' && (config === null || config.revealOrder.includes(id)));
+      }
+      default: return false;
+    }
+  }) && actions.some(action => (action as { type: string }).type === 'speech');
+}
+
+async function diagramDigest(value: string) {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
+}
+
+async function matchesDiagramSource(data: Extract<NativeWidget, { messageProfile: 'diagram-v1' }>) {
+  const digest = await diagramDigest(data.html);
+  if (Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('') !== data.sha256) return false;
+  // Read the manifest from inert markup. Backend admission and the two playback
+  // sandboxes continue to enforce the HTML and script policy.
+  const pending: DefaultTreeAdapterTypes.ChildNode[] = [...parse(data.html).childNodes];
+  const ids = new Set<string>();
+  const targets = new Set<string>();
+  const handlers = new Set<string>();
+  while (pending.length) {
+    const node = pending.pop()!;
+    if (!('tagName' in node)) continue;
+    for (const { name, value } of node.attrs) {
+      if (name === 'id') {
+        if (ids.has(value)) return false;
+        ids.add(value);
+        if (!['meta', 'script', 'style'].includes(node.tagName) && widgetTarget.test(value)) targets.add(value);
+      }
+      if (/^on[a-z]+$/.test(name) && value.trim()) handlers.add(value);
+    }
+    for (const child of node.childNodes) pending.push(child);
+  }
+  if (targets.size !== data.targets.length || data.targets.some(id => !targets.has(id))
+    || handlers.size !== data.eventHashes.length) return false;
+  const hashes = await Promise.all([...handlers].map(async value => btoa(String.fromCharCode(...await diagramDigest(value)))));
+  return hashes.every(hash => data.eventHashes.includes(hash));
+}
+
+export function isBasicNativeDiagram(scene: ClassroomScene | undefined) {
+  if (scene?.type !== 'interactive') return false;
+  const { data } = scene.content;
+  return data.kind === 'widget_html' && data.messageProfile === 'diagram-v1' && data.config === null;
+}
+
 function validWidget(scene: ClassroomInteractive, planned: PlannedClassroomScene): boolean {
   const content = scene.content;
   const data = content?.data;
@@ -88,7 +166,7 @@ function validWidget(scene: ClassroomInteractive, planned: PlannedClassroomScene
   if (data?.kind === 'widget_html') {
     if (data.version !== 1
         || typeof data.html !== 'string' || !data.html || data.html.length > 524288
-        || !/^[a-f0-9]{64}$/.test(data.sha256) || !Array.isArray(data.targets)
+        || typeof data.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(data.sha256) || !Array.isArray(data.targets)
         || !Array.isArray(data.eventHashes)) return false;
     if (data.messageProfile === 'three-v1') {
       const config = data.config;
@@ -120,10 +198,8 @@ function validWidget(scene: ClassroomInteractive, planned: PlannedClassroomScene
         && data.eventHashes.length <= 128
         && data.eventHashes.every(hash => typeof hash === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(hash));
     }
-    return content.widgetType === 'diagram' && data.messageProfile === 'diagram-v1' && data.config?.type === 'diagram'
-      && Array.isArray(data.config.nodes) && Array.isArray(data.config.edges)
-      && Array.isArray(data.config.revealOrder)
-      && data.config.nodes.every(node => data.targets.includes('node-' + node.id));
+    return content.widgetType === 'diagram' && data.messageProfile === 'diagram-v1'
+      && validDiagram(data, scene.actions);
   }
   if (content.widgetType === 'diagram') {
     return data?.kind === 'diagram' && Array.isArray(data.nodes) && Array.isArray(data.edges)
@@ -218,11 +294,27 @@ export function validGeneratedClassroom(artifact: GeneratedClassroom, id: string
           : scene.type === 'interactive' && validWidget(scene, planned));
   });
 }
+
+export async function verifiedClassroom(artifact: GeneratedClassroom, id: string, partial = false): Promise<boolean> {
+  if (!validGeneratedClassroom(artifact, id, partial)) return false;
+  try {
+    for (const scene of artifact.scenes ?? []) {
+      if (scene.type !== 'interactive') continue;
+      const { data } = scene.content;
+      if (data.kind === 'widget_html' && data.messageProfile === 'diagram-v1'
+        && !await matchesDiagramSource(data)) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function readCourse(id: string, signal?: AbortSignal): Promise<Course> {
   const value = await courseRequest<Course>(`/${encodeURIComponent(id)}`, { signal });
   if (!value || value.course_id !== id || typeof value.original_goal !== 'string' || value.course_kind !== 'ai_draft' || value.endorsement !== 'unendorsed' || value.head !== null && (!validManifest(value.head) || value.head.course_id !== id)) throw new FreeCourseError(502, 'INVALID_RESPONSE');
   const artifact = value.om_classroom;
-  if (artifact !== undefined && (value.head !== null || !validGeneratedClassroom(artifact, id))) {
+  if (artifact !== undefined && (value.head !== null || !await verifiedClassroom(artifact, id))) {
     throw new FreeCourseError(502, 'INVALID_RESPONSE');
   }
   return value;

@@ -9,19 +9,77 @@ vi.mock('../src/api/catalog', async importOriginal => ({
   loadRuntimeScope: vi.fn(async () => ({ mode: 'catalog_only', courseGenerationAvailable: false })),
   ensureCatalogSession: vi.fn(async () => ({ owner: 'owner', csrf: 'csrf' })),
 }));
+vi.mock('../src/api/auth', async importOriginal => {
+  const original = await importOriginal<typeof import('../src/api/auth')>();
+  const read = vi.fn(async () => ({
+    owner: 'owner', csrf: 'csrf', guest: false, identifier: 'Lee',
+    expiresAt: '', remember: false, testCourseCatalog: false,
+  }));
+  return { ...original, ensureSession: read, readSession: read };
+});
 describe('workspace shell', () => {
-  it('offers only implemented navigation, keyboard escape and page focus', async () => {
+  it('keeps one desktop brand control, remembers its collapsed state and focuses the new page', async () => {
+    const preference = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => preference.get(key),
+      setItem: (key: string, value: string) => preference.set(key, value),
+    });
     const w = mount(Shell, { props: { page: 'learning' }, slots: { default: '<h1>学习</h1>' }, attachTo: document.body });
     expect(w.text()).not.toMatch(/题库|学习报告|RAG|辩论|原学习入口/);
-    expect(w.findAll('[aria-label="设置"] button').map(button => button.text())).toEqual(['模型设置']);
+    expect(w.findAll('[aria-label="设置"] button').map(button => button.text())).toEqual(['设置']);
     await w.setProps({ dynamic: true });
-    expect(w.get('nav[aria-label="主导航"]').text()).toContain('原学习入口');
-    await w.get('.mobile-menu').trigger('click');
-    expect(w.get('.mobile-menu').attributes('aria-expanded')).toBe('true');
-    await w.get('aside').trigger('keydown', { key: 'Escape' });
-    expect(document.activeElement).toBe(w.get('.mobile-menu').element);
+    expect(w.findAll('nav[aria-label="主导航"] button').map(b => b.text())).toEqual([
+      '学习首页', '学习分析', '错题本',
+    ]);
+    const brand = w.get('.workspace-brand');
+    expect(brand.attributes('aria-expanded')).toBe('false');
+    expect(w.get('nav[aria-label="主导航"]').text()).not.toMatch(/我的课程|签核课程目录/);
+    await brand.trigger('click');
+    expect(brand.attributes('aria-label')).toBe('EduMind 学习首页');
+    const close = w.get('.workspace-sidebar-toggle');
+    expect(document.activeElement).toBe(close.element);
+    await close.trigger('click');
+    expect(document.activeElement).toBe(brand.element);
+    expect(preference.get('edumind:workspace:sidebar')).toBe('collapsed');
     await w.setProps({ page: 'catalog' }); await flushPromises();
     expect(document.activeElement).toBe(w.get('h1').element);
+    vi.unstubAllGlobals();
+    w.unmount();
+  });
+  it('opens old profile bookmarks on the learning analysis profile tab', async () => {
+    const router = await workspaceRouter('/profile');
+    expect(router.currentRoute.value).toMatchObject({
+      name: 'learning-analysis', path: '/learning-analysis/profile', params: { view: 'profile' },
+    });
+  });
+  it('keeps the graph bookmark and title outside the main navigation', async () => {
+    const router = await workspaceRouter('/graph');
+    expect(router.currentRoute.value.name).toBe('graph');
+    const w = mount(Shell, { props: { page: 'graph' } });
+    expect(w.get('.workspace-topline').text()).toContain('图谱与路径');
+    expect(w.get('nav[aria-label="主导航"]').text()).not.toContain('图谱与路径');
+    w.unmount();
+  });
+  it('gates the test directory on the current account capability and clears an open menu on switch', async () => {
+    const w = mount(Shell, {
+      props: { page: 'tests', account: '甲', accountOwner: 'owner-a', testCourseCatalog: true },
+      attachTo: document.body,
+    });
+    const account = w.get('details').element;
+    account.open = true;
+    expect(w.get('nav [aria-current]').attributes('aria-label')).toBe('学习首页');
+    const directory = w.get('.workspace-account [aria-current]');
+    expect(directory.text()).toBe('测试课程目录');
+    await directory.trigger('click');
+    expect(w.emitted('navigate')).toEqual([['tests']]);
+    expect(account.open).toBe(false);
+    account.open = true;
+    await w.setProps({ account: '乙', accountOwner: 'owner-b', testCourseCatalog: false });
+    expect(w.get('details').element.open).toBe(false);
+    expect(w.get('.workspace-account').text()).not.toMatch(/甲|测试课程目录/);
+    await w.setProps({ account: null, accountOwner: undefined });
+    expect(w.find('details').exists()).toBe(false);
+    expect(w.get('.workspace-account button').attributes('aria-label')).toBe('登录 / 注册');
     w.unmount();
   });
   it.each(['loading', 'empty', 'unknown', 'forbidden', 'error', 'invalid'] as const)('labels %s and retries read only', async kind => {
@@ -63,12 +121,25 @@ describe('workspace shell', () => {
   });
   it('keeps unsaved inputs and existing settings reachable without generation', async () => {
     sessionStorage.clear();
-    const w = mount(Product, { global: { plugins: [await workspaceRouter()], stubs: { LearningHome: { template: '<div><h1>学习</h1><input aria-label="未保存" /></div>' }, CatalogPage: { template: '<div><h1>课程目录</h1><input aria-label="未保存" /></div>' }, ProviderSettings: { template: '<h1>连接设置</h1>' }, ModelPreferences: { template: '<h1>偏好</h1>' } } } });
-    await flushPromises(); await w.get('input').setValue('保留我的输入');
-    await w.findAll('nav button').find(b => b.text() === '模型设置')!.trigger('click');
+    const router = await workspaceRouter();
+    const w = mount(Product, { global: { plugins: [router], stubs: {
+      LearningHome: { template: '<div><h1>学习</h1><input aria-label="未保存" /></div>' },
+    } } });
     await flushPromises();
-    await w.findAll('nav button').find(b => b.text() === '学习首页')!.trigger('click');
-    expect((w.get('input').element as HTMLInputElement).value).toBe('保留我的输入');
+    const homeInput = () => w.get<HTMLInputElement>('input[aria-label="未保存"]');
+    await homeInput().setValue('保留我的输入');
+    await w.findAll('nav button').find(b => b.text() === '设置')!.trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe('/settings/models');
+    const back = w.get('#settings-nav .settings-back');
+    expect(back.text()).toBe('返回应用');
+    await back.trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe('/');
+    expect(w.find('#settings-nav').exists()).toBe(false);
+    expect(homeInput().isVisible()).toBe(true);
+    expect(homeInput().element.value).toBe('保留我的输入');
+    w.unmount();
   });
   it('resolves an outline-only course at its explicit outline URL', async () => {
     const router = await workspaceRouter('/courses/outline-only');

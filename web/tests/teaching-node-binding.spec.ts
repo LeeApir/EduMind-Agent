@@ -30,7 +30,7 @@ it("refresh recovers exact publication and frozen context through GET only", asy
   sessionStorage.setItem("edumind:last-learning-unit", "unit-frozen-0001");
   sessionStorage.setItem("edumind:publication:unit-frozen-0001", "2");
   const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
-    if (String(input) === "/api/auth/session") return Response.json({ csrf_token: "csrf" });
+    if (String(input) === "/api/auth/session") return Response.json({ user: { id: "owner", is_guest: false }, csrf_token: "csrf" });
     if (String(input) === "/api/learning-units/unit-frozen-0001?publication_version=2") return Response.json({
       publication_version: 2, teaching_context: context, binding_status: "bound", knowledge_node_id: "c-pointer",
       path_target_node_id: "linked-list-insertion", scenes: [{ id: "s1", scene_key: "explanation", version: 2,

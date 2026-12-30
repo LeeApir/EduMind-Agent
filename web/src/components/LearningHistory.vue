@@ -8,8 +8,7 @@ import { readFeedback,type Feedback } from '../api/courseChanges';
 import { readTutorRecord,type TutorTurn } from '../api/courseTutor';
 import LegacyRecordRead from './LegacyRecordRead.vue';
 import WorkspaceState from './WorkspaceState.vue';
-defineProps<{ testCourseCatalog?: boolean }>();
-const emit=defineEmits<{restore:[course:string,version:number,scene:string,operation:string];manage:[course:string,operation:string];classroom:[course:string];catalog:[]}>();
+const emit=defineEmits<{restore:[course:string,version:number,scene:string,operation:string];manage:[course:string,operation:string];classroom:[course:string]}>();
 const owner=ref('');const courses=ref<CourseSummary[]>([]);const courseCursor=ref<string|null>(null);const loading=ref(true);const listError=ref('');const course=ref<Course>();const courseId=ref('');const detailLoading=ref(false);const detailError=ref('');const kind=ref<RecordKind>('attempt');const refs=ref<RecordRef[]>([]);const recordCursor=ref<string|null>(null);const recordsLoading=ref(false);const recordsError=ref('');const versions=ref<{version:number;created_at:string}[]>([]);const versionCursor=ref<string|null>(null);const version=ref(0);const manifest=ref<Manifest>();const versionError=ref('');const versionListError=ref('');const versionsLoading=ref(false);const operation=ref<Operation>();const operationError=ref('');const savedPosition=ref<{version:number;scene:string;visited?:string[]}>();const restoring=ref(false);
 type Detail={kind:'attempt';value:Attempt}|{kind:'operation';value:Operation}|{kind:'feedback';value:Feedback}|{kind:'tutor';value:TutorTurn};
 const detail=ref<Detail>();const recordId=ref('');const readLoading=ref(false);const readError=ref('');let alive=true;let listEpoch=0;let courseEpoch=0;let recordEpoch=0;let readEpoch=0;let controller:AbortController|undefined;let recordsController:AbortController|undefined;let readController:AbortController|undefined;const listController=new AbortController();
@@ -36,7 +35,7 @@ onMounted(()=>initialize());onBeforeUnmount(()=>{alive=false;listEpoch+=1;course
   <main class="page-view learning-history">
     <p class="page-eyebrow">
       回到上次理解的地方
-    </p><h1>学习记录</h1><p class="page-lead">
+    </p><h1>查看原有记录</h1><p class="page-lead">
       课程、原始作答和内容更新各自保留版本，可在此查看已有记录。
     </p><div class="action-row">
       <button
@@ -46,12 +45,6 @@ onMounted(()=>initialize());onBeforeUnmount(()=>{alive=false;listEpoch+=1;course
         @click="initialize()"
       >
         重新读取课程列表
-      </button><button
-        class="secondary"
-        type="button"
-        @click="emit('catalog')"
-      >
-        {{ testCourseCatalog ? '测试课程目录' : '签核课程目录' }}
       </button>
     </div><WorkspaceState
       v-if="loading"

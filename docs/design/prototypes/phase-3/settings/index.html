@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>提供方 · EduMind 设置原型</title>
+<style>
+:root{color-scheme:light;--ink:#191c24;--muted:#707580;--blue:#345bde;--line:#e4e6ec;--fog:#f6f7fa;--pale:#f0f4ff;--side:232px;font:14px/1.55 "PingFang SC","Microsoft YaHei",Arial,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}button,input,select{font:inherit;color:inherit}button,a{border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0;text-decoration:none;background:none;color:inherit;border-radius:9px;transition:.15s}button:hover:enabled,a:hover{color:var(--blue)}button:disabled{opacity:.5;cursor:default}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #9ab9ff;outline-offset:2px}b,h2,h3{font-weight:600}
+svg{display:block}svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}small,.small{color:var(--muted);font-size:12px}strong{font-weight:600}input,select{width:100%;height:42px;border:1px solid #dcdfe6;background:white;outline:0;border-radius:9px;padding:0 12px;min-width:0}select{cursor:pointer;appearance:none;padding-right:32px;text-overflow:ellipsis}input:hover,select:hover{border-color:#bcc4d2}input:focus,select:focus{border-color:#6787f0;box-shadow:0 0 0 3px #eaf0ff}input::placeholder{color:#999da6}label{display:block;font-weight:500;font-size:13px;margin:0 0 6px}.find,.select,.secret{display:flex;position:relative;align-items:center}.find svg,.select svg{pointer-events:none;position:absolute;color:#7d8390;left:13px}.find input{padding-left:39px}.select svg{right:12px;left:auto;width:16px}.secret button{position:absolute;right:5px;width:34px;height:34px;color:var(--muted)}.secret input{padding-right:43px}
+aside{background:#fafafb;border-right:1px solid var(--line);position:fixed;inset:0 auto 0 0;width:var(--side);display:flex;flex-direction:column;overflow:auto;padding:24px 15px 20px;z-index:6}
+.back{align-self:flex-start;padding:3px 10px;font-weight:600;font-size:14px;gap:10px;margin:0 0 24px}.back svg.i{width:19px;height:19px}.filter input{border:0;background:#efeff1;border-radius:22px;height:39px;font-size:13px}.filter input:focus{background:white}
+nav{margin-top:7px}nav h3{font-size:12px;color:#898d97;padding:0 12px;margin:26px 0 9px;font-weight:500}nav button{justify-content:flex-start;width:100%;height:41px;padding:0 12px;gap:12px;margin-bottom:2px}nav button:hover{background:#f0f1f5}nav button.active{background:#e9eeff;color:#2949bd;font-weight:600}
+.foot{margin-top:auto;padding:32px 10px 0}.foot .brand{font:700 17px "Avenir Next",system-ui;letter-spacing:-.55px;color:#1b2845}.brand span{color:var(--blue)}.brand svg{width:28px}.foot small{display:block;margin:9px 0 0 1px}.foot button{font-size:12px;color:var(--muted);margin-top:12px;gap:5px}.foot .i{width:14px;height:14px}
+main{margin-left:var(--side);padding:52px clamp(36px,5.6vw,104px) 64px}.wrap{max-width:1090px;margin:0 auto}h1{font:700 32px/1.4 "Songti SC","STSong","Noto Serif SC",serif;letter-spacing:.2px}header>p{font-size:14px;color:var(--muted);margin-top:8px}header{margin-bottom:32px}
+.columns{display:grid;grid-template-columns:clamp(228px,26%,290px) minmax(0,1fr);gap:26px;align-items:start}
+.btn{min-height:39px;white-space:nowrap;padding:0 16px;background:white;border:1px solid #dadde5;font-weight:500;font-size:13px;box-shadow:0 1px 2px #00000005}.btn:hover:enabled{border-color:#a6b5dd;background:#f9faff}.btn.primary{color:white;background:var(--blue);border-color:var(--blue)}.btn.primary:hover:enabled{color:white;background:#244acb}.btn .i{width:16px;height:16px}
+.add{height:42px;width:100%;margin-bottom:12px;font-size:14px}.listbox{min-width:0}.listbox .find{margin-bottom:14px}.listbox input{font-size:13px}
+.row,.spread,.stack,.item,.actions,.editorHead,.name,.testline{display:flex;align-items:center;gap:10px}.spread,.editorHead{justify-content:space-between}.grow{flex:1;min-width:0}.stack{display:grid;grid-template-columns:1fr 1fr;gap:18px}.item{width:100%;padding:15px 14px;justify-content:flex-start;text-align:left;margin-bottom:10px;border:1px solid var(--line);border-radius:12px;gap:12px;min-height:78px}.item:hover:enabled{border-color:#c5cbda}.item.selected{background:#f4f7ff;border-color:#809efa;box-shadow:0 0 0 1px #dce6ff}.item .title{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.item small{display:block;margin-top:3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.mark{display:grid;place-items:center;width:35px;height:35px;flex:none;background:white;border:1px solid #ebecf0;border-radius:10px}.mark img,.mark svg{width:22px;height:22px}.mark svg{color:var(--blue)}.editorHead .mark{width:42px;height:42px;border-radius:12px}.editorHead .mark img{width:28px;height:28px}
+.mini{font-size:12px;color:var(--blue);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.mini .i{width:14px;height:14px}.dot{width:7px;height:7px;display:inline-block;border-radius:50%;background:#23996c;flex:none}.dot.off{background:#c4c8d3}
+.editor{border:1px solid #e0e3e9;border-radius:17px;min-width:0;background:white;padding:25px 28px 22px;box-shadow:0 2px 6px #1e335304}
+.editorHead{border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:22px}.editorHead .name{gap:13px;min-width:0}.name h2,.name p{word-break:break-word}.name h2{line-height:1.4;font-size:18px}.name p{color:var(--muted);font-size:12px;margin-top:3px}.label{font-size:13px;font-weight:500}.status{font-size:12px;color:#297756;gap:6px;white-space:nowrap}.link{font-size:13px;color:var(--blue);gap:4px}.link .i{width:14px;height:14px}.link:hover:enabled{text-decoration:underline}.icon{width:30px;height:30px;color:var(--muted)}.icon:hover:enabled{background:var(--fog)}
+.fields{display:grid;gap:19px}.hint{font-size:12px;color:var(--muted);margin-top:7px}.hint .i{width:14px;height:14px}.hint.row{gap:5px}.callout{background:#f5f7fc;border-radius:10px;font-size:13px;padding:13px 15px;color:#535e76;margin-top:17px}.callout .i{flex:none;width:17px;height:17px}.detail{margin:0;padding:0;border-top:1px solid var(--line)}
+summary{display:flex;align-items:center;gap:6px;font-weight:500;font-size:13px;cursor:pointer;list-style:none;padding:17px 0}summary::-webkit-details-marker{display:none}summary .i{width:15px;height:15px;transition:.2s}details[open] summary .i{transform:rotate(90deg)}details[open]{padding-bottom:15px}
+.actions{border-top:1px solid var(--line);padding-top:18px;justify-content:flex-end;gap:10px}.actions .push{margin-right:auto}.red{color:#b3414a}.btn.red{background:#be3743;border-color:#be3743;color:white}.testline{color:#247b5d;font-size:13px;margin:0 0 15px;gap:6px}.testline:empty{display:none}.testline.warn,.warn{color:#ae5a13}.testline .i{width:16px;height:16px}
+.assoc{margin:21px 0 0;padding:18px 1px;border-top:1px solid var(--line)}.assoc h3{font-size:14px}.tag{display:inline-flex;align-items:center;background:#f5f6fa;border-radius:6px;color:#576077;font-size:12px;padding:4px 9px;gap:6px}.tag .i{width:14px;height:14px}
+.simple{max-width:800px}.entry{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:19px 0;border-bottom:1px solid var(--line)}.entry:first-child{padding-top:0}.entry .select{width:41%;flex:none}.entry p{font-size:13px;color:var(--muted);margin-top:4px}.entry h3{font-size:14px}.entry:last-child{border-bottom:none}.simple .actions{border:none}.simple h2{font-size:17px;margin:26px 0 4px}.num{font-variant-numeric:tabular-nums}.big{font-size:34px;font-weight:600;letter-spacing:-1px}.blank{text-align:center;padding:36px 3px;color:var(--muted);font-size:13px}.placeholder{display:grid;place-items:center;align-content:center;gap:12px;text-align:center;min-height:315px;border:1px dashed #d9dce3;border-radius:16px;color:var(--muted);padding:28px}.placeholder .i{width:28px;height:28px}.placeholder h2{font-size:16px;color:var(--ink)}
+dialog{border:none;border-radius:17px;color:inherit;box-shadow:0 16px 70px #17264d23;padding:22px 25px;width:min(440px,calc(100vw - 30px));max-height:90dvh}dialog::backdrop{background:#131e373f;backdrop-filter:blur(2px)}dialog h2{font-size:18px}dialog p{margin:14px 0 20px;color:#596174}dialog .actions{padding-top:15px;margin-top:18px}.options{display:flex;flex-direction:column;margin-top:14px;gap:6px}.options button{padding:10px;justify-content:flex-start}.options button:hover{background:var(--fog)}.options button .i:last-child{margin-left:auto}
+#toast{position:fixed;bottom:23px;left:50%;transform:translateX(-50%);z-index:12;max-width:90vw;width:max-content;font-size:13px;background:#202a41;color:white;border-radius:10px;box-shadow:0 5px 15px #20325526;padding:10px 17px;pointer-events:none}#toast:empty,[hidden],.mobile,#shade{display:none}
+@media(max-width:1190px){:root{--side:198px}main{padding:38px 32px}.columns{gap:20px;grid-template-columns:220px minmax(0,1fr)}.editor{padding:21px}.item{gap:9px;padding:13px 11px}.stack{gap:12px}.name h2{font-size:17px}}
+@media(max-width:1030px){:root{--side:178px}aside{padding:20px 10px}main{padding:31px 22px}.columns{grid-template-columns:199px minmax(0,1fr);gap:15px}.editor{padding:18px}.item{font-size:13px}.item .mark{width:30px;height:30px}.item .title{font-size:13px}.actions .btn{padding:0 11px}.listbox .find input{padding-left:33px}.find .i{left:10px;width:16px}.editorHead .name{gap:9px}.fields{gap:16px}.editorHead{margin-bottom:17px;padding-bottom:16px}.entry .select{width:43%}h1{font-size:28px}header{margin-bottom:24px}}
+@media(max-width:880px){:root{--side:0px}aside{width:230px;transform:translateX(-101%);transition:transform .2s}body.open aside{transform:none}body.open #shade{display:block;position:fixed;inset:0;z-index:5;background:#101a3040}.mobile{display:flex}.drawer{width:35px;height:35px;background:var(--fog)}.drawer .i{width:20px;height:20px}main{padding:23px 24px}}
+@media(max-width:710px){main{padding:20px 16px}.columns{display:block}.listbox{margin-bottom:17px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}.add{grid-column:2;grid-row:1;width:auto;margin:0;height:39px}.listbox .find{margin:0}.listbox .find input{height:39px}.items{grid-column:1/-1;display:flex;overflow-x:auto;gap:8px;padding:2px}.item{min-width:155px;max-width:212px;width:auto;min-height:56px;flex:none;margin:0;padding:9px 10px;border-radius:10px}.item small{font-size:11px;margin-top:0}.item .mark{width:26px;height:26px}.item .mark img{width:18px;height:18px}header{margin-bottom:20px}header>p{font-size:13px}h1{font-size:25px}.editor{padding:16px}.editorHead .mark{width:37px;height:37px}.editorHead .mark img{width:24px;height:24px}.editorHead .name{gap:8px}.stack{grid-template-columns:1fr;gap:15px}.fields{gap:15px}.name h2{font-size:16px}.btn{font-size:13px;min-height:38px;padding:0 12px}.actions{gap:7px}.actions .btn{padding:0 10px}.editorHead .row{gap:3px}.entry{flex-wrap:wrap;gap:10px}.entry .select{width:100%}.blank{padding:10px}.editorHead .status .dot{display:none}.editorHead .status{font-size:11px}.actions .push{font-size:12px}dialog{padding:18px}.assoc{margin-top:15px}.item .mini{font-size:11px}.simple .entry .btn{margin-left:auto}}
+@media(max-width:374px){.actions{flex-wrap:wrap}.editorHead .mark{display:none}.actions .btn{font-size:12px;padding:0 8px}.listbox .find input{font-size:12px}.add{padding:0 8px}.editor{padding:13px}.hint.row{align-items:start}.actions .push{font-size:11px}.editorHead .row{flex-wrap:wrap}.name h2{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(min-width:711px) and (max-height:820px){main{padding-top:27px}header{margin-bottom:21px}.editorHead{margin-bottom:15px;padding-bottom:14px}.fields{gap:14px}.actions{padding-top:14px}input,select{height:39px}summary{padding:13px 0}.editor{padding-block:18px}.assoc{margin-top:14px;padding:12px 0}}
+@media(max-width:710px){.fields{gap:13px}.editorHead{margin-bottom:15px;padding-bottom:13px}.actions{padding-top:12px}.fields input,.fields select{height:39px}summary{padding:12px 0}}
+</style>
+</head>
+<body>
+<div id="shade" data-act="menu"></div>
+<aside aria-label="设置导航" id="sidebar"></aside>
+<main><div class="wrap"><header id="head"></header><div id="content"></div></div></main>
+<dialog id="dialog" aria-labelledby="dtitle"></dialog><div id="toast" role="status"></div>
+<script>
+const mark=`<svg
+    aria-hidden="true"
+    viewBox="0 0 56 52"
+  >
+    <path
+      fill="#253db7"
+      d="M1 13q15 1 27 13 12-12 27-13v25Q39 39 28 49 17 39 1 38Z"
+    />
+    <path
+      fill="#4869f1"
+      d="M5 7q14 3 23 13v24Q18 35 5 34Z"
+    />
+    <path
+      fill="#749bff"
+      d="M9 1q12 4 19 14v19Q21 24 9 21Z"
+    />
+    <path
+      fill="#527bfa"
+      d="M28 29q9-12 23-15v19q-12 1-23 11Z"
+    />
+    <path
+      fill="#3955db"
+      d="M39 0C41 9 42 10 50 12 42 14 41 15 39 24 37 15 36 14 28 12 36 10 37 9 39 0Z"
+    />
+  </svg>`
+const $=id=>document.getElementById(id)
+const paths={
+home:'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',
+stats:'M3 20h18M5 15v-4m7 4V4m7 11V8',wrong:'M5 3h13q2 0 2 2v14q0 2-2 2H5V3Zm-2 5h4m-4 8h4m4-7 5 5m-5 0 5-5',
+gear:'M10 2h4l.7 2.5 2.2 1.3 2.5-.65 2 3.5-1.8 1.95v2.8l1.8 1.95-2 3.5-2.5-.65-2.2 1.3L14 22h-4l-.7-2.5-2.2-1.3-2.5.65-2-3.5 1.8-1.95v-2.8L2.6 8.65l2-3.5 2.5.65 2.2-1.3ZM15.35 12a3.35 3.35 0 1 1-6.7 0 3.35 3.35 0 1 1 6.7 0',
+expand:'M4 4h16q1 0 1 1v14q0 1-1 1H4q-1 0-1-1V5q0-1 1-1M9 4v16m4-11 3 3-3 3',
+menu:'M3 6h18M3 12h18M3 18h18',next:'m9 6 6 6-6 6',close:'M6 6l12 12M6 18 18 6',pause:'M6 5h3v14H6zM15 5h3v14h-3z',play:'M6 4v16l13-8Z',
+class:'M3 4h18v13H3zM8 21h8m-4-4v4M10 8l5 2.5-5 2.5Z',
+book:'M12 6c-3-2-6-2-10-2v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v14',
+test:'M9 5H6a2 2 0 0 0-2 2v13q0 2 2 2h12q2 0 2-2V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zM8.5 14l2.6 2.5 4.7-5',
+star:'M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM18 2q.4 3.5 4 4-3.6.5-4 4-.5-3.5-4-4 3.5-.5 4-4Z',
+bulb:'M9 18h6M10 21h4M9 15c0-2-3-3.3-3-7a6 6 0 0 1 12 0c0 3.7-3 5-3 7M12 15v-4m-2-2 2 2 2-2',
+pen:'M20 13v6q0 2-2 2H5q-2 0-2-2V6q0-2 2-2h6M9 15l1-4 9-9 3 3-9 9zM17 4l3 3',
+target:'M20.5 10a9 9 0 1 1-6.5-6.5M16.7 11a4.8 4.8 0 1 1-3.7-3.7M12 12l5-5m0 0V4l3-3v3h3l-3 3z',
+alert:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v6m0 3v.2',check:'m5 13 4 4L19 7',
+wallet:'M20 9V7H5q-2 0-2-2t2-2h13v4M3 5v14q0 2 2 2h15v-5M21 11h-4a2.5 2.5 0 0 0 0 5h4z',
+bell:'M6 10a6 6 0 0 1 12 0q0 4 2.5 7h-17Q6 14 6 10M10 20q2 2 4 0M12 4V2',
+clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+preview:'M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'}
+const icon=(key,cls='')=>'<svg class="i '+cls+'" aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[key]+'"/></svg>'
+Object.assign(paths,{
+ back:'M20 12H4m7-7-7 7 7 7',plus:'M12 5v14M5 12h14',search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5',
+ key:'M21 8A5.5 5.5 0 1 1 10 8a5.5 5.5 0 1 1 11 0ZM11 12 3 20v1h4v-3h3v-3h2l1.8-1.8M16.5 7.5l.5-.5',
+ brain:'M12 6a3.5 3.5 0 0 0-7 0q-4 2-2 6-2 4 2 6a3.5 3.5 0 0 0 7 0V6a3.5 3.5 0 0 1 7 0q4 2 2 6 2 4-2 6a3.5 3.5 0 0 1-7 0M5 6l1 2m13-2-1 2M3 12l2-1m16 1-2-1M5 18q0-3 3-3m11 3q0-3-3-3',
+ tasks:'m3 5 1.5 1.5L8 3m3 2h10M3 12l1.5 1.5L8 10m3 2h10M3 19l1.5 1.5L8 17m3 2h10',bot:'M12 7V3H9M5 7h14q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V9q0-2 2-2Zm3 5v3m8-3v3M1 13h2m18 0h2',
+ down:'m6 9 6 6 6-6',sliders:'M3 7h3M12 7h9M3 17h10m6 0h2M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM19 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+ plug:'m14 7 3-3m0 6 3-3m-8-2 7 7m-6-6-3 3q-2 2 .5 4.5T15 14l3-3m-8 3-5 5H2M6 16l2 2',
+ more:'M4 12h.1m7.9 0h.1m7.9 0h.1',hide:'M3 3l18 18M9 5q7-2 13 7l-3 4M5 8l-3 4q6 9 14 6m-6-8q-2 5 4 4',shield:'M12 2q5 3 9 3 0 13-9 17Q3 18 3 5q4 0 9-3Zm-4 10 3 3 5-6',
+ cloud:'M7 19a5 5 0 1 1 0-10 6 6 0 0 1 12 2 4 4 0 1 1 0 8H7Z',reset:'M4 4v6h6M4 10a8 8 0 1 1 1 7'})
+const pages={general:['常规','sliders','调整学习首页和日常使用偏好。'],usage:['用量统计','stats','查看本月费用估算，管理月预算和费用提醒。'],providers:['提供方','key','配置服务地址与 API Key，供多个语言模型共用。'],llm:['语言模型','brain','管理语言模型、上下文窗口、模型能力与连接测试。'],tasks:['后台任务模型','tasks','为不同学习任务选择模型。未单独设置的任务跟随默认模型。']}
+const presets={deepseek:['DeepSeek','https://api.deepseek.com','deepseek-color','deepseek-flash'],kimi:['Kimi','https://api.moonshot.cn/v1','moonshot','kimi-k2.6'],openai:['OpenAI','https://api.openai.com/v1','openai',''],qwen:['通义千问','https://dashscope.aliyuncs.com/compatible-mode/v1','qwen-color',''],custom:['自定义','','','']}
+const protocols=['OpenAI 兼容 · Chat Completions','OpenAI 兼容 · Responses','Anthropic 兼容 · Messages']
+const roles=['课堂生成','课程讲义','基础测验','AI 讲解','单题加练','个性化练习','AI 学习评价']
+const caps=['结构化输出','工具调用','视觉理解','深度思考']
+let uid=10,providers,models,assign,def,page,current,adding,dirty=false,after,toastId,prefs,budget,remind
+function provider(v){return {id:++uid,v,name:presets[v][0],url:presets[v][1],protocol:protocols[0],key:false}}
+function model(p){return {id:++uid,p:p.id,name:'',mid:presets[p.v][3],ctx:'',out:'',caps:caps.map(()=>'自动识别')}}
+function reset(){
+ providers=[provider('deepseek'),provider('kimi')]
+ providers[0].protocol=protocols[1];providers[1].key=true
+ models=providers.map((p,i)=>({...model(p),name:i?'Kimi K2.6':'DeepSeek Flash'}))
+ def=models[0].id;assign=roles.map(()=>0);prefs=['最近学习','跟随系统'];budget=0;remind=0
+}
+reset()
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const getP=id=>providers.find(x=>x.id===+id),getM=id=>models.find(x=>x.id===+id)
+const linked=p=>models.filter(x=>x.p===p.id)
+const val=id=>$(id).value.trim()
+const logo=v=>`<span class="mark">${presets[v]?.[2]?`<img src="${presets[v][2]}.svg" alt="">`:icon('cloud')}</span>`
+const btn=(a,t,c='btn',i='')=>`<button type="button" data-act="${a}" class="${c}">${i?icon(i):''}${t}</button>`
+const select=(id,list,v,label='')=>`<div class="select"><select id="${id}" aria-label="${label||id}">${list.map(x=>{let [k,t]=Array.isArray(x)?x:[x,x];return `<option value="${esc(k)}" ${String(k)===String(v)?'selected':''}>${esc(t)}</option>`}).join('')}</select>${icon('down')}</div>`
+const field=(id,t,v='',ph='',type='text')=>`<div><label for="${id}">${t}</label><input type="${type}" id="${id}" placeholder="${esc(ph)}" autocomplete="off" spellcheck="false" value="${esc(v)}" ${type==='number'?'min="1"':''}></div>`
+const pick=(id,t,list,v)=>`<div><label for="${id}">${t}</label>${select(id,list,v,t)}</div>`
+const find=(id,t)=>`<div class="find">${icon('search')}<input type="search" autocomplete="off" aria-label="${t}" id="${id}" placeholder="${t}"></div>`
+const dialog=$('dialog')
+function toast(t){clearTimeout(toastId);$('toast').textContent=t;toastId=setTimeout(()=>$('toast').textContent='',2550)}
+function show(t,html,actions=''){
+ $('toast').textContent=''
+ dialog.innerHTML=`<div class="spread"><h2 id="dtitle">${t}</h2><button aria-label="关闭" class="icon" data-act="close">${icon('close')}</button></div>${html}${actions?`<div class="actions">${actions}</div>`:''}`
+ if(!dialog.open)dialog.showModal()
+}
+function confirmBox(title,t,label,cb,red=false){after=cb;show(title,`<p>${t}</p>`,btn('close','取消')+btn('yes',label,red?'btn red':'btn primary'))}
+function guard(cb){if(!dirty)return cb();confirmBox('放弃未保存的修改？','离开后，当前编辑的内容将被清空。','放弃修改',()=>{dirty=false;cb()})}
+function nav(){
+ $('sidebar').innerHTML=`${btn('back','返回应用','back','back')}<div class="filter">${find('filter','搜索设置')}</div><nav></nav><div class="foot"><div class="row brand">${mark}<div>Edu<span>Mind</span></div></div><small>离线原型 · 示例数据</small>${btn('reset','重置示例','','reset')}</div>`
+ $('filter').oninput=menuList;menuList()
+}
+function menuList(){
+ let q=val('filter').toLowerCase()
+ document.querySelector('nav').innerHTML=[['个人',['general','usage']],['模型与服务',['providers','llm','tasks']]].map(([title,ids])=>{
+ let rows=ids.filter(k=>(pages[k].join(' ')+title+(k==='providers'?' 密钥 连接 base url':'')).toLowerCase().includes(q)).map(k=>btn('page-'+k,pages[k][0],k===page?'active':'',pages[k][1])).join('')
+ return rows?`<h3>${title}</h3>`+rows:''}).join('')||'<p class="blank">没有匹配的设置</p>'
+}
+const isP=()=>page==='providers'
+function go(k,id,newItem){
+ $('toast').textContent=''
+ page=k;adding=newItem||null;dirty=false
+ current=adding||(isP()?getP(id)||providers[0]:getM(id)||getM(def)||models[0])
+ document.body.classList.remove('open')
+ history.replaceState(null,'','#'+page)
+ const [title,,desc]=pages[k];document.title=title+' · EduMind 设置原型'
+ $('head').innerHTML=`<div class="row"><button class="mobile drawer" aria-label="设置菜单" data-act="menu">${icon('menu')}</button><h1>${title}</h1></div><p>${desc}</p>`
+ menuList()
+ if(isP()||k==='llm'){
+ $('content').innerHTML=`<div class="columns"><div class="listbox">${btn('add',isP()?'添加提供方':'添加模型','btn add','plus')}${find('query',isP()?'搜索提供方':'搜索模型或提供方')}<div class="items" id="items"></div></div><div id="edit"></div></div>`
+ $('query').oninput=list;list();editor()
+ }else simple()
+ window.scrollTo(0,0)
+}
+function list(){
+ const q=val('query').toLowerCase()
+ const all=adding?[adding]:[]
+ $('items').innerHTML=all.concat(isP()?providers:models).filter(o=>(o.name+' '+(isP()?o.url:o.mid+' '+getP(o.p).name)).toLowerCase().includes(q)).map(o=>{
+ const p=isP()?o:getP(o.p),label=o===adding?'未保存':isP()?linked(o).length+' 个语言模型':(o.id===def?o.mid:p.name+' · '+o.mid)
+ const flag=isP()?`<span class="dot ${o.key?'':'off'}" title="${o.key?'已配置':'待配置'}"></span>`:o.id===def?`<span class="mini">${icon('check')}默认</span>`:''
+ return btn('pick-'+o.id,(isP()?logo(p.v):'<span class="mark">'+icon('bot')+'</span>')+`<div class="grow"><div class="title">${esc(o.name||o.mid||'新模型')}</div><small>${esc(label)}</small></div>${flag}`,'item '+(current===o?'selected':''))
+ }).join('')||`<div class="blank">${q?'未找到匹配项':'尚未添加'}</div>`
+ const el=$('items').querySelector('.selected');if(el)$('items').scrollLeft=el.offsetLeft-$('items').offsetLeft
+}
+function editor(){
+ if(!current){$('edit').innerHTML=`<div class="placeholder">${icon('sliders')}<h2>尚未添加${isP()?'提供方':'模型'}</h2>从左侧添加第一项配置。</div>`;return}
+ const o=current,p=isP()?o:getP(o.p)
+ const status=isP()?(o.key?`<span class="status row"><i class="dot"></i>已配置密钥</span>`:'<small>待配置密钥</small>'):o.id===def?`<span class="mini">${icon('check')}默认模型</span>`:adding?'':btn('default','设为默认','link')
+ const title=adding?'添加'+(isP()?'提供方':'语言模型'):esc(o.name||o.mid)
+ $('edit').innerHTML=`<section class="editor">
+ <div class="editorHead"><div class="name">${logo(p.v)}<div><h2>${title}</h2><p>${isP()?('提供方连接'+(p.v==='custom'?' · 自定义':' · '+presets[p.v][0])):esc(p.name)+' · 语言模型'}</p></div></div>${status}</div>
+ <div class="fields">${isP()?providerForm(o):modelForm(o)}</div>
+ <div class="testline" role="status" id="testline"></div>
+ <div class="actions">${adding?btn('cancel','取消','link push'):btn('remove',isP()?'移除提供方':'移除模型','red push')}${btn('test','测试连接','btn','plug')}${btn('save','保存设置','btn primary')}</div></section>
+ ${!adding&&isP()?`<div class="spread assoc"><h3>关联模型 <small>${linked(p).length}</small></h3>${btn('bind','添加模型','link','plus')}</div><div class="row" style="flex-wrap:wrap">${linked(p).map(m=>btn('llm-'+m.id,esc(m.name||m.mid)+icon('next'),'tag')).join('')||'<small>暂未添加模型</small>'}</div>`:''}`
+ if(isP()){
+ $('url').oninput=()=>{
+ const moved=val('url')!==p.url
+ if(moved&&p.key)$('api').placeholder='地址已改变，请重新填写示例密钥'
+ else $('api').placeholder=p.key?'••••••••••••　留空保留已配置密钥':'填写提供方的 API Key'
+ }
+ }else $('source').onchange=()=>{$('keyhint').innerHTML=keyHint(getP(val('source')))}
+}
+function providerForm(o){
+ return field('name','提供方名称',o.name,'例如 DeepSeek')+field('url','API 地址（Base URL）',o.url,'https://api.example.com/v1','url')+
+ `<div><div class="spread" style="margin-bottom:6px"><label for="api" style="margin:0">API Key</label>${btn('example','填入示例','link')}</div>
+ <div class="secret"><input type="password" id="api" autocomplete="new-password" spellcheck="false" placeholder="${o.key?'••••••••••••　留空保留已配置密钥':'填写提供方的 API Key'}"><button type="button" aria-label="显示或隐藏本次输入" data-act="eye">${icon('preview')}</button></div><div class="hint row">${icon('shield')}仅供预览，勿填真实密钥。密钥不会保存或发送。</div></div>`+
+ pick('protocol','接口协议',protocols,o.protocol)+
+ `<details class="detail"><summary>${icon('next')}高级连接设置</summary>${field('timeout','连接超时（秒）',o.timeout||'','自动','number')}</details>`
+}
+function keyHint(p){return `<span class="row"><span class="dot ${p.key?'':'off'}"></span>${p.key?'已配置 API Key':'还未填写 API Key'}</span>${btn('providers-'+p.id,'管理连接 '+icon('next'),'link')}`}
+function modelForm(o){
+ return `<div>${pick('source','提供方',providers.map(p=>[p.id,p.name]),o.p)}<div id="keyhint" class="spread hint">${keyHint(getP(o.p))}</div></div>`+
+ field('mid','模型 ID',o.mid,'输入提供方提供的模型 ID')+field('name','显示名称',o.name,'默认使用模型 ID')+
+ `<div class="stack">${field('ctx','上下文窗口（tokens）',o.ctx,'自动识别','number')}${field('out','最大输出（tokens）',o.out,'跟随模型','number')}</div>
+ <details class="detail"><summary>${icon('next')}模型能力</summary><div class="stack">${caps.map((c,i)=>pick('cap'+i,c,['自动识别','支持','不支持'],o.caps[i])).join('')}</div><div class="hint">仅用于预览模型偏好，实际能力需由服务端核验。</div></details>`
+}
+function chooseProvider(){
+ show('添加提供方','<p>选择预设，或填写自己的兼容接口。</p><div class="options">'+Object.entries(presets).map(([k,v])=>btn('new-'+k,logo(k)+esc(v[0])+icon('next'),'')).join('')+'</div>')
+}
+function addModel(p){
+ if(!providers.length){confirmBox('需要提供方','先配置 API 地址和密钥，再添加模型。','添加提供方',()=>{go('providers');chooseProvider()});return}
+ const m=model(p||providers[0]);m.mid='';go('llm',0,m)
+}
+function msg(t,w=true){$('testline').className='testline'+(w?' warn':'');$('testline').innerHTML=icon(w?'alert':'check')+t}
+function check(test){
+ const o=current
+ if(isP()){
+ if(!val('name'))return msg('请填写提供方名称。')
+ if(!/^https?:\/\/[^\s]+$/i.test(val('url')))return msg('请填写完整的 API 地址。')
+ if(!val('api')&&(!o.key||o.url!==val('url')))return msg('请先点击「填入示例」，使用模拟密钥。')
+ if(val('timeout')&&!$('timeout').checkValidity())return msg('请检查连接超时。')
+ }else{
+ if(!val('mid'))return msg('请填写模型 ID。')
+ if(!getP(val('source')).key&&test)return msg('请先在「管理连接」中配置提供方密钥。')
+ if(!$('ctx').checkValidity()||!$('out').checkValidity())return msg('请填写有效的 token 数量。')
+ }
+ return true
+}
+function save(){
+ if(!check(false))return
+ let o=current
+ if(isP()){
+ Object.assign(o,{name:val('name'),url:val('url'),key:true,protocol:val('protocol'),timeout:val('timeout')})
+ $('api').value=''
+ if(adding)providers.push(o)
+ }else{
+ Object.assign(o,{name:val('name')||val('mid'),mid:val('mid'),p:+val('source'),out:val('out'),ctx:val('ctx'),caps:caps.map((c,i)=>val('cap'+i))})
+ if(adding)models.push(o)
+ if(!def)def=o.id
+ }
+ go(page,o.id);toast('已更新示例配置，仅本次预览有效')
+}
+function remove(){
+ const o=current
+ if(isP()&&linked(o).length)return show('提供方仍在使用','<p>先把关联模型移至其他提供方，或移除这些模型。</p>',btn('llm-'+linked(o)[0].id,'查看关联模型','btn primary'))
+ if(!isP()&&(assign.includes(o.id)||o.id===def&&models.length>1))return show('模型仍在使用','<p>请先调整默认模型或后台任务分配。</p>',btn('close','知道了'))
+ confirmBox('移除'+esc(o.name)+'？','移除仅影响当前预览中的配置。','移除',()=>{if(isP())providers=providers.filter(p=>p!==o);else{models=models.filter(m=>m!==o);if(def===o.id)def=0}go(page)},true)
+}
+const entry=(h,t,ctrl)=>`<div class="entry"><div><h3>${h}</h3>${t?`<p>${t}</p>`:''}</div>${ctrl}</div>`
+function simple(){
+ const opts=[[0,'跟随默认模型'],...models.map(m=>[m.id,m.name])]
+ let html=''
+ if(page==='tasks'){
+ html=entry('默认语言模型','在「语言模型」中设为默认。',btn('llm-'+def,esc(getM(def)?.name||'添加模型')+icon('next'),'link'))+
+ roles.map((r,i)=>entry(r,'',select('role'+i,opts,assign[i],r))).join('')+
+ '<div class="callout">选择其他提供方时，对应任务的课程或作答资料会交给该提供方处理。正式使用前需确认变更。</div>'+
+ '<div class="actions">'+btn('inherit','全部跟随默认','link push')+btn('saveTask','保存设置','btn primary')+'</div>'
+ }else if(page==='general'){
+ html=entry('首页默认视图','登录后打开的课程列表。',select('start',['最近学习','共享课程'],prefs[0],'首页默认视图'))+entry('界面语言','',select('lang',['跟随系统','简体中文'],prefs[1],'界面语言'))+entry('默认语言模型','用于新建课堂和未单独指定模型的学习任务。',btn('llm-'+def,esc(getM(def)?.name||'添加模型')+icon('next'),'link'))+
+ '<div class="actions">'+btn('savePref','保存设置','btn primary')+'</div>'
+ }else{
+ html=`<div class="callout" style="margin-bottom:16px"><span class="small">本月已结算 · 示例估算</span><div class="big num">¥12.68</div><small>按北京时间自然月统计，实际费用以各提供方账单为准。</small></div>`+
+ entry('DeepSeek','课堂、讲义与练习','<b>¥10.24</b>')+entry('Kimi','学习评价','<b>¥2.44</b>')+
+ entry('在途预留','正在处理的请求。','¥0.35')+entry('待核实费用','结果待核实，暂时占用预算。','¥0.18')+
+ entry('月预算',budget?'每月 ¥'+budget.toFixed(2)+'，当前可用 ¥'+Math.max(0,budget-13.21).toFixed(2):'未设置金额上限。',btn('budget',budget?'调整预算':'设置月预算'))+entry('费用提醒',remind?'达到 ¥'+remind.toFixed(2)+' 时提醒。':'提醒后仍可继续生成。',btn('remind',remind?'调整提醒':'设置提醒'))
+ }
+ $('content').innerHTML='<div class="simple">'+html+'</div>'
+}
+function money(k){
+ const b=k==='budget'
+ show(b?'月预算':'费用提醒','<p>留空即可取消'+(b?'预算上限。预算不足时暂停新的付费请求。':'提醒。')+'</p>'+field('money','金额（元）',(b?budget:remind)||'','例如 50','number'),btn('close','取消')+btn('money','保存','btn primary'))
+ $('money').min='.01';$('money').step='.01'
+ after=()=>{if(!$('money').reportValidity())return;const v=+val('money');if(b)budget=v;else remind=v;dialog.close();simple();toast('已更新示例设置')}
+}
+const home='../home/index.html'
+function act(a,b){
+ const [what,k]=a.split('-')
+ switch(what){
+ case 'menu':document.body.classList.toggle('open');break
+ case 'back':guard(()=>location.href=home);break
+ case 'reset':reset();go('providers');toast('已恢复初始示例');break
+ case 'page':guard(()=>go(k));break
+ case 'close':dialog.close();break
+ case 'yes':dialog.close();after();break
+ case 'add':guard(()=>isP()?chooseProvider():addModel());break
+ case 'new':dialog.close();go('providers',0,provider(k));if(k==='custom')$('name').value='';break
+ case 'bind':guard(()=>addModel(current));break
+ case 'pick':if(+k!==current?.id)guard(()=>go(page,+k));break
+ case 'llm':case 'providers':dialog.close();guard(()=>go(what,+k));break
+ case 'eye':$('api').type=$('api').type==='password'?'text':'password';b.innerHTML=icon($('api').type==='password'?'preview':'hide');break
+ case 'example':$('api').value='demo-only-not-a-real-key';$('api').dispatchEvent(new Event('input',{bubbles:true}));break
+ case 'cancel':go(page);break
+ case 'test':if(check(true)){msg('模拟连接成功，未发送请求。',false)}break
+ case 'save':save();break
+ case 'remove':remove();break
+ case 'default':guard(()=>confirmBox('设为默认模型？','后续跟随默认模型的任务将使用 '+esc(current.name)+'，由 '+esc(getP(current.p).name)+' 处理。现有课程不变。','设为默认',()=>{def=current.id;go('llm',def);toast('已更新默认模型')}));break
+ case 'inherit':roles.forEach((r,i)=>$('role'+i).value=0);dirty=true;break
+ case 'saveTask':{
+ const next=roles.map((r,i)=>+val('role'+i))
+ const change=next.map((m,i)=>m!==assign[i]?esc(roles[i])+' → '+esc(getM(m||def)?.name||'未配置')+'（'+esc(getP(getM(m||def)?.p)?.name||'未配置')+'）':'').filter(Boolean)
+ if(!change.length)return toast('当前配置未改变')
+ confirmBox('确认任务模型',change.join('<br>')+'<br><br>仅预览这些任务的模型选择，不发送资料。','确认保存',()=>{assign=next;dirty=false;toast('已保存示例分配')});break}
+ case 'savePref':prefs=[val('start'),val('lang')];dirty=false;toast('已保存示例偏好');break
+ case 'budget':case 'remind':money(a);break
+ case 'money':after();break
+ }
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(b.dataset.act,b)})
+$('content').addEventListener('input',e=>{if(e.target.id==='query')return;dirty=true;if($('testline'))$('testline').textContent=''})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open)document.body.classList.remove('open')})
+function start(){let hash=location.hash.slice(1);go(Object.hasOwn(pages,hash)?hash:'providers')}
+window.addEventListener('hashchange',start)
+nav();start()
+</script>
+</body></html>

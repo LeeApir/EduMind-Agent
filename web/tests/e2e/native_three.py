@@ -139,7 +139,7 @@ def replay(page, args, adapter, base):
         page.wait_for_load_state("networkidle")
         page.get_by_label("这次学习的目标").fill(title)
         with page.expect_response(lambda r: r.url.endswith("/om-course-jobs") and r.request.method == "POST") as created:
-            button("生成我的课程").click()
+            page.locator(".goal-composer").get_by_role("button", name="进入课堂", exact=True).click()
         cid = created.value.json()["course_id"]
         url = f"{base}/courses/{cid}/classroom"
         expect(page.locator(".progressive-header")).to_contain_text("课堂已就绪", timeout=20000)

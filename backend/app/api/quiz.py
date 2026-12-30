@@ -101,6 +101,8 @@ async def submit_quiz(
             ) from None
         except IdempotencyConflict:
             raise AuthFailure(409, "IDEMPOTENCY_CONFLICT", "Idempotency key conflicts.") from None
+    if current.user.is_guest:
+        return {**quiz_receipt(record), "profile_update_status": "no_change"}
     profile_status = await update_profile_from_summary(
         session_factory,
         owner_id=current.user.id,

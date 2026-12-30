@@ -187,7 +187,7 @@ def replay(page, args, adapter, url):
         with page.expect_response(
             lambda r: r.url.endswith("/om-course-jobs") and r.request.method == "POST"
         ) as created:
-            button("生成我的课程").click()
+            page.locator(".goal-composer").get_by_role("button", name="进入课堂", exact=True).click()
         cid = created.value.json()["course_id"]
         classroom = f"{url}/courses/{cid}/classroom"
         expect(page).to_have_url(classroom)
@@ -293,9 +293,7 @@ def replay(page, args, adapter, url):
         button("上一页").click()
         expect(widget.locator("#node-a")).to_have_text(first)
         button("返回我的学习").click()
-        page.get_by_role("region", name="继续学习").get_by_role(
-            "button", name="再次打开"
-        ).click()
+        page.locator(f'.course-card[data-course-id="{cid}"]').click()
         expect(page).to_have_url(classroom)
         expect(widget.locator("#node-a")).to_have_text(first)
         page.reload()

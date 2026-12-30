@@ -248,7 +248,7 @@ def replay_widget_repair(page, args, adapter, url):
     page.goto(url)
     page.get_by_label("这次学习的目标").fill(GOAL + "（比较条件与仿真操作）")
     with page.expect_response(lambda r: r.url.endswith("/api/om-course-jobs") and r.request.method == "POST") as created:
-        page.get_by_role("button", name="生成我的课程", exact=True).click()
+        page.locator(".goal-composer").get_by_role("button", name="进入课堂", exact=True).click()
     course_id = created.value.json()["course_id"]
     classroom = f"{url}/courses/{course_id}/classroom"
     expect(page).to_have_url(classroom)
@@ -278,8 +278,8 @@ def replay_widget_repair(page, args, adapter, url):
     expect(alert).to_contain_text("教师演示找不到对应的画面内容")
     check_table()
     page.get_by_role("button", name="返回我的学习").click()
-    expect(page.get_by_role("region", name="课程生成记录").get_by_text("教师演示找不到对应的画面内容", exact=False)).to_be_visible()
-    page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
+    expect(page.locator(f'.course-card[data-course-id="{course_id}"]')).to_contain_text("生成失败")
+    page.locator(f'.course-card[data-course-id="{course_id}"]').click()
     expect(page).to_have_url(classroom)
     expect(alert).to_contain_text("教师演示找不到对应的画面内容")
     assert len(adapter.calls) == 5
@@ -338,7 +338,7 @@ def replay_long_course(page, args, adapter, url):
     page.get_by_label("这次学习的目标").fill("用二十幕学习任务排队与恢复顺序。")
     with page.expect_response(lambda r: r.url.endswith("/om-course-jobs")
                               and r.request.method == "POST") as created:
-        button("生成我的课程").click()
+        page.locator(".goal-composer").get_by_role("button", name="进入课堂", exact=True).click()
     receipt = created.value.json()
     assert receipt["task_engine_mode"] is False
     assert receipt["scheduler_version"] == 2 and receipt["progress"]["call_limit"] is None
@@ -363,7 +363,7 @@ def replay_long_course(page, args, adapter, url):
     page.reload()
     expect(frame.get_by_text("任务进度 20", exact=True)).to_be_visible()
     button("返回我的学习").click()
-    page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
+    page.locator(f'.course-card[data-course-id="{receipt["course_id"]}"]').click()
     expect(frame.get_by_text("任务进度 20", exact=True)).to_be_visible()
     verify_reopened_course(
         page, receipt, 20, sum(adapter.visits.values()) + len(adapter.handout_calls), handouts=2
@@ -376,7 +376,7 @@ def run(args):
     from scripts import run_catalog_db_tests
 
     settings = run_catalog_db_tests.test_environment(
-        f"edumind_catalog_p15_t020_live_{uuid4().hex[:8]}"
+        args.database or f"edumind_catalog_p15_t020_fb_{uuid4().hex[:8]}"
     )
     for name in list(os.environ):
         if name.startswith("EDUMIND_"):
@@ -387,6 +387,11 @@ def run(args):
         EDUMIND_PRODUCT_MODE="dynamic",
         EDUMIND_OM_GENERATION_DEV="1",
     )
+    library = getattr(args, "library", False)
+    if args.step:
+        os.environ.update(
+            EDUMIND_LOOPBACK_HTTP="1", EDUMIND_PUBLIC_ORIGIN=f"http://127.0.0.1:{args.web_port}",
+        )
     if args.skills or args.long_course:
         os.environ["EDUMIND_OM_ENABLE_PROCEDURAL_SKILL"] = "1"
     os.chdir(ROOT / "backend")
@@ -413,7 +418,6 @@ def run(args):
                 await engine.dispose()
 
         asyncio.run(activate())
-        os.environ["EDUMIND_OM_SCHEDULER"] = "step"
 
     first_line = "初始条件为进程模式。"
     teacher_line = "现在切换到线程，共享量为 64 KB，八个任务对应的示意总量为 2400 ns。"
@@ -563,6 +567,12 @@ def run(args):
             return payload
 
         adapter.on_request = wait_for_first_read
+    elif library:
+        from library_generation import LibraryAdapter
+        from native_skills import SkillAdapter
+        from scripts.live_demo_courses import loopback_audit
+        sys.addaudithook(loopback_audit)
+        adapter = SkillAdapter() if args.skills else LibraryAdapter()
     elif args.skills:
         import native_skills
         adapter = native_skills.SkillAdapter()
@@ -585,7 +595,13 @@ def run(args):
         adapter = CheckpointAdapter() if source else GatedAdapter()
     if args.step and (args.diagrams or args.games):
         adapter.invalid = False
-    provider_factory.build_default_provider_gateway = lambda: ProviderGateway(adapter)
+    if args.step:
+        from pytest import MonkeyPatch
+        from test_course_output import configure
+
+        configure(MonkeyPatch(), adapter, window=9000)
+    else:
+        provider_factory.build_default_provider_gateway = lambda: ProviderGateway(adapter)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=args.api_port, log_level="error"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
@@ -605,7 +621,11 @@ def run(args):
         with sync_playwright() as playwright, playwright.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if args.three else []) as browser:
             page = browser.new_page(viewport={"width": 1440, "height": 940})
             page.set_default_timeout(10000)
-            if args.step:
+            if args.step and not library:
+                from account_workspace import open_account
+
+                page.goto(url)
+                open_account(page, "注册", "Step" + uuid4().hex[:8], "isolated step fixture")
                 page.add_init_script("""(() => {
                     const original = window.fetch.bind(window);
                     window.fetch = (input, init = {}) => {
@@ -620,6 +640,10 @@ def run(args):
                         return original(input, {...init, headers});
                     };
                 })()""")
+            if library:
+                from library_generation import verify
+                verify(page, args, adapter, url)
+                return
             if args.skills:
                 native_skills.replay(page, args, adapter, url)
                 return
@@ -649,7 +673,7 @@ def run(args):
             expect(page.get_by_text("当前服务未开放", exact=True)).to_have_count(0)
             page.get_by_label("这次学习的目标").fill(GOAL)
             with page.expect_response(lambda r: r.url.endswith("/api/om-course-jobs") and r.request.method == "POST") as created:
-                page.get_by_role("button", name="生成我的课程", exact=True).click()
+                page.locator(".goal-composer").get_by_role("button", name="进入课堂", exact=True).click()
             course_id = created.value.json()["course_id"]
             classroom_url = f"{url}/courses/{course_id}/classroom"
             expect(page).to_have_url(classroom_url)
@@ -939,7 +963,7 @@ def run(args):
             page.get_by_role("button", name="返回我的学习").click()
             page.get_by_label("这次学习的目标").fill(GOAL + "（失败续做）")
             with page.expect_response(lambda r: r.url.endswith("/api/om-course-jobs") and r.request.method == "POST") as failed_created:
-                page.get_by_role("button", name="生成我的课程", exact=True).click()
+                page.locator(".goal-composer").get_by_role("button", name="进入课堂", exact=True).click()
             failed_id = failed_created.value.json()["course_id"]
             failed_url = f"{url}/courses/{failed_id}/classroom"
             expect(page).to_have_url(failed_url)
@@ -964,11 +988,12 @@ def run(args):
             page.reload()
             expect(page.locator(".preparing-scene")).to_contain_text("第 2 幕")
             page.get_by_role("button", name="返回我的学习").click()
-            records = page.get_by_role("region", name="课程生成记录")
-            expect(records.get_by_text("表格行缺少单元格", exact=False)).to_be_visible()
+            records = page.locator(f'.course-card[data-course-id="{failed_id}"]')
+            expect(records).to_contain_text("生成失败")
             expect(records).not_to_contain_text(re.compile("额度|字节|ARTIFACT_REJECTED|TABLE_MISSING_COLUMNS"))
-            page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
+            page.locator(f'.course-card[data-course-id="{failed_id}"]').click()
             expect(page).to_have_url(failed_url)
+            expect(page.locator(".generation-notice")).to_contain_text("表格行缺少单元格")
             expect(page.locator(".preparing-scene")).to_contain_text("第 2 幕")
             page.screenshot(path=args.output / "failed-reopened.png")
 
@@ -1056,6 +1081,7 @@ if __name__ == "__main__":
     parser.add_argument("--checkpoint-suffix", type=Path)
     parser.add_argument("--checkpoint-mode", choices=["historical", "sufficient", "repair"], default="historical")
     parser.add_argument("--element-compatibility", action="store_true")
+    parser.add_argument("--library", action="store_true")
     parser.add_argument("--skills", action="store_true")
     parser.add_argument("--three", action="store_true")
     parser.add_argument("--games", action="store_true")
@@ -1065,9 +1091,13 @@ if __name__ == "__main__":
     parser.add_argument("--step", action="store_true", help="Replay on the managed step scheduler")
     parser.add_argument("--long-course", action="store_true", help="Replay the 20-scene step course")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--database", help="Name of the isolated catalog test database")
     parser.add_argument("--api-port", type=int, default=8430)
     parser.add_argument("--web-port", type=int, default=5330)
     args = parser.parse_args()
+    if args.library and (not args.step or any((args.games, args.diagrams, args.long_course,
+                                            args.code_labs, args.three, args.widget_repair))):
+        parser.error("--library requires --step and its own fixed adapter")
     if args.step and (args.checkpoint_source or args.widget_repair):
         parser.error("Use the separate history and per-step repair tests for these legacy fixtures.")
     if args.long_course and not args.step:

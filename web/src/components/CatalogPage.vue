@@ -7,13 +7,16 @@ import {
   type PresetDemo, type ResourceType,
 } from "../api/catalog";
 import { downloadFile, notesUrl } from "../api/downloads";
+import { useLearningPosition } from "../lessons/learningPosition";
+import type { SharedCue } from '../lessons/analysisNavigation';
 import type { QuizSubmissionResult } from "../api/quiz";
 import AnimationPanel from "./AnimationPanel.vue";
 import LearningPathPanel from "./LearningPathPanel.vue";
 import KnowledgeExplorer from "./KnowledgeExplorer.vue";
 import PublishedLearningWorkspace from "./PublishedLearningWorkspace.vue";
 
-const emit = defineEmits<{ courseActive: [active: boolean] }>();
+const props = defineProps<{ guest?: boolean; resumeTarget?: SharedCue }>();
+const emit = defineEmits<{ back: []; node: [release: string, version: string, node: string]; login: [reason: string]; courseActive: [active: boolean] }>();
 const catalog = ref<CatalogListing | null>(null);
 const owner = ref("");
 const csrf = ref("");
@@ -28,6 +31,7 @@ const receipt = ref<QuizSubmissionResult | null>(null);
 const refreshToken = ref(0);
 const busy = ref(false);
 const error = ref("");
+const resumeNotice = ref("");
 const downloading = ref(false);
 const downloadError = ref("");
 let generation = 0;
@@ -35,6 +39,8 @@ let pendingEnrollment: { release: string; node: string; key: string; unitId?: st
 let pendingDemo: { unit: string; action: "begin" | "exit"; resource: ResourceType; revision: number; key: string } | null = null;
 const release = computed(() => catalog.value?.releases.find((item) => item.id === selectedRelease.value));
 const unitRelease = computed(() => catalog.value?.releases.find((item) => item.id === unit.value?.catalog_release_id));
+const position = useLearningPosition(() => owner.value && unit.value
+  ? { owner: owner.value, course: unit.value.catalog_release_id } : undefined, 'handout');
 const node = computed(() => unitRelease.value?.nodes.find((item) => item.id === unit.value?.knowledge_node_id));
 const demoActive = computed(() => classroom.value?.detour?.kind === "catalog_demo");
 const supportedAnimation = computed(() => ["linked-list-insertion", "linked-list-deletion"].includes(unit.value?.knowledge_node_id ?? ""));
@@ -64,8 +70,8 @@ async function openUnit(id: string, token: number): Promise<void> {
     resourceType.value = session.detour.return_point.resource_type;
   store(storageKey(), id);
 }
-async function initialize(): Promise<void> {
-  if (busy.value) return;
+async function initialize(forTarget = false): Promise<void> {
+  if (busy.value && !forTarget) return;
   const token = ++generation;
   busy.value = true; error.value = "";
   try {
@@ -77,6 +83,7 @@ async function initialize(): Promise<void> {
     if (token !== generation) return;
     catalog.value = listing;
     selectedRelease.value = listing.releases[0]?.id ?? "";
+    if (props.resumeTarget) return;
     const id = stored(storageKey());
     if (id && listing.status === "ready") {
       try { await openUnit(id, token); }
@@ -91,7 +98,7 @@ async function initialize(): Promise<void> {
   } catch (failure) { if (token === generation) error.value = message(failure); }
   finally { if (token === generation) busy.value = false; }
 }
-async function chooseNode(nodeId: string): Promise<void> {
+async function chooseNode(nodeId: string, resumed = false): Promise<void> {
   if (busy.value || !release.value || !csrf.value) return;
   const token = ++generation;
   busy.value = true; error.value = "";
@@ -103,10 +110,18 @@ async function chooseNode(nodeId: string): Promise<void> {
     pending.unitId = id;
     if (token !== generation) return;
     await openUnit(id, token);
+    if (token !== generation) return;
     pendingEnrollment = null;
+    if (resumed && !demoActive.value) selectResource("explanation");
+    if (!resumed && resourceType.value !== "exercise" && !demoActive.value) recordReading(nodeId);
   } catch (failure) { if (token === generation) error.value = message(failure); }
   finally { if (token === generation) busy.value = false; }
 }
+function openPrerequisite(nodeId: string) {
+  if (props.resumeTarget && release.value) emit('node', release.value.id, release.value.digest, nodeId);
+  else void chooseNode(nodeId);
+}
+
 async function chooseExplorerCourse(releaseId: string, nodeId: string): Promise<void> {
   if (busy.value || error.value || demoActive.value || !catalog.value?.releases.some(item => item.id === releaseId && item.nodes.some(node => node.id === nodeId))) return;
   selectedRelease.value = releaseId;
@@ -117,9 +132,16 @@ function selectResource(type: ResourceType): void {
   resourceType.value = type;
   if (unit.value) store(`${storageKey()}:tab:${unit.value.id}`, type);
 }
+function recordReading(anchor: string): void {
+  position.record({ action: 'chapter_selected', locator: { kind: 'handout', anchor } });
+}
+function selectReading(type: ResourceType): void {
+  selectResource(type);
+  if (type !== "exercise" && node.value) recordReading(node.value.id);
+}
 function restoredQuiz(result: QuizSubmissionResult): void { receipt.value = result; }
 function submittedQuiz(result: QuizSubmissionResult): void { receipt.value = result; refreshToken.value += 1; }
-async function toggleDemo(): Promise<void> {
+async function toggleDemo(resumed = false): Promise<void> {
   if (!unit.value || !classroom.value || busy.value) return;
   const token = generation;
   const action = demoActive.value ? "exit" : "begin";
@@ -134,6 +156,7 @@ async function toggleDemo(): Promise<void> {
     if (token !== generation) return;
     classroom.value = result.classroom;
     selectResource(result.return_resource_type);
+    if (action === "begin" && !resumed) recordReading("preset-demo");
     pendingDemo = null;
   } catch (failure) { if (token === generation) error.value = message(failure); }
   finally { if (token === generation) busy.value = false; }
@@ -146,7 +169,43 @@ async function downloadNotes(): Promise<void> {
   catch (failure) { if (unit.value?.id === id) downloadError.value = message(failure); }
   finally { downloading.value = false; }
 }
-onMounted(initialize);
+async function resumeShared() {
+  const target = props.resumeTarget;
+  if (!target) return;
+  unit.value = null; scene.value = null; demo.value = null; classroom.value = null;
+  resumeNotice.value = "";
+  if (!target.release) {
+    generation++;
+    busy.value = false;
+    error.value = "目前无法打开这门共享课程。";
+    return;
+  }
+  await initialize(true);
+  if (props.resumeTarget !== target || !owner.value || error.value) return;
+  selectedRelease.value = target.release;
+  const approved = release.value;
+  if (!approved || !approved.nodes.length) {
+    error.value = "目前无法打开这门共享课程。";
+    return;
+  }
+  const valid = (!target.version || target.version === approved.digest)
+    && (!target.anchor || target.anchor === "preset-demo" || approved.nodes.some(n => n.id === target.anchor));
+  resumeNotice.value = valid ? "" : "原位置不可用，已打开共享课程。";
+  const anchor = valid ? target.anchor : undefined;
+  const nodeId = anchor && anchor !== "preset-demo" ? anchor : approved.nodes[0]?.id;
+  if (!nodeId) return;
+  await chooseNode(nodeId, true);
+  if (props.resumeTarget === target && !error.value && !demoActive.value && anchor === "preset-demo") await toggleDemo(true);
+}
+onMounted(() => { void (props.resumeTarget ? resumeShared() : initialize()); });
+watch(() => props.resumeTarget, target => {
+  if (target) void resumeShared();
+  else {
+    generation++;
+    busy.value = false;
+    resumeNotice.value = "";
+  }
+});
 onBeforeUnmount(() => { generation += 1; });
 </script>
 
@@ -155,17 +214,31 @@ onBeforeUnmount(() => { generation += 1; });
     class="catalog-desk"
     :aria-busy="busy"
   >
+    <p
+      v-if="resumeNotice"
+      role="status"
+    >
+      {{ resumeNotice }}
+    </p>
+    <button
+      v-if="resumeTarget"
+      type="button"
+      class="secondary"
+      @click="emit('back')"
+    >
+      返回共享课程
+    </button>
     <header class="catalog-masthead">
       <div>
         <p class="catalog-eyebrow">
           启智学伴 · 数据结构
-        </p><h1>课程目录</h1>
+        </p><h1>{{ resumeTarget ? '共享课程' : '课程目录' }}</h1>
       </div>
       <p>从一个知识点开始，读代码、做练习、看动画。</p>
       <button
         type="button"
         :disabled="busy"
-        @click="initialize"
+        @click="props.resumeTarget ? resumeShared() : initialize()"
       >
         重新读取
       </button>
@@ -184,7 +257,7 @@ onBeforeUnmount(() => { generation += 1; });
       正在准备课程。
     </p>
     <KnowledgeExplorer
-      v-if="csrf && catalog"
+      v-if="csrf && catalog && !resumeTarget"
       :csrf-token="csrf"
       :catalog="catalog"
       :catalog-ready="!busy && !error && !demoActive"
@@ -196,16 +269,18 @@ onBeforeUnmount(() => { generation += 1; });
       @learn="chooseExplorerCourse"
     />
     <section
-      v-if="catalog?.status === 'not_ready'"
+      v-if="catalog?.status === 'not_ready' && !resumeTarget"
       class="catalog-empty"
     >
       <h2>课程正在准备</h2><p>内容完成审核后会出现在目录中。可稍后重新读取。</p>
     </section>
     <div
-      v-else-if="catalog?.status === 'ready'"
+      v-else-if="catalog?.status === 'ready' && (!resumeTarget || unit)"
       class="catalog-layout"
+      :class="{ 'catalog-target': resumeTarget }"
     >
       <aside
+        v-if="!resumeTarget"
         class="catalog-list"
         aria-label="数据结构课程目录"
       >
@@ -269,7 +344,7 @@ onBeforeUnmount(() => { generation += 1; });
                 :key="id"
                 type="button"
                 :disabled="busy || Boolean(demoActive)"
-                @click="chooseNode(id)"
+                @click="openPrerequisite(id)"
               >
                 {{ unitRelease?.nodes.find(item => item.id === id)?.name }}
               </button>
@@ -279,14 +354,14 @@ onBeforeUnmount(() => { generation += 1; });
             <button
               type="button"
               :disabled="busy"
-              @click="toggleDemo"
+              @click="toggleDemo()"
             >
               {{ demoActive ? '退出演示，返回学习' : '查看数组 vs 链表预设演示' }}
             </button>
             <button
               type="button"
               :disabled="downloading"
-              @click="downloadNotes"
+              @click="guest ? emit('login', '登录后下载笔记') : downloadNotes()"
             >
               {{ downloading ? '正在下载' : '下载 Markdown 笔记' }}
             </button>
@@ -319,7 +394,7 @@ onBeforeUnmount(() => { generation += 1; });
               :resources="scene.resources"
               :csrf-token="csrf"
               :selected-resource="resourceType"
-              @resource-selected="selectResource"
+              @resource-selected="selectReading"
               @quiz-submitted="submittedQuiz"
               @quiz-restored="restoredQuiz"
             />
@@ -330,8 +405,16 @@ onBeforeUnmount(() => { generation += 1; });
             >
               最近练习：{{ receipt.correct_count }} / {{ receipt.question_count }} 题正确。完成练习与掌握度分别记录。
             </p>
+            <button
+              v-if="guest && resourceType === 'exercise'"
+              class="secondary"
+              type="button"
+              @click="emit('login', '登录后使用 AI 讲解')"
+            >
+              AI 讲解
+            </button>
             <AnimationPanel
-              v-if="supportedAnimation"
+              v-if="supportedAnimation && !guest"
               :key="unit.id"
               :unit-id="unit.id"
               :node-id="unit.knowledge_node_id"
@@ -342,6 +425,7 @@ onBeforeUnmount(() => { generation += 1; });
             />
           </div>
           <LearningPathPanel
+            v-if="!guest"
             :key="unit.id"
             :target-node-id="unit.knowledge_node_id"
             :csrf-token="csrf"
@@ -381,6 +465,7 @@ onBeforeUnmount(() => { generation += 1; });
 .catalog-demo h3, .catalog-demo h4 { margin: 0 0 8px; }
 .catalog-demo p { white-space: pre-wrap; }
 .catalog-lesson :deep(pre) { white-space: pre; overflow-x: auto; padding: 16px; background: #eaf0f2; font-family: 'SFMono-Regular', Consolas, monospace; font-size: 13px; line-height: 1.7; }
+.catalog-layout.catalog-target { grid-template-columns:minmax(0,1fr); }
 .catalog-lesson :deep(.published-workspace nav) { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .catalog-lesson :deep(.quiz-question) { border-top: 1px solid #cbd6d4; padding: 18px 0; }
 .catalog-lesson :deep(.quiz-question input) { display: block; width: 100%; max-width: 500px; padding: 9px; margin-top: 10px; font: inherit; }

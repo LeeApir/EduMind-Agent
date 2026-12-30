@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.product_mode import course_generation_enabled, procedural_skill_enabled
 from app.models.course_generation_job import CourseGenerationJob as Job
-from app.services.course_protocol import Branch
+from app.services.course_protocol import Branch, DemoJobs
 from app.services.course_step_settlement import (
     DispatchUnavailable,
     Reservation,
@@ -119,6 +119,30 @@ async def read_dispatch_scope(db: AsyncSession, scope: JobScope) -> DispatchScop
     )
 
 
+async def owner_dispatch_pool(db: AsyncSession, owner_id: UUID) -> UUID:
+    # Job scopes for one owner can be created simultaneously by different workers.
+    await query(
+        db,
+        "SELECT pg_advisory_xact_lock(hashtextextended(CAST(:owner AS text), 159))",
+        owner=str(owner_id),
+    )
+    owner = await one(
+        db, "SELECT pool_id FROM om_runtime_owners WHERE owner_id=:owner", owner=owner_id
+    )
+    owner_pool = owner["pool_id"] if owner else uuid4()
+    if owner is None:
+        await query(
+            db, "INSERT INTO om_run_pools(id,scope,capacity) VALUES (:id,'owner',2)", id=owner_pool
+        )
+        await query(
+            db,
+            "INSERT INTO om_runtime_owners(owner_id,pool_id) VALUES (:owner,:id)",
+            owner=owner_id,
+            id=owner_pool,
+        )
+    return owner_pool
+
+
 async def bind_dispatch_scope(
     db: AsyncSession,
     scope: JobScope,
@@ -145,26 +169,7 @@ async def bind_dispatch_scope(
             )
             return DispatchScope(scope, grant, existing.pools)
         return existing
-    # Job scopes for one owner can be created simultaneously by different workers.
-    await query(
-        db,
-        "SELECT pg_advisory_xact_lock(hashtextextended(CAST(:owner AS text), 159))",
-        owner=str(scope.owner),
-    )
-    owner = await one(
-        db, "SELECT pool_id FROM om_runtime_owners WHERE owner_id=:owner", owner=scope.owner
-    )
-    owner_pool = owner["pool_id"] if owner else uuid4()
-    if owner is None:
-        await query(
-            db, "INSERT INTO om_run_pools(id,scope,capacity) VALUES (:id,'owner',2)", id=owner_pool
-        )
-        await query(
-            db,
-            "INSERT INTO om_runtime_owners(owner_id,pool_id) VALUES (:owner,:id)",
-            owner=scope.owner,
-            id=owner_pool,
-        )
+    owner_pool = await owner_dispatch_pool(db, scope.owner)
     if grant is None:
         grant = uuid4()
         await query(
@@ -201,18 +206,37 @@ async def bind_dispatch_scope(
     )
 
 
-async def attach_new_step_job(db: AsyncSession, job: Job) -> None:
-    dispatch = await bind_dispatch_scope(db, JobScope(job.user_id, job.id))
+async def attach_new_step_job(
+    db: AsyncSession, job: Job, *, grant: UUID | None = None,
+) -> None:
+    dispatch = await bind_dispatch_scope(db, JobScope(job.user_id, job.id), grant=grant)
     if dispatch is None:
         raise DispatchUnavailable("common dispatch is not active")
     job.scheduler_version = job.handout_scheduler_version = 2
     job.class_policy = job.handout_policy = "step"
+    from app.services.course_continuation import continuation_rollout
+    from app.services.course_output import require_course_output
+    from app.services.course_step_retry import CREATION_NOTICE_KEY, POLICY_KEY, RISK_AUTHORIZED_KEY
+    from app.services.generation_output_policy import OutputProtocol
+
+    from app.services.account_course_output import JOB_BINDINGS, account_branch_output, enabled, new_bindings
+
+    if enabled() and grant is None:
+        job.progress = {**job.progress, JOB_BINDINGS: await new_bindings(db, job.user_id)}
+        output = await account_branch_output(db, job, "classroom")
+    else:
+        output = require_course_output(OutputProtocol.RESPONSES)
     job.progress = {
         **job.progress,
+        "generation_output_binding": output.binding,
         "automatic_retries": True,
         "remaining_step_calls": 1,
         "handout": {"status": "waiting"},
     }
+    if continuation_rollout():
+        job.progress = {
+            **job.progress, POLICY_KEY: 1, RISK_AUTHORIZED_KEY: True, CREATION_NOTICE_KEY: True,
+        }
     if procedural_skill_enabled() and not job.progress.get("task_engine_mode"):
         job.progress = {**job.progress, "auto_procedural_skill": True}
     for branch in ("classroom", "handout"):
@@ -341,16 +365,25 @@ async def finish_legacy(
 
 
 async def dispatch_next(
-    sessions: async_sessionmaker[AsyncSession], branch: Branch | None = None
+    sessions: async_sessionmaker[AsyncSession], branch: Branch | None = None,
+    *, demo: DemoJobs | None = None,
 ) -> bool:
     """Select and claim one turn. Only the settlement store can grant model capacity."""
     from app.core import provider_factory
+    from app.services.account_course_output import JOB_BINDINGS, account_reply, enabled, wire_gateway
+    from app.services.course_continuation import continuation_available, register_historical_loss
+    from app.services.course_future_output import branch_output
+    from app.services.generation_output_policy import OutputProtocol
     from app.services.course_step_recovery import expired_branch, recover_expired
+    from app.services.course_step_settlement import GrantUnavailable
     from app.services.course_step_worker import LimitedStepWorker
+    from app.services.provider_gateway import ProviderError
 
     if course_generation_enabled():
         async with sessions.begin() as db:
-            expired = await expired_branch(db, branch)
+            if not enabled() and branch != "handout" and await register_historical_loss(db, demo):
+                return True
+            expired = await expired_branch(db, branch, demo, account_only=enabled() and demo is None)
             if expired is not None:
                 scope = await read_dispatch_scope(
                     db, JobScope(expired["owner_id"], expired["job_id"])
@@ -361,13 +394,27 @@ async def dispatch_next(
                     return True
 
     async with sessions.begin() as db:
+        # Serialize managed admission across processes without holding provider
+        # locks or doing network work in the admission transaction.
+        await query(db, "SELECT pg_advisory_xact_lock(77163)")
         item = await one(
             db,
-            """
+            f"""
             SELECT b.owner_id,b.job_id,b.branch FROM om_run_branches b
             JOIN om_runtime_jobs j USING (owner_id,job_id)
-            JOIN om_course_jobs c ON c.id=b.job_id
+            JOIN om_course_jobs c ON c.id=b.job_id AND c.user_id=b.owner_id
+            JOIN users u ON u.id=b.owner_id AND u.kind='account'
             WHERE b.state='queued' AND (CAST(:branch AS text) IS NULL OR b.branch=:branch)
+              AND (NOT :account_only OR c.progress ? :binding_key)
+              {demo.filter() if demo else ''}
+              AND (b.branch<>'classroom' OR (
+                (SELECT count(*) FROM om_run_branches active
+                 WHERE active.branch='classroom' AND active.state='running'
+                   AND active.lease_until>clock_timestamp()) < 4
+                AND (SELECT count(*) FROM om_run_branches active
+                     WHERE active.branch='classroom' AND active.state='running'
+                       AND active.lease_until>clock_timestamp() AND active.owner_id=b.owner_id) < 2
+              ))
               AND NOT EXISTS (SELECT 1 FROM om_run_steps s
                 WHERE s.job_id=b.job_id AND s.owner_id=b.owner_id
                   AND (s.kind='handout')=(b.branch='handout') AND s.state='retry_wait'
@@ -388,7 +435,8 @@ async def dispatch_next(
               c.created_at,c.id,b.last_turn_at NULLS FIRST,b.branch
             LIMIT 1 FOR UPDATE OF c SKIP LOCKED
         """,
-            branch=branch,
+            branch=branch, account_only=enabled() and demo is None, binding_key=JOB_BINDINGS,
+            **(demo.params() if demo else {}),
         )
         if item is None:
             return False
@@ -396,19 +444,53 @@ async def dispatch_next(
         if dispatch is None:
             return False
 
+        job = await db.get(Job, item["job_id"])
+        if job is None:
+            return False
+        output = None
+        denied = None
+        try:
+            output, _ = await branch_output(
+                db, job, item["branch"], required=continuation_available(job),
+            )
+        except (ProviderError, GrantUnavailable) as error:
+            denied = error
         gateway = None
 
         def check_provider() -> None:
             nonlocal gateway
             if gateway is None:
-                gateway = provider_factory.build_default_provider_gateway()
+                if denied is not None:
+                    raise denied
+                if JOB_BINDINGS in job.progress:
+                    assert output is not None
+                    route = next(iter(output.routes.values()))
+                    gateway = wire_gateway(output, route.endpoint)
+                elif output is None:
+                    gateway = provider_factory.build_default_provider_gateway()
+                else:
+                    gateway = provider_factory.build_default_provider_gateway(
+                        output_routes=output.routes,
+                    )
 
         async def reply(request: TextRequest) -> TextResult:
+            if JOB_BINDINGS in job.progress:
+                return await account_reply(sessions, job, item["branch"], request)
             assert gateway is not None
             return await gateway.generate_text(request, retry_safe=False)
 
+        def active_gateway():
+            check_provider()
+            assert gateway is not None
+            return gateway
+
+        if JOB_BINDINGS in job.progress:
+            dispatch = DispatchScope(dispatch.scope, (await one(db, """
+                SELECT grant_id FROM om_run_branches WHERE owner_id=:owner AND job_id=:job AND branch=:branch
+            """, **dispatch.scope.params(), branch=item["branch"]))["grant_id"], dispatch.pools)
         runner = LimitedStepWorker(
-            sessions, dispatch, reply, managed=True, check_provider=check_provider
+            sessions, dispatch, reply, managed=True, check_provider=check_provider,
+            output_gateway=active_gateway,
         )
         lease = await runner.claim(db, item["branch"])
     return await runner.run_claimed(lease)

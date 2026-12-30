@@ -1,6 +1,6 @@
 """Server-only composition root for configured Provider Gateway calls."""
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from os import getenv
 
@@ -15,6 +15,7 @@ from app.core.provider_target import (
     target_policy_from_environment,
 )
 from app.core.temporary_credentials import TemporaryCredentialRegistry
+from app.services.generation_output_policy import OutputProtocol, OutputRoute
 from app.services.provider_connection_dispatch import (
     AttemptAuthorizer,
     ConnectionOperation,
@@ -47,9 +48,17 @@ def build_server_provider_gateway(
     return ProviderGateway(adapter_factory(settings, guard))
 
 
-def build_default_provider_gateway() -> ProviderGateway:
+def build_default_provider_gateway(
+    *, output_routes: Mapping[OutputProtocol, OutputRoute] | None = None,
+) -> ProviderGateway:
     """Compose the one configured P0 network adapter behind the neutral Gateway."""
-    return build_server_provider_gateway(configured_provider_adapter)
+    if output_routes is None:
+        return build_server_provider_gateway(configured_provider_adapter)
+    return build_server_provider_gateway(
+        lambda settings, guard: configured_provider_adapter(
+            settings, guard, output_routes=output_routes,
+        ),
+    )
 
 
 def configured_provider_adapter(
@@ -57,18 +66,26 @@ def configured_provider_adapter(
     guard: ProviderTargetGuard,
     *,
     reasoning_effort: str = "none",
+    output_routes: Mapping[OutputProtocol, OutputRoute] | None = None,
 ) -> ProviderAdapter:
     from app.services.deepseek_responses import DeepSeekResponsesAdapter
 
     mode = getenv("EDUMIND_PROVIDER_STRUCTURED_TRANSPORT", "responses_json_schema")
+    routes = output_routes or {}
     if mode == "responses_json_schema":
-        return DeepSeekResponsesAdapter(settings, guard, reasoning_effort=reasoning_effort)
+        return DeepSeekResponsesAdapter(
+            settings, guard, reasoning_effort=reasoning_effort,
+            output_route=routes.get(OutputProtocol.RESPONSES),
+        )
     if mode == "beta_tools":
         if reasoning_effort != "none":
             raise ProviderError(ProviderErrorCode.CAPABILITY_UNAVAILABLE)
         from app.services.deepseek_beta_tools import DeepSeekBetaToolsAdapter
 
-        return DeepSeekBetaToolsAdapter(settings, guard)
+        return DeepSeekBetaToolsAdapter(
+            settings, guard, responses_route=routes.get(OutputProtocol.RESPONSES),
+            beta_route=routes.get(OutputProtocol.BETA_TOOLS),
+        )
     raise ProviderError(ProviderErrorCode.CONFIGURATION_MISSING)
 
 

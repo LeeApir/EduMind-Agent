@@ -413,6 +413,8 @@ class SelectedDSLFlow:
                 isinstance(now, datetime)
                 and operation is not None
                 and session is not None
+                and session.kind == "account"
+                and session.revoked_at is None
                 and operation.user_id == self.identity.user_id
                 and operation.originating_session_hash == self.identity.session_hash
                 and operation.execution_token == self.operation.execution_token

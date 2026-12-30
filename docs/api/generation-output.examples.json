@@ -1,0 +1,723 @@
+{
+  "format": "generation-output.examples/1",
+  "baseline": "2e8cfc30",
+  "scope": "离线断言，所有别名、窗口、用量、内容和授权均为合成输入。仅作测试输入。旧行为按基线源码与既有测试推导。目标依据 PRD §9.1，策略具体参数待 T130 对齐。",
+  "replay": {
+    "setup": "每例独立。按 surfaces.tests 的现有工厂映射别名为测试 UUID，绑定同一账号、课程、版本和派发记录。input 覆盖 defaults，数组整体替换。checkpoint 是逻辑种子，不直接写入数据库。使用现有工厂补足合法材料和审核结果。",
+    "events": "先装载历史 history（已发生，不再调用），再按 events 顺序驱动。dispatch 为此次固定网关必须观察到的顺序，每项恰好一次，空数组即零出站。只运行至 expect.boundary，冻结无关消费者、预取和后续阶段。GET、刷新和重复点击不增加调用。每例任何未列出调用都失败。",
+    "tokens": "固定计量器直接返回合成 token 数，不以字符数推算。window 四元组依次为模型输出上界、扣除输入和安全余量后的剩余上下文、该用途已授权可用输出、协议及下游可接纳上界。均已扣除适用占用，取最小值仅为本例硬边界，不规定首次请求值。null 表示未核实。need 是完成合成结果所需的输出，不能把需求当作授权。",
+    "checks": "expect 是业务断言，不序列化给客户端。展示文案为语义，字段路径见 surfaces。dispatch 内 min/max 约束实际出站和对应预留，终态按实际回执结算一次，缺报保持未知。ok 使用该阶段现有合法夹具，未完成片段永不作为 ok。",
+    "checkpoint": "base 仅继承命名种子。初始化 S7 时顺接 next、tail。旧状态从 S7_old 重建，已有步骤从 history 重建。每个失败片段都视为不可用，即使能局部解析。step 为测试阶段别名，不新增协议字段。自动情形在原次数允许且可提高上限时比较前次请求，允许首次即给足的实现用历史种子复现。",
+    "actions": {
+      "deliver": "投递历史末次已确认的终态并执行现有调度，不再派发历史请求",
+      "click": "在可继续状态下执行 surfaces.write",
+      "duplicate": "以相同身份、修订和幂等键重复上次点击",
+      "refresh": "重新挂载后只读状态",
+      "restart": "重启消费者，保留同一账本",
+      "tick": "驱动一个指定步骤",
+      "late": "原 attempt 的迟到终态，不新增请求",
+      "revoke": "撤销当前用途授权",
+      "switch": "切换到 learner-02，无权访问原课程",
+      "poll": "再次读取同一状态"
+    },
+    "remaining_attempts": "本次观察中该步骤剩余合法尝试数，包含精简重试，绝不重置业务计数。history 的上限为历史值，当前窗口只约束新增调用。无特殊标注时其他业务条件全部满足。",
+    "legacy": "legacy 是核对点，不表示已在旧环境实际运行全部样例。对照源位于 backend/app/services/ 下，按 surface 分组。",
+    "history": "history 仅列紧邻观察点的相关调用。deliver 时末条回执刚到，尚未消费。无 deliver 时已处理至输入指定的检查点。lost 和 timeout 均无可信终态，late 必须按原 attempt 结算。remaining_attempts 仅限自动或本人已允许的本次步骤，不代表新的授权。",
+    "acceptance": "need 用于模拟特定成功路径，min 为本例成功的必要值，不是通用选窗下限。compact 只覆盖精简可行的输入，不强制分段实现的请求数。未给出的授权、独立审核与本地检查由工厂按成功路径补齐，观察点之前禁止跳过任何检查。",
+    "repair": "repair 的 attempts_q8 默认指 deliver 前已处理次数。若有 input.attempts_before_delivery 则覆盖此值。deliver 只计末次回执一次。"
+  },
+  "defaults": {
+    "actor": "learner-01",
+    "owner": "learner-01",
+    "course": "banker",
+    "version": 1,
+    "protocol": "responses",
+    "provider": "fixture",
+    "model": "synthetic-large",
+    "window": [
+      32768,
+      24576,
+      16384,
+      16384
+    ],
+    "automatic": true,
+    "permission": true,
+    "settled": true,
+    "remaining_attempts": 1,
+    "history": []
+  },
+  "materials": {
+    "banker": "银行家算法：以可用资源和剩余需求检查安全序列",
+    "stack": "栈：判断后进先出的弹出次序",
+    "prefix": [
+      {
+        "id": "s1",
+        "order": 1,
+        "title": "资源种类",
+        "type": "slide",
+        "saved": true
+      },
+      {
+        "id": "s2",
+        "order": 2,
+        "title": "可用向量",
+        "type": "slide",
+        "saved": true
+      },
+      {
+        "id": "s3",
+        "order": 3,
+        "title": "最大需求",
+        "type": "slide",
+        "saved": true
+      },
+      {
+        "id": "s4",
+        "order": 4,
+        "title": "已分配资源",
+        "type": "slide",
+        "saved": true
+      },
+      {
+        "id": "s5",
+        "order": 5,
+        "title": "剩余需求",
+        "type": "slide",
+        "saved": true
+      },
+      {
+        "id": "s6",
+        "order": 6,
+        "title": "初始工作向量",
+        "type": "slide",
+        "saved": true
+      },
+      {
+        "id": "s7",
+        "order": 7,
+        "title": "寻找可完成进程",
+        "type": "slide",
+        "saved": true
+      }
+    ],
+    "next": {
+      "id": "s8",
+      "order": 8,
+      "title": "试分配后检查安全性",
+      "type": "interactive",
+      "widget_type": "simulation"
+    },
+    "tail": [
+      "回收资源",
+      "判断安全序列"
+    ],
+    "original": "stack-q1",
+    "submission": "submission-stack-01",
+    "exercise": "practice-01",
+    "attempt": "stack-a1",
+    "checkpoints": {
+      "S7": {
+        "prefix_count": 7,
+        "scenes_completed": 7,
+        "scene_order": 8,
+        "material": "prefix",
+        "plan_revision": 1,
+        "scheduler_version": 2,
+        "class_policy": "step",
+        "stage": "scene-content",
+        "widget_type": "simulation",
+        "remaining_scenes": 3
+      },
+      "S7_old": {
+        "base": "S7",
+        "status": "failed",
+        "failure_code": "OUTPUT_TRUNCATED",
+        "last_failure_code": "OUTPUT_TRUNCATED",
+        "resume_blocker": "OUTPUT_TRUNCATED",
+        "request_pending": false,
+        "issues": [],
+        "local_candidate_step": null
+      },
+      "slide": {
+        "prefix_count": 7,
+        "stage": "scene-content",
+        "scene_order": 8,
+        "type": "slide",
+        "topic": "安全序列推导"
+      },
+      "speech": {
+        "prefix_count": 7,
+        "stage": "scene-actions",
+        "scene_order": 8,
+        "content_accepted": true,
+        "content": "s8"
+      },
+      "handout": {
+        "outline_accepted": true,
+        "handout_ready": false
+      },
+      "questions": {
+        "course_complete": true,
+        "topics_accepted": true,
+        "paper_published": false
+      },
+      "repair": {
+        "base": "questions",
+        "approved": [
+          "q1",
+          "q2",
+          "q3",
+          "q4",
+          "q5",
+          "q6",
+          "q7"
+        ],
+        "missing": [
+          "q8"
+        ],
+        "attempts_q8": 2
+      },
+      "followup": {
+        "paper_published": true,
+        "submission": "submission-stack-01",
+        "item": "stack-q1",
+        "answered": true,
+        "incorrect": true
+      },
+      "personal": {
+        "exercise": "practice-01",
+        "goal": "pop-order",
+        "attempts": 0,
+        "submitted": false
+      },
+      "profile": {
+        "auto_evaluation": true
+      }
+    }
+  },
+  "signals": {
+    "length": {
+      "protocol": "chat_completions",
+      "fragment": {
+        "choices": [
+          {
+            "finish_reason": "length",
+            "message": {
+              "content": "{\"title\":\"安全性"
+            }
+          }
+        ]
+      },
+      "normalized": "OUTPUT_TOKEN_LIMIT"
+    },
+    "limit": {
+      "protocol": "responses",
+      "fragment": {
+        "status": "incomplete",
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "output": []
+      },
+      "normalized": "OUTPUT_TOKEN_LIMIT"
+    },
+    "invalid": {
+      "protocol": "chat_completions",
+      "fragment": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "message": {
+              "content": "{\"title\":"
+            }
+          }
+        ]
+      },
+      "confirmed_truncation": false
+    },
+    "timeout": {
+      "exception": "TimeoutError",
+      "terminal_receipt": false
+    },
+    "lost": {
+      "exception": "ConnectionError",
+      "terminal_receipt": false
+    },
+    "ok": {
+      "fixture": "valid_for_stage",
+      "terminal_receipt": true
+    },
+    "incomplete": {
+      "protocol": "responses",
+      "fragment": {
+        "status": "incomplete",
+        "incomplete_details": {
+          "reason": "other"
+        }
+      },
+      "normalized": "RESPONSE_INCOMPLETE",
+      "confirmed_truncation": false
+    }
+  },
+  "invariants": [
+    "前缀按 ID、顺序和内容摘要逐项不变。不得重建已通过的步骤、题目或讲义。",
+    "截断片段、未完成 JSON、未审核候选和未通过播放检查的场景不得发布。分段也需整体验收。",
+    "不新增作答、错题或掌握度证据。不改变原卷或已发布材料。",
+    "每次实际派发前重新核权，独立用途逐次核账。未决不重派，失权后迟到结果只结算。",
+    "学生端不显示 token、额度、内部错误码、失败原件或私有答案。"
+  ],
+  "surfaces": {
+    "classroom": {
+      "read": "GET /api/om-course-jobs/{course}/classroom",
+      "write": "POST /api/om-course-jobs/{course}/resume",
+      "gate": "job.status=failed，job.resume_available=true，job.resume_blocker 为空，且 GET /api/course-library/courses/{course} 的 actions 包含 resume_generation。用当前 revision 和同一幂等键。",
+      "ui": "继续生成 / 重新读取进度",
+      "tests": [
+        "backend/tests/test_course_generation_jobs.py",
+        "backend/tests/test_course_step_recovery.py",
+        "web/tests/generated-course-navigation.spec.ts",
+        "web/tests/e2e/library_generation.py",
+        "backend/tests/test_course_step_store.py"
+      ]
+    },
+    "handout": {
+      "read": "GET /api/om-course-jobs/{course}/handout",
+      "write": "POST /api/om-course-jobs/{course}/handout/retry",
+      "gate": "status=failed，retry_available=true，核对 retry_blocker、revision 与幂等键。",
+      "ui": "重试讲义 / 重新读取",
+      "tests": [
+        "backend/tests/test_course_generation_jobs.py",
+        "web/tests/course-handout.spec.ts"
+      ]
+    },
+    "quiz": {
+      "read": "GET /api/courses/{course}/basic-quiz",
+      "write": "POST /api/courses/{course}/basic-quiz/prepare",
+      "gate": "失败续轮限无已发布卷且 state=failed、retryable=true。unknown 只读。",
+      "ui": "继续生成",
+      "tests": [
+        "backend/tests/test_basic_quiz_worker.py",
+        "backend/tests/test_basic_quiz_api.py",
+        "web/tests/basic-quiz-review.spec.ts"
+      ]
+    },
+    "followup": {
+      "read": "GET /api/courses/{course}/basic-quiz/submissions/{submission}/items/{item}/{kind}",
+      "write": "POST 同一路径",
+      "gate": "kind 为 explanation 或 variant。idle 本人触发，failed 且 retryable 才继续，unknown 只读。",
+      "ui": "开始生成 / 继续生成",
+      "tests": [
+        "backend/tests/test_quiz_followup_worker.py",
+        "web/tests/quiz-followup.spec.ts"
+      ]
+    },
+    "personal": {
+      "read": "GET /api/courses/{course}/personalized-practice/{exercise}",
+      "write": "POST /api/courses/{course}/personalized-practice/{exercise}/continue",
+      "gate": "首次由本人 POST 集合路径，失败时按原 exercise_id、generation 与 retryable 续做，unknown 只读。",
+      "ui": "继续生成",
+      "tests": [
+        "backend/tests/test_personalized_generation.py",
+        "web/tests/personalized-practice.spec.ts"
+      ]
+    },
+    "profile": {
+      "gate": "仅独立授权的自动评价，禁止借课堂或测验授权。",
+      "ui": "保留上次有效评价",
+      "tests": [
+        "backend/tests/test_evaluation_worker.py"
+      ]
+    }
+  },
+  "legacySources": {
+    "classroom": [
+      "course_generation_jobs.py:step_output_limit",
+      "course_step_commands.py:check_step_resume",
+      "course_step_retry.py:schedule_retry",
+      "course_step_worker.py:STAGES"
+    ],
+    "handout": [
+      "course_handouts.py",
+      "course_step_retry.py:schedule_retry"
+    ],
+    "quiz": [
+      "basic_quiz_worker.py"
+    ],
+    "followup": [
+      "quiz_followup_worker.py"
+    ],
+    "personal": [
+      "personalized_worker.py"
+    ],
+    "profile": [
+      "evaluation_worker.py"
+    ],
+    "transport": [
+      "provider_protocol.py:normal_finish",
+      "deepseek_responses.py",
+      "provider_gateway.py:P0_DEFAULT_MAX_OUTPUT_TOKENS"
+    ]
+  },
+  "cases": [
+    {
+      "id": "sim-legacy-resume",
+      "surface": "classroom",
+      "step": "content",
+      "input": {"checkpoint":"S7_old","history":[{"cap":8192,"signal":"limit"}],"need":10000,"revision":5,"key":"resume-8","automatic":false},
+      "events": ["refresh","click","duplicate","refresh","tick"],
+      "legacy": "旧 step 检查点满足第八幕仿真特例，人工续做仍按 8192 预检。",
+      "dispatch": [{"step":"content","min":10000,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"content_accepted","action":"正在生成第八幕","additional_calls":1,"prefix_count":7,"scene_order":8,"accepted_commands":1,"actions_required":true}
+    },
+    {
+      "id": "sim-auto",
+      "surface": "classroom",
+      "step": "content",
+      "input": {"checkpoint":"S7","history":[{"cap":8192,"signal":"limit"}],"need":10000},
+      "events": ["deliver","tick"],
+      "legacy": "仿真正文特例为 8192，step 的 OUTPUT_TRUNCATED 不在自动重试集合。",
+      "dispatch": [{"step":"content","min":10000,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"content_accepted","action":"自动恢复中","additional_calls":1,"prefix_count":7,"scene_order":8,"actions_required":true}
+    },
+    {
+      "id": "sim-commit",
+      "surface": "classroom",
+      "step": "actions",
+      "input": {"checkpoint":"speech","need":1800,"content":"s8"},
+      "events": ["tick"],
+      "legacy": "讲稿上限 4096，正文和动作均通过后保存。",
+      "dispatch": [{"step":"actions","min":1800,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"scene_validated_and_saved","action":"已完成 8/10 幕","additional_calls":1,"prefix_count":8,"append":["s8"],"local_checks":["schema","playback"],"course_published":false}
+    },
+    {
+      "id": "slide-large",
+      "surface": "classroom",
+      "step": "content",
+      "input": {"checkpoint":"slide","protocol":"chat_completions","history":[{"cap":4096,"signal":"length"}],"need":9500},
+      "events": ["deliver","tick"],
+      "legacy": "普通课件上限 4096，旧仿真特例也不足以容纳 9500。",
+      "dispatch": [{"step":"content","min":9500,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"content_accepted","action":"自动恢复中","additional_calls":1,"prefix_count":7,"scene_order":8,"actions_required":true}
+    },
+    {
+      "id": "speech-only",
+      "surface": "classroom",
+      "step": "actions",
+      "input": {"checkpoint":"speech","history":[{"cap":4096,"signal":"limit"}],"need":6200},
+      "events": ["deliver","tick"],
+      "legacy": "scene-actions 固定 4096，截断不触发扩窗。",
+      "dispatch": [{"step":"actions","min":6200,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"scene_validated_and_saved","action":"已完成 8/10 幕","additional_calls":1,"prefix_count":8,"content_calls":0,"append":["s8"],"local_checks":["schema","playback"]}
+    },
+    {
+      "id": "handout-only",
+      "surface": "handout",
+      "step": "handout",
+      "input": {"checkpoint":"handout","history":[{"cap":4096,"signal":"limit"}],"need":5500},
+      "events": ["deliver","tick"],
+      "legacy": "旧讲义截断后等待重试讲义，不重建课堂。",
+      "dispatch": [{"step":"handout","min":5500,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"ready","action":"阅读讲义","additional_calls":1,"classroom_revision_changed":false,"validated":true}
+    },
+    {
+      "id": "outline-small",
+      "surface": "classroom",
+      "step": "outline",
+      "input": {"checkpoint":null,"window":[4096,1800,4096,4096],"need":1200},
+      "events": ["tick"],
+      "legacy": "旧默认值 4096 不能直接代表剩余上下文。",
+      "dispatch": [{"step":"outline","min":1200,"max":1800,"signal":"ok"}],
+      "expect": {"boundary":"outline_accepted","action":"已生成大纲","additional_calls":1,"prefix_count":0}
+    },
+    {
+      "id": "at-cap-compact",
+      "surface": "classroom",
+      "step": "content",
+      "input": {"checkpoint":"slide","window":[8192,12000,12000,12000],"history":[{"cap":8192,"signal":"limit"}],"need":9700,"compact_need":5800,"fixture_strategy":"compact"},
+      "events": ["deliver","tick"],
+      "legacy": "普通课件旧默认 4096，本例注入已到上界的终态。",
+      "dispatch": [{"step":"content","min":5800,"max":8192,"signal":"ok","changed_input":true}],
+      "expect": {"boundary":"content_accepted","action":"自动恢复中","additional_calls":1,"prefix_count":7,"actions_required":true,"omit_required_content":false}
+    },
+    {
+      "id": "compact-exhausted",
+      "surface": "classroom",
+      "step": "content",
+      "input": {"checkpoint":"slide","window":[8192,12000,12000,12000],"history":[{"cap":8192,"signal":"limit"}],"need":9700,"compact_need":9000,"fixture_strategy":"compact","manual_eligible":true,"next_manual_strategy":"replan_compact"},
+      "events": ["deliver","tick","refresh"],
+      "legacy": "普通课件截断无通用自动精简流程。",
+      "dispatch": [{"step":"content","min":1,"max":8192,"changed_input":true,"signal":"limit"}],
+      "expect": {"boundary":"failed","action":"继续生成","additional_calls":1,"prefix_count":7,"resume_available":true,"partial_published":false}
+    },
+    {
+      "id": "unknown-capability",
+      "surface": "classroom",
+      "step": "content",
+      "input": {"checkpoint":"S7","window":[null,null,16384,16384],"model":"unregistered","verified_fallback":false,"permission":true,"policy_requires_verified_model":true},
+      "events": ["tick","refresh"],
+      "legacy": "旧仿真初值不按能力选择。本例无可验证的协议或降级配置，不能将未知值当作大窗口。",
+      "dispatch": [],
+      "expect": {"boundary":"blocked","action":"说明尚无可用模型配置","additional_calls":0,"prefix_count":7}
+    },
+    {
+      "id": "no-room",
+      "surface": "classroom",
+      "step": "content",
+      "input": {"checkpoint":"slide","window":[16384,0,16384,16384]},
+      "events": ["tick","refresh"],
+      "legacy": "旧输出初值不随剩余上下文计算。",
+      "dispatch": [],
+      "expect": {"boundary":"blocked","action":"说明当前上下文不足","additional_calls":0,"prefix_count":7}
+    },
+    {
+      "id": "sim-no-budget",
+      "surface": "classroom",
+      "step": "content",
+      "input": {"checkpoint":"S7_old","history":[{"cap":8192,"signal":"limit"}],"window":[32768,24576,0,16384],"remaining_grant":8192,"input_reservation":8192},
+      "events": ["refresh","poll"],
+      "legacy": "旧授权剩余 8192 不满足仿真预检所需的 8192 加至少一个输入单位。",
+      "dispatch": [],
+      "expect": {"boundary":"blocked","action":"暂时无法继续生成","additional_calls":0,"prefix_count":7,"resume_available":false}
+    },
+    {
+      "id": "sim-pending",
+      "surface": "classroom",
+      "step": "content",
+      "input": {"checkpoint":"S7","history":[{"cap":8192,"signal":"lost"}],"settled":false,"request_pending":true},
+      "events": ["restart","refresh","poll"],
+      "legacy": "未决阻止续做。",
+      "dispatch": [],
+      "expect": {"boundary":"unresolved","action":"重新读取进度","additional_calls":0,"prefix_count":7,"resume_available":false,"release_reservation":false}
+    },
+    {
+      "id": "sim-switch",
+      "surface": "classroom",
+      "step": "content",
+      "input": {"checkpoint":"S7_old","history":[{"cap":8192,"signal":"limit"}]},
+      "events": ["switch","refresh","poll"],
+      "legacy": "旧单课查询同样按本人身份核权。",
+      "dispatch": [],
+      "expect": {"boundary":"inaccessible","action":"课程不存在或无权访问","additional_calls":0,"library_http":404,"visible_prefix":0,"prefix_count":7}
+    },
+    {
+      "id": "malformed-not-length",
+      "surface": "classroom",
+      "step": "content",
+      "input": {"checkpoint":"slide","protocol":"chat_completions","history":[{"cap":4096,"signal":"invalid"}],"automatic":false},
+      "events": ["deliver","refresh"],
+      "legacy": "正常结束但 JSON 不合法，按原格式错误处理。",
+      "dispatch": [],
+      "expect": {"boundary":"invalid","action":"显示原有格式失败反馈","additional_calls":0,"prefix_count":7,"expand":false}
+    },
+    {
+      "id": "quiz-questions",
+      "surface": "quiz",
+      "step": "questions",
+      "input": {"checkpoint":"questions","history":[{"cap":4096,"signal":"limit"}],"need":6400},
+      "events": ["deliver","tick"],
+      "legacy": "首批无候选时终态输出错误按 retryable 失败处理，无通用扩窗。",
+      "dispatch": [{"step":"questions","min":6400,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"awaiting_review","action":"正在准备测验","additional_calls":1,"topics_calls":0,"published_questions":0,"attempt":2}
+    },
+    {
+      "id": "quiz-repair-last",
+      "surface": "quiz",
+      "step": "questions",
+      "input": {"checkpoint":"repair","history":[{"cap":4096,"signal":"limit","attempt":3,"targets":["q8"]}],"remaining_attempts":0},
+      "events": ["deliver","refresh","poll"],
+      "legacy": "局部修题已派发计次，第三次失败按剩余合格题发布。",
+      "dispatch": [],
+      "expect": {"boundary":"ready","action":"开始作答","additional_calls":0,"attempt":3,"published_questions":7,"unchanged":["q1","q2","q3","q4","q5","q6","q7"],"missing":["q8"]}
+    },
+    {
+      "id": "quiz-review-budget",
+      "surface": "quiz",
+      "step": "review",
+      "input": {"checkpoint":"questions","candidate":"private-q1","review_calls_left":0,"generate_calls_left":2},
+      "events": ["tick","refresh"],
+      "legacy": "出题与审核分账，审核授权不足不派发。",
+      "dispatch": [],
+      "expect": {"boundary":"blocked","action":"当前无法完成审核","additional_calls":0,"published_questions":0,"regenerate":false}
+    },
+    {
+      "id": "quiz-zero-manual",
+      "surface": "quiz",
+      "step": "questions",
+      "input": {"checkpoint":"questions","history":[{"cap":4096,"signal":"limit"}],"automatic":false,"retryable":true,"need":6000,"approved":[],"key":"prepare-one"},
+      "events": ["refresh","click","duplicate","tick"],
+      "legacy": "旧版按失败状态继续准备，调用上限没有按模型统一调整。",
+      "dispatch": [{"step":"questions","min":6000,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"awaiting_review","action":"正在准备测验","additional_calls":1,"accepted_commands":1,"published_questions":0,"topics_calls":0}
+    },
+    {
+      "id": "quiz-unknown",
+      "surface": "quiz",
+      "step": "questions",
+      "input": {"checkpoint":"questions","history":[{"cap":4096,"signal":"timeout"}],"settled":false},
+      "events": ["restart","refresh","poll"],
+      "legacy": "派发后无终态收据转 unknown。",
+      "dispatch": [],
+      "expect": {"boundary":"unknown","action":"结果待核实","additional_calls":0,"published_questions":0,"release_reservation":false}
+    },
+    {
+      "id": "explanation-manual",
+      "surface": "followup",
+      "step": "explain",
+      "input": {"checkpoint":"followup","course":"stack","kind":"explanation","history":[{"cap":4096,"signal":"limit"}],"automatic":false,"need":5000,"retryable":true,"key":"explanation-1"},
+      "events": ["refresh","click","duplicate","tick"],
+      "legacy": "ADR0074 D 保留本人主动续做，终态输出失败可重试，生成与审核分账。",
+      "dispatch": [{"step":"explain","min":5000,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"awaiting_review","action":"正在准备并审核","additional_calls":1,"accepted_commands":1,"public_content":false,"submission_changes":0}
+    },
+    {
+      "id": "variant-manual",
+      "surface": "followup",
+      "step": "variant",
+      "input": {"checkpoint":"followup","course":"stack","kind":"variant","history":[{"cap":4096,"signal":"limit","attempt":3}],"automatic":false,"need":5000,"retryable":true,"key":"variant-1","exhausted_round_attempts":3},
+      "events": ["refresh","click","duplicate","tick"],
+      "legacy": "旧变式已受理的生成失败按题计次，第三次失败后才由本人继续新轮。",
+      "dispatch": [{"step":"variant","min":5000,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"awaiting_review","action":"正在准备并审核","additional_calls":1,"accepted_commands":1,"public_content":false,"submission_changes":0}
+    },
+    {
+      "id": "variant-review-only",
+      "surface": "followup",
+      "step": "review",
+      "input": {"checkpoint":"followup","course":"stack","kind":"variant","candidate":"variant-1","automatic":false,"retryable":true,"key":"review-only","history":[{"cap":4096,"signal":"limit"}],"window":[16384,10000,4096,4096],"fixture_strategy":"compact","compact_need":2100},
+      "events": ["refresh","click","duplicate","tick"],
+      "legacy": "旧审核失败保留私有候选，按原授权续做。",
+      "dispatch": [{"step":"review","signal":"ok","min":2100,"max":4096,"changed_input":true}],
+      "expect": {"boundary":"ready","action":"两处打开同一道加练","additional_calls":1,"accepted_commands":1,"generate_calls":0,"variant_count":1,"submission_changes":0}
+    },
+    {
+      "id": "explanation-revoked",
+      "surface": "followup",
+      "step": "review",
+      "input": {"checkpoint":"followup","course":"stack","kind":"explanation","history":[{"cap":4096,"signal":"lost"}],"settled":false,"candidate":"private-text","late_signal":"ok","revoke_scope":"course_read"},
+      "events": ["revoke","late","refresh"],
+      "legacy": "失权后不发布，迟到终态仍须结算。",
+      "dispatch": [],
+      "expect": {"boundary":"inaccessible","action":"无权查看","additional_calls":0,"public_content":false,"settlements":1}
+    },
+    {
+      "id": "personal-auto",
+      "surface": "personal",
+      "step": "generate",
+      "input": {"checkpoint":"personal","course":"stack","history":[{"cap":4096,"signal":"limit","attempt":1}],"need":5300},
+      "events": ["deliver","tick"],
+      "legacy": "旧 generate 已受理但无合格输出按 invalid_output 消耗一次，在同轮纠错。",
+      "dispatch": [{"step":"generate","min":5300,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"awaiting_review","action":"正在生成练习","additional_calls":1,"attempt":2,"goal":"pop-order","published_questions":0}
+    },
+    {
+      "id": "personal-review",
+      "surface": "personal",
+      "step": "review",
+      "input": {"checkpoint":"personal","course":"stack","candidate":"private-stack-1","automatic":false,"retryable":true,"history":[{"cap":4096,"signal":"limit"}],"key":"exercise-1","need":5100,"attempts":1},
+      "events": ["refresh","click","duplicate","tick"],
+      "legacy": "旧审核技术失败保留候选，可续审。",
+      "dispatch": [{"step":"review","min":5100,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"ready","action":"回答这一题","additional_calls":1,"accepted_commands":1,"generate_calls":0,"published_questions":1,"goal":"pop-order"}
+    },
+    {
+      "id": "profile-no-consent",
+      "surface": "profile",
+      "step": "draft",
+      "input": {"checkpoint":"profile","consent":false,"other_grants":true},
+      "events": ["tick","refresh"],
+      "legacy": "自动评价必须有独立同意与专项授权。",
+      "dispatch": [],
+      "expect": {"boundary":"blocked","action":"保留原有评价","additional_calls":0,"published":false}
+    },
+    {
+      "id": "profile-cap",
+      "surface": "profile",
+      "step": "draft",
+      "input": {"checkpoint":"profile","consent":true,"window":[32768,8192,768,768],"need":500},
+      "events": ["tick"],
+      "legacy": "旧评价请求仍受 min(available,768) 限制。",
+      "dispatch": [{"step":"draft","min":500,"max":768,"signal":"ok"}],
+      "expect": {"boundary":"awaiting_review","action":"等待评价审核","additional_calls":1,"published":false}
+    },
+    {
+      "id": "handout-pending",
+      "surface": "handout",
+      "step": "handout",
+      "input": {"checkpoint":"handout","history":[{"cap":4096,"signal":"timeout"}],"settled":false},
+      "events": ["restart","refresh","poll"],
+      "legacy": "讲义未决不得因重启重发。",
+      "dispatch": [],
+      "expect": {"boundary":"unresolved","action":"重新读取讲义","additional_calls":0,"retry_available":false,"classroom_revision_changed":false}
+    },
+    {
+      "id": "handout-click",
+      "surface": "handout",
+      "step": "handout",
+      "input": {"checkpoint":"handout","history":[{"cap":4096,"signal":"limit"}],"need":5200,"automatic":false,"retry_available":true,"key":"handout-1"},
+      "events": ["refresh","click","duplicate","tick"],
+      "legacy": "旧手动重试仅重做讲义。",
+      "dispatch": [{"step":"handout","min":5200,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"ready","action":"阅读讲义","additional_calls":1,"accepted_commands":1,"classroom_revision_changed":false}
+    },
+    {
+      "id": "incomplete-other",
+      "surface": "classroom",
+      "step": "outline",
+      "input": {"checkpoint":null,"history":[{"cap":4096,"signal":"incomplete"}],"automatic":false},
+      "events": ["deliver","refresh"],
+      "legacy": "step 区分 OUTPUT_INCOMPLETE 与 OUTPUT_TRUNCATED。",
+      "dispatch": [],
+      "expect": {"boundary":"invalid","action":"大纲未生成，按原错误处理","additional_calls":0,"expand":false,"prefix_count":0}
+    },
+    {
+      "id": "review-only-no-grant",
+      "surface": "personal",
+      "step": "review",
+      "input": {"checkpoint":"personal","course":"stack","candidate":"private-stack-1","permission":false,"generate_calls_left":3,"review_calls_left":0},
+      "events": ["tick","refresh"],
+      "legacy": "生成额度不替代审核授权。",
+      "dispatch": [],
+      "expect": {"boundary":"blocked","action":"当前无法继续练习","additional_calls":0,"generate_calls":0,"published_questions":0}
+    },
+    {
+      "id": "variant-auto-repair",
+      "surface": "followup",
+      "step": "variant",
+      "input": {"checkpoint":"followup","course":"stack","kind":"variant","history":[{"cap":4096,"signal":"limit","attempt":1}],"need":4900},
+      "events": ["deliver","tick"],
+      "legacy": "旧变式按题修复，保留首次调用并推进私有修订。",
+      "dispatch": [{"step":"variant","min":4900,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"awaiting_review","action":"正在准备并审核","additional_calls":1,"attempt":2,"public_content":false}
+    },
+    {
+      "id": "quiz-topics",
+      "surface": "quiz",
+      "step": "topics",
+      "input": {"checkpoint":null,"course_complete":true,"paper_published":false,"generation":1,"history":[{"cap":4096,"signal":"limit"}],"automatic":false,"need":4800},
+      "events": ["deliver","refresh","poll","refresh"],
+      "legacy": "知识点提取不属于逐题纠错。截断已结算且可安全续做时保留失败代次，GET 只读，即使能够扩窗也不自动补发。",
+      "dispatch": [],
+      "expect": {"boundary":"failed","retryable":true,"generation":1,"action":"继续生成","accepted_commands":0,"additional_calls":0,"published_questions":0}
+    },
+    {
+      "id": "quiz-topics-manual",
+      "surface": "quiz",
+      "step": "topics",
+      "input": {"checkpoint":null,"course_complete":true,"paper_published":false,"state":"failed","retryable":true,"generation":1,"history":[{"cap":4096,"signal":"limit"}],"automatic":false,"need":4800,"key":"topics-resume-1","topics_budget_available":true},
+      "events": ["refresh","poll","click","duplicate","refresh","tick","poll"],
+      "legacy": "本人点击继续生成后，服务端核对本人权限、课程版本、失败代次和知识点专项预算。仅接受一次准备命令，沿用已用额度，从 topics 接续。观察止于知识点通过，冻结后续出题。",
+      "dispatch": [{"step":"topics","min":4800,"max":16384,"signal":"ok"}],
+      "expect": {"boundary":"topics_accepted","action":"正在准备试题","accepted_commands":1,"generation":2,"additional_calls":1,"published_questions":0,"recheck_before_dispatch":["owner","permission","course_version","generation","topics_budget"]}
+    },
+    {
+      "id": "quiz-repair",
+      "surface": "quiz",
+      "step": "questions",
+      "input": {"checkpoint":"repair","history":[{"cap":4096,"signal":"limit","attempt":2,"targets":["q8"]}],"need":5100,"attempts_before_delivery":1},
+      "events": ["deliver","tick"],
+      "legacy": "旧局部修题保留通过项，第三次保持目标更换情境或题型。",
+      "dispatch": [{"step":"questions","min":5100,"max":16384,"signal":"ok","targets":["q8"],"changed_input":true}],
+      "expect": {"boundary":"awaiting_review","action":"正在检查试题","additional_calls":1,"attempt":3,"unchanged":["q1","q2","q3","q4","q5","q6","q7"],"published_questions":0}
+    }
+  ]
+}

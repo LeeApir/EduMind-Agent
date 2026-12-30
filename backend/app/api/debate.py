@@ -20,7 +20,12 @@ from app.agents.debate_candidate_schema import DebateCandidateSchemaError
 from app.agents.debate_review import DebateReviewAgent
 from app.api.classroom import provider_gateway
 from app.api.knowledge_graph import knowledge_graph_repository
-from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticated_session
+from app.core.auth import (
+    AuthenticatedSession,
+    AuthFailure,
+    account_session_active,
+    require_authenticated_session,
+)
 from app.core.database import database_session_factory
 from app.models.learning import utc_now
 from app.services.classroom import ClassroomNotFound, ClassroomVersionConflict
@@ -190,6 +195,14 @@ async def start_debate(
     gateway: ProviderGateway = Depends(provider_gateway),
     graph: KnowledgeGraphRepository = Depends(knowledge_graph_repository),
 ) -> StreamingResponse:
+    async def authorized(events: AsyncIterator[str]) -> AsyncIterator[str]:
+        async for event in events:
+            if not await account_session_active(
+                sessions, current.user.id, current.record.token_hash
+            ):
+                return
+            yield event
+
     async with sessions() as db:
         try:
             reservation = await reserve_debate(
@@ -222,13 +235,13 @@ async def start_debate(
                         "status": "cancelled" if operation.status == "superseded"
                         else operation.status,
                     })
-            return _stream_response(replay())
+            return _stream_response(authorized(replay()))
         materials = await debate_materials(db, owner_id=current.user.id)
-    return _stream_response(_debate_events(
+    return _stream_response(authorized(_debate_events(
         reservation=reservation, profile=materials.profile,
         profile_version=materials.profile_version,
         graph=graph, gateway=gateway, owner_id=current.user.id, sessions=sessions,
-    ))
+    )))
 
 
 @router.get("/api/learning-units/{unit_id}/classroom/debate/{result_id}")

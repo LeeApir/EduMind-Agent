@@ -1,0 +1,12 @@
+.quiz-heading { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:10px 16px; margin-bottom:22px; }
+.quiz-heading h1 { margin:0; font:750 clamp(26px,3vw,34px)/1.35 system-ui,sans-serif; }
+.quiz-heading p { color:var(--muted); margin:4px 0; }
+.quiz-columns { display:grid; grid-template-columns:minmax(0, 1fr) minmax(188px, 275px); gap:23px; align-items:start; }
+.quiz-questions { grid-column:1; grid-row:1; list-style:none; padding:0; margin:0; min-width:0; }
+.quiz-questions li { padding:23px clamp(16px,3vw,29px) 26px; }
+.quiz-questions li + li { border-top:1px solid var(--line,#dae2ef); }
+@media (max-width:720px) {
+  .quiz-columns { grid-template-columns:minmax(0, 1fr); gap:16px; }
+  .quiz-questions { grid-area:auto; }
+  .quiz-questions li { padding:16px; }
+}

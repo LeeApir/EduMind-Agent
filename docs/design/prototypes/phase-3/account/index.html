@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>登录与注册 · EduMind 交互原型</title>
+<link rel="stylesheet" href="../home/home.css">
+<link rel="stylesheet" href="account.css">
+<script defer src="../home/art.js"></script>
+<script defer src="account.js"></script>
+</head>
+<body>
+<aside id="rail">
+  <div class="identity"><button id="rail-logo" aria-label="展开侧栏"></button><b>Edu<span>Mind</span></b><button class="icon" id="fold" aria-label="收起侧栏"></button></div>
+  <nav aria-label="主导航"></nav><div class="spacer"></div>
+  <button class="account" id="user"></button>
+</aside>
+<main>
+  <section id="studio">
+    <header id="brand"><h1></h1><p>今天想学点什么？</p></header>
+    <div id="composer">
+      <textarea id="goal" aria-label="学习目标" maxlength="280" placeholder="输入学习目标，比如「用生活中的例子讲清楚银行家算法」"></textarea>
+      <div class="actions"><button id="example">试试示例</button><button id="create">进入课堂</button></div>
+    </div>
+  </section>
+  <section id="library"><div id="tools"></div><div id="grid"></div></section>
+</main>
+<div id="menu" hidden>
+  <strong id="who"></strong>
+  <button id="profile">个人账号</button>
+  <button id="logout">退出登录</button>
+</div>
+<dialog id="auth" aria-label="EduMind 登录与注册">
+  <button class="icon close" aria-label="关闭"></button>
+  <div class="mast">
+    <svg class="leaves" preserveAspectRatio="none" viewBox="0 0 440 90" aria-hidden="true" fill="none" stroke="currentColor">
+      <path d="M-10 26Q88 23 167 82Q64 43 -10 49M-10 36Q78 36 167 82Q58 51 -10 62M450 26Q352 23 273 82Q376 43 450 49M450 36Q362 36 273 82Q382 51 450 62"/>
+    </svg>
+    <div id="wordmark"></div>
+  </div>
+  <div class="tabs" role="group" aria-label="账号操作">
+    <button id="loginTab" aria-pressed="true">登录</button>
+    <button id="registerTab" aria-pressed="false">注册</button>
+  </div>
+  <form novalidate autocomplete="off">
+    <div class="field">
+      <label for="account">用户名或邮箱</label>
+      <div class="box"><span data-icon="person"></span><input id="account" placeholder="请输入用户名或邮箱" maxlength="254" required autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <small hidden></small>
+    </div>
+    <div class="field">
+      <label for="password">密码</label>
+      <div class="box"><span data-icon="lock"></span><input id="password" type="password" placeholder="请输入密码" required autocomplete="new-password"><button class="reveal" type="button" aria-controls="password"></button></div>
+      <small hidden></small>
+    </div>
+    <div class="field" id="confirmRow" hidden>
+      <label for="confirmPassword">确认密码</label>
+      <div class="box"><span data-icon="lock"></span><input type="password" id="confirmPassword" placeholder="请再次输入密码" autocomplete="new-password"><button class="reveal" type="button" aria-controls="confirmPassword"></button></div>
+      <small hidden></small>
+    </div>
+    <div class="options"><label><input type="checkbox" id="remember">保持登录</label><button type="button" id="fill">填入示例</button></div>
+    <p id="keep" hidden>注册后保留当前访客的学习进度和作答记录。</p>
+    <button class="solid" type="submit" id="submit">登录</button>
+    <p class="demo">交互原型，请勿输入真实密码</p>
+  </form>
+</dialog>
+<dialog id="info" aria-labelledby="infoTitle"><button class="icon close" aria-label="关闭"></button><h2 id="infoTitle">个人账号</h2><dl></dl></dialog>
+<output role="status"></output>
+</body></html>

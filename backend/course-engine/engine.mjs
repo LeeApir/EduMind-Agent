@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { validateScene } from '@openmaic/dsl';
 import { loadGeneration } from './prompt-loader.mjs';
+import { withDiagramAdmission } from './diagram-admission.mjs';
 
 import { skillContract, skillActionContract, nativeSkill } from './native-skill.mjs';
 import { threeAssetSet, threeContract, threeActionContract, nativeThree } from './native-three.mjs';
@@ -11,7 +12,7 @@ import { codeLabContract, codeLabProfile, readCodeLab } from './code-lab.mjs';
 import { autoSkillPlanningContext, preflight, summarizeOutline, planningContext } from './capabilities.mjs';
 import { preserveTableResponse, TableResponseError } from './table-response.mjs';
 import { readSimulationResponse, simulationContract, SimulationOutputError } from './simulation.mjs';
-import { checkWidgetActions, checkWidgetItems, diagramContract, nativeDiagram, dataOnlyWidget, widgetActionInput, widgetData, WidgetActionError } from './widgets.mjs';
+import { checkWidgetActions, checkWidgetItems, diagramContract, nativeDiagramPrompt, NativeDiagramValidationError, nativeDiagram, safeDiagramActions, dataOnlyWidget, widgetActionInput, widgetData, WidgetActionError } from './widgets.mjs';
 
 const {
   buildCompleteScene,
@@ -166,10 +167,10 @@ async function makeContent(outline, plan, goal, askModel, state) {
   let native;
   let codeSource;
   let authoredElements;
+  if (diagramScene) return makeDiagramContent(outline, languageDirective, askModel, state);
   const nativeContract = skillScene ? skillContract : threeScene ? threeContract : gameScene
     ? gameContentContract + '\nPlanned player challenge: ' + outline.widgetOutline.challenge
-    : codeScene ? codeLabContract
-    : diagramScene ? diagramContract : simulationScene ? simulationContract : null;
+    : codeScene ? codeLabContract : simulationScene ? simulationContract : null;
   const generated = await generateSceneContent(outline, nativeContract ? async (system, user, images) => {
     const response = await askModel(system, user + nativeContract, images);
     try {
@@ -177,10 +178,10 @@ async function makeContent(outline, plan, goal, askModel, state) {
       else if (skillScene) native = nativeSkill(response, outline);
       else if (threeScene) native = nativeThree(response, outline);
       else if (gameScene) native = nativeGame(response, outline);
-      else native = diagramScene ? nativeDiagram(response, outline) : readSimulationResponse(response);
+      else native = readSimulationResponse(response);
     } catch (error) {
       if (codeScene) state.diagnostic = { reason: 'INVALID_WIDGET', field: 'content' };
-      else if (diagramScene || gameScene || threeScene || skillScene) state.diagnostic = {
+      else if (gameScene || threeScene || skillScene) state.diagnostic = {
         reason: 'INVALID_WIDGET', field: error.field ?? 'html',
       };
       else if (error instanceof SimulationOutputError) state.failure = error.code;
@@ -224,6 +225,29 @@ async function makeContent(outline, plan, goal, askModel, state) {
   return { content, data, ...(codeSource ? { codeSource } : {}) };
 }
 
+async function makeDiagramContent(outline, languageDirective, askModel, state) {
+  let data, response;
+  try {
+    const generated = await withDiagramAdmission(html => {
+      data = nativeDiagram(html, outline);
+    }, () => generateSceneContent(outline, async (system, user, images) => {
+      response = await askModel(system, user + nativeDiagramPrompt, images);
+      return response;
+    }, { languageDirective }));
+    if (!data || !generated) {
+      // Classify known safety failures even if OM could not extract a document.
+      if (response) nativeDiagram(response, outline);
+      throw new NativeDiagramValidationError('DIAGRAM_HTML_INCOMPLETE', 'html');
+    }
+  } catch (error) {
+    if (response === undefined) throw error;
+    state.diagnostic = error instanceof NativeDiagramValidationError
+      ? error.diagnostic : { reason: 'INVALID_WIDGET', field: error.field ?? 'content' };
+    throw error;
+  }
+  return { content: widgetActionInput(data, outline.widgetType), data };
+}
+
 function invalidTargetFor(content) {
   const elementTypes = new Map((content.elements ?? []).map(({ id, type }) => [id, type]));
   return ({ type, elementId }) => (
@@ -255,27 +279,30 @@ async function makeActions(outline, plan, { content, data }, previousSpeeches, a
     const text = await askModel(system, skillScene ? user + skillActionContract : threeScene ? user + threeActionContract : gameScene ? user + gameActionContract : codeScene
       ? user + '\nUse only widget_highlight and widget_annotation with the listed #IDs. No execution, state changes or reveal actions.'
       : diagramScene
-      ? user + diagramActionContract
+      ? user + (data.config === null
+        ? '\nThis diagram can be operated by the student. Return only teacher narration as text items.'
+        : diagramActionContract)
       : simulationScene
       ? user + '\nFor widget targets use only actual #IDs. '
         + (data.variables.length
           ? 'Only use widget_setState for validated variables listed in the configuration above.'
           : 'No teacher state variables are available. Do not return a widget_setState action.')
       : user);
+    const reply = diagramScene ? JSON.stringify(safeDiagramActions(text, data)) : text;
     let parsed;
     try {
-      parsed = parseActionsFromStructuredOutput(text, data ? undefined : outline.type);
+      parsed = parseActionsFromStructuredOutput(reply, data ? undefined : outline.type);
     } catch (error) {
       if (data) checkWidgetItems(text);
       throw error;
     }
     if (data) {
-      rawWidgetActions = text;
+      rawWidgetActions = reply;
       parsedWidgetActions = parsed;
     }
     if (!data) invalidParsedAction = parsed.findIndex(invalidTarget);
     generatedSpeech = hasSpeech(parsed);
-    return text;
+    return reply;
   }, {
     languageDirective,
     ctx: { pageIndex: sceneOrder, totalPages: outlines.length, allTitles, previousSpeeches },
@@ -377,6 +404,18 @@ const integer = (value, min) => Number.isSafeInteger(value) && value >= min;
 const wireLimit = 1024 * 1024;
 const artifactLimit = 512 * 1024;
 
+function frameText(frame, field, limit) {
+  const encoded = frame[field + "Base64"];
+  if (typeof frame[field] === 'string' && encoded === undefined) {
+    if (Buffer.byteLength(frame[field]) > limit) throw new Error('Decoded field too large');
+    return frame[field];
+  }
+  if (frame[field] !== undefined || typeof encoded !== 'string') throw new Error('Invalid frame field');
+  const bytes = Buffer.from(encoded, 'base64');
+  if (bytes.length > limit || bytes.toString('base64') !== encoded) throw new Error('Invalid frame field');
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
 async function runStep() {
   const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
   const lines = input[Symbol.asyncIterator]();
@@ -391,23 +430,27 @@ async function runStep() {
   const state = { stage: 'input', sceneOrder: null, failure: 'generation_failed' };
   function frame(value, seq) {
     const output = { ...binding, seq, ...value };
-    if (Buffer.byteLength(JSON.stringify(output)) + 1 > wireLimit) throw new Error('Result too large');
+    if (Buffer.byteLength(JSON.stringify(output)) + 1 > wireLimit) {
+      state.failure = value.type === 'model_request' ? 'input_size_limit' : 'output_size_limit';
+      throw new Error('Frame too large');
+    }
     send(output);
   }
   const ask = async (system, user, images) => {
     try {
       if (sent || localSteps.has(binding.kind) || images?.length) throw new Error('Unexpected callback');
-      sent += 1;
       frame({ type: 'model_request', stage: state.stage, sceneOrder: state.sceneOrder, system, user }, 1);
+      sent += 1;
       const reply = await read();
       if (reply?.type !== 'model_response' || reply.seq !== 2
-          || !bindingFields.every(field => reply[field] === binding[field])
-          || !hasText(reply.text) || Buffer.byteLength(reply.text) > artifactLimit) {
+          || !bindingFields.every(field => reply[field] === binding[field])) {
         throw new Error('Invalid model reply');
       }
-      return reply.text;
+      const answer = frameText(reply, 'text', artifactLimit);
+      if (!hasText(answer)) throw new Error('Invalid model reply');
+      return answer;
     } catch (error) {
-      state.failure = 'model_callback_failed';
+      if (state.failure !== 'input_size_limit') state.failure = 'model_callback_failed';
       throw error;
     }
   };
@@ -420,13 +463,15 @@ async function runStep() {
         || !integer(request.order, 0) || !Object.hasOwn(stepStages, request.kind)
         || (['outline', 'preflight'].includes(request.kind) ? request.order !== 0 || request.outlineId !== null
           : request.order < 1 || !hasText(request.outlineId))
-        || typeof request.inputs !== 'string' || request.inputDigest !== digest(request.inputs)) {
+        ) {
       throw new Error('Invalid step binding');
     }
     binding = Object.fromEntries(bindingFields.map(field => [field, request[field]]));
     state.stage = stepStages[binding.kind];
     state.sceneOrder = binding.order || null;
-    const inputs = JSON.parse(request.inputs);
+    const rawInputs = frameText(request, 'inputs', wireLimit);
+    if (request.inputDigest !== digest(rawInputs)) throw new Error('Invalid step input digest');
+    const inputs = JSON.parse(rawInputs);
     if (!inputs || !hasText(inputs.goal) || typeof inputs.taskEngineMode !== 'boolean') {
       throw new Error('Invalid step inputs');
     }
@@ -464,9 +509,10 @@ async function runStep() {
         });
       }
     }
-    if (sent !== Number(!localSteps.has(binding.kind))
-        || Buffer.byteLength(JSON.stringify(artifact)) > artifactLimit) {
-      throw new Error('Invalid step result');
+    if (sent !== Number(!localSteps.has(binding.kind))) throw new Error('Invalid step result');
+    if (Buffer.byteLength(JSON.stringify(artifact)) > artifactLimit) {
+      state.failure = 'output_size_limit';
+      throw new Error('Result too large');
     }
     frame({ type: 'result', artifact }, sent ? 3 : 1);
   } catch (error) {

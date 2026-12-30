@@ -18,6 +18,8 @@ dependencies = [
   "mistune==3.4.0",
   "pycparser==3.0",
   "nh3==0.3.8",
+  "argon2-cffi==25.1.0",
+  "pillow==12.2.0",
 ]
 
 [dependency-groups]

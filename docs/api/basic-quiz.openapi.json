@@ -1,0 +1,817 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "EduMind Basic Quiz Proposal",
+    "version": "1.1.0",
+    "description": "ADR0073 v1.1.0。无完整快照用 null。写请求先复核会话、授权、课程版本，再按主体、方法、路径和幂等键重放。旧代次回执不可覆盖新快照。"
+  },
+  "paths": {
+    "/api/courses/{course_id}/basic-quiz": {
+      "get": {
+        "operationId": "readQuiz",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          }
+        ],
+        "security": [{"session": []}],
+        "responses": {
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["UNAUTHORIZED"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["NOT_FOUND"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["UNAVAILABLE"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Status",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Status"}}}
+          }
+        }
+      }
+    },
+    "/api/courses/{course_id}/basic-quiz/prepare": {
+      "post": {
+        "operationId": "prepareQuiz",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": true,
+            "schema": {"type": "string", "minLength": 1, "maxLength": 4000}
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {"type": "string", "minLength": 1, "maxLength": 4000}
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,128}$"}
+          }
+        ],
+        "security": [{"session": []}],
+        "responses": {
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["UNAUTHORIZED"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF_FAILED / LOGIN_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["CSRF_FAILED", "LOGIN_REQUIRED"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["NOT_FOUND"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "KEY_REUSED / STALE_VERSION / NOT_READY / STALE_GENERATION / UNKNOWN_DISPATCH",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": ["KEY_REUSED", "STALE_VERSION", "NOT_READY", "STALE_GENERATION", "UNKNOWN_DISPATCH"]
+                    }
+                  },
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["INVALID_INPUT"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["UNAVAILABLE"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Preparing",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Preparing"}}}
+          }
+        },
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Prepare"}}}}
+      }
+    },
+    "/api/courses/{course_id}/basic-quiz/draft": {
+      "put": {
+        "operationId": "saveQuiz",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": true,
+            "schema": {"type": "string", "minLength": 1, "maxLength": 4000}
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {"type": "string", "minLength": 1, "maxLength": 4000}
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,128}$"}
+          }
+        ],
+        "security": [{"session": []}],
+        "responses": {
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["UNAUTHORIZED"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["CSRF_FAILED"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["NOT_FOUND"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "KEY_REUSED / STALE_VERSION / NOT_READY / DRAFT_CONFLICT / ALREADY_SUBMITTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": ["KEY_REUSED", "STALE_VERSION", "NOT_READY", "DRAFT_CONFLICT", "ALREADY_SUBMITTED"]
+                    }
+                  },
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["INVALID_INPUT"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["UNAVAILABLE"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Draft",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Draft"}}}
+          }
+        },
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Save"}}}}
+      }
+    },
+    "/api/courses/{course_id}/basic-quiz/submissions": {
+      "post": {
+        "operationId": "submitQuiz",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": true,
+            "schema": {"type": "string", "minLength": 1, "maxLength": 4000}
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {"type": "string", "minLength": 1, "maxLength": 4000}
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,128}$"}
+          }
+        ],
+        "security": [{"session": []}],
+        "responses": {
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["UNAUTHORIZED"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["CSRF_FAILED"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["NOT_FOUND"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "KEY_REUSED / STALE_VERSION / NOT_READY / DRAFT_CONFLICT / ALREADY_SUBMITTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": ["KEY_REUSED", "STALE_VERSION", "NOT_READY", "DRAFT_CONFLICT", "ALREADY_SUBMITTED"]
+                    }
+                  },
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_INPUT / CONFIRM_BLANKS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["INVALID_INPUT", "CONFIRM_BLANKS"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["UNAVAILABLE"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Review",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Review"}}}
+          }
+        },
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Submit"}}}}
+      }
+    },
+    "/api/courses/{course_id}/basic-quiz/submissions/{submission_id}": {
+      "get": {
+        "operationId": "reviewQuiz",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          }
+        ],
+        "security": [{"session": []}],
+        "responses": {
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["UNAUTHORIZED"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["NOT_FOUND"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"code": {"type": "string", "enum": ["UNAVAILABLE"]}},
+                  "required": ["code"]
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Review",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Review"}}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Answer": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "question_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "version": {"type": "integer", "minimum": 1},
+          "value": {
+            "oneOf": [
+              {"type": "string", "minLength": 1, "maxLength": 4000, "pattern": "\\S"},
+              {
+                "type": "array",
+                "items": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+                "minItems": 1,
+                "maxItems": 32,
+                "uniqueItems": true
+              }
+            ]
+          }
+        },
+        "required": ["question_id", "version", "value"]
+      },
+      "Question": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "question_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+              "version": {"type": "integer", "minimum": 1},
+              "kind": {"type": "string", "enum": ["single", "multiple"]},
+              "prompt": {"type": "string", "minLength": 1, "maxLength": 4000},
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+                    "label": {"type": "string", "minLength": 1, "maxLength": 4000}
+                  },
+                  "required": ["id", "label"]
+                },
+                "minItems": 2,
+                "maxItems": 32
+              }
+            },
+            "required": ["question_id", "version", "kind", "prompt", "options"]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "question_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+              "version": {"type": "integer", "minimum": 1},
+              "kind": {"type": "string", "enum": ["fill", "essay"]},
+              "prompt": {"type": "string", "minLength": 1, "maxLength": 4000}
+            },
+            "required": ["question_id", "version", "kind", "prompt"]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "question_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+              "version": {"type": "integer", "minimum": 1},
+              "kind": {"type": "string", "enum": ["judge"]},
+              "prompt": {"type": "string", "minLength": 1, "maxLength": 4000},
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+                    "label": {"type": "string", "minLength": 1, "maxLength": 4000}
+                  },
+                  "required": ["id", "label"]
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "required": ["question_id", "version", "kind", "prompt", "options"]
+          }
+        ]
+      },
+      "Draft": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {"type": "integer", "minimum": 0},
+          "focus": {"oneOf": [{"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, {"type": "null"}]},
+          "answers": {"type": "array", "items": {"$ref": "#/components/schemas/Answer"}, "minItems": 0, "maxItems": 32}
+        },
+        "required": ["revision", "focus", "answers"]
+      },
+      "Save": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "paper_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "revision": {"type": "integer", "minimum": 0},
+          "focus": {"oneOf": [{"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, {"type": "null"}]},
+          "answers": {"type": "array", "items": {"$ref": "#/components/schemas/Answer"}, "minItems": 0, "maxItems": 32}
+        },
+        "required": ["course_id", "course_version", "paper_id", "revision", "focus", "answers"]
+      },
+      "Submit": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "paper_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "revision": {"type": "integer", "minimum": 0},
+          "confirm_blanks": {"type": "boolean"}
+        },
+        "required": ["course_id", "course_version", "paper_id", "revision", "confirm_blanks"]
+      },
+      "Prepare": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "generation": {"type": "integer", "minimum": 0}
+        },
+        "required": ["course_id", "course_version", "generation"]
+      },
+      "Waiting": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+              "course_version": {"type": "null"},
+              "state": {"type": "string", "enum": ["incomplete", "unavailable"]}
+            },
+            "required": ["course_id", "course_version", "state"]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+              "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+              "state": {"type": "string", "enum": ["unavailable"]}
+            },
+            "required": ["course_id", "course_version", "state"]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+              "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+              "state": {"type": "string", "enum": ["unknown"]},
+              "generation": {"type": "integer", "minimum": 1}
+            },
+            "required": ["course_id", "course_version", "state", "generation"]
+          }
+        ]
+      },
+      "Action": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+              "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+              "state": {"type": "string", "enum": ["not_started"]},
+              "generation": {"type": "integer", "const": 0},
+              "retryable": {"type": "boolean", "const": true}
+            },
+            "required": ["course_id", "course_version", "state", "generation", "retryable"]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+              "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+              "state": {"type": "string", "enum": ["failed"]},
+              "generation": {"type": "integer", "minimum": 1},
+              "retryable": {"type": "boolean"}
+            },
+            "required": ["course_id", "course_version", "state", "generation", "retryable"]
+          }
+        ]
+      },
+      "Preparing": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "state": {"type": "string", "enum": ["preparing"]},
+          "auto_recovering": {"type": "boolean", "default": false},
+          "stage": {"type": "string", "enum": ["topics", "questions", "review"]},
+          "generation": {"type": "integer", "minimum": 1}
+        },
+        "required": ["course_id", "course_version", "state", "stage", "generation"]
+      },
+      "Ready": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "paper_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "state": {"type": "string", "enum": ["ready"]},
+          "questions": {"type": "array", "items": {"$ref": "#/components/schemas/Question"}, "minItems": 1, "maxItems": 32},
+          "draft": {"$ref": "#/components/schemas/Draft"},
+          "generation": {"type": "integer", "minimum": 1}
+        },
+        "required": ["course_id", "course_version", "paper_id", "state", "questions", "draft", "generation"]
+      },
+      "Feedback": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "question": {"$ref": "#/components/schemas/Question"},
+          "response": {
+            "oneOf": [
+              {
+                "oneOf": [
+                  {"type": "string", "minLength": 1, "maxLength": 4000, "pattern": "\\S"},
+                  {
+                    "type": "array",
+                    "items": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "uniqueItems": true
+                  }
+                ]
+              },
+              {"type": "null"}
+            ]
+          },
+          "result": {"type": "string", "enum": ["correct", "incorrect", "self", "blank"]},
+          "reference": {
+            "oneOf": [
+              {"type": "string", "minLength": 1, "maxLength": 4000, "pattern": "\\S"},
+              {
+                "type": "array",
+                "items": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+                "minItems": 1,
+                "maxItems": 32,
+                "uniqueItems": true
+              }
+            ]
+          },
+          "explanation": {"type": "string", "minLength": 1, "maxLength": 4000},
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+                "name": {"type": "string", "minLength": 1, "maxLength": 4000},
+                "scene": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+                "chapter": {"oneOf": [{"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, {"type": "null"}]}
+              },
+              "required": ["id", "name", "scene", "chapter"]
+            },
+            "minItems": 1,
+            "maxItems": 32
+          },
+          "dimensions": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "difficulty": {"type": "string", "enum": ["基础理解", "常规应用", "深入推理"]},
+              "importance": {"type": "string", "enum": ["拓展", "重点", "核心"]},
+              "novelty": {"type": "string", "enum": ["课堂同类题", "条件变式", "新情境迁移"]},
+              "breadth": {"type": "string", "enum": ["单知识点", "多知识点结合", "综合应用"]}
+            },
+            "required": ["difficulty", "importance", "novelty", "breadth"]
+          }
+        },
+        "required": ["question", "response", "result", "reference", "explanation", "topics", "dimensions"]
+      },
+      "Review": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "paper_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "state": {"type": "string", "enum": ["submitted"]},
+          "submission_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/Feedback"}, "minItems": 1, "maxItems": 32},
+          "generation": {"type": "integer", "minimum": 1}
+        },
+        "required": ["course_id", "course_version", "paper_id", "state", "submission_id", "items", "generation"]
+      },
+      "Status": {
+        "oneOf": [
+          {"$ref": "#/components/schemas/Waiting"},
+          {"$ref": "#/components/schemas/Action"},
+          {"$ref": "#/components/schemas/Preparing"},
+          {"$ref": "#/components/schemas/Ready"},
+          {"$ref": "#/components/schemas/Review"}
+        ]
+      }
+    },
+    "securitySchemes": {
+      "session": {"type": "apiKey", "in": "cookie", "name": "__Host-edumind-v2", "description": "ADR0072 B 环境对应 Cookie，含访客"}
+    }
+  }
+}

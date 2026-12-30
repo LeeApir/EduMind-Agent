@@ -1,0 +1,1264 @@
+[
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {"course_id": "stack", "course_version": null, "state": "incomplete"},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {"course_id": "stack", "course_version": null, "state": "unavailable"},
+    "scenario": "missing"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {"course_id": "stack", "course_version": "v1", "state": "unknown", "generation": 1},
+    "scenario": "uncertain"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {"course_id": "stack", "course_version": "v1", "state": "not_started", "generation": 0, "retryable": true},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/prepare",
+    "status": 202,
+    "response": {"course_id": "stack", "course_version": "v1", "state": "preparing", "stage": "topics", "generation": 1},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-prepareQuiz-4"
+    },
+    "body": {"course_id": "stack", "course_version": "v1", "generation": 0},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {"course_id": "stack", "course_version": "v1", "state": "failed", "generation": 1, "retryable": true},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/prepare",
+    "status": 202,
+    "response": {"course_id": "stack", "course_version": "v1", "state": "preparing", "stage": "topics", "generation": 2},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-prepareQuiz-6"
+    },
+    "body": {"course_id": "stack", "course_version": "v1", "generation": 1},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {"course_id": "stack", "course_version": "v1", "state": "preparing", "stage": "topics", "generation": 1},
+    "scenario": "private",
+    "discard": true
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/prepare",
+    "status": 409,
+    "response": {"code": "STALE_GENERATION"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "quiz-contract-r2-stale"
+    },
+    "body": {"course_id": "stack", "course_version": "v1", "generation": 0},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {"course_id": "stack", "course_version": "v1", "state": "preparing", "stage": "review", "generation": 2},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "ready",
+      "questions": [
+        {
+          "question_id": "q0_1",
+          "version": 1,
+          "kind": "single",
+          "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+          "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+        },
+        {
+          "question_id": "q0_2",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "栈按后进先出访问。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"}
+      ],
+      "draft": {"revision": 0, "focus": null, "answers": []},
+      "generation": 2
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 200,
+    "response": {"revision": 1, "focus": "q0_1", "answers": [{"question_id": "q0_1", "version": 1, "value": ["a"]}]},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-prepareQuiz-4"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "revision": 0,
+      "focus": "q0_1",
+      "answers": [{"question_id": "q0_1", "version": 1, "value": ["a"]}]
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "ready",
+      "questions": [
+        {
+          "question_id": "q0_1",
+          "version": 1,
+          "kind": "single",
+          "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+          "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+        },
+        {
+          "question_id": "q0_2",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "栈按后进先出访问。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"}
+      ],
+      "draft": {"revision": 1, "focus": "q0_1", "answers": [{"question_id": "q0_1", "version": 1, "value": ["a"]}]},
+      "generation": 2
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 200,
+    "response": {
+      "revision": 2,
+      "focus": "q0_2",
+      "answers": [
+        {"question_id": "q0_1", "version": 1, "value": ["a"]},
+        {"question_id": "q0_2", "version": 1, "value": ["a"]},
+        {"question_id": "q0_3", "version": 1, "value": "从末尾撤销"}
+      ]
+    },
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-saveQuiz-11"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "revision": 1,
+      "focus": "q0_2",
+      "answers": [
+        {"question_id": "q0_1", "version": 1, "value": ["a"]},
+        {"question_id": "q0_2", "version": 1, "value": ["a"]},
+        {"question_id": "q0_3", "version": 1, "value": "从末尾撤销"}
+      ]
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "ready",
+      "questions": [
+        {
+          "question_id": "q0_1",
+          "version": 1,
+          "kind": "single",
+          "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+          "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+        },
+        {
+          "question_id": "q0_2",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "栈按后进先出访问。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"}
+      ],
+      "draft": {
+        "revision": 2,
+        "focus": "q0_2",
+        "answers": [
+          {"question_id": "q0_1", "version": 1, "value": ["a"]},
+          {"question_id": "q0_2", "version": 1, "value": ["a"]},
+          {"question_id": "q0_3", "version": 1, "value": "从末尾撤销"}
+        ]
+      },
+      "generation": 2
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 409,
+    "response": {"code": "DRAFT_CONFLICT"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-saveQuiz-13"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "revision": 1,
+      "focus": "q0_2",
+      "answers": [
+        {"question_id": "q0_1", "version": 1, "value": ["a"]},
+        {"question_id": "q0_2", "version": 1, "value": ["a"]},
+        {"question_id": "q0_3", "version": 1, "value": "从末尾撤销"}
+      ]
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 409,
+    "response": {"code": "STALE_VERSION"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-saveQuiz-14"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "old",
+      "paper_id": "paper0",
+      "revision": 1,
+      "focus": "q0_2",
+      "answers": [
+        {"question_id": "q0_1", "version": 1, "value": ["a"]},
+        {"question_id": "q0_2", "version": 1, "value": ["a"]},
+        {"question_id": "q0_3", "version": 1, "value": "从末尾撤销"}
+      ]
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0",
+    "status": 404,
+    "response": {"code": "NOT_FOUND"},
+    "scenario": "private"
+  },
+  {
+    "actor": "outsider",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 404,
+    "response": {"code": "NOT_FOUND"},
+    "scenario": "private"
+  },
+  {
+    "actor": "expired",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 401,
+    "response": {"code": "UNAUTHORIZED"},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz",
+    "status": 200,
+    "response": {"course_id": "banker", "course_version": null, "state": "incomplete"},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz",
+    "status": 200,
+    "response": {"course_id": "banker", "course_version": null, "state": "unavailable"},
+    "scenario": "missing"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz",
+    "status": 200,
+    "response": {"course_id": "banker", "course_version": "v1", "state": "unknown", "generation": 1},
+    "scenario": "uncertain"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz",
+    "status": 200,
+    "response": {"course_id": "banker", "course_version": "v1", "state": "not_started", "generation": 0, "retryable": true},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "POST",
+    "path": "/api/courses/banker/basic-quiz/prepare",
+    "status": 202,
+    "response": {"course_id": "banker", "course_version": "v1", "state": "preparing", "stage": "topics", "generation": 1},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentB",
+      "Idempotency-Key": "fixture-banker-prepareQuiz-28"
+    },
+    "body": {"course_id": "banker", "course_version": "v1", "generation": 0},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz",
+    "status": 200,
+    "response": {"course_id": "banker", "course_version": "v1", "state": "failed", "generation": 1, "retryable": true},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "POST",
+    "path": "/api/courses/banker/basic-quiz/prepare",
+    "status": 202,
+    "response": {"course_id": "banker", "course_version": "v1", "state": "preparing", "stage": "topics", "generation": 2},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentB",
+      "Idempotency-Key": "fixture-banker-prepareQuiz-30"
+    },
+    "body": {"course_id": "banker", "course_version": "v1", "generation": 1},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz",
+    "status": 200,
+    "response": {"course_id": "banker", "course_version": "v1", "state": "preparing", "stage": "review", "generation": 2},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "banker",
+      "course_version": "v1",
+      "paper_id": "paper1",
+      "state": "ready",
+      "questions": [
+        {"question_id": "q1_1", "version": 1, "kind": "fill", "prompt": "最大需求为 6，已分配 2，还可能需要多少？用整数回答。"},
+        {
+          "question_id": "q1_2",
+          "version": 1,
+          "kind": "multiple",
+          "prompt": "银行家算法中，哪些量用于计算剩余需求？",
+          "options": [{"id": "a", "label": "最大需求"}, {"id": "b", "label": "已分配量"}, {"id": "c", "label": "进程编号"}]
+        },
+        {
+          "question_id": "q1_3",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "请求量小于可用量就一定可以分配。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q1_4", "version": 1, "kind": "essay", "prompt": "安全性检查中为什么可以模拟回收资源？"}
+      ],
+      "draft": {"revision": 0, "focus": null, "answers": []},
+      "generation": 2
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "PUT",
+    "path": "/api/courses/banker/basic-quiz/draft",
+    "status": 200,
+    "response": {"revision": 1, "focus": "q1_1", "answers": [{"question_id": "q1_1", "version": 1, "value": "4"}]},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentB",
+      "Idempotency-Key": "fixture-banker-saveQuiz-33"
+    },
+    "body": {
+      "course_id": "banker",
+      "course_version": "v1",
+      "paper_id": "paper1",
+      "revision": 0,
+      "focus": "q1_1",
+      "answers": [{"question_id": "q1_1", "version": 1, "value": "4"}]
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "banker",
+      "course_version": "v1",
+      "paper_id": "paper1",
+      "state": "ready",
+      "questions": [
+        {"question_id": "q1_1", "version": 1, "kind": "fill", "prompt": "最大需求为 6，已分配 2，还可能需要多少？用整数回答。"},
+        {
+          "question_id": "q1_2",
+          "version": 1,
+          "kind": "multiple",
+          "prompt": "银行家算法中，哪些量用于计算剩余需求？",
+          "options": [{"id": "a", "label": "最大需求"}, {"id": "b", "label": "已分配量"}, {"id": "c", "label": "进程编号"}]
+        },
+        {
+          "question_id": "q1_3",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "请求量小于可用量就一定可以分配。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q1_4", "version": 1, "kind": "essay", "prompt": "安全性检查中为什么可以模拟回收资源？"}
+      ],
+      "draft": {"revision": 1, "focus": "q1_1", "answers": [{"question_id": "q1_1", "version": 1, "value": "4"}]},
+      "generation": 2
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "PUT",
+    "path": "/api/courses/banker/basic-quiz/draft",
+    "status": 200,
+    "response": {
+      "revision": 2,
+      "focus": "q1_2",
+      "answers": [
+        {"question_id": "q1_1", "version": 1, "value": "4"},
+        {"question_id": "q1_2", "version": 1, "value": ["b", "a"]},
+        {"question_id": "q1_4", "version": 1, "value": "假定进程能完成"}
+      ]
+    },
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentB",
+      "Idempotency-Key": "fixture-banker-saveQuiz-35"
+    },
+    "body": {
+      "course_id": "banker",
+      "course_version": "v1",
+      "paper_id": "paper1",
+      "revision": 1,
+      "focus": "q1_2",
+      "answers": [
+        {"question_id": "q1_1", "version": 1, "value": "4"},
+        {"question_id": "q1_2", "version": 1, "value": ["b", "a"]},
+        {"question_id": "q1_4", "version": 1, "value": "假定进程能完成"}
+      ]
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "banker",
+      "course_version": "v1",
+      "paper_id": "paper1",
+      "state": "ready",
+      "questions": [
+        {"question_id": "q1_1", "version": 1, "kind": "fill", "prompt": "最大需求为 6，已分配 2，还可能需要多少？用整数回答。"},
+        {
+          "question_id": "q1_2",
+          "version": 1,
+          "kind": "multiple",
+          "prompt": "银行家算法中，哪些量用于计算剩余需求？",
+          "options": [{"id": "a", "label": "最大需求"}, {"id": "b", "label": "已分配量"}, {"id": "c", "label": "进程编号"}]
+        },
+        {
+          "question_id": "q1_3",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "请求量小于可用量就一定可以分配。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q1_4", "version": 1, "kind": "essay", "prompt": "安全性检查中为什么可以模拟回收资源？"}
+      ],
+      "draft": {
+        "revision": 2,
+        "focus": "q1_2",
+        "answers": [
+          {"question_id": "q1_1", "version": 1, "value": "4"},
+          {"question_id": "q1_2", "version": 1, "value": ["b", "a"]},
+          {"question_id": "q1_4", "version": 1, "value": "假定进程能完成"}
+        ]
+      },
+      "generation": 2
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "PUT",
+    "path": "/api/courses/banker/basic-quiz/draft",
+    "status": 409,
+    "response": {"code": "DRAFT_CONFLICT"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentB",
+      "Idempotency-Key": "fixture-banker-saveQuiz-37"
+    },
+    "body": {
+      "course_id": "banker",
+      "course_version": "v1",
+      "paper_id": "paper1",
+      "revision": 1,
+      "focus": "q1_2",
+      "answers": [
+        {"question_id": "q1_1", "version": 1, "value": "4"},
+        {"question_id": "q1_2", "version": 1, "value": ["b", "a"]},
+        {"question_id": "q1_4", "version": 1, "value": "假定进程能完成"}
+      ]
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "PUT",
+    "path": "/api/courses/banker/basic-quiz/draft",
+    "status": 409,
+    "response": {"code": "STALE_VERSION"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentB",
+      "Idempotency-Key": "fixture-banker-saveQuiz-38"
+    },
+    "body": {
+      "course_id": "banker",
+      "course_version": "old",
+      "paper_id": "paper1",
+      "revision": 1,
+      "focus": "q1_2",
+      "answers": [
+        {"question_id": "q1_1", "version": 1, "value": "4"},
+        {"question_id": "q1_2", "version": 1, "value": ["b", "a"]},
+        {"question_id": "q1_4", "version": 1, "value": "假定进程能完成"}
+      ]
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz/submissions/submission1",
+    "status": 404,
+    "response": {"code": "NOT_FOUND"},
+    "scenario": "private"
+  },
+  {
+    "actor": "outsider",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz",
+    "status": 404,
+    "response": {"code": "NOT_FOUND"},
+    "scenario": "private"
+  },
+  {
+    "actor": "expired",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz",
+    "status": 401,
+    "response": {"code": "UNAUTHORIZED"},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "POST",
+    "path": "/api/courses/banker/basic-quiz/submissions",
+    "status": 422,
+    "response": {"code": "CONFIRM_BLANKS"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentB",
+      "Idempotency-Key": "fixture-banker-submitQuiz-42"
+    },
+    "body": {"course_id": "banker", "course_version": "v1", "paper_id": "paper1", "revision": 2, "confirm_blanks": false},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 200,
+    "response": {"revision": 1, "focus": "q0_1", "answers": [{"question_id": "q0_1", "version": 1, "value": ["a"]}]},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-prepareQuiz-4"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "revision": 0,
+      "focus": "q0_1",
+      "answers": [{"question_id": "q0_1", "version": 1, "value": ["a"]}]
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 409,
+    "response": {"code": "KEY_REUSED"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-prepareQuiz-4"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "revision": 0,
+      "focus": null,
+      "answers": [{"question_id": "q0_1", "version": 1, "value": ["a"]}]
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 409,
+    "response": {"code": "STALE_VERSION"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "quiz-contract-r2-version"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "revision": 0,
+      "focus": "q0_1",
+      "answers": [{"question_id": "q0_1", "version": 2, "value": ["a"]}]
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "ready",
+      "questions": [
+        {
+          "question_id": "q0_1",
+          "version": 1,
+          "kind": "single",
+          "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+          "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+        },
+        {
+          "question_id": "q0_2",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "栈按后进先出访问。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"}
+      ],
+      "draft": {
+        "revision": 2,
+        "focus": "q0_2",
+        "answers": [
+          {"question_id": "q0_1", "version": 1, "value": ["a"]},
+          {"question_id": "q0_2", "version": 1, "value": ["a"]},
+          {"question_id": "q0_3", "version": 1, "value": "从末尾撤销"}
+        ]
+      },
+      "generation": 2
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "guest",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "ready",
+      "questions": [
+        {
+          "question_id": "q0_1",
+          "version": 1,
+          "kind": "single",
+          "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+          "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+        },
+        {
+          "question_id": "q0_2",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "栈按后进先出访问。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"}
+      ],
+      "draft": {"revision": 0, "focus": null, "answers": []},
+      "generation": 2
+    },
+    "scenario": "shared"
+  },
+  {
+    "actor": "guest",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 200,
+    "response": {"revision": 1, "focus": null, "answers": [{"question_id": "q0_1", "version": 1, "value": ["b"]}]},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-guest",
+      "Idempotency-Key": "fixture-stack-saveQuiz-9"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "revision": 0,
+      "focus": null,
+      "answers": [{"question_id": "q0_1", "version": 1, "value": ["b"]}]
+    },
+    "scenario": "shared"
+  },
+  {
+    "actor": "guest",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "ready",
+      "questions": [
+        {
+          "question_id": "q0_1",
+          "version": 1,
+          "kind": "single",
+          "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+          "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+        },
+        {
+          "question_id": "q0_2",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "栈按后进先出访问。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"}
+      ],
+      "draft": {"revision": 1, "focus": null, "answers": [{"question_id": "q0_1", "version": 1, "value": ["b"]}]},
+      "generation": 2
+    },
+    "scenario": "shared"
+  },
+  {
+    "actor": "guest",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/prepare",
+    "status": 403,
+    "response": {"code": "LOGIN_REQUIRED"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-guest",
+      "Idempotency-Key": "fixture-stack-prepareQuiz-4"
+    },
+    "body": {"course_id": "stack", "course_version": "v1", "generation": 0},
+    "scenario": "shared"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "ready",
+      "questions": [
+        {
+          "question_id": "q0_1",
+          "version": 1,
+          "kind": "single",
+          "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+          "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+        },
+        {
+          "question_id": "q0_2",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "栈按后进先出访问。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"}
+      ],
+      "draft": {"revision": 0, "focus": null, "answers": []},
+      "generation": 2
+    },
+    "scenario": "shared"
+  },
+  {
+    "actor": "studentA",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 200,
+    "response": {"revision": 1, "focus": "q0_1", "answers": [{"question_id": "q0_1", "version": 1, "value": ["a"]}]},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-saveQuiz-9"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "revision": 0,
+      "focus": "q0_1",
+      "answers": [{"question_id": "q0_1", "version": 1, "value": ["a"]}]
+    },
+    "scenario": "shared"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "ready",
+      "questions": [
+        {
+          "question_id": "q0_1",
+          "version": 1,
+          "kind": "single",
+          "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+          "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+        },
+        {
+          "question_id": "q0_2",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "栈按后进先出访问。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"}
+      ],
+      "draft": {"revision": 1, "focus": "q0_1", "answers": [{"question_id": "q0_1", "version": 1, "value": ["a"]}]},
+      "generation": 2
+    },
+    "scenario": "shared"
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/prepare",
+    "status": 409,
+    "response": {"code": "NOT_READY"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-prepareQuiz-4"
+    },
+    "body": {"course_id": "stack", "course_version": "v1", "generation": 0},
+    "scenario": "shared"
+  },
+  {
+    "actor": "guest",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "ready",
+      "questions": [
+        {
+          "question_id": "q0_1",
+          "version": 1,
+          "kind": "single",
+          "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+          "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+        },
+        {
+          "question_id": "q0_2",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "栈按后进先出访问。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"}
+      ],
+      "draft": {"revision": 1, "focus": null, "answers": [{"question_id": "q0_1", "version": 1, "value": ["b"]}]},
+      "generation": 2
+    },
+    "scenario": "shared"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 404,
+    "response": {"code": "NOT_FOUND"},
+    "scenario": "designated"
+  },
+  {
+    "actor": "guest",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 404,
+    "response": {"code": "NOT_FOUND"},
+    "scenario": "designated"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "ready",
+      "questions": [
+        {
+          "question_id": "q0_1",
+          "version": 1,
+          "kind": "single",
+          "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+          "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+        },
+        {
+          "question_id": "q0_2",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "栈按后进先出访问。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"}
+      ],
+      "draft": {"revision": 0, "focus": null, "answers": []},
+      "generation": 2
+    },
+    "scenario": "designated"
+  },
+  {
+    "actor": "studentB",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 200,
+    "response": {"revision": 1, "focus": null, "answers": []},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentB",
+      "Idempotency-Key": "fixture-stack-saveQuiz-9"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "revision": 0,
+      "focus": null,
+      "answers": []
+    },
+    "scenario": "designated"
+  },
+  {
+    "actor": "studentB",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 404,
+    "response": {"code": "NOT_FOUND"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentB",
+      "Idempotency-Key": "fixture-stack-saveQuiz-9"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "revision": 0,
+      "focus": null,
+      "answers": []
+    },
+    "scenario": "designated",
+    "revoke": true
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 404,
+    "response": {"code": "NOT_FOUND"},
+    "scenario": "designated"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "ready",
+      "questions": [
+        {
+          "question_id": "q0_1",
+          "version": 1,
+          "kind": "single",
+          "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+          "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+        },
+        {
+          "question_id": "q0_2",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "栈按后进先出访问。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"}
+      ],
+      "draft": {"revision": 0, "focus": null, "answers": []},
+      "generation": 2
+    },
+    "scenario": "replacement"
+  },
+  {
+    "actor": "studentA",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 200,
+    "response": {"revision": 1, "focus": "q0_1", "answers": [{"question_id": "q0_1", "version": 1, "value": ["a"]}]},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-saveQuiz-9"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "revision": 0,
+      "focus": "q0_1",
+      "answers": [{"question_id": "q0_1", "version": 1, "value": ["a"]}]
+    },
+    "scenario": "replacement"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v2",
+      "paper_id": "paper2",
+      "state": "ready",
+      "questions": [
+        {
+          "question_id": "q0_1",
+          "version": 1,
+          "kind": "single",
+          "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+          "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+        },
+        {
+          "question_id": "q0_2",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "栈按后进先出访问。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"}
+      ],
+      "draft": {"revision": 0, "focus": null, "answers": []},
+      "generation": 1
+    },
+    "scenario": "replacement"
+  },
+  {
+    "actor": "studentA",
+    "method": "PUT",
+    "path": "/api/courses/stack/basic-quiz/draft",
+    "status": 409,
+    "response": {"code": "STALE_VERSION"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-saveQuiz-9"
+    },
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "revision": 0,
+      "focus": "q0_1",
+      "answers": [{"question_id": "q0_1", "version": 1, "value": ["a"]}]
+    },
+    "scenario": "replacement"
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/prepare",
+    "status": 202,
+    "response": {"course_id": "stack", "course_version": "v1", "state": "preparing", "stage": "topics", "generation": 1},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-prepareQuiz-4"
+    },
+    "body": {"course_id": "stack", "course_version": "v1", "generation": 0},
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "ready",
+      "questions": [
+        {
+          "question_id": "q0_1",
+          "version": 1,
+          "kind": "single",
+          "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+          "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+        },
+        {
+          "question_id": "q0_2",
+          "version": 1,
+          "kind": "judge",
+          "prompt": "栈按后进先出访问。",
+          "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+        },
+        {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"}
+      ],
+      "draft": {
+        "revision": 2,
+        "focus": "q0_2",
+        "answers": [
+          {"question_id": "q0_1", "version": 1, "value": ["a"]},
+          {"question_id": "q0_2", "version": 1, "value": ["a"]},
+          {"question_id": "q0_3", "version": 1, "value": "从末尾撤销"}
+        ]
+      },
+      "generation": 2
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/prepare",
+    "status": 409,
+    "response": {"code": "UNKNOWN_DISPATCH"},
+    "headers": {
+      "Origin": "https://quiz.invalid",
+      "X-CSRF-Token": "fixture-studentA",
+      "Idempotency-Key": "fixture-stack-prepareQuiz-6"
+    },
+    "body": {"course_id": "stack", "course_version": "v1", "generation": 1},
+    "scenario": "uncertain"
+  }
+]

@@ -37,10 +37,12 @@ def database_url(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
 def test_guest_cookie_persists_identity_without_exposing_secret(
     database_url: str, caplog: pytest.LogCaptureFixture
 ) -> None:
-    with TestClient(app, base_url="https://testserver") as client:
+    with TestClient(
+        app, base_url="https://testserver", headers={"Origin": "https://testserver"}
+    ) as client:
         response = client.post("/api/auth/guest", headers={"Origin": "https://testserver"})
         assert response.status_code == 201
-        cookie = response.cookies["edumind_session"]
+        cookie = response.cookies[COOKIE_NAME]
         assert cookie not in response.text
         assert cookie not in str(response.request.url)
         assert cookie not in caplog.text
@@ -57,29 +59,34 @@ def test_guest_cookie_persists_identity_without_exposing_secret(
         assert recovered.status_code == 200
         assert recovered.json() == response.json()
 
-    with TestClient(app, base_url="https://testserver") as restarted_client:
-        restarted = restarted_client.get(
-            "/api/auth/session", cookies={"edumind_session": cookie}
-        )
+    with TestClient(
+        app, base_url="https://testserver", headers={"Origin": "https://testserver"}
+    ) as restarted_client:
+        restarted = restarted_client.get("/api/auth/session", cookies={COOKIE_NAME: cookie})
         assert restarted.status_code == 200
         assert restarted.json() == response.json()
 
 
 def test_missing_and_unknown_cookie_are_rejected(database_url: str) -> None:
-    with TestClient(app, base_url="https://testserver") as client:
+    with TestClient(
+        app, base_url="https://testserver", headers={"Origin": "https://testserver"}
+    ) as client:
         missing = client.get("/api/auth/session")
-        unknown = client.get("/api/auth/session", cookies={"edumind_session": "unknown"})
+        unknown = client.get("/api/auth/session", cookies={COOKIE_NAME: "unknown"})
     assert missing.status_code == 401
     assert unknown.status_code == 401
     assert missing.json()["code"] == "UNAUTHORIZED"
 
 
 def test_session_is_hashed_and_expiry_enforced(database_url: str) -> None:
-    with TestClient(app, base_url="https://testserver") as client:
+    with TestClient(
+        app, base_url="https://testserver", headers={"Origin": "https://testserver"}
+    ) as client:
         created = client.post("/api/auth/guest")
         assert created.status_code == 201
-        raw_token = created.cookies["edumind_session"]
+        raw_token = created.cookies[COOKIE_NAME]
         user_id = created.json()["user"]["id"]
+
         async def check_and_expire() -> None:
             engine = create_database_engine(database_url)
             try:
@@ -108,7 +115,9 @@ def test_session_is_hashed_and_expiry_enforced(database_url: str) -> None:
 
 
 def test_cross_origin_guest_creation_is_rejected(database_url: str) -> None:
-    with TestClient(app, base_url="https://testserver") as client:
+    with TestClient(
+        app, base_url="https://testserver", headers={"Origin": "https://testserver"}
+    ) as client:
         response = client.post("/api/auth/guest", headers={"Origin": "https://evil.example"})
     assert response.status_code == 403
     assert response.json()["code"] == "CSRF_FAILED"
@@ -125,16 +134,16 @@ def test_authenticated_writes_require_origin_and_csrf_header(database_url: str) 
     ) -> dict[str, str]:
         return {"user_id": str(current.user.id)}
 
-    with TestClient(app, base_url="https://testserver") as client:
+    with TestClient(
+        app, base_url="https://testserver", headers={"Origin": "https://testserver"}
+    ) as client:
         created = client.post("/api/auth/guest")
-        token = created.cookies["edumind_session"]
+        token = created.cookies[COOKIE_NAME]
         csrf = created.json()["csrf_token"]
     with TestClient(protected, base_url="https://testserver") as client:
-        cookies = {"edumind_session": token}
+        cookies = {COOKIE_NAME: token}
         missing = client.post("/protected", cookies=cookies)
-        invalid = client.post(
-            "/protected", cookies=cookies, headers={"X-CSRF-Token": "wrong"}
-        )
+        invalid = client.post("/protected", cookies=cookies, headers={"X-CSRF-Token": "wrong"})
         foreign = client.post(
             "/protected",
             cookies=cookies,
@@ -150,30 +159,28 @@ def test_authenticated_writes_require_origin_and_csrf_header(database_url: str) 
     assert allowed.json()["user_id"] == created.json()["user"]["id"]
 
 
-def test_loopback_workspace_reuses_owner_without_reusing_credentials(
-    database_url: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    address = "https://127.0.0.1:5217"
-    with TestClient(app, base_url=address) as original:
+def test_loopback_workspace_rejects_fixed_identity(database_url, monkeypatch):
+    monkeypatch.setenv("EDUMIND_LOOPBACK_HTTP", "1")
+    address = "http://127.0.0.1:5217"
+    with TestClient(
+        app, base_url=address, client=("127.0.0.1", 32400), headers={"Origin": address}
+    ) as original:
         owner = original.post("/api/auth/guest").json()["user"]["id"]
     monkeypatch.setattr(app.state, "local_workspace_owner", UUID(owner), raising=False)
-    local = ("127.0.0.1", 32400)
-    with TestClient(app, base_url=address, client=local) as first:
-        assert first.get("/api/auth/session").status_code == 401
-        response = first.post("/api/auth/guest")
-        assert response.status_code == 201
-        assert response.json()["user"]["id"] == owner
-        token = first.cookies[LOCAL_COOKIE_NAME]
-        assert first.get("/api/auth/session").json()["user"]["id"] == owner
-        for headers in [{"X-Forwarded-For": "203.0.113.5"}, {"Origin": "https://outside.example"}]:
-            assert first.post("/api/auth/guest", headers=headers).status_code == 403
-    with TestClient(app, base_url=address, client=local) as reopened:
-        assert reopened.post("/api/auth/guest").json()["user"]["id"] == owner
-        assert reopened.cookies[LOCAL_COOKIE_NAME] != token
-    with TestClient(app, base_url=address, client=("203.0.113.5", 32400)) as remote:
-        assert remote.post("/api/auth/guest").status_code == 403
-    with TestClient(app, base_url="https://outside.example", client=local) as nonlocal_host:
-        assert nonlocal_host.post("/api/auth/guest").status_code == 403
-    monkeypatch.delattr(app.state, "local_workspace_owner")
-    with TestClient(app, base_url=address, client=local, cookies={COOKIE_NAME: token}) as normal:
-        assert normal.get("/api/auth/session").status_code == 401
+    for host in ("127.0.0.1", "203.0.113.5"):
+        with TestClient(
+            app, base_url=address, client=(host, 32400), headers={"Origin": address}
+        ) as c:
+            c.cookies.set(LOCAL_COOKIE_NAME, "old")
+            if host != "127.0.0.1":
+                assert c.get("/api/auth/session").status_code == 403
+                assert c.post("/api/auth/guest").status_code == 403
+                continue
+            assert c.get("/api/auth/session").status_code == 401
+            entered = c.post("/api/auth/guest")
+            assert entered.status_code == 201 and entered.json()["user"]["id"] != owner
+            assert "edumind_workspace_v2" in entered.cookies
+            assert (
+                c.post("/api/auth/guest", headers={"Origin": "https://outside.example"}).status_code
+                == 403
+            )

@@ -62,6 +62,15 @@ def test_direct_http_dynamic_routes_auth_csrf_and_dependency_order(monkeypatch):
             for method, path in routes:
                 assert client.request(method, path, json={}).status_code == 401
             csrf = client.post("/api/auth/guest", headers={"Origin": "https://testserver"}).json()
+            headers = {"Origin": "https://testserver", "X-CSRF-Token": csrf["csrf_token"]}
+            for method, path in routes:
+                denied = client.request(method, path, json={}, headers=headers)
+                assert denied.status_code == 403 and denied.json()["code"] == "LOGIN_REQUIRED"
+            account = client.post("/api/auth/register", headers=headers, json={
+                "identifier": uuid4().hex, "password": uuid4().hex,
+            })
+            assert account.status_code == 201
+            csrf = account.json()
             for method, path in routes:
                 assert client.request(method, path, json={}).status_code == 403
                 response = client.request(method, path, json={}, headers={

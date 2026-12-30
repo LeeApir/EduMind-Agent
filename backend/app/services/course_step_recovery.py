@@ -9,14 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.course_generation_job import CourseGenerationJob as Job
 from app.services import course_generation_jobs as jobs
 from app.services import course_handouts as handouts
+from app.services import course_output_recovery as recovery
 from app.services.course_failures import record_failure
-from app.services.course_protocol import Branch
+from app.services.course_protocol import Branch, DemoJobs
 from app.services.course_runtime import DispatchScope
+from app.services.course_step_retry import continuation_enabled
 from app.services.course_step_settlement import (
     GrantUnavailable,
     TerminalReceipt,
     check_grant,
     lock_capacity,
+    protect_classroom_loss,
     settle_dispatch,
 )
 from app.services.course_step_store import document_digest, one, query
@@ -25,22 +28,27 @@ TAKEOVER_REPLAY = "TAKEOVER_REPLAY"
 MAX_TAKEOVERS = 2
 
 
-async def expired_branch(db: AsyncSession, branch: Branch | None) -> RowMapping | None:
+async def expired_branch(
+    db: AsyncSession, branch: Branch | None, demo: DemoJobs | None = None, *,
+    account_only: bool = False,
+) -> RowMapping | None:
     return await one(
         db,
-        """
+        f"""
         SELECT b.owner_id,b.job_id,b.branch,b.epoch
         FROM om_run_branches b JOIN om_runtime_jobs j USING (owner_id,job_id)
         JOIN om_course_jobs c ON c.id=b.job_id
         WHERE b.state='running' AND b.lease_until<=clock_timestamp()
           AND (CAST(:branch AS text) IS NULL OR b.branch=:branch)
+          {demo.filter() if demo else ''}
+          AND (NOT :account_only OR c.progress ? 'account_course_dispatch')
           AND CASE WHEN b.branch='classroom'
               THEN c.scheduler_version=2 AND c.published_course_id IS NULL AND c.state='running'
               ELSE c.handout_scheduler_version=2 AND c.progress->'handout'->>'status'='running'
           END
         ORDER BY b.last_turn_at NULLS FIRST,b.lease_until,b.job_id,b.branch LIMIT 1
         """,
-        branch=branch,
+        branch=branch, account_only=account_only, **(demo.params() if demo else {}),
     )
 
 
@@ -83,7 +91,8 @@ async def recover_expired(
             await query(
                 db,
                 """
-        SELECT s.id AS step,t.id,t.state,t.settlement_ref,r.dispatch_state,r.released_at,
+        SELECT s.id AS step,s.kind,s.scene_order,s.plan_revision,s.dependency_digest,
+               t.id,t.state,t.settlement_ref,r.dispatch_state,r.released_at,r.settled_at,
                r.grant_id,r.detached_at,a.body,a.digest
         FROM om_run_steps s
         LEFT JOIN LATERAL (
@@ -105,10 +114,22 @@ async def recover_expired(
         .all()
     )
     issues: dict[str, UUID | None] = {}
+    data = progress if classroom else h
     for attempt in attempts:
-        issue = await _recover_step(db, scope, attempt)
+        checkpoint = recovery.read(data, attempt["kind"], attempt["scene_order"], job.plan_revision)
+        confirmed_cut = (
+            checkpoint is not None and checkpoint["attempt"] == str(attempt["id"])
+            and checkpoint["dependencies"] == attempt["dependency_digest"]
+            and attempt["plan_revision"] == job.plan_revision
+        )
+        issue = await _recover_step(db, scope, attempt, confirmed_cut=confirmed_cut)
         if issue:
             issues.setdefault(issue, attempt["id"])
+        if (
+            issue == "UNKNOWN_RESULT" and attempt["id"] is not None and classroom
+            and continuation_enabled(job.class_policy, progress)
+        ):
+            await protect_classroom_loss(db, attempt["id"], scope.grant)
     reason = next(
         (
             code
@@ -116,6 +137,7 @@ async def recover_expired(
                 "UNKNOWN_RESULT",
                 "CHECKPOINT_INVALID",
                 "RESULT_MISSING",
+                "OUTPUT_TRUNCATED",
             )
             if code in issues
         ),
@@ -158,8 +180,8 @@ async def recover_expired(
             "status": status,
             "pending": unknown,
             "error": reason,
-            "retry_allowed": False,
-            "retry_blocker": reason,
+            "retry_allowed": reason == "OUTPUT_TRUNCATED",
+            "retry_blocker": None if reason == "OUTPUT_TRUNCATED" else reason,
         }
         restored.pop("deadline", None)
         handouts.save(job, restored)
@@ -173,7 +195,9 @@ async def recover_expired(
     return True
 
 
-async def _recover_step(db: AsyncSession, scope: DispatchScope, attempt: RowMapping) -> str | None:
+async def _recover_step(
+    db: AsyncSession, scope: DispatchScope, attempt: RowMapping, *, confirmed_cut: bool,
+) -> str | None:
     state = attempt["state"]
     receipt = attempt["dispatch_state"]
     reason: str | None = None
@@ -191,7 +215,10 @@ async def _recover_step(db: AsyncSession, scope: DispatchScope, attempt: RowMapp
             attempt_state = "unsent"
         elif receipt == "returned" and attempt["released_at"] is not None:
             if candidate is None:
-                reason = "RESULT_MISSING"
+                reason = (
+                    "OUTPUT_TRUNCATED" if confirmed_cut and state == "returned"
+                    and attempt["settled_at"] is not None else "RESULT_MISSING"
+                )
         else:
             reason = "UNKNOWN_RESULT"
     elif state != "local":

@@ -346,13 +346,18 @@ async def pg_context(
     factory = async_sessionmaker(engine, expire_on_commit=False)
     now = datetime.now(timezone.utc)
     async with factory() as db, db.begin():
-        user = User(id=uuid4(), is_guest=True)
+        identifier = "synthetic-" + uuid4().hex
+        user = User(
+            id=uuid4(), kind="account", is_guest=False, identifier=identifier,
+            identifier_key="user:" + identifier, password_hash="unused-test-sign-in",
+        )
         db.add(user)
         await db.flush()
         session_hash = uuid4().hex + uuid4().hex
         db.add(
             GuestSessionRecord(
                 token_hash=session_hash,
+                kind="account",
                 user_id=user.id,
                 created_at=now,
                 expires_at=expires or now + timedelta(hours=2),

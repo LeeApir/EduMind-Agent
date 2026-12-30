@@ -1,0 +1,465 @@
+{
+  "schema": "course-recommendation-design-v1",
+  "notes": [
+    "全部为离线反例与固定样例，不是已签核课程、真实作答或接口现态。课程 stack/banker 与 stack-a1 沿用 ADR0078；banker 的试分配题及归因是本契约新增样例，不替换原样例。发布版本 1 和非 UUID 字符串为线协议值的别名。",
+    "建议样例中 available 按提交时间从早到晚，目标、已核实角色与等价家族由已审核事实投影供应。final 与 step-1 是同一原答的互斥观测版本。线协议引用来自 evidence.*.ref；判断文案所需的答案只留在本人授权渲染侧。",
+    "expected.kind 表示离线规则判决，不是 HTTP 字段。生成 writes 指这一次从确认流程发出的新建任务数量，不包括查看、读取和幂等重放。"
+  ],
+  "scope": {"learner": "learner-01", "version": 1},
+  "problems": {
+    "banker-one-resource": {
+      "allocation": [[1], [1]],
+      "need": [[2], [1]],
+      "available": [1],
+      "requester": 0,
+      "request": [1],
+      "before": [1, 0],
+      "after": [],
+      "trial_work": [0],
+      "trial_need": [[1], [1]],
+      "result": "wait_and_rollback"
+    },
+    "banker-two-resources": {
+      "allocation": [[1, 0], [0, 1]],
+      "need": [[1, 1], [1, 0]],
+      "available": [1, 0],
+      "requester": 0,
+      "request": [1, 0],
+      "before": [1, 0],
+      "after": [],
+      "trial_work": [0, 0],
+      "trial_need": [[0, 1], [1, 0]],
+      "result": "wait_and_rollback"
+    },
+    "stack-pop-order": {"operations": ["push A", "push B", "pop"], "expected_pops": ["B"], "final_bottom_to_top": ["A"]}
+  },
+  "evidence": {
+    "banker-trial-final": {
+      "ref": {
+        "course_id": "banker",
+        "course_version": 1,
+        "source": "basic_quiz",
+        "attempt_id": "banker-trial-sub-1:banker-trial-q2"
+      },
+      "target": "trial-safety",
+      "result": "incorrect",
+      "role": "counted",
+      "detail": "final_only",
+      "family": "one-resource",
+      "problem": "banker-one-resource",
+      "answer": {"selected": "立即批准", "expected": "还需试分配并检查安全性"}
+    },
+    "banker-trial-step-1": {
+      "ref": {
+        "course_id": "banker",
+        "course_version": 1,
+        "source": "basic_quiz",
+        "attempt_id": "banker-trial-sub-1:banker-trial-q2"
+      },
+      "target": "trial-safety",
+      "result": "incorrect",
+      "role": "counted",
+      "detail": "scored_step",
+      "family": "one-resource",
+      "problem": "banker-one-resource",
+      "answer": {"step": "check_safety_after_trial", "checked_value": "omitted", "expected": "判定是否存在安全序列"}
+    },
+    "banker-trial-step-2": {
+      "ref": {
+        "course_id": "banker",
+        "course_version": 1,
+        "source": "personalized",
+        "attempt_id": "banker-trial-exercise-2"
+      },
+      "target": "trial-safety",
+      "result": "incorrect",
+      "role": "counted",
+      "detail": "scored_step",
+      "family": "two-resources",
+      "problem": "banker-two-resources",
+      "answer": {"step": "check_safety_after_trial", "checked_value": "omitted", "expected": "判定是否存在安全序列"}
+    },
+    "banker-equivalent": {
+      "ref": {
+        "course_id": "banker",
+        "course_version": 1,
+        "source": "personalized",
+        "attempt_id": "banker-trial-exercise-3"
+      },
+      "target": "trial-safety",
+      "result": "incorrect",
+      "role": "equivalent",
+      "detail": "scored_step",
+      "family": "one-resource",
+      "problem": null,
+      "answer": {"step": "check_safety_after_trial", "checked_value": "omitted", "expected": "判定是否存在安全序列"}
+    },
+    "banker-redo": {
+      "ref": {"course_id": "banker", "course_version": 1, "source": "redo", "attempt_id": "banker-trial-redo"},
+      "target": "trial-safety",
+      "result": "incorrect",
+      "role": "redo",
+      "detail": "scored_step",
+      "family": "one-resource",
+      "problem": null,
+      "answer": {"step": "check_safety_after_trial", "checked_value": "omitted", "expected": "判定是否存在安全序列"}
+    },
+    "stack-a1": {
+      "ref": {"course_id": "stack", "course_version": 1, "source": "personalized", "attempt_id": "stack-a1"},
+      "target": "pop-order",
+      "result": "correct",
+      "role": "counted",
+      "detail": "final_only",
+      "family": "stack-family-1",
+      "problem": "stack-pop-order",
+      "answer": {"selected": "B", "expected": "B"}
+    },
+    "banker-unverified": {
+      "ref": {
+        "course_id": "banker",
+        "course_version": 1,
+        "source": "basic_quiz",
+        "attempt_id": "banker-trial-sub-4:banker-trial-q4"
+      },
+      "target": null,
+      "result": "incorrect",
+      "role": "unverified",
+      "detail": "final_only",
+      "family": null,
+      "problem": null,
+      "answer": {"selected": "安全", "expected": "不安全"}
+    },
+    "stack-self": {
+      "ref": {
+        "course_id": "stack",
+        "course_version": 1,
+        "source": "basic_quiz",
+        "attempt_id": "stack-sub-2:stack-self"
+      },
+      "target": null,
+      "result": "self",
+      "role": "non_objective",
+      "detail": "none",
+      "family": null,
+      "problem": null,
+      "answer": null
+    },
+    "historical": {
+      "ref": {
+        "course_id": "banker",
+        "course_version": 0,
+        "source": "basic_quiz",
+        "attempt_id": "banker-trial-old:banker-trial-q2"
+      },
+      "target": "trial-safety",
+      "result": "incorrect",
+      "role": "counted",
+      "detail": "final_only",
+      "family": "historical",
+      "problem": null,
+      "answer": null
+    }
+  },
+  "advice_cases": [
+    {
+      "id": "single-wrong-final-answer",
+      "course": "banker",
+      "current_snapshot": "banker-final",
+      "available": ["banker-trial-final"],
+      "evaluation": null,
+      "expected": {
+        "kind": "single_error",
+        "refs": ["banker-trial-final"],
+        "action": "open_original",
+        "evaluation_id": null,
+        "claim_same_omitted_step": false
+      },
+      "copy": "第 02 题选了「立即批准」。即使请求未超过 Need 和 Available，也需要试分配并检查安全性。建议查看原题，再按原题提示练一次。"
+    },
+    {
+      "id": "verified-repeated-error",
+      "course": "banker",
+      "current_snapshot": "banker-repeat",
+      "available": ["banker-trial-step-1", "banker-trial-step-2"],
+      "evaluation": {
+        "id": "eval-1",
+        "course": "banker",
+        "version": 1,
+        "snapshot": "banker-repeat",
+        "reviewed": true,
+        "claim": "repeated_step_omission",
+        "refs": ["banker-trial-step-2", "banker-trial-step-1"]
+      },
+      "expected": {
+        "kind": "repeated_error",
+        "refs": ["banker-trial-step-2", "banker-trial-step-1"],
+        "action": "review_topic",
+        "evaluation_id": "eval-1",
+        "claim_same_omitted_step": true
+      },
+      "copy": "两道题都漏了试分配后的安全性检查。建议回看本知识点的试分配示例，核对无法找到安全序列时如何撤销。"
+    },
+    {
+      "id": "two-errors-one-final-only",
+      "course": "banker",
+      "current_snapshot": "banker-mixed",
+      "available": ["banker-trial-final", "banker-trial-step-2"],
+      "evaluation": {
+        "id": "eval-2",
+        "course": "banker",
+        "version": 1,
+        "snapshot": "banker-mixed",
+        "reviewed": true,
+        "claim": "repeated_step_omission",
+        "refs": ["banker-trial-final", "banker-trial-step-2"]
+      },
+      "expected": {
+        "kind": "repeated_error",
+        "refs": ["banker-trial-step-2", "banker-trial-final"],
+        "action": "targeted_practice",
+        "evaluation_id": null,
+        "claim_same_omitted_step": false
+      },
+      "copy": "两道涉及安全性判断的题答错了。建议到本知识点练一道分步题，写出试分配后的 Work 与 Need，再判断是否安全。"
+    },
+    {
+      "id": "equivalent-and-redo-do-not-repeat",
+      "course": "banker",
+      "current_snapshot": "banker-repeat-exclusions",
+      "available": ["banker-trial-step-1", "banker-equivalent", "banker-redo"],
+      "evaluation": null,
+      "expected": {
+        "kind": "single_error",
+        "refs": ["banker-trial-step-1"],
+        "action": "open_original",
+        "evaluation_id": null,
+        "claim_same_omitted_step": false
+      }
+    },
+    {
+      "id": "revoked-evaluation-falls-back",
+      "course": "banker",
+      "current_snapshot": "banker-after-withdrawal",
+      "available": ["banker-trial-step-1"],
+      "evaluation": {
+        "id": "eval-1",
+        "course": "banker",
+        "version": 1,
+        "snapshot": "banker-repeat",
+        "reviewed": true,
+        "claim": "repeated_step_omission",
+        "refs": ["banker-trial-step-2", "banker-trial-step-1"]
+      },
+      "expected": {
+        "kind": "single_error",
+        "refs": ["banker-trial-step-1"],
+        "action": "open_original",
+        "evaluation_id": null,
+        "claim_same_omitted_step": false
+      }
+    },
+    {
+      "id": "same-version-stale-snapshot",
+      "course": "banker",
+      "current_snapshot": "banker-new-snapshot",
+      "available": ["banker-trial-step-1", "banker-trial-step-2"],
+      "evaluation": {
+        "id": "eval-1",
+        "course": "banker",
+        "version": 1,
+        "snapshot": "banker-repeat",
+        "reviewed": true,
+        "claim": "repeated_step_omission",
+        "refs": ["banker-trial-step-2", "banker-trial-step-1"]
+      },
+      "expected": {
+        "kind": "repeated_error",
+        "refs": ["banker-trial-step-2", "banker-trial-step-1"],
+        "action": "review_topic",
+        "evaluation_id": null,
+        "claim_same_omitted_step": true
+      }
+    },
+    {
+      "id": "no-mistakes-in-observed-scope",
+      "course": "stack",
+      "current_snapshot": "stack-observed",
+      "available": ["stack-a1"],
+      "evaluation": null,
+      "expected": {
+        "kind": "bounded_strength",
+        "refs": ["stack-a1"],
+        "action": "open_original",
+        "evaluation_id": null,
+        "claim_same_omitted_step": false
+      },
+      "copy": "本次出栈顺序题答对了。"
+    },
+    {
+      "id": "single-wrong-without-attribution",
+      "course": "banker",
+      "current_snapshot": "banker-unattributed",
+      "available": ["banker-unverified"],
+      "evaluation": null,
+      "expected": {
+        "kind": "single_error",
+        "refs": ["banker-unverified"],
+        "action": "open_original",
+        "evaluation_id": null,
+        "claim_same_omitted_step": false
+      }
+    },
+    {
+      "id": "no-advice-from-self-or-wrong-scope",
+      "course": "stack",
+      "current_snapshot": "stack-empty",
+      "available": ["stack-self", "historical", "banker-trial-final"],
+      "evaluation": null,
+      "expected": {
+        "kind": "unassessed",
+        "refs": [],
+        "action": "none",
+        "evaluation_id": null,
+        "claim_same_omitted_step": false
+      }
+    },
+    {
+      "id": "course-withdrawn",
+      "course": "banker",
+      "course_readable": false,
+      "current_snapshot": null,
+      "available": [],
+      "evaluation": null,
+      "expected": {"status": 404}
+    }
+  ],
+  "extensions": {
+    "deadlock-detection": {
+      "course": "banker",
+      "kind": "comparison",
+      "title": "死锁检测与解除",
+      "relation": "试分配用于避免进入不安全状态。",
+      "outcome": "从等待关系判断哪些进程受阻，并比较解除办法。"
+    },
+    "banker-implementation": {
+      "course": "banker",
+      "kind": "implementation",
+      "title": "银行家算法的程序实现",
+      "relation": "把试分配和回滚转换为更新 Allocation、Need、Available 的代码。",
+      "outcome": "实现并测试一次不安全请求的回滚。要求已基本掌握相关目标。"
+    },
+    "stack-representation": {
+      "course": "stack",
+      "kind": "comparison",
+      "title": "数组栈与链式栈",
+      "relation": "两种表示都遵循后进先出。",
+      "outcome": "比较栈顶更新、容量约束与空间开销。"
+    }
+  },
+  "choice_cases": [
+    {
+      "id": "with-progress",
+      "extension_key": "deadlock-detection",
+      "matches": [
+        {
+          "id": "detection-private",
+          "kind": "private",
+          "readable": true,
+          "position": {"scene": "scene-3", "accepted_at": "2026-12-27T08:30:00Z"},
+          "exact": true
+        },
+        {"id": "detection-shared", "kind": "shared", "readable": true, "position": null, "exact": true}
+      ],
+      "generation_enabled": true,
+      "action": "review",
+      "expected": {"kind": "resume_existing", "id": "detection-private", "scene": "scene-3", "writes": 0}
+    },
+    {
+      "id": "existing-first-visit",
+      "extension_key": "banker-implementation",
+      "matches": [
+        {"id": "implementation-shared", "kind": "shared", "readable": true, "position": null, "exact": true},
+        {"id": "other-owner", "kind": "private", "readable": false, "position": null, "exact": true}
+      ],
+      "generation_enabled": true,
+      "action": "review",
+      "expected": {"kind": "open_existing", "id": "implementation-shared", "writes": 0}
+    },
+    {
+      "id": "no-exact-match",
+      "extension_key": "stack-representation",
+      "matches": [
+        {"id": "same-title", "kind": "private", "readable": true, "position": null, "exact": false},
+        {"id": "not-shared", "kind": "shared", "readable": false, "position": null, "exact": true}
+      ],
+      "generation_enabled": true,
+      "action": "confirm_choice",
+      "expected": {"kind": "propose_generation", "writes": 0}
+    },
+    {
+      "id": "explicit-generation-submit",
+      "extension_key": "stack-representation",
+      "matches": [],
+      "generation_enabled": true,
+      "action": "explicit_home_submit",
+      "expected": {"kind": "propose_generation", "writes": 1}
+    },
+    {
+      "id": "duplicate-generation-request",
+      "extension_key": "stack-representation",
+      "matches": [],
+      "generation_enabled": true,
+      "action": "replay_same_home_submit",
+      "expected": {"kind": "propose_generation", "writes": 0}
+    },
+    {
+      "id": "generation-closed",
+      "extension_key": "stack-representation",
+      "matches": [],
+      "generation_enabled": false,
+      "action": "confirm_choice",
+      "expected": {"kind": "unavailable", "writes": 0}
+    },
+    {
+      "id": "cancel",
+      "extension_key": "deadlock-detection",
+      "matches": [{"id": "detection-private", "kind": "private", "readable": true, "position": null, "exact": true}],
+      "generation_enabled": true,
+      "action": "cancel",
+      "expected": {"close_dialog": true, "restore_launcher": true, "writes": 0}
+    },
+    {
+      "id": "withdrawal-before-confirm",
+      "extension_key": "deadlock-detection",
+      "matches": [{"id": "detection-private", "kind": "private", "readable": false, "position": null, "exact": true}],
+      "generation_enabled": true,
+      "action": "confirm_choice",
+      "expected": {"kind": "unavailable", "requires_fresh_choice": true, "writes": 0}
+    },
+    {
+      "id": "existing-before-home-submit",
+      "extension_key": "stack-representation",
+      "matches": [{"id": "representation-private", "kind": "private", "readable": true, "position": null, "exact": true}],
+      "generation_enabled": true,
+      "action": "explicit_home_submit",
+      "expected": {"kind": "open_existing", "id": "representation-private", "requires_fresh_choice": true, "writes": 0}
+    }
+  ],
+  "absence_cases": [
+    {
+      "id": "mapped-course-with-no-eligible-extension",
+      "course": "stack",
+      "current_goals": ["pop-order"],
+      "candidates": [],
+      "expected": {"extensions": []}
+    },
+    {
+      "id": "match-check-unavailable",
+      "course": "banker",
+      "extension_key": "deadlock-detection",
+      "lookup": "failed",
+      "generation_enabled": true,
+      "expected": {"status": 503, "writes": 0}
+    }
+  ]
+}

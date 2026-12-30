@@ -9,6 +9,8 @@ import test_free_course_api
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
+from test_account_isolation import register
+from test_accounts import client as account_client
 from test_free_course_api import dbwork
 
 from app.main import app
@@ -22,7 +24,23 @@ from app.services.generated_classrooms import (
 )
 from app.services.playback_diagnostics import PlaybackCheckError
 
-api = test_free_course_api.api
+
+@pytest.fixture
+def api(monkeypatch):
+    monkeypatch.setenv("EDUMIND_DATABASE_URL", test_free_course_api.database_url())
+    monkeypatch.setenv("EDUMIND_PRODUCT_MODE", "catalog_only")
+    clients = []
+
+    def account():
+        client = account_client()
+        clients.append(client)
+        return client, register(client), client.headers
+
+    yield account
+    for client in clients:
+        client.close()
+
+
 migrate = test_free_course_api.migrate
 
 
@@ -576,6 +594,77 @@ def test_native_widget_manifest_and_teacher_binding(api):
     actions[-1]["state"] = {"other": True}
     with pytest.raises(SnapshotError):
         admit_generated_classroom(cid, result)
+
+
+@pytest.mark.parametrize("mode", ["listener", "bracket", "dynamic"])
+def test_standalone_diagram_manifest_round_trip(api, mode):
+    from hashlib import sha256
+
+    client, owner, _ = api()
+    cid = uuid4()
+    markup = '<svg><text id="step">A</text></svg>'
+    targets = ["step", "next"]
+    draw = ""
+    if mode == "dynamic":
+        markup = "<svg></svg>"
+        targets = ["next"]
+        draw = (
+            'const step = document.createElementNS("http://www.w3.org/2000/svg", "text");'
+            'step.id="step";step.textContent="A";document.querySelector("svg").appendChild(step);'
+        )
+    event = 'document.getElementById("next")'
+    effect = 'document.getElementById("step").textContent="B";'
+    binding = (
+        event + '.addEventListener("click", () => {' + effect + '});'
+        if mode == "listener"
+        else event + '["onclick"] = () => {' + effect + '};'
+    )
+    html = (
+        '<html><body>' + markup + '<button id="next">下一步</button>'
+        '<script id="widget-config" type="application/json">malformed optional data</script>'
+        '<script>' + draw + binding + '</script></body></html>'
+    )
+    data = {
+        "kind": "widget_html", "version": 1, "config": None, "html": html,
+        "sha256": sha256(html.encode()).hexdigest(), "messageProfile": "diagram-v1",
+        "assetSet": "inline-v1", "targets": targets, "eventHashes": [],
+    }
+    result = widget_artifact(cid, "独立图解", "diagram", data)
+    save(owner, cid, "独立图解", result)
+    stored = client.get(f"/api/free-courses/{cid}").json()["om_classroom"]["scenes"][0]
+    assert stored["content"]["data"] == data
+    assert [action["type"] for action in stored["actions"]] == ["speech"]
+    for action in [
+        {"type": "widget_highlight", "id": "show", "target": "#step"},
+        {"type": "widget_setState", "id": "state", "state": {"step": True}},
+    ]:
+        result["scenes"][0]["actions"].append(action)
+        with pytest.raises(SnapshotError):
+            admit_generated_classroom(cid, result)
+        result["scenes"][0]["actions"].pop()
+    for bad in (
+        {"targets": ["step"]},
+        {"eventHashes": ["a" * 43 + "="]},
+        {"sha256": "0" * 64},
+        {"messageProfile": "game-v1"},
+        {"assetSet": "three-0.160.0-inline-v1"},
+        {"version": 2},
+    ):
+        result["scenes"][0]["content"]["data"] = {**data, **bad}
+        with pytest.raises(SnapshotError):
+            admit_generated_classroom(cid, result)
+    for damaged in (
+        html.replace("<svg>", "<iframe></iframe><svg>"),
+        html.replace("<svg>", '<style>@import "/external";</style><svg>'),
+        html.replace("</html>", ""),
+        html.replace('id="next"', 'id="step"'),
+        html.replace('<script>' + draw + binding + '</script>', ""),
+    ):
+        result["scenes"][0]["content"]["data"] = {
+            **data, "html": damaged, "sha256": sha256(damaged.encode()).hexdigest(),
+        }
+        with pytest.raises(SnapshotError):
+            admit_generated_classroom(cid, result)
 
 @pytest.mark.parametrize(
     "starter, passes",
