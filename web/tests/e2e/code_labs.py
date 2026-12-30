@@ -201,7 +201,7 @@ def replay(page, args, adapter, base):
         with page.expect_response(
             lambda r: r.url.endswith("/om-course-jobs") and r.request.method == "POST"
         ) as created:
-            click("生成我的课程")
+            page.locator(".goal-composer").get_by_role("button", name="进入课堂", exact=True).click()
         cid = created.value.json()["course_id"]
         classroom = f"{base}/courses/{cid}/classroom"
         expect(page).to_have_url(classroom)

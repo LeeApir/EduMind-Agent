@@ -1,12 +1,14 @@
 import { fileURLToPath, URL } from "node:url";
 
 import vue from "@vitejs/plugin-vue";
+import { demo5218 } from "./demo5218";
 import { threeRuntime } from "./three-runtime-plugin";
 import { defineConfig } from "vite";
 
 export default defineConfig({
   appType: "spa",
-  plugins: [vue(), threeRuntime()],
+  envDir: process.env.EDUMIND_DAILY_5218 === "1" ? false : undefined,
+  plugins: [vue(), threeRuntime(), demo5218()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     proxy: {

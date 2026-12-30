@@ -3,6 +3,7 @@
 from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
+from test_course_generation_jobs import account
 from test_free_course_api import database_url, dbwork, migrate  # noqa: F401
 
 from app.main import app
@@ -18,8 +19,8 @@ def test_negotiation_and_original_revision_replay(monkeypatch):
     monkeypatch.setenv("EDUMIND_PRODUCT_MODE", "dynamic")
     monkeypatch.setenv("EDUMIND_OM_GENERATION_DEV", "1")
     client = TestClient(app, base_url="https://testserver")
-    guest = client.post("/api/auth/guest").json()
-    owner = UUID(guest["user"]["id"])
+    auth = account(client)
+    owner = UUID(client.get("/api/auth/me").json()["id"])
     course, split = uuid4(), uuid4()
     key = str(uuid4())
 
@@ -98,7 +99,7 @@ def test_negotiation_and_original_revision_replay(monkeypatch):
         (f"{BASE}/{course}/resume", 44, 45),
         (f"{BASE}/{split}/handout/retry", 7, 9),
     ):
-        headers = {**V2, "X-CSRF-Token": guest["csrf_token"], "Idempotency-Key": key}
+        headers = {**auth, **V2, "Idempotency-Key": key}
         for _ in range(2):
             result = client.post(path, headers={**headers, "X-Course-Revision": str(prior)})
             assert result.status_code == 200 and result.json()["revision"] == current

@@ -18,6 +18,7 @@ beforeEach(()=>{sessionStorage.clear();fixture.owner='owner';fixture.writes=[];f
  if(url.includes('/models'))return fixture.cacheFail?json({},503):json({connection_id:id,config_version:conn.config_version,models:[{id:'test-model',capabilities}],refreshed_at:'2026-10-23T00:00:00Z'});
  if(url==='/api/model-preferences')return fixture.prefsFail?json({},503):json({preferences:fixture.owner==='owner'?[pref]:[]});
  if(url.includes('/operations/'))return json({course_id:'c',operation_id:'op',kind:'create',state:'running',last_event_id:1,clarification_questions:[],steps:[],budget:{usage_unknown:false}});
+ if(url==='/api/auth/session')return json({user:{id:fixture.owner,is_guest:false,identifier:'Lee'},csrf_token:'csrf'});
  if(url.startsWith('/api/free-courses?'))return json({items:[],next_cursor:null});if(url==='/api/catalog')return json({status:'not_ready',releases:[]});return json({},404);
  }));});afterEach(()=>vi.unstubAllGlobals());
 async function click(w:ReturnType<typeof mount>,name:string){await w.findAll('button').find(b=>b.text()===name)!.trigger('click');await flushPromises();}
@@ -34,11 +35,11 @@ describe('model settings redesign',()=>{
   const router = await workspaceRouter(path);
   const options = { global: { plugins: [router], stubs: {
     LearningHome: { template: '<h1>首页</h1>' },
-    ModelSettings: { template: '<div><h1>模型设置</h1><button @click="$emit(\'close\')">返回原页面</button></div>' },
+    BasicSettings: { template: '<div><h1>模型设置</h1><button @click="$emit(\'close\')">返回原页面</button></div>' },
   } } };
   let w = mount(Product, options);
   await flushPromises();
-  await click(w, '模型设置');
+  await click(w, '设置');
   expect(router.currentRoute.value.path).toBe('/settings/models');
   w.unmount();
   const refreshed = await workspaceRouter('/settings/models');

@@ -1,12 +1,17 @@
 """Provider-neutral generation contract for P0 business services."""
 
+from __future__ import annotations
+
 import asyncio
 import math
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Awaitable, Callable, Literal, Protocol, TypeVar
+from typing import TYPE_CHECKING, Awaitable, Callable, Literal, Protocol, TypeVar
 from uuid import UUID
+
+if TYPE_CHECKING:
+    from app.services.generation_dispatch import FrozenOutput, OutputWire
 
 MessageRole = Literal["system", "user", "assistant"]
 _Result = TypeVar("_Result")
@@ -57,6 +62,7 @@ class TextRequest:
     images: tuple[InlineImage, ...] = field(default=(), repr=False)
     image_consent: InlineImageConsent | None = field(default=None, repr=False)
     step_timeout: float | None = field(default=None, repr=False)
+    output_plan: FrozenOutput | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +73,9 @@ class StructuredRequest:
     json_schema: Mapping[str, object]
     # Server-owned routing metadata; never parsed from model or sent as user data.
     stage: str | None = None
+    # A task with per-item validation can validate just its envelope at the transport.
+    # The provider still receives the full schema in json_schema.
+    response_envelope_schema: Mapping[str, object] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,9 +218,16 @@ class ProviderError(RuntimeError):
         usage: TokenUsage | None = None,
         output_text_counts: OutputTextCounts | None = None,
         json_extra_data_kind: JsonExtraDataKind | None = None,
+        unsent: bool = False,
+        http_refusal: bool = False,
+        response_too_large: bool = False,
     ) -> None:
         super().__init__(_SAFE_MESSAGES[code])
         self.code = code
+        self.unsent = unsent
+        # A final HTTP refusal proves the request ended, without proving nonacceptance.
+        self.http_refusal = http_refusal
+        self.response_too_large = response_too_large
         self.rejection = rejection
         self.retry_after_seconds = retry_after_seconds
         if output_failure_reason is not None and (
@@ -343,8 +359,30 @@ class ProviderGateway:
                 await self._sleep(delay)
         raise AssertionError("unreachable retry state")
 
+    def output_wire(self, request: TextRequest | StructuredRequest) -> OutputWire:
+        builder = getattr(self._adapter, "output_wire", None)
+        if builder is None:
+            raise ProviderError(ProviderErrorCode.CAPABILITY_UNAVAILABLE, unsent=True)
+        return builder(request)
+
+    async def _generate_frozen(
+        self, request: TextRequest | StructuredRequest, plan: FrozenOutput,
+        operation: Callable[[], Awaitable[_Result]],
+    ) -> _Result:
+        plan.check_request(request)
+        plan.check_wire(self.output_wire(request))
+        try:
+            async with asyncio.timeout(plan.remaining()):
+                return await operation()
+        except TimeoutError:
+            raise ProviderError(ProviderErrorCode.TIMEOUT) from None
+
     async def generate_text(self, request: TextRequest, *, retry_safe: bool = False) -> TextResult:
         self._check_images(request)
+        if request.output_plan is not None:
+            return await self._generate_frozen(
+                request, request.output_plan, lambda: self._adapter.generate_text(request),
+            )
         return await self._retry_call(
             lambda: self._adapter.generate_text(request),
             retry_safe=retry_safe and not request.images,
@@ -354,6 +392,11 @@ class ProviderGateway:
         self, request: StructuredRequest, *, retry_safe: bool = False
     ) -> StructuredResult:
         self._check_images(request.prompt)
+        if request.prompt.output_plan is not None:
+            return await self._generate_frozen(
+                request, request.prompt.output_plan,
+                lambda: self._adapter.generate_structured(request),
+            )
         return await self._retry_call(
             lambda: self._adapter.generate_structured(request),
             retry_safe=retry_safe and not request.prompt.images,
@@ -361,6 +404,8 @@ class ProviderGateway:
 
     async def stream_text(self, request: TextRequest) -> AsyncIterator[TextDelta]:
         self._check_images(request)
+        if request.output_plan is not None:
+            raise ProviderError(ProviderErrorCode.CAPABILITY_UNAVAILABLE, unsent=True)
         stream = self._adapter.stream_text(request)
         try:
             async for delta in stream:

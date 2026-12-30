@@ -1,3 +1,5 @@
+import { ensureSession } from "./auth";
+
 export type EvidenceSource =
   | "initial_query"
   | "learner_statement"
@@ -275,59 +277,14 @@ export async function fetchProfileHistory({
   return (await response.json()) as ProfileHistoryPage;
 }
 
-let cachedCsrfToken = "";
-let pendingSession: Promise<string> | null = null;
-
 export async function ensureProfileSession(
   { fetchImpl = fetch }: { fetchImpl?: FetchLike } = {},
 ): Promise<string> {
-  if (cachedCsrfToken) {
-    return cachedCsrfToken;
-  }
-  if (pendingSession) {
-    return pendingSession;
-  }
-  pendingSession = createProfileSession(fetchImpl).finally(() => {
-    pendingSession = null;
-  });
-  return pendingSession;
-}
-
-async function createProfileSession(fetchImpl: FetchLike): Promise<string> {
-  let response: Response;
   try {
-    response = await fetchImpl("/api/auth/session", { credentials: "same-origin" });
+    return (await ensureSession(fetchImpl)).csrf;
   } catch {
-    throw new ProfileRequestError({
-      message: "无法建立安全会话，请刷新页面后重试。",
-      code: "CONNECTION_FAILED",
-      retryable: true,
-    });
+    throw new ProfileRequestError({ message: "无法建立安全会话，请重试。" });
   }
-  if (response.status === 401) {
-    response = await fetchImpl("/api/auth/guest", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { Accept: "application/json" },
-    });
-  }
-  if (!response.ok) {
-    throw new ProfileRequestError({
-      message: "无法建立安全会话，请刷新页面后重试。",
-      code: "CONNECTION_FAILED",
-      retryable: true,
-    });
-  }
-  const payload = (await response.json()) as { csrf_token?: string };
-  if (typeof payload.csrf_token !== "string") {
-    throw new ProfileRequestError({
-      message: "会话响应无效，请刷新页面后重试。",
-      code: "INVALID_SESSION",
-      retryable: true,
-    });
-  }
-  cachedCsrfToken = payload.csrf_token;
-  return cachedCsrfToken;
 }
 
 async function readErrorPayload(response: Response): Promise<ApiErrorPayload> {

@@ -70,6 +70,8 @@ async def post_learning_action(
             raise AuthFailure(422, "VALIDATION_ERROR", "Learning action is invalid.") from None
         except IdempotencyConflict:
             raise AuthFailure(409, "IDEMPOTENCY_CONFLICT", "Idempotency key conflicts.") from None
+    if current.user.is_guest:
+        return {**learning_event_receipt(record), "profile_update_status": "no_change"}
     profile_status = await update_profile_from_summary(
         session_factory,
         owner_id=current.user.id,

@@ -422,26 +422,108 @@ test('native diagrams retain exact source and reject unusable documents before a
   const html = '<html><body><svg><text id="node-a">A</text><text id="node-b">B</text></svg>'
     + '<script id="widget-config" type="application/json">' + JSON.stringify(config) + '</script>'
     + '<script>document.onclick=()=>document.title="A";window.addEventListener("message", e=>document.title=e.data.type)</script></body></html>';
-  for (const source of [html, html.replace('node-b', 'node-a'), html.replace('"to":"b"', '"to":"c"'),
-    html.replace('<script>', '<script type="text/plain">'), html.replace('"from":"a"', '"unknown":42,"from":"a"'),
-    html.replace('<svg>', '<style>@import "/lib.css";</style><svg>'),
-    html.replace('document.onclick', 'document.onchange'), html.replace('<svg>', '<script src="/lib"></script><svg>')]) {
+  const withoutControlScript = html.replace(/<script>.*?<\/script>/, '');
+  const withoutConfig = html.replace(/<script id="widget-config".*?<\/script>/, '');
+  const manyTargets = Array.from({ length: 257 }, (_, i) => '<p id="extra-' + i + '"></p>').join('');
+  const withEdges = edges => html.replace(JSON.stringify(config), JSON.stringify({ ...config, edges }));
+  const drawing = 'const svg=document.querySelector("svg");'
+    + 'for(const label of ["A","B"]){'
+    + 'const node=document.createElementNS("http://www.w3.org/2000/svg","text");'
+    + 'node.textContent=label;svg.appendChild(node)}';
+  const dynamic = withoutConfig.replace(/<svg>.*?<\/svg>/, '<svg></svg>')
+    .replace('<script>', '<script>' + drawing);
+  for (const [source, reason, field] of [
+    [html, 'full'],
+    [withoutConfig, 'basic'],
+    [html.replace('document.onclick', 'document["onclick"]')
+      .replace('addEventListener("message"', 'addEventListener("load"'), 'basic'],
+    [dynamic, 'basic'],
+    [dynamic.replace('</script>', ';fetch("/");</script>'), 'INVALID_WIDGET', 'src'],
+    [html.replace('addEventListener("message"', 'addEventListener("load"'), 'basic'],
+    [html.replace('e=>document.title=e.data.type', '()=>{}'), 'basic'],
+    [html.replace('<script>', '<script type="module">'), 'full'],
+    [html.replace(JSON.stringify(config), '{"nodes":[],"nodes": []}'), 'basic'],
+    [html.replace(JSON.stringify(config), '{'), 'basic'],
+    [html.replace('"label":"B"', '"label":"PRIVATE"'), 'basic'],
+    [html.replace('"a","b"', '"a","a"'), 'basic'],
+    [html.replace('id="node-b"', 'data-node="b"'), 'basic'],
+    [html.replace('<text id="node-b">B</text>', '<defs><text id="node-b">B</text></defs>'), 'basic'],
+    [withEdges([{ from: 'a', to: 'c' }]), 'basic'],
+    [withEdges([{ from: 'a', to: 'a' }]), 'basic'],
+    [withEdges([{ from: 'a', to: 'b', style: 'PRIVATE' }]), 'basic'],
+    [withEdges([config.edges[0], config.edges[0]]), 'basic'],
+    [withEdges([]), 'basic'],
+    [html.replace('node-b', 'node-a'), 'DIAGRAM_DOM_ID', 'id'],
+    [withoutControlScript, 'DIAGRAM_SCRIPT_MISSING', 'html'],
+    [html.replace('<script>', '<script type="text/plain">'), 'DIAGRAM_SCRIPT_MISSING', 'html'],
+    [html.replace('<svg>', '<script type="application/ld+json">{}</script><svg>'), 'full'],
+    [html.replace('<script>', '<script nomodule>'), 'DIAGRAM_SCRIPT_TYPE', 'html'],
+    [html.replace('()=>document.title', '(=>document.title'), 'DIAGRAM_SCRIPT_SYNTAX', 'html'],
+    [html.replace('</body></html>', '<div id="'), 'DIAGRAM_HTML_INCOMPLETE', 'html'],
+    [html.replace('</script></body>', '</body>'), 'DIAGRAM_HTML_INCOMPLETE', 'html'],
+    [html.replace(/<svg>.*?<\/svg>/, '<div></div>'), 'DIAGRAM_INTERACTION', 'html'],
+    [html.replace(/<script>.*?<\/script>/, '<script>const inert = 1;</script>'),
+      'DIAGRAM_INTERACTION', 'html'],
+    [html.replace('<svg>', '<style>@import "/lib.css";</style><svg>'), 'INVALID_WIDGET', 'src'],
+    [html.replace('<svg>', '<script src="/lib"></script><svg>'), 'INVALID_WIDGET', 'src'],
+    [withoutConfig.replace('<svg>', '<iframe></iframe><svg>'), 'INVALID_WIDGET', 'src'],
+    [withoutControlScript.replace('</html>', '<iframe></iframe><div id="'), 'INVALID_WIDGET', 'src'],
+    [html.replace('node-b', 'node-a').replace('</body>', '<script>fetch("/");</script></body>'),
+      'INVALID_WIDGET', 'src'],
+    [withoutConfig.replace('</body>', '<script>const = ;</script><script>fetch("/");</script></body>'),
+      'INVALID_WIDGET', 'src'],
+    [html.replace('</body>', '<script type="speculationrules">{}</script></body>'), 'INVALID_WIDGET', 'src'],
+    [html.replace('</body>', '<script type="module">import x from "/lib";</script></body>'),
+      'INVALID_WIDGET', 'src'],
+    [html.replace('</svg>', '<script>fetch("/")</script></svg>'), 'INVALID_WIDGET', 'src'],
+    [withoutControlScript.replace('</body>', manyTargets + '</body>'), 'SIZE_LIMIT', 'html'],
+  ]) {
     const result = await replay(context, planned, request => {
       if (request.stage === 'outline') return fixedResponse(request, planned);
-      if (request.stage === 'scene-content') return '```html\n' + source + '\n```';
-      return [{ type: 'action', name: 'widget_setState', params: { state: { b: true } } },
-        { type: 'text', content: '展示 B' }];
+      if (request.stage === 'scene-content') {
+        assert.match(request.user, /Keep student interaction working/);
+        return '前言\n```html\n' + source + '\n```\n';
+      }
+      if (reason === 'basic') assert.match(request.user, /only teacher narration/);
+      return [
+        { type: 'action', name: 'widget_setState', params: { state: { b: true } } },
+        { type: 'action', name: 'widget_highlight', params: { target: '#missing' } },
+        { type: 'action', name: 'widget_setState', params: { state: { missing: true } } },
+        { type: 'action', name: 'widget_setState', params: { state: { constructor: true } } },
+        { type: 'action', name: 'widget_highlight', params: { target: '#node-a' } },
+        { type: 'text', content: '展示 B' },
+      ];
     });
-    if (source === html) {
+    if (!field) {
       assert.equal(result.exitCode, 0, JSON.stringify(result.messages.at(-1)));
-      assert.equal(result.scenes[0].content.data.html, source);
-      assert.equal(result.scenes[0].content.data.kind, 'widget_html');
+      assert.equal(result.calls.length, 3);
+      const { content: { data }, actions } = result.scenes[0];
+      assert.equal(data.html, source);
+      assert.equal(data.kind, 'widget_html');
+      assert.deepEqual(actions.map(action => action.type),
+        reason === 'basic' ? ['speech'] : ['widget_setState', 'widget_highlight', 'speech']);
+      assert.equal(actions.at(-1).text, '展示 B');
+      if (reason === 'basic') assert.equal(data.config, null);
+      else assert.deepEqual(data.config.revealOrder, ['a', 'b']);
     } else {
-      assert.equal(result.exitCode, 1);
+      assert.equal(result.exitCode, 1, JSON.stringify(result.messages.at(-1)));
       assert.equal(result.calls.length, 2);
-      assert.equal(result.messages.at(-1).diagnostic.reason, 'INVALID_WIDGET');
+      assert.deepEqual(result.messages.at(-1).diagnostic, { reason, field });
+      assert(!JSON.stringify(result.messages.at(-1)).includes('PRIVATE'));
     }
   }
+  const hierarchy = { widgetOutline: { nodes: [nodes[0], { ...nodes[1], parentId: 'a' }] } };
+  assert.notEqual(nativeDiagram(html, hierarchy).config, null);
+  assert.equal(nativeDiagram(withEdges([{ from: 'b', to: 'a' }]), hierarchy).config, null);
+  const silent = await replay(context, planned, request => {
+    if (request.stage === 'outline') return fixedResponse(request, planned);
+    if (request.stage === 'scene-content') return withoutConfig;
+    return [{ type: 'action', name: 'widget_highlight', params: { target: '#node-a' } }];
+  });
+  assert.equal(silent.exitCode, 1);
+  assert.deepEqual(silent.messages.at(-1).diagnostic, {
+    reason: 'MISSING_NARRATION', field: 'actions',
+  });
 });
 
 test('diagram admission distinguishes local bindings from restricted globals', () => {

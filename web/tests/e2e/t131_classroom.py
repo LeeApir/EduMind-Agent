@@ -50,7 +50,7 @@ def catalog_servers(root, env):
 
 
 def verify_home_layout(page, *, catalog_only):
-    heading = page.get_by_role("heading", name="今天，你想弄懂什么？")
+    heading = page.get_by_role("heading", name="今天想学点什么？")
     expect(heading).to_be_visible()
     expect(page.get_by_text("课程生成暂停，可继续学习已有课程。")).to_be_visible()
     goal = page.get_by_label("这次学习的目标")
@@ -83,9 +83,9 @@ def verify_home_layout(page, *, catalog_only):
     page.get_by_role("button", name="学习首页", exact=True).click()
 
     navigation = page.get_by_role("navigation", name="主导航")
-    expect(navigation.get_by_role("button", name="原学习入口")).to_have_count(0 if catalog_only else 1)
+    expect(navigation.get_by_role("button", name="原学习入口")).to_have_count(0)
     if not catalog_only:
-        navigation.get_by_role("button", name="原学习入口").click()
+        page.goto(urlsplit(page.url)._replace(path="/legacy", query="", fragment="").geturl())
         expect(page.get_by_role("heading", name="原学习记录", exact=True)).to_be_visible()
         expect(page.locator(".goal-form")).to_have_count(0)
         navigation.get_by_role("button", name="学习首页").click()
@@ -142,7 +142,7 @@ def open_private_from_history(page, topic):
     history.get_by_role("button", name=summary["original_goal"], exact=True).first.click()
     scene = summary["head"]["scenes"][0]
     page.get_by_role("button", name="读取此版本的" + scene["title"], exact=True).click()
-    page.get_by_role("navigation", name="课程视图").get_by_role("button", name="课堂", exact=True).click()
+    page.get_by_role("navigation", name="课程导航").get_by_role("button", name="课堂", exact=True).click()
 
 
 def verify_stack(page, catalog_only):
@@ -527,15 +527,15 @@ def verify_public_demos(p, entry):
                 card.get_by_role("button", name="进入课堂").click()
                 expect(page.locator(".bs-narration")).to_have_text(cue, use_inner_text=True)
                 expect(page.get_by_role("button", name="开始讲解")).to_be_visible()
-                page.get_by_role("button", name="随堂练习", exact=True).click()
+                page.get_by_role("button", name="课后练习", exact=True).click()
                 if topic == "stack":
                     expect_sidebar(page, expanded=False).click()
                     expect_sidebar(page, expanded=True)
             elif topic == "head":
                 home = page.get_by_role("button", name="返回我的学习")
                 expect(home).to_have_text("←")
-                views = page.get_by_role("navigation", name="课程视图")
-                expect(views.get_by_role("button")).to_have_text(["课堂", "讲解详解", "随堂练习"])
+                views = page.get_by_role("navigation", name="课程导航")
+                expect(views.get_by_role("button")).to_have_text(["课堂", "课程讲义", "课后练习"])
                 classroom = views.get_by_role("button", name="课堂", exact=True)
                 canvas = page.get_by_role("region", name="课堂", exact=True)
                 expect(classroom).to_have_attribute("aria-pressed", "true")
@@ -595,7 +595,7 @@ def verify_public_demos(p, entry):
                 expect(directory).to_have_attribute("aria-expanded", "false")
                 page.set_viewport_size({"width": 1440, "height": 900})
                 toggle_sidebar_both_ways(page)
-                views.get_by_role("button", name="讲解详解", exact=True).click()
+                views.get_by_role("button", name="课程讲义", exact=True).click()
                 reading = page.get_by_role("region", name="讲解详解", exact=True)
                 expect(reading.locator(".lesson-sheet")).to_have_count(len(payload["scenes"]))
                 expect(reading.locator(".scene-prose")).to_have_text([
@@ -610,7 +610,7 @@ def verify_public_demos(p, entry):
                 expect(page.get_by_role("region", name="随堂练习", exact=True)).to_have_count(0)
                 classroom.click()
                 expect(player.get_by_role("button", name="播放课堂")).to_be_visible()
-                views.get_by_role("button", name="随堂练习", exact=True).click()
+                views.get_by_role("button", name="课后练习", exact=True).click()
                 expect(reading).to_have_count(0)
                 expect(canvas).to_have_count(0)
                 expect(page.get_by_role("region", name="随堂练习", exact=True).get_by_role("listitem")).to_have_text([
@@ -620,10 +620,10 @@ def verify_public_demos(p, entry):
                 toggle_sidebar_both_ways(page)
                 if topic == "queue":
                     expect(page.locator(".head-replay-frame")).to_be_visible()
-                views = page.get_by_role("navigation", name="课程视图")
-                views.get_by_role("button", name="讲解详解", exact=True).click()
+                views = page.get_by_role("navigation", name="课程导航")
+                views.get_by_role("button", name="课程讲义", exact=True).click()
                 expect(page.locator(".lesson-sheet")).to_have_count(len(payload["scenes"]))
-                views.get_by_role("button", name="随堂练习", exact=True).click()
+                views.get_by_role("button", name="课后练习", exact=True).click()
             questions = page.get_by_role("region", name="随堂练习", exact=True)
             expect(questions.get_by_role("listitem")).to_have_count(
                 sum(len(entry_scene["questions"]) for entry_scene in payload["scenes"])
@@ -656,8 +656,8 @@ def verify_course_routes(p, entry, guest_cookie, *, catalog_only):
         page.get_by_role("button", name="测试课程目录", exact=True).click()
         page.locator('article[data-course-key="head"]').get_by_role("button", name="进入课堂").click()
         expect(page).to_have_url(course_url + "/classroom")
-        views = page.get_by_role("navigation", name="课程视图")
-        views.get_by_role("button", name="讲解详解", exact=True).click()
+        views = page.get_by_role("navigation", name="课程导航")
+        views.get_by_role("button", name="课程讲义", exact=True).click()
         reading_url = course_url + "/reading"
         reading = page.get_by_role("region", name="讲解详解", exact=True)
         expect(page).to_have_url(reading_url)

@@ -1,0 +1,980 @@
+{
+  "adr": "ADR0083",
+  "as_of": "2026-12-27T15:00:00Z",
+  "fixture_rules": [
+    "每个 case 从初始数据开始；steps 顺序执行。游标、封面键和会话为可读测试别名，不是生产令牌。",
+    "position.verified=false 表示旧锚点不可核验；cover key 只示意摘要绑定。标为 safe 或 interactive_only 的首幕均已持久化。",
+    "跨 owner 的冲突 ID 合成用来验证读投影排除；不代表允许写入冲突记录。清单只列明当前测试账号权限，来源无真实数据。",
+    "生成资格和测验资格随 case context 变化。文档中的图片响应以 media_type 和来源占位，不在 JSON 复制二进制。",
+    "首次返回缺少个人本机书签的旧课；同名课的日期和课程 ID 可区分。旧端会话迟到响应由前端代次拒收。"
+  ],
+  "fixed": {
+    "actors": {
+      "alpha": {"id": "10000000-0000-4000-8000-000000000001", "kind": "account", "test_course_catalog": false},
+      "beta": {"id": "10000000-0000-4000-8000-000000000002", "kind": "account", "test_course_catalog": false},
+      "test": {"id": "10000000-0000-4000-8000-000000000003", "kind": "account", "test_course_catalog": true},
+      "empty": {"id": "10000000-0000-4000-8000-000000000004", "kind": "account", "test_course_catalog": false},
+      "guest": {"id": "10000000-0000-4000-8000-000000000005", "kind": "guest", "test_course_catalog": false},
+      "anonymous": null
+    },
+    "publications": [
+      {
+        "course_id": "10000000-0000-4000-8000-000000000101",
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "title": "栈与后进先出",
+        "created_at": "2026-12-21T09:00:00Z",
+        "course_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "saved_scenes": 7,
+        "first_scene": "safe"
+      },
+      {
+        "course_id": "10000000-0000-4000-8000-000000000102",
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "title": "栈与后进先出",
+        "created_at": "2026-12-25T09:00:00Z",
+        "course_version": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "saved_scenes": 6,
+        "first_scene": "safe"
+      },
+      {
+        "course_id": "10000000-0000-4000-8000-000000000103",
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "title": "二分查找旧课",
+        "created_at": "2026-12-18T09:00:00Z",
+        "course_version": 2,
+        "saved_scenes": null,
+        "first_scene": "missing"
+      },
+      {
+        "course_id": "10000000-0000-4000-8000-000000000106",
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "title": "循环队列",
+        "created_at": "2026-12-24T09:00:00Z",
+        "course_version": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "saved_scenes": 6,
+        "first_scene": "safe"
+      },
+      {
+        "course_id": "10000000-0000-4000-8000-000000000109",
+        "owner_id": "10000000-0000-4000-8000-000000000002",
+        "title": "栈与后进先出",
+        "created_at": "2026-12-26T09:00:00Z",
+        "course_version": "1111111111111111111111111111111111111111111111111111111111111111",
+        "saved_scenes": 4,
+        "first_scene": "safe"
+      },
+      {
+        "course_id": "10000000-0000-4000-8000-000000000311",
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "title": "异主冲突课程",
+        "created_at": "2026-12-26T09:00:00Z",
+        "course_version": 1,
+        "saved_scenes": null
+      }
+    ],
+    "jobs": [
+      {
+        "course_id": "10000000-0000-4000-8000-000000000101",
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "job_id": "10000000-0000-4000-8000-000000000401",
+        "state": "succeeded",
+        "created_at": "2026-12-20T09:00:00Z",
+        "planned_scenes": 7,
+        "saved_scenes": 7,
+        "first_scene": "safe",
+        "goal": "学习栈"
+      },
+      {
+        "course_id": "10000000-0000-4000-8000-000000000104",
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "job_id": "10000000-0000-4000-8000-000000000402",
+        "state": "failed",
+        "created_at": "2026-12-26T09:00:00Z",
+        "planned_scenes": null,
+        "saved_scenes": 0,
+        "goal": "操作系统的内存管理",
+        "can_resume": false
+      },
+      {
+        "course_id": "10000000-0000-4000-8000-000000000105",
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "job_id": "10000000-0000-4000-8000-000000000403",
+        "state": "failed",
+        "created_at": "2026-12-26T09:00:00Z",
+        "planned_scenes": 10,
+        "saved_scenes": 8,
+        "first_scene": "safe",
+        "goal": "死锁与银行家算法",
+        "can_resume": true,
+        "scheduler_version": 2,
+        "class_revision": 12
+      },
+      {
+        "course_id": "10000000-0000-4000-8000-000000000107",
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "job_id": "10000000-0000-4000-8000-000000000404",
+        "state": "running",
+        "created_at": "2026-12-27T09:00:00Z",
+        "planned_scenes": 9,
+        "saved_scenes": 3,
+        "first_scene": "interactive_only",
+        "goal": "进程与线程入门"
+      },
+      {
+        "course_id": "10000000-0000-4000-8000-000000000108",
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "job_id": "10000000-0000-4000-8000-000000000405",
+        "state": "queued",
+        "created_at": "2026-12-19T09:00:00Z",
+        "planned_scenes": null,
+        "saved_scenes": 0,
+        "goal": "链式存储结构"
+      },
+      {
+        "course_id": "10000000-0000-4000-8000-000000000311",
+        "owner_id": "10000000-0000-4000-8000-000000000002",
+        "job_id": "10000000-0000-4000-8000-000000000406",
+        "state": "failed",
+        "created_at": "2026-12-26T09:00:00Z",
+        "planned_scenes": null,
+        "saved_scenes": 0,
+        "goal": "异主冲突任务"
+      }
+    ],
+    "positions": [
+      {
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "course_id": "10000000-0000-4000-8000-000000000101",
+        "course_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "accepted_at": "2026-12-27T09:00:00Z",
+        "locator": {"kind": "classroom", "scene": "scene-2", "speech_id": "speech-2", "speech_elapsed_ms": 0},
+        "verified": true
+      },
+      {
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "course_id": "10000000-0000-4000-8000-000000000102",
+        "course_version": "9999999999999999999999999999999999999999999999999999999999999999",
+        "accepted_at": "2026-12-27T11:00:00Z",
+        "locator": {"kind": "classroom", "scene": "retired-scene"},
+        "verified": false
+      },
+      {
+        "owner_id": "10000000-0000-4000-8000-000000000002",
+        "course_id": "10000000-0000-4000-8000-000000000109",
+        "course_version": "1111111111111111111111111111111111111111111111111111111111111111",
+        "accepted_at": "2026-12-27T12:00:00Z",
+        "locator": {"kind": "classroom", "scene": "scene-1"},
+        "verified": true
+      }
+    ],
+    "activities": [
+      {
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "course_id": "10000000-0000-4000-8000-000000000106",
+        "occurred_at": "2026-12-25T14:00:00Z",
+        "version": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "valid": true
+      }
+    ],
+    "quizzes": [
+      {
+        "course_id": "10000000-0000-4000-8000-000000000101",
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "course_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "state": "submitted",
+        "generation": 1,
+        "retryable": false
+      },
+      {
+        "course_id": "10000000-0000-4000-8000-000000000106",
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "course_version": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "state": "failed",
+        "generation": 2,
+        "retryable": true
+      }
+    ],
+    "folders": [
+      {
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "id": "10000000-0000-4000-8000-000000000201",
+        "name": "数据结构",
+        "color": "#68acf9",
+        "icon": "tree",
+        "revision": 4
+      },
+      {
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "id": "10000000-0000-4000-8000-000000000202",
+        "name": "待整理",
+        "color": "#217d91",
+        "icon": null,
+        "revision": 1
+      },
+      {
+        "owner_id": "10000000-0000-4000-8000-000000000002",
+        "id": "10000000-0000-4000-8000-000000000203",
+        "name": "数据结构",
+        "color": "#33bcd5",
+        "icon": "code",
+        "revision": 1
+      }
+    ],
+    "settings": [
+      {
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "course_id": "10000000-0000-4000-8000-000000000105",
+        "display_title": null,
+        "folder_id": "10000000-0000-4000-8000-000000000201",
+        "revision": 2
+      },
+      {
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "course_id": "10000000-0000-4000-8000-000000000106",
+        "display_title": null,
+        "folder_id": "10000000-0000-4000-8000-000000000201",
+        "revision": 1
+      }
+    ],
+    "shared": [
+      {
+        "release_id": "10000000-0000-4000-8000-000000000301",
+        "node_id": "stack-node",
+        "state": "approved",
+        "title": "栈与后进先出",
+        "approved_at": "2026-12-19T09:00:00Z",
+        "course_version": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "first_scene": "safe"
+      },
+      {
+        "release_id": "10000000-0000-4000-8000-000000000301",
+        "node_id": "linked-list",
+        "state": "approved",
+        "title": "单链表头插",
+        "approved_at": "2026-12-19T09:00:00Z",
+        "course_version": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "first_scene": "missing"
+      },
+      {
+        "release_id": "10000000-0000-4000-8000-000000000302",
+        "node_id": "stack-node",
+        "state": "revoked",
+        "title": "已撤回的栈课",
+        "approved_at": "2026-12-25T09:00:00Z",
+        "course_version": "2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    ],
+    "test_course": {
+      "course_id": "10000000-0000-4000-8000-000000000110",
+      "test_owner": "10000000-0000-4000-8000-000000000003",
+      "course_version": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "first_scene": "safe"
+    },
+    "preset_colors": ["#68acf9", "#a080f7", "#45c5a6", "#f79e50", "#f273a4", "#33bcd5", "#edb633", "#8695af"],
+    "icons": ["tree", "cap", "folder", "book", "code", "formula", "globe", "music", "flask", "star", "target", "bulb", null]
+  },
+  "cases": {
+    "recent_all_pages": {
+      "steps": [
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&limit=3",
+          "status": 200,
+          "response": {
+            "scope": "personal",
+            "items": [
+              {"course_id": "10000000-0000-4000-8000-000000000101", "display_title": "栈与后进先出", "generated_at": "2026-12-21T09:00:00Z", "last_studied_at": "2026-12-27T09:00:00Z", "recent_at": "2026-12-27T09:00:00Z", "course_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "position": {"locator": {"kind": "classroom", "scene": "scene-2", "speech_id": "speech-2", "speech_elapsed_ms": 0, "scene_index": 2, "scene_count": 7}, "course_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "accepted_at": "2026-12-27T09:00:00Z"}, "classroom": {"state": "ready", "saved_scenes": 7, "planned_scenes": 7, "playable": true}, "quiz": {"state": "submitted", "generation": 1, "retryable": false}, "actions": ["open_course", "open_practice", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "first_scene", "key": "stack-published-s1"}},
+              {"course_id": "10000000-0000-4000-8000-000000000107", "display_title": "进程与线程入门", "generated_at": "2026-12-27T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-27T09:00:00Z", "course_version": null, "position": null, "classroom": {"state": "running", "saved_scenes": 3, "planned_scenes": 9, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "view_progress", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "default"}},
+              {"course_id": "10000000-0000-4000-8000-000000000104", "display_title": "操作系统的内存管理", "generated_at": "2026-12-26T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-26T09:00:00Z", "course_version": null, "position": null, "classroom": {"state": "failed", "saved_scenes": 0, "planned_scenes": null, "playable": false}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["view_progress", "rename", "move"], "resume_reason": "not_safe", "folder_id": null, "revision": 0, "cover": {"kind": "default"}}
+            ],
+            "next_cursor": "alpha-recent-2"
+          }
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&limit=3&cursor=alpha-recent-2",
+          "status": 200,
+          "response": {
+            "scope": "personal",
+            "items": [
+              {"course_id": "10000000-0000-4000-8000-000000000105", "display_title": "死锁与银行家算法", "generated_at": "2026-12-26T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-26T09:00:00Z", "course_version": null, "position": null, "classroom": {"state": "failed", "saved_scenes": 8, "planned_scenes": 10, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "view_progress", "resume_generation", "rename", "move"], "resume_reason": null, "folder_id": "10000000-0000-4000-8000-000000000201", "revision": 2, "cover": {"kind": "first_scene", "key": "banker-prefix-s1"}},
+              {"course_id": "10000000-0000-4000-8000-000000000106", "display_title": "循环队列", "generated_at": "2026-12-24T09:00:00Z", "last_studied_at": "2026-12-25T14:00:00Z", "recent_at": "2026-12-25T14:00:00Z", "course_version": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "position": null, "classroom": {"state": "ready", "saved_scenes": 6, "planned_scenes": 6, "playable": true}, "quiz": {"state": "failed", "generation": 2, "retryable": true}, "actions": ["open_course", "open_practice", "rename", "move"], "resume_reason": null, "folder_id": "10000000-0000-4000-8000-000000000201", "revision": 1, "cover": {"kind": "first_scene", "key": "queue-s1"}},
+              {"course_id": "10000000-0000-4000-8000-000000000102", "display_title": "栈与后进先出", "generated_at": "2026-12-25T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-25T09:00:00Z", "course_version": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "position": null, "classroom": {"state": "ready", "saved_scenes": 6, "planned_scenes": 6, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "first_scene", "key": "second-stack-s1"}}
+            ],
+            "next_cursor": "alpha-recent-3"
+          }
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&limit=3&cursor=alpha-recent-3",
+          "status": 200,
+          "response": {
+            "scope": "personal",
+            "items": [
+              {"course_id": "10000000-0000-4000-8000-000000000108", "display_title": "链式存储结构", "generated_at": "2026-12-19T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-19T09:00:00Z", "course_version": null, "position": null, "classroom": {"state": "queued", "saved_scenes": 0, "planned_scenes": null, "playable": false}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["view_progress", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "default"}},
+              {"course_id": "10000000-0000-4000-8000-000000000103", "display_title": "二分查找旧课", "generated_at": "2026-12-18T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-18T09:00:00Z", "course_version": 2, "position": null, "classroom": {"state": "ready", "saved_scenes": null, "planned_scenes": null, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "default"}}
+            ],
+            "next_cursor": null
+          }
+        }
+      ],
+      "expected_ids": [
+        "10000000-0000-4000-8000-000000000101",
+        "10000000-0000-4000-8000-000000000107",
+        "10000000-0000-4000-8000-000000000104",
+        "10000000-0000-4000-8000-000000000105",
+        "10000000-0000-4000-8000-000000000106",
+        "10000000-0000-4000-8000-000000000102",
+        "10000000-0000-4000-8000-000000000108",
+        "10000000-0000-4000-8000-000000000103"
+      ]
+    },
+    "global_filters": {
+      "steps": [
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&q=%E6%A0%88&sort=name&limit=1",
+          "status": 200,
+          "response": {
+            "scope": "personal",
+            "items": [
+              {"course_id": "10000000-0000-4000-8000-000000000101", "display_title": "栈与后进先出", "generated_at": "2026-12-21T09:00:00Z", "last_studied_at": "2026-12-27T09:00:00Z", "recent_at": "2026-12-27T09:00:00Z", "course_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "position": {"locator": {"kind": "classroom", "scene": "scene-2", "speech_id": "speech-2", "speech_elapsed_ms": 0, "scene_index": 2, "scene_count": 7}, "course_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "accepted_at": "2026-12-27T09:00:00Z"}, "classroom": {"state": "ready", "saved_scenes": 7, "planned_scenes": 7, "playable": true}, "quiz": {"state": "submitted", "generation": 1, "retryable": false}, "actions": ["open_course", "open_practice", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "first_scene", "key": "stack-published-s1"}}
+            ],
+            "next_cursor": "alpha-name-2"
+          }
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&q=%E6%A0%88&sort=name&limit=1&cursor=alpha-name-2",
+          "status": 200,
+          "response": {
+            "scope": "personal",
+            "items": [
+              {"course_id": "10000000-0000-4000-8000-000000000102", "display_title": "栈与后进先出", "generated_at": "2026-12-25T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-25T09:00:00Z", "course_version": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "position": null, "classroom": {"state": "ready", "saved_scenes": 6, "planned_scenes": 6, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "first_scene", "key": "second-stack-s1"}}
+            ],
+            "next_cursor": null
+          }
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&q=%E6%97%A7%E8%AF%BE&limit=1",
+          "status": 200,
+          "response": {
+            "scope": "personal",
+            "items": [
+              {"course_id": "10000000-0000-4000-8000-000000000103", "display_title": "二分查找旧课", "generated_at": "2026-12-18T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-18T09:00:00Z", "course_version": 2, "position": null, "classroom": {"state": "ready", "saved_scenes": null, "planned_scenes": null, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "default"}}
+            ],
+            "next_cursor": null
+          }
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&state=failed",
+          "status": 200,
+          "response": {
+            "scope": "personal",
+            "items": [
+              {"course_id": "10000000-0000-4000-8000-000000000104", "display_title": "操作系统的内存管理", "generated_at": "2026-12-26T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-26T09:00:00Z", "course_version": null, "position": null, "classroom": {"state": "failed", "saved_scenes": 0, "planned_scenes": null, "playable": false}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["view_progress", "rename", "move"], "resume_reason": "not_safe", "folder_id": null, "revision": 0, "cover": {"kind": "default"}},
+              {"course_id": "10000000-0000-4000-8000-000000000105", "display_title": "死锁与银行家算法", "generated_at": "2026-12-26T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-26T09:00:00Z", "course_version": null, "position": null, "classroom": {"state": "failed", "saved_scenes": 8, "planned_scenes": 10, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "view_progress", "resume_generation", "rename", "move"], "resume_reason": null, "folder_id": "10000000-0000-4000-8000-000000000201", "revision": 2, "cover": {"kind": "first_scene", "key": "banker-prefix-s1"}}
+            ],
+            "next_cursor": null
+          }
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&state=ready",
+          "status": 200,
+          "response": {
+            "scope": "personal",
+            "items": [
+              {"course_id": "10000000-0000-4000-8000-000000000101", "display_title": "栈与后进先出", "generated_at": "2026-12-21T09:00:00Z", "last_studied_at": "2026-12-27T09:00:00Z", "recent_at": "2026-12-27T09:00:00Z", "course_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "position": {"locator": {"kind": "classroom", "scene": "scene-2", "speech_id": "speech-2", "speech_elapsed_ms": 0, "scene_index": 2, "scene_count": 7}, "course_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "accepted_at": "2026-12-27T09:00:00Z"}, "classroom": {"state": "ready", "saved_scenes": 7, "planned_scenes": 7, "playable": true}, "quiz": {"state": "submitted", "generation": 1, "retryable": false}, "actions": ["open_course", "open_practice", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "first_scene", "key": "stack-published-s1"}},
+              {"course_id": "10000000-0000-4000-8000-000000000106", "display_title": "循环队列", "generated_at": "2026-12-24T09:00:00Z", "last_studied_at": "2026-12-25T14:00:00Z", "recent_at": "2026-12-25T14:00:00Z", "course_version": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "position": null, "classroom": {"state": "ready", "saved_scenes": 6, "planned_scenes": 6, "playable": true}, "quiz": {"state": "failed", "generation": 2, "retryable": true}, "actions": ["open_course", "open_practice", "rename", "move"], "resume_reason": null, "folder_id": "10000000-0000-4000-8000-000000000201", "revision": 1, "cover": {"kind": "first_scene", "key": "queue-s1"}},
+              {"course_id": "10000000-0000-4000-8000-000000000102", "display_title": "栈与后进先出", "generated_at": "2026-12-25T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-25T09:00:00Z", "course_version": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "position": null, "classroom": {"state": "ready", "saved_scenes": 6, "planned_scenes": 6, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "first_scene", "key": "second-stack-s1"}},
+              {"course_id": "10000000-0000-4000-8000-000000000103", "display_title": "二分查找旧课", "generated_at": "2026-12-18T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-18T09:00:00Z", "course_version": 2, "position": null, "classroom": {"state": "ready", "saved_scenes": null, "planned_scenes": null, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "default"}}
+            ],
+            "next_cursor": null
+          }
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&state=running",
+          "status": 200,
+          "response": {
+            "scope": "personal",
+            "items": [
+              {"course_id": "10000000-0000-4000-8000-000000000107", "display_title": "进程与线程入门", "generated_at": "2026-12-27T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-27T09:00:00Z", "course_version": null, "position": null, "classroom": {"state": "running", "saved_scenes": 3, "planned_scenes": 9, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "view_progress", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "default"}},
+              {"course_id": "10000000-0000-4000-8000-000000000108", "display_title": "链式存储结构", "generated_at": "2026-12-19T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-19T09:00:00Z", "course_version": null, "position": null, "classroom": {"state": "queued", "saved_scenes": 0, "planned_scenes": null, "playable": false}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["view_progress", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "default"}}
+            ],
+            "next_cursor": null
+          }
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&folder_id=10000000-0000-4000-8000-000000000201",
+          "status": 200,
+          "response": {
+            "scope": "personal",
+            "items": [
+              {"course_id": "10000000-0000-4000-8000-000000000105", "display_title": "死锁与银行家算法", "generated_at": "2026-12-26T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-26T09:00:00Z", "course_version": null, "position": null, "classroom": {"state": "failed", "saved_scenes": 8, "planned_scenes": 10, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "view_progress", "resume_generation", "rename", "move"], "resume_reason": null, "folder_id": "10000000-0000-4000-8000-000000000201", "revision": 2, "cover": {"kind": "first_scene", "key": "banker-prefix-s1"}},
+              {"course_id": "10000000-0000-4000-8000-000000000106", "display_title": "循环队列", "generated_at": "2026-12-24T09:00:00Z", "last_studied_at": "2026-12-25T14:00:00Z", "recent_at": "2026-12-25T14:00:00Z", "course_version": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "position": null, "classroom": {"state": "ready", "saved_scenes": 6, "planned_scenes": 6, "playable": true}, "quiz": {"state": "failed", "generation": 2, "retryable": true}, "actions": ["open_course", "open_practice", "rename", "move"], "resume_reason": null, "folder_id": "10000000-0000-4000-8000-000000000201", "revision": 1, "cover": {"kind": "first_scene", "key": "queue-s1"}}
+            ],
+            "next_cursor": null
+          }
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/folders",
+          "status": 200,
+          "response": {
+            "items": [
+              {"id": "10000000-0000-4000-8000-000000000202", "name": "待整理", "color": "#217d91", "icon": null, "revision": 1, "course_count": 0},
+              {"id": "10000000-0000-4000-8000-000000000201", "name": "数据结构", "color": "#68acf9", "icon": "tree", "revision": 4, "course_count": 2}
+            ]
+          }
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&folder_id=10000000-0000-4000-8000-000000000202",
+          "status": 200,
+          "response": {"scope": "personal", "items": [], "next_cursor": null}
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&q=%25",
+          "status": 200,
+          "response": {"scope": "personal", "items": [], "next_cursor": null}
+        }
+      ]
+    },
+    "read_in_paused_mode": {
+      "context": "generation_paused",
+      "steps": [
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000105",
+          "status": 200,
+          "response": {"course_id": "10000000-0000-4000-8000-000000000105", "display_title": "死锁与银行家算法", "generated_at": "2026-12-26T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-26T09:00:00Z", "course_version": null, "position": null, "classroom": {"state": "failed", "saved_scenes": 8, "planned_scenes": 10, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "view_progress", "rename", "move"], "resume_reason": "paused", "folder_id": "10000000-0000-4000-8000-000000000201", "revision": 2, "cover": {"kind": "first_scene", "key": "banker-prefix-s1"}}
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000106",
+          "status": 200,
+          "response": {"course_id": "10000000-0000-4000-8000-000000000106", "display_title": "循环队列", "generated_at": "2026-12-24T09:00:00Z", "last_studied_at": "2026-12-25T14:00:00Z", "recent_at": "2026-12-25T14:00:00Z", "course_version": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "position": null, "classroom": {"state": "ready", "saved_scenes": 6, "planned_scenes": 6, "playable": true}, "quiz": {"state": "failed", "generation": 2, "retryable": false}, "actions": ["open_course", "open_practice", "rename", "move"], "resume_reason": null, "folder_id": "10000000-0000-4000-8000-000000000201", "revision": 1, "cover": {"kind": "first_scene", "key": "queue-s1"}}
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000103",
+          "status": 200,
+          "response": {"course_id": "10000000-0000-4000-8000-000000000103", "display_title": "二分查找旧课", "generated_at": "2026-12-18T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-18T09:00:00Z", "course_version": 2, "position": null, "classroom": {"state": "ready", "saved_scenes": null, "planned_scenes": null, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "default"}}
+        }
+      ]
+    },
+    "same_id_publication": {
+      "steps": [
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&state=failed&limit=1",
+          "status": 200,
+          "response": {
+            "scope": "personal",
+            "items": [
+              {"course_id": "10000000-0000-4000-8000-000000000104", "display_title": "操作系统的内存管理", "generated_at": "2026-12-26T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-26T09:00:00Z", "course_version": null, "position": null, "classroom": {"state": "failed", "saved_scenes": 0, "planned_scenes": null, "playable": false}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["view_progress", "rename", "move"], "resume_reason": "not_safe", "folder_id": null, "revision": 0, "cover": {"kind": "default"}}
+            ],
+            "next_cursor": "alpha-failed-before"
+          }
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&state=failed&limit=1&cursor=alpha-failed-before",
+          "status": 409,
+          "response": {"code": "CURSOR_STALE"},
+          "context": "banker_publish_same_id"
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000105",
+          "status": 200,
+          "response": {"course_id": "10000000-0000-4000-8000-000000000105", "display_title": "死锁与银行家算法", "generated_at": "2026-12-27T13:00:00Z", "last_studied_at": null, "recent_at": "2026-12-27T13:00:00Z", "course_version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "position": null, "classroom": {"state": "ready", "saved_scenes": 10, "planned_scenes": 10, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "rename", "move"], "resume_reason": null, "folder_id": "10000000-0000-4000-8000-000000000201", "revision": 2, "cover": {"kind": "first_scene", "key": "banker-published-s1"}},
+          "context": "banker_publish_same_id"
+        }
+      ]
+    },
+    "resume": {
+      "steps": [
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000105",
+          "status": 200,
+          "response": {"course_id": "10000000-0000-4000-8000-000000000105", "display_title": "死锁与银行家算法", "generated_at": "2026-12-26T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-26T09:00:00Z", "course_version": null, "position": null, "classroom": {"state": "failed", "saved_scenes": 8, "planned_scenes": 10, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "view_progress", "resume_generation", "rename", "move"], "resume_reason": null, "folder_id": "10000000-0000-4000-8000-000000000201", "revision": 2, "cover": {"kind": "first_scene", "key": "banker-prefix-s1"}}
+        },
+        {
+          "actor": "alpha",
+          "method": "POST",
+          "path": "/api/om-course-jobs/10000000-0000-4000-8000-000000000105/resume",
+          "status": 202,
+          "response": {"course_id": "10000000-0000-4000-8000-000000000105", "status": "queued"},
+          "response_is_subset": true,
+          "headers": {"Idempotency-Key": "resume-banker", "X-Course-Protocol": "2", "X-Course-Revision": "12"},
+          "existing_command": true
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000104",
+          "status": 200,
+          "response": {"course_id": "10000000-0000-4000-8000-000000000104", "display_title": "操作系统的内存管理", "generated_at": "2026-12-26T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-26T09:00:00Z", "course_version": null, "position": null, "classroom": {"state": "failed", "saved_scenes": 0, "planned_scenes": null, "playable": false}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["view_progress", "rename", "move"], "resume_reason": "not_safe", "folder_id": null, "revision": 0, "cover": {"kind": "default"}}
+        }
+      ]
+    },
+    "identities": {
+      "steps": [
+        {
+          "actor": "beta",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal",
+          "status": 200,
+          "response": {
+            "scope": "personal",
+            "items": [
+              {"course_id": "10000000-0000-4000-8000-000000000109", "display_title": "栈与后进先出", "generated_at": "2026-12-26T09:00:00Z", "last_studied_at": "2026-12-27T12:00:00Z", "recent_at": "2026-12-27T12:00:00Z", "course_version": "1111111111111111111111111111111111111111111111111111111111111111", "position": {"locator": {"kind": "classroom", "scene": "scene-1", "scene_index": 1, "scene_count": 4}, "course_version": "1111111111111111111111111111111111111111111111111111111111111111", "accepted_at": "2026-12-27T12:00:00Z"}, "classroom": {"state": "ready", "saved_scenes": 4, "planned_scenes": 4, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "first_scene", "key": "beta-stack-s1"}}
+            ],
+            "next_cursor": null
+          }
+        },
+        {
+          "actor": "empty",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal",
+          "status": 200,
+          "response": {"scope": "personal", "items": [], "next_cursor": null}
+        },
+        {
+          "actor": "empty",
+          "method": "GET",
+          "path": "/api/course-library/folders",
+          "status": 200,
+          "response": {"items": []}
+        },
+        {
+          "actor": "guest",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal",
+          "status": 403,
+          "response": {"code": "LOGIN_REQUIRED"}
+        },
+        {
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal",
+          "status": 401,
+          "response": {"code": "UNAUTHORIZED"}
+        },
+        {
+          "actor": "guest",
+          "method": "GET",
+          "path": "/api/course-library?scope=shared",
+          "status": 200,
+          "response": {
+            "scope": "shared",
+            "items": [
+              {"release_id": "10000000-0000-4000-8000-000000000301", "node_id": "linked-list", "course_version": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "display_title": "单链表头插", "approved_at": "2026-12-19T09:00:00Z", "actions": ["open_shared"], "cover": {"kind": "default"}},
+              {"release_id": "10000000-0000-4000-8000-000000000301", "node_id": "stack-node", "course_version": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "display_title": "栈与后进先出", "approved_at": "2026-12-19T09:00:00Z", "actions": ["open_shared"], "cover": {"kind": "default"}}
+            ],
+            "next_cursor": null
+          }
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library?scope=shared&q=%E5%A4%B4%E6%8F%92",
+          "status": 200,
+          "response": {
+            "scope": "shared",
+            "items": [
+              {"release_id": "10000000-0000-4000-8000-000000000301", "node_id": "linked-list", "course_version": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "display_title": "单链表头插", "approved_at": "2026-12-19T09:00:00Z", "actions": ["open_shared"], "cover": {"kind": "default"}}
+            ],
+            "next_cursor": null
+          }
+        },
+        {
+          "actor": "test",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal",
+          "status": 200,
+          "response": {"scope": "personal", "items": [], "next_cursor": null}
+        },
+        {
+          "actor": "test",
+          "method": "GET",
+          "path": "/api/demo-courses",
+          "status": 200,
+          "response": {"items": [{"course_id": "10000000-0000-4000-8000-000000000110"}]},
+          "existing_command": true,
+          "response_is_subset": true
+        },
+        {
+          "actor": "beta",
+          "method": "GET",
+          "path": "/api/demo-courses",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"}
+        },
+        {
+          "actor": "beta",
+          "method": "GET",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000101",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"}
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000311",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"}
+        },
+        {
+          "actor": "beta",
+          "method": "GET",
+          "path": "/api/course-library?scope=personal&limit=3&cursor=alpha-recent-2",
+          "status": 422,
+          "response": {"code": "INVALID_INPUT"}
+        },
+        {
+          "actor": "guest",
+          "method": "GET",
+          "path": "/api/course-library?scope=shared&folder_id=10000000-0000-4000-8000-000000000201",
+          "status": 422,
+          "response": {"code": "INVALID_INPUT"}
+        }
+      ],
+      "client": "甲已发出的列表延迟返回，切换乙后只应用乙的结果。访客选择最近学习弹登录，默认仍可在共享课学习。"
+    },
+    "organize": {
+      "steps": [
+        {
+          "actor": "alpha",
+          "method": "PATCH",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000102",
+          "status": 200,
+          "response": {"course_id": "10000000-0000-4000-8000-000000000102", "display_title": "并发与栈", "generated_at": "2026-12-25T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-25T09:00:00Z", "course_version": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "position": null, "classroom": {"state": "ready", "saved_scenes": 6, "planned_scenes": 6, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 1, "cover": {"kind": "first_scene", "key": "second-stack-s1"}},
+          "request": {"revision": 0, "display_title": "并发与栈"}
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000101",
+          "status": 200,
+          "response": {"course_id": "10000000-0000-4000-8000-000000000101", "display_title": "栈与后进先出", "generated_at": "2026-12-21T09:00:00Z", "last_studied_at": "2026-12-27T09:00:00Z", "recent_at": "2026-12-27T09:00:00Z", "course_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "position": {"locator": {"kind": "classroom", "scene": "scene-2", "speech_id": "speech-2", "speech_elapsed_ms": 0, "scene_index": 2, "scene_count": 7}, "course_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "accepted_at": "2026-12-27T09:00:00Z"}, "classroom": {"state": "ready", "saved_scenes": 7, "planned_scenes": 7, "playable": true}, "quiz": {"state": "submitted", "generation": 1, "retryable": false}, "actions": ["open_course", "open_practice", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 0, "cover": {"kind": "first_scene", "key": "stack-published-s1"}}
+        },
+        {
+          "actor": "alpha",
+          "method": "PATCH",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000102",
+          "status": 200,
+          "response": {"course_id": "10000000-0000-4000-8000-000000000102", "display_title": "并发与栈", "generated_at": "2026-12-25T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-25T09:00:00Z", "course_version": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "position": null, "classroom": {"state": "ready", "saved_scenes": 6, "planned_scenes": 6, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "rename", "move"], "resume_reason": null, "folder_id": "10000000-0000-4000-8000-000000000201", "revision": 2, "cover": {"kind": "first_scene", "key": "second-stack-s1"}},
+          "request": {"revision": 1, "folder_id": "10000000-0000-4000-8000-000000000201"}
+        },
+        {
+          "actor": "alpha",
+          "method": "PATCH",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000102",
+          "status": 409,
+          "response": {"code": "STALE_REVISION"},
+          "request": {"revision": 1, "display_title": "旧标签覆盖"}
+        },
+        {
+          "actor": "alpha",
+          "method": "PATCH",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000102",
+          "status": 200,
+          "response": {"course_id": "10000000-0000-4000-8000-000000000102", "display_title": "并发与栈", "generated_at": "2026-12-25T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-25T09:00:00Z", "course_version": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "position": null, "classroom": {"state": "ready", "saved_scenes": 6, "planned_scenes": 6, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "rename", "move"], "resume_reason": null, "folder_id": "10000000-0000-4000-8000-000000000201", "revision": 2, "cover": {"kind": "first_scene", "key": "second-stack-s1"}},
+          "request": {"revision": 2, "folder_id": "10000000-0000-4000-8000-000000000201"}
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/folders",
+          "status": 200,
+          "response": {
+            "items": [
+              {"id": "10000000-0000-4000-8000-000000000202", "name": "待整理", "color": "#217d91", "icon": null, "revision": 1, "course_count": 0},
+              {"id": "10000000-0000-4000-8000-000000000201", "name": "数据结构", "color": "#68acf9", "icon": "tree", "revision": 4, "course_count": 3}
+            ]
+          }
+        },
+        {
+          "actor": "alpha",
+          "method": "DELETE",
+          "path": "/api/course-library/folders/10000000-0000-4000-8000-000000000201?revision=4",
+          "status": 200,
+          "response": {"folder_id": "10000000-0000-4000-8000-000000000201", "detached_count": 3}
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000102",
+          "status": 200,
+          "response": {"course_id": "10000000-0000-4000-8000-000000000102", "display_title": "并发与栈", "generated_at": "2026-12-25T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-25T09:00:00Z", "course_version": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "position": null, "classroom": {"state": "ready", "saved_scenes": 6, "planned_scenes": 6, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 3, "cover": {"kind": "first_scene", "key": "second-stack-s1"}}
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000105",
+          "status": 200,
+          "response": {"course_id": "10000000-0000-4000-8000-000000000105", "display_title": "死锁与银行家算法", "generated_at": "2026-12-26T09:00:00Z", "last_studied_at": null, "recent_at": "2026-12-26T09:00:00Z", "course_version": null, "position": null, "classroom": {"state": "failed", "saved_scenes": 8, "planned_scenes": 10, "playable": true}, "quiz": {"state": "unavailable", "generation": null, "retryable": false}, "actions": ["open_course", "view_progress", "resume_generation", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 3, "cover": {"kind": "first_scene", "key": "banker-prefix-s1"}}
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000106",
+          "status": 200,
+          "response": {"course_id": "10000000-0000-4000-8000-000000000106", "display_title": "循环队列", "generated_at": "2026-12-24T09:00:00Z", "last_studied_at": "2026-12-25T14:00:00Z", "recent_at": "2026-12-25T14:00:00Z", "course_version": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "position": null, "classroom": {"state": "ready", "saved_scenes": 6, "planned_scenes": 6, "playable": true}, "quiz": {"state": "failed", "generation": 2, "retryable": true}, "actions": ["open_course", "open_practice", "rename", "move"], "resume_reason": null, "folder_id": null, "revision": 2, "cover": {"kind": "first_scene", "key": "queue-s1"}}
+        },
+        {
+          "actor": "alpha",
+          "method": "PATCH",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000102",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"},
+          "request": {"revision": 3, "folder_id": "10000000-0000-4000-8000-000000000201"}
+        }
+      ],
+      "preserve": [
+        "course_id",
+        "original_goal",
+        "published_version",
+        "job",
+        "practice",
+        "mistakes",
+        "analysis",
+        "positions",
+        "attempts",
+        "mastery"
+      ]
+    },
+    "folder_commands": {
+      "steps": [
+        {
+          "actor": "alpha",
+          "method": "POST",
+          "path": "/api/course-library/folders",
+          "status": 201,
+          "response": {"id": "10000000-0000-4000-8000-000000000204", "name": "并发", "color": "#217d91", "icon": null, "revision": 1, "course_count": 0},
+          "idempotency_key": "create-parallel",
+          "request": {"name": "并发", "color": "#217D91", "icon": null}
+        },
+        {
+          "actor": "alpha",
+          "method": "POST",
+          "path": "/api/course-library/folders",
+          "status": 200,
+          "response": {"id": "10000000-0000-4000-8000-000000000204", "name": "并发", "color": "#217d91", "icon": null, "revision": 1, "course_count": 0},
+          "idempotency_key": "create-parallel",
+          "request": {"name": "并发", "color": "#217d91", "icon": null}
+        },
+        {
+          "actor": "alpha",
+          "method": "POST",
+          "path": "/api/course-library/folders",
+          "status": 409,
+          "response": {"code": "KEY_REUSED"},
+          "idempotency_key": "create-parallel",
+          "request": {"name": "另一夹", "color": "#217d91", "icon": null}
+        },
+        {
+          "actor": "alpha",
+          "method": "PATCH",
+          "path": "/api/course-library/folders/10000000-0000-4000-8000-000000000204",
+          "status": 200,
+          "response": {"id": "10000000-0000-4000-8000-000000000204", "name": "并发", "color": "#a080f7", "icon": "code", "revision": 2, "course_count": 0},
+          "request": {"revision": 1, "color": "#a080f7", "icon": "code"}
+        },
+        {
+          "actor": "alpha",
+          "method": "POST",
+          "path": "/api/course-library/folders",
+          "status": 409,
+          "response": {"code": "NAME_TAKEN"},
+          "idempotency_key": "another-folder",
+          "request": {"name": "数据结构", "color": "#68acf9", "icon": "tree"}
+        },
+        {
+          "actor": "alpha",
+          "method": "DELETE",
+          "path": "/api/course-library/folders/10000000-0000-4000-8000-000000000204?revision=2",
+          "status": 200,
+          "response": {"folder_id": "10000000-0000-4000-8000-000000000204", "detached_count": 0}
+        },
+        {
+          "actor": "alpha",
+          "method": "POST",
+          "path": "/api/course-library/folders",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"},
+          "idempotency_key": "create-parallel",
+          "request": {"name": "并发", "color": "#217d91", "icon": null}
+        }
+      ]
+    },
+    "write_denials": {
+      "steps": [
+        {
+          "actor": "alpha",
+          "method": "PATCH",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000109",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"},
+          "request": {"revision": 0, "display_title": "越权"}
+        },
+        {
+          "actor": "alpha",
+          "method": "PATCH",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000301",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"},
+          "request": {"revision": 0, "display_title": "共享越权"}
+        },
+        {
+          "actor": "test",
+          "method": "PATCH",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000110",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"},
+          "request": {"revision": 0, "display_title": "测试课越权"}
+        },
+        {
+          "actor": "alpha",
+          "method": "PATCH",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000101",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"},
+          "request": {"revision": 0, "folder_id": "10000000-0000-4000-8000-000000000203"}
+        },
+        {
+          "actor": "beta",
+          "method": "DELETE",
+          "path": "/api/course-library/folders/10000000-0000-4000-8000-000000000201?revision=4",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"}
+        },
+        {
+          "actor": "alpha",
+          "method": "PATCH",
+          "path": "/api/course-library/folders/10000000-0000-4000-8000-000000000201",
+          "status": 422,
+          "response": {"code": "INVALID_INPUT"},
+          "request": {"revision": 4, "color": "url(https://invalid.example)", "icon": "<svg>"}
+        },
+        {
+          "actor": "alpha",
+          "method": "PATCH",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000101",
+          "status": 422,
+          "response": {"code": "INVALID_INPUT"},
+          "request": {"revision": 0, "display_title": "  "}
+        },
+        {
+          "actor": "alpha",
+          "method": "PATCH",
+          "path": "/api/course-library/courses/10000000-0000-4000-8000-000000000101",
+          "status": 403,
+          "response": {"code": "CSRF_FAILED"},
+          "csrf_valid": false,
+          "request": {"revision": 0, "display_title": "禁止跨源"}
+        }
+      ]
+    },
+    "covers": {
+      "steps": [
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/covers/personal/10000000-0000-4000-8000-000000000105?key=banker-prefix-s1",
+          "status": 200,
+          "response": {"media_type": "image/png", "first_scene": true}
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/covers/personal/10000000-0000-4000-8000-000000000101?key=stack-published-s1",
+          "status": 204,
+          "response": null,
+          "context": "png_render_failed"
+        },
+        {
+          "actor": "guest",
+          "method": "GET",
+          "path": "/api/course-library/covers/shared/10000000-0000-4000-8000-000000000301?node=stack-node&key=shared-stack-s1",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"},
+          "context": "approved_node_has_no_first_scene_source"
+        },
+        {
+          "actor": "test",
+          "method": "GET",
+          "path": "/api/course-library/covers/test/10000000-0000-4000-8000-000000000110?key=test-s1",
+          "status": 200,
+          "response": {"media_type": "image/png", "first_scene": true}
+        },
+        {
+          "actor": "beta",
+          "method": "GET",
+          "path": "/api/course-library/covers/test/10000000-0000-4000-8000-000000000110?key=test-s1",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"}
+        },
+        {
+          "actor": "beta",
+          "method": "GET",
+          "path": "/api/course-library/covers/personal/10000000-0000-4000-8000-000000000105?key=banker-prefix-s1",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"}
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/covers/personal/10000000-0000-4000-8000-000000000101?key=old-stack-s1",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"}
+        },
+        {
+          "actor": "alpha",
+          "method": "GET",
+          "path": "/api/course-library/covers/personal/10000000-0000-4000-8000-000000000105?key=banker-prefix-s1",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"},
+          "context": "banker_withdrawn_after_cached"
+        },
+        {
+          "actor": "guest",
+          "method": "GET",
+          "path": "/api/course-library/covers/shared/10000000-0000-4000-8000-000000000302?node=stack-node&key=old-shared",
+          "status": 404,
+          "response": {"code": "NOT_FOUND"}
+        }
+      ],
+      "headers": {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+    }
+  }
+}

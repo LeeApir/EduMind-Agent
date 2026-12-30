@@ -43,7 +43,7 @@ describe("learning entry", () => {
     sessionStorage.setItem("edumind:last-learning-unit", "unit-restored-0001");
     const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url === "/api/auth/session") return Response.json({ csrf_token: "csrf" });
+      if (url === "/api/auth/session") return Response.json({ user: { id: "owner", is_guest: false }, csrf_token: "csrf" });
       if (url === "/api/learning-units/unit-restored-0001/classroom") return Response.json({
         learning_unit_id: "unit-restored-0001", revision: 1, message_cursor: 0,
         scene_key: "intro", scene_version: 0, scene_progress: 0,
@@ -83,7 +83,7 @@ describe("learning entry", () => {
     let published = false;
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url === "/api/auth/session") return Response.json({ csrf_token: "csrf" });
+      if (url === "/api/auth/session") return Response.json({ user: { id: "owner", is_guest: false }, csrf_token: "csrf" });
       if (url === "/api/learning-units/unit-history") return Response.json({ scenes: [
         ...(published ? [{
           id: "new", scene_key: "intro", version: 3, is_current: true,
@@ -125,7 +125,7 @@ it("restores a rejected operation as rejected without reading drafts or generati
   sessionStorage.setItem("edumind:last-learning-operation", "rejected-operation-001");
   const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
-    if (url === "/api/auth/session") return Response.json({ csrf_token: "csrf" });
+    if (url === "/api/auth/session") return Response.json({ user: { id: "owner", is_guest: false }, csrf_token: "csrf" });
     if (url === "/api/learning-operations/rejected-operation-001") return Response.json({
       id: "rejected-operation-001", status: "rejected", learning_unit_id: "draft-unit-001",
     });

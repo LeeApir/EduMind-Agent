@@ -1,4 +1,4 @@
-import { command, FreeCourseError, validGeneratedClassroom, type GeneratedClassroom, type PlannedClassroomScene } from './freeCourses';
+import { command, FreeCourseError, verifiedClassroom, type GeneratedClassroom, type PlannedClassroomScene } from './freeCourses';
 
 export const generationJobStages = ['outline', 'scene-content', 'scene-actions', 'assembly'] as const;
 type Stage = typeof generationJobStages[number];
@@ -30,6 +30,7 @@ export interface SharedGenerationBudget {
 }
 
 interface CourseBranchProtocol {
+  auto_recovering?: boolean;
   scheduler_version?: 1 | 2;
   policy?: 'limited' | 'step' | null;
   revision?: number | null;
@@ -38,6 +39,7 @@ interface CourseBranchProtocol {
 export interface CourseCommand {
   key: string;
   revision?: number;
+  permission?: string;
 }
 
 const count = (value: unknown): value is number =>
@@ -55,7 +57,27 @@ export function savedCourseCommand(value: unknown): CourseCommand | undefined {
   if (typeof value === 'string' && value) return { key: value };
   if (!value || typeof value !== 'object' || !('key' in value) || typeof value.key !== 'string'
     || !value.key || ('revision' in value && !count(value.revision))) return undefined;
-  return { key: value.key, ...('revision' in value ? { revision: value.revision as number } : {}) };
+  return { key: value.key, ...('permission' in value && typeof value.permission === 'string' ? { permission: value.permission } : {}), ...('revision' in value ? { revision: value.revision as number } : {}) };
+}
+
+const reasons = ['retry_backoff', 'protection_wait', 'capacity_busy', 'provider_cooling',
+  'service_unavailable', 'authorization_required', 'cost_confirmation', 'step_attention'] as const;
+
+export interface Continuation {
+  next: { kind: 'outline' | 'content' | 'actions' | 'assemble' | 'publish'; scene_order: number | null } | null;
+  reason: typeof reasons[number] | null;
+  retry_at?: string | null;
+  confirm_cost?: boolean | null;
+}
+
+function validContinuation(value: Continuation) {
+  const { next, reason, retry_at, confirm_cost } = value;
+  return (reason === null || reasons.includes(reason))
+    && (confirm_cost == null || typeof confirm_cost === 'boolean')
+    && (retry_at == null || (typeof retry_at === 'string' && Number.isFinite(Date.parse(retry_at))))
+    && (next === null || (next && ['outline', 'content', 'actions', 'assemble', 'publish'].includes(next.kind)
+      && (['outline', 'publish'].includes(next.kind) ? next.scene_order === null
+        : count(next.scene_order) && next.scene_order > 0)));
 }
 
 export interface CourseGenerationJob extends CourseBranchProtocol {
@@ -66,6 +88,7 @@ export interface CourseGenerationJob extends CourseBranchProtocol {
   status: typeof states[number];
   stage: Stage | null;
   error_code: string | null;
+  continuation?: Continuation | null;
   resume_available?: boolean;
   diagnostic?: PlaybackDiagnostic | null;
   budget?: SharedGenerationBudget | null;
@@ -133,6 +156,7 @@ function parseJob(value: CourseGenerationJob | null): CourseGenerationJob {
     || typeof value.goal !== 'string' || !value.goal.trim() || !states.includes(value.status)
     || (value.stage !== null && !generationJobStages.includes(value.stage))
     || (value.error_code !== null && typeof value.error_code !== 'string')
+    || (value.continuation != null && (!unlimited || !validContinuation(value.continuation)))
     || (value.resume_available !== undefined && typeof value.resume_available !== 'boolean')
     || (value.task_engine_mode !== undefined && typeof value.task_engine_mode !== 'boolean')
     || (v2 && (!value.progress || typeof value.resume_available !== 'boolean'
@@ -174,9 +198,15 @@ export async function readCourseGenerationJob(courseId: string, signal?: AbortSi
   return job;
 }
 
-export async function resumeCourseGenerationJob(courseId: string, csrf: string, key: string, signal?: AbortSignal, revision?: number) {
+export async function resumeCourseGenerationJob(courseId: string, csrf: string, key: string, signal?: AbortSignal, revision?: number, acceptCost = false, permission?: string) {
   const job = await request(`/${encodeURIComponent(courseId)}/resume`, {
-    method: 'POST', headers: { 'X-CSRF-Token': csrf, 'Idempotency-Key': key,
+    method: 'POST',
+    ...(acceptCost || permission ? { body: JSON.stringify({
+      ...(acceptCost ? { accept_duplicate_charge: true } : {}),
+      ...(permission ? { account_permission_id: permission } : {}),
+    }) } : {}),
+    headers: { 'X-CSRF-Token': csrf, 'Idempotency-Key': key,
+      ...(acceptCost || permission ? { 'Content-Type': 'application/json' } : {}),
       ...(revision === undefined ? {} : { 'X-Course-Revision': String(revision) }) }, signal,
   });
   if (job.course_id !== courseId) throw new FreeCourseError(502, 'INVALID_RESPONSE');
@@ -193,16 +223,18 @@ export async function readClassroomProgress(courseId: string, signal?: AbortSign
   const job = parseJob(value?.job);
   const classroom: GeneratedClassroom | null = value.classroom;
   const progress = job.progress;
+  const validClassroom = job.course_id === courseId && classroom
+    && await verifiedClassroom(classroom, courseId, job.status !== 'succeeded');
   // Older published jobs predate persisted plans. Their artifact remains the
   // source of truth and is played through the complete-course entry.
   if (job.scheduler_version !== 2 && job.course_id === courseId && job.status === 'succeeded'
-    && classroom && validGeneratedClassroom(classroom, courseId)
+    && classroom && validClassroom
     && (!progress?.scenes.length || classroom.scene)) {
     return { job, classroom };
   }
   if (job.course_id !== courseId
     || (classroom === null ? Boolean(progress?.scenes.length) || job.status === 'succeeded'
-      : !classroom || !validGeneratedClassroom(classroom, courseId, job.status !== 'succeeded')
+      : !classroom || !validClassroom
         || !classroom.scenes || classroom.scenes.length !== progress?.completed
         || classroom.outlines.length !== progress.scenes.length
         || classroom.outlines.some((scene, i) => {
@@ -238,7 +270,9 @@ export interface Handout extends CourseBranchProtocol {
 export async function requestHandout(course: string, signal: AbortSignal, retry?: { csrf: string } & CourseCommand): Promise<Handout> {
   const path = '/' + encodeURIComponent(course) + '/handout';
   const result: Handout = await requestJson(path + (retry ? '/retry' : ''), retry ? {
-    signal, method: 'POST', headers: { 'X-CSRF-Token': retry.csrf, 'Idempotency-Key': retry.key,
+    signal, method: 'POST',
+    ...(retry.permission ? { body: JSON.stringify({ account_permission_id: retry.permission }) } : {}),
+    headers: { ...(retry.permission ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-Token': retry.csrf, 'Idempotency-Key': retry.key,
       ...(retry.revision === undefined ? {} : { 'X-Course-Revision': String(retry.revision) }) },
   } : { signal });
   const draft = result?.draft;

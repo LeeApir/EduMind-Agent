@@ -30,7 +30,7 @@ const text = (value, low, high) => typeof value === 'string' && value.trim().len
 const numeric = value => Number.isFinite(value) && Math.abs(value) <= 1000000;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-export function readConfig(document) {
+export function readConfig(document, { uniqueKeys = false } = {}) {
   const stack = [document];
   let script;
   while (stack.length) {
@@ -47,7 +47,23 @@ export function readConfig(document) {
   }
   if (!script) return undefined;
   try {
-    return JSON.parse(script.childNodes.map(node => node.value).join(''));
+    const source = script.childNodes.map(node => node.value).join('');
+    const config = JSON.parse(source);
+    if (uniqueKeys) {
+      const tree = parseJavaScript('(' + source + '\n)', { ecmaVersion: 'latest' });
+      const stack = [tree.body[0].expression];
+      while (stack.length) {
+        const node = stack.pop();
+        if (node.type === 'ObjectExpression') {
+          const keys = node.properties.map(property => property.key.value);
+          if (new Set(keys).size !== keys.length) throw new Error('Duplicate config keys');
+          stack.push(...node.properties.map(property => property.value));
+        } else if (node.type === 'ArrayExpression') {
+          stack.push(...node.elements);
+        }
+      }
+    }
+    return config;
   } catch {
     throw new SimulationOutputError('SIMULATION_CONFIG_INVALID');
   }
@@ -114,7 +130,10 @@ function readSimulationConfig(document) {
   return [...variables.values()];
 }
 
-export function inspectWidget(response, checkScript, allowImports = false) {
+const classicScriptType = /^(?:|(?:application|text)\/(?:java|ecma)script)$/;
+const browserScriptAlias = /^(?:(?:application|text)\/x-(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/;
+
+export function inspectWidget(response, checkScript, allowImports = false, checkDocument) {
   const wrapped = !response.trimStart().startsWith('<')
     && response.match(/^[\t ]*```(?:html)?[\t ]*\r?\n([\s\S]*?)\r?\n[\t ]*```[\t ]*$/im);
   const html = wrapped ? wrapped[1] : response;
@@ -124,7 +143,8 @@ export function inspectWidget(response, checkScript, allowImports = false) {
     onParseError: ({ code }) => { if (code.startsWith('eof-')) incomplete = true; },
   });
   const root = document.childNodes.find(node => node.tagName === 'html');
-  if (incomplete) throw new SimulationOutputError('SIMULATION_HTML_INCOMPLETE');
+  checkDocument?.(document);
+  if (incomplete && !checkDocument) throw new SimulationOutputError('SIMULATION_HTML_INCOMPLETE');
   let hasMarkup = false;
   const targets = new Set();
   const eventHashes = new Set();
@@ -137,8 +157,12 @@ export function inspectWidget(response, checkScript, allowImports = false) {
     const attrs = new Map(node.attrs?.map(({ name, value }) => [name, value]));
     if (node.tagName === 'script' && node.namespaceURI === htmlSyntax.NS.HTML && !attrs.has('src')) {
       const type = attrs.get('type')?.trim().toLowerCase() ?? '';
-      if (type === 'module' || (!attrs.has('nomodule')
-          && /^(?:|(?:application|text)\/(?:java|ecma)script)$/.test(type))) {
+      // A stricter admission check should still inspect browser-executable scripts
+      // whose aliases or nomodule attribute the widget contract rejects.
+      const classic = checkDocument
+        ? classicScriptType.test(type) || browserScriptAlias.test(type)
+        : !attrs.has('nomodule') && classicScriptType.test(type);
+      if (type === 'module' || classic) {
         const source = node.childNodes.map(child => child.value ?? '').join('');
         if (source.trim()) scripts.push([source, type === 'module' ? 'module' : 'script']);
       }
@@ -154,24 +178,33 @@ export function inspectWidget(response, checkScript, allowImports = false) {
     }
     for (const child of node.childNodes ?? []) stack.push(child);
   }
-  if (!hasMarkup) throw new SimulationOutputError('SIMULATION_HTML_INCOMPLETE');
-  if (!scripts.length) throw new SimulationOutputError('SIMULATION_INLINE_SCRIPT_MISSING');
+  if (!checkDocument) {
+    if (!hasMarkup) throw new SimulationOutputError('SIMULATION_HTML_INCOMPLETE');
+    if (!scripts.length) throw new SimulationOutputError('SIMULATION_INLINE_SCRIPT_MISSING');
+  }
   if (targets.size > 256 || eventHashes.size > 128) {
     throw new SimulationOutputError('SIMULATION_HTML_LIMIT_EXCEEDED');
   }
+  let syntaxError = false;
   for (const [source, sourceType] of scripts) {
     let parsed;
     try {
       parsed = parseJavaScript(source, { ecmaVersion: 'latest', sourceType, ranges: Boolean(checkScript) });
     } catch (error) {
-      if (error instanceof SyntaxError) throw new SimulationOutputError('SIMULATION_JS_SYNTAX_ERROR');
-      throw error;
+      if (!(error instanceof SyntaxError)) throw error;
+      if (!checkDocument) throw new SimulationOutputError('SIMULATION_JS_SYNTAX_ERROR');
+      // Check the other scripts before reporting a repairable document error.
+      syntaxError = true;
+      continue;
     }
     checkScript?.(parsed);
     if (!allowImports && sourceType === 'module' && parsed.body.some(statement => statement.source)) {
       throw new SimulationOutputError('SIMULATION_SCRIPT_IMPORT_UNSUPPORTED');
     }
   }
+  if (incomplete || !hasMarkup) throw new SimulationOutputError('SIMULATION_HTML_INCOMPLETE');
+  if (!scripts.length) throw new SimulationOutputError('SIMULATION_INLINE_SCRIPT_MISSING');
+  if (syntaxError) throw new SimulationOutputError('SIMULATION_JS_SYNTAX_ERROR');
   return { document, html, targets: [...targets], eventHashes: [...eventHashes] };
 }
 

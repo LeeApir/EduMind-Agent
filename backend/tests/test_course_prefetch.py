@@ -7,16 +7,18 @@ from collections import Counter
 from html import unescape
 from uuid import uuid4
 
+import httpx
 import pytest
 from sqlalchemy import text
 from test_course_generation_jobs import ReplayAdapter, step_resume, temporary_refusal
+from test_course_output import configure
 from test_course_runtime import (
     PROTOCOL,
     URL,
     TestClient,
+    account,
     app,
     dbwork,
-    guest,
     migrate,  # noqa: F401
     owner_scope,
     runtime,  # noqa: F401
@@ -27,6 +29,7 @@ from test_course_runtime import (
 from app.course_diagnostics import history
 from app.models.course_generation_job import CourseGenerationJob as Job
 from app.services.course_runtime import dispatch_next
+from app.services.deepseek_responses import _check_status
 from app.services.provider_gateway import (
     OutputFailureReason,
     ProviderError,
@@ -106,10 +109,10 @@ def test_bounded_lookahead_reuses_only_admitted_content(runtime, monkeypatch, mo
     adapter, _ = runtime
     replay = OrderedReplay()
     monkeypatch.setattr(adapter, "generate_text", replay.generate_text)
-    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    configure(monkeypatch, adapter, window=9000)
     monkeypatch.setenv("EDUMIND_OM_CONTENT_PREFETCH", "0")
     client = TestClient(app, base_url="https://testserver")
-    headers = {**guest(client), **PROTOCOL}
+    headers = {**account(client), **PROTOCOL}
     value = submit(client, headers, GOAL).json()
     scope = owner_scope(client, value)
     course = value["course_id"]
@@ -122,7 +125,7 @@ def test_bounded_lookahead_reuses_only_admitted_content(runtime, monkeypatch, mo
     async def respond(stage, order, payload):
         if stage == "content" and order == 9:
             if mode == "global":
-                raise ProviderError(ProviderErrorCode.AUTHENTICATION_FAILED)
+                _check_status(httpx.Response(401))
             if mode in {"parallel", "late", "unknown", "429"}:
                 await front_release.wait()
             if front_failed:
@@ -134,7 +137,7 @@ def test_bounded_lookahead_reuses_only_admitted_content(runtime, monkeypatch, mo
             if mode == "unknown":
                 raise ConnectionError()
             if mode == "429":
-                raise ProviderError(ProviderErrorCode.RATE_LIMITED)
+                _check_status(httpx.Response(429))
         return payload
 
     replay.on_request = respond
@@ -202,9 +205,24 @@ def test_bounded_lookahead_reuses_only_admitted_content(runtime, monkeypatch, mo
                         (SELECT provider_pool FROM om_runtime_control)
                 """))
                 assert paused == (mode == "global")
-                if mode == "429":
-                    job = await db.get(Job, scope.job)
-                    assert job.failure_code == "PROVIDER_429_UNCLASSIFIED"
+                job = await db.get(Job, scope.job)
+                assert job.failure_code == {
+                    "global": "PROVIDER_AUTH_FAILED",
+                    "429": "PROVIDER_429_UNCLASSIFIED",
+                    "unknown": "UNKNOWN_RESULT",
+                }[mode]
+                settlement = (await db.execute(text("""
+                    SELECT r.dispatch_state,r.end_evidence,r.released_at,r.tokens,r.settled_at
+                    FROM om_run_settlements r JOIN om_run_attempts a ON a.id=r.attempt_id
+                    JOIN om_run_steps s ON s.id=a.step_id
+                    WHERE a.job_id=:job AND s.kind='content' AND s.scene_order=:scene
+                """), {"job": scope.job, "scene": 9 if mode == "global" else 10})).one()
+                if mode == "unknown":
+                    assert tuple(settlement) == ("unknown", None, None, None, None)
+                else:
+                    state, evidence, released, tokens, settled = settlement
+                    assert state == "returned" and evidence == "provider_http_refusal"
+                    assert released is not None and tokens is None and settled is None
             assert replay.visits["content", 10] == int(mode != "global")
             return
         replay.on_request = None
@@ -266,10 +284,10 @@ def test_first_content_turn_allows_handout_but_no_classroom_lookahead(runtime, m
     adapter, _ = runtime
     replay = OrderedReplay(3)
     monkeypatch.setattr(adapter, "generate_text", replay.generate_text)
-    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    configure(monkeypatch, adapter, window=9000)
     monkeypatch.setenv("EDUMIND_OM_CONTENT_PREFETCH", "1")
     client = TestClient(app, base_url="https://testserver")
-    value = submit(client, {**guest(client), **PROTOCOL}, GOAL).json()
+    value = submit(client, {**account(client), **PROTOCOL}, GOAL).json()
     scope = owner_scope(client, value)
     sent, release = asyncio.Event(), asyncio.Event()
 
@@ -312,9 +330,9 @@ def test_missing_write_checkpoint_stops_actions_or_publication(runtime, monkeypa
     adapter, _ = runtime
     replay = OrderedReplay(2)
     monkeypatch.setattr(adapter, "generate_text", replay.generate_text)
-    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    configure(monkeypatch, adapter, window=9000)
     client = TestClient(app, base_url="https://testserver")
-    headers = {**guest(client), **PROTOCOL}
+    headers = {**account(client), **PROTOCOL}
     value = submit(client, headers, GOAL).json()
     scope = owner_scope(client, value)
     path = f"{URL}/{value['course_id']}/classroom"
@@ -361,11 +379,11 @@ def test_content_rate_limit_preserves_deadline_and_attempts(
     adapter, _ = runtime
     replay = OrderedReplay(3)
     monkeypatch.setattr(adapter, "generate_text", replay.generate_text)
-    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    configure(monkeypatch, adapter, window=9000)
     monkeypatch.setenv("EDUMIND_OM_CONTENT_PREFETCH", str(int(prefetch)))
     monkeypatch.setattr("app.services.course_step_retry.random.uniform", lambda *_: 0)
     client = TestClient(app, base_url="https://testserver")
-    headers = {**guest(client), **PROTOCOL}
+    headers = {**account(client), **PROTOCOL}
     made = submit(client, headers, GOAL).json()
     scope = owner_scope(client, made)
     course = made["course_id"]
@@ -470,11 +488,11 @@ def test_content_correction_matches_serial_and_prefetch(
     adapter, _ = runtime
     replay = OrderedReplay(3, simulation=failure == "simulation")
     monkeypatch.setattr(adapter, "generate_text", replay.generate_text)
-    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    configure(monkeypatch, adapter, window=9000)
     monkeypatch.setenv("EDUMIND_OM_CONTENT_PREFETCH", str(int(prefetch)))
     monkeypatch.setattr("app.services.course_step_retry.random.uniform", lambda *_: 0)
     client = TestClient(app, base_url="https://testserver")
-    headers = {**guest(client), **PROTOCOL}
+    headers = {**account(client), **PROTOCOL}
     made = submit(client, headers, GOAL).json()
     scope = owner_scope(client, made)
     path = f"{URL}/{made['course_id']}/classroom"

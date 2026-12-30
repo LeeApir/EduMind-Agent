@@ -133,6 +133,20 @@ class SkillAdapter:
         self.refusals = 0
         self.calls = []
 
+    async def generate_structured(self, request):
+        from test_basic_quiz_generation import item
+        from library_generation import ClassroomQuiz
+
+        title = EXAMPLES[self.index][0]
+        quote = title
+        if request.stage == "topics":
+            quote = json.loads(request.prompt.messages[1].content)["scenes"][0]["narration"][0]
+        fixture = ClassroomQuiz(
+            lessons=[(title, quote)],
+            questions={"questions": [item("essay", f"请说明{title}的操作步骤。", "先核对状态，再执行操作。", "逐步核实操作结果。")]},
+        )
+        return await fixture.generate_structured(request)
+
     async def generate_text(self, request):
         system, user = [m.content for m in request.messages]
         title = EXAMPLES[self.index][0]
@@ -285,7 +299,7 @@ def replay(page, args, adapter, base):
         with page.expect_response(
             lambda r: r.url.endswith("/om-course-jobs") and r.request.method == "POST"
         ) as created:
-            button("生成我的课程").click()
+            page.locator(".goal-composer").get_by_role("button", name="进入课堂", exact=True).click()
         cid = created.value.json()["course_id"]
         assert created.value.request.post_data_json == {"goal": goal}
         assert created.value.json()["task_engine_mode"] is False
@@ -307,7 +321,7 @@ def replay(page, args, adapter, base):
         page.reload()
         expect(frame.get_by_test_id("scene-title")).to_have_text(scenes[-1]["title"])
         button("返回我的学习").click()
-        page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
+        page.locator(f'.course-card[data-course-id="{cid}"]').click()
         expect(page).to_have_url(f"{base}/courses/{cid}/classroom")
         expect(frame.get_by_test_id("scene-title")).to_have_text(scenes[-1]["title"])
         final = read(cid)

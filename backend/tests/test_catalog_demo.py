@@ -39,7 +39,7 @@ def test_preset_rest_restores_progress_resource_and_pause_without_model(monkeypa
         finally:
             await engine.dispose()
     release_id, script = asyncio.run(setup())
-    with TestClient(app, base_url="https://testserver") as client:
+    with TestClient(app, base_url="https://testserver", headers={"Origin": "https://testserver"}) as client:
         guest = client.post("/api/auth/guest").json()
         headers = {"X-CSRF-Token": guest["csrf_token"], "Idempotency-Key": uuid4().hex}
         unit = client.post("/api/catalog/sessions", headers=headers,
@@ -86,7 +86,7 @@ def test_preset_rest_restores_progress_resource_and_pause_without_model(monkeypa
         assert client.post(classroom_path + "/controls", json={"action": "resume"}, headers={
             **begin_headers, "Idempotency-Key": uuid4().hex,
             "If-Match-Classroom-Revision": "2"}).status_code == 409
-        with TestClient(app, base_url="https://testserver") as other:
+        with TestClient(app, base_url="https://testserver", headers={"Origin": "https://testserver"}) as other:
             other_guest = other.post("/api/auth/guest").json()
             assert other.get(demo_path).status_code == 404
             assert other.post(demo_path, json=body, headers={**begin_headers,

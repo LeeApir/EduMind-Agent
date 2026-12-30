@@ -14,7 +14,12 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticated_session
+from app.core.auth import (
+    AuthenticatedSession,
+    AuthFailure,
+    account_session_active,
+    require_authenticated_session,
+)
 from app.core.database import database_session_factory
 from app.models.animation import AnimationJobEvent
 from app.models.auth import GuestSessionRecord
@@ -58,6 +63,7 @@ async def _events(
                 auth = await db.get(GuestSessionRecord, token_hash)
                 if (
                     auth is None or auth.user_id != owner_id
+                    or auth.revoked_at is not None or auth.kind != "account"
                     or auth.expires_at <= datetime.now(timezone.utc)
                 ):
                     return
@@ -70,6 +76,8 @@ async def _events(
                 terminal = job.status in _TERMINAL
                 watermark = job.last_event_id
             for event in events:
+                if not await account_session_active(sessions, owner_id, token_hash):
+                    return
                 cursor = event.event_id
                 yield _frame(event)
             if terminal and cursor >= watermark:

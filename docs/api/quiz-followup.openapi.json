@@ -1,0 +1,741 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "EduMind Quiz Follow-up Proposal",
+    "version": "1.1.0",
+    "description": "ADR0074 提案。沿用 ADR0073 同源会话，所有响应 no-store。"
+  },
+  "paths": {
+    "/api/courses/{course_id}/basic-quiz/submissions/{submission_id}/items/{question_id}/explanation": {
+      "get": {
+        "operationId": "readExplanation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ExplanationState",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExplanationState"}}}
+          },
+          "401": {"description": "Error401", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error401"}}}},
+          "403": {"description": "Error403", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error403"}}}},
+          "404": {"description": "Error404", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error404"}}}},
+          "409": {"description": "Error409", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error409"}}}},
+          "422": {"description": "Error422", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error422"}}}},
+          "503": {"description": "Error503", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error503"}}}}
+        }
+      },
+      "post": {
+        "operationId": "startExplanation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {"in": "header", "name": "Origin", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 4000}},
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {"type": "string", "minLength": 1, "maxLength": 4000}
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,128}$"}
+          }
+        ],
+        "responses": {
+          "202": {"description": "Accepted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Accepted"}}}},
+          "401": {"description": "Error401", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error401"}}}},
+          "403": {"description": "Error403", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error403"}}}},
+          "404": {"description": "Error404", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error404"}}}},
+          "409": {"description": "Error409", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error409"}}}},
+          "422": {"description": "Error422", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error422"}}}},
+          "503": {"description": "Error503", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error503"}}}}
+        },
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Generate"}}}}
+      }
+    },
+    "/api/courses/{course_id}/basic-quiz/submissions/{submission_id}/items/{question_id}/variant": {
+      "get": {
+        "operationId": "readVariant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "VariantState",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VariantState"}}}
+          },
+          "401": {"description": "Error401", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error401"}}}},
+          "403": {"description": "Error403", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error403"}}}},
+          "404": {"description": "Error404", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error404"}}}},
+          "409": {"description": "Error409", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error409"}}}},
+          "422": {"description": "Error422", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error422"}}}},
+          "503": {"description": "Error503", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error503"}}}}
+        }
+      },
+      "post": {
+        "operationId": "startVariant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {"in": "header", "name": "Origin", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 4000}},
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {"type": "string", "minLength": 1, "maxLength": 4000}
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,128}$"}
+          }
+        ],
+        "responses": {
+          "202": {"description": "Accepted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Accepted"}}}},
+          "401": {"description": "Error401", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error401"}}}},
+          "403": {"description": "Error403", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error403"}}}},
+          "404": {"description": "Error404", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error404"}}}},
+          "409": {"description": "Error409", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error409"}}}},
+          "422": {"description": "Error422", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error422"}}}},
+          "503": {"description": "Error503", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error503"}}}}
+        },
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Generate"}}}}
+      }
+    },
+    "/api/courses/{course_id}/basic-quiz/submissions/{submission_id}/items/{question_id}/variant/answer": {
+      "post": {
+        "operationId": "answerVariant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {"in": "header", "name": "Origin", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 4000}},
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {"type": "string", "minLength": 1, "maxLength": 4000}
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,128}$"}
+          }
+        ],
+        "responses": {
+          "200": {"description": "Completed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Completed"}}}},
+          "401": {"description": "Error401", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error401"}}}},
+          "403": {"description": "Error403", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error403"}}}},
+          "404": {"description": "Error404", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error404"}}}},
+          "409": {"description": "Error409", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error409"}}}},
+          "422": {"description": "Error422", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error422"}}}},
+          "503": {"description": "Error503", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error503"}}}}
+        },
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VariantAnswer"}}}}
+      }
+    },
+    "/api/courses/{course_id}/basic-quiz/submissions/{submission_id}/items/{question_id}/bookmark": {
+      "post": {
+        "operationId": "bookmarkEssay",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {"in": "header", "name": "Origin", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 4000}},
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {"type": "string", "minLength": 1, "maxLength": 4000}
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,128}$"}
+          }
+        ],
+        "responses": {
+          "200": {"description": "Entry", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Entry"}}}},
+          "401": {"description": "Error401", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error401"}}}},
+          "403": {"description": "Error403", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error403"}}}},
+          "404": {"description": "Error404", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error404"}}}},
+          "409": {"description": "Error409", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error409"}}}},
+          "422": {"description": "Error422", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error422"}}}},
+          "503": {"description": "Error503", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error503"}}}}
+        },
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Source"}}}}
+      }
+    },
+    "/api/mistakes": {
+      "get": {
+        "operationId": "listMistakes",
+        "description": "正式账号按可读课程过滤后分组。访客 403。topic_id 必须同时提供 course_id 和 course_version，否则 422。",
+        "parameters": [
+          {"in": "query", "name": "course_id", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}},
+          {"in": "query", "name": "course_version", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}},
+          {"in": "query", "name": "topic_id", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}},
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {"type": "string", "enum": ["single", "multiple", "judge", "fill", "essay"]}
+          },
+          {"in": "query", "name": "difficulty", "schema": {"type": "string", "enum": ["基础理解", "常规应用", "深入推理"]}},
+          {"in": "query", "name": "consolidated", "schema": {"type": "boolean"}}
+        ],
+        "responses": {
+          "200": {"description": "Book", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Book"}}}},
+          "401": {"description": "Error401", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error401"}}}},
+          "403": {"description": "Error403", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error403"}}}},
+          "404": {"description": "Error404", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error404"}}}},
+          "409": {"description": "Error409", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error409"}}}},
+          "422": {"description": "Error422", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error422"}}}},
+          "503": {"description": "Error503", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error503"}}}}
+        }
+      }
+    },
+    "/api/mistakes/{submission_id}/{question_id}/{origin}": {
+      "get": {
+        "operationId": "readHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {"in": "path", "name": "origin", "required": true, "schema": {"type": "string", "enum": ["original", "variant"]}}
+        ],
+        "responses": {
+          "200": {"description": "History", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/History"}}}},
+          "401": {"description": "Error401", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error401"}}}},
+          "403": {"description": "Error403", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error403"}}}},
+          "404": {"description": "Error404", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error404"}}}},
+          "409": {"description": "Error409", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error409"}}}},
+          "422": {"description": "Error422", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error422"}}}},
+          "503": {"description": "Error503", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error503"}}}}
+        }
+      }
+    },
+    "/api/mistakes/{submission_id}/{question_id}/{origin}/redo": {
+      "get": {
+        "operationId": "readRedo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {"in": "path", "name": "origin", "required": true, "schema": {"type": "string", "enum": ["original", "variant"]}}
+        ],
+        "responses": {
+          "200": {
+            "description": "RedoQuestion",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RedoQuestion"}}}
+          },
+          "401": {"description": "Error401", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error401"}}}},
+          "403": {"description": "Error403", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error403"}}}},
+          "404": {"description": "Error404", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error404"}}}},
+          "409": {"description": "Error409", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error409"}}}},
+          "422": {"description": "Error422", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error422"}}}},
+          "503": {"description": "Error503", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error503"}}}}
+        }
+      },
+      "post": {
+        "operationId": "answerRedo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {"in": "path", "name": "origin", "required": true, "schema": {"type": "string", "enum": ["original", "variant"]}},
+          {"in": "header", "name": "Origin", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 4000}},
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {"type": "string", "minLength": 1, "maxLength": 4000}
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,128}$"}
+          }
+        ],
+        "responses": {
+          "200": {"description": "History", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/History"}}}},
+          "401": {"description": "Error401", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error401"}}}},
+          "403": {"description": "Error403", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error403"}}}},
+          "404": {"description": "Error404", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error404"}}}},
+          "409": {"description": "Error409", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error409"}}}},
+          "422": {"description": "Error422", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error422"}}}},
+          "503": {"description": "Error503", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error503"}}}}
+        },
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Redo"}}}}
+      }
+    },
+    "/api/mistakes/{submission_id}/{question_id}/{origin}/mark": {
+      "post": {
+        "operationId": "markConsolidated",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+          },
+          {"in": "path", "name": "origin", "required": true, "schema": {"type": "string", "enum": ["original", "variant"]}},
+          {"in": "header", "name": "Origin", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 4000}},
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {"type": "string", "minLength": 1, "maxLength": 4000}
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,128}$"}
+          }
+        ],
+        "responses": {
+          "200": {"description": "Entry", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Entry"}}}},
+          "401": {"description": "Error401", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error401"}}}},
+          "403": {"description": "Error403", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error403"}}}},
+          "404": {"description": "Error404", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error404"}}}},
+          "409": {"description": "Error409", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error409"}}}},
+          "422": {"description": "Error422", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error422"}}}},
+          "503": {"description": "Error503", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error503"}}}}
+        },
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Mark"}}}}
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Question": {"$ref": "./basic-quiz.openapi.json#/components/schemas/Question"},
+      "Answer": {"$ref": "./basic-quiz.openapi.json#/components/schemas/Answer"},
+      "Feedback": {"$ref": "./basic-quiz.openapi.json#/components/schemas/Feedback"},
+      "Source": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["course_id", "course_version", "paper_id", "version"],
+        "properties": {
+          "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "paper_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "version": {"type": "integer", "minimum": 1}
+        }
+      },
+      "Generate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["course_id", "course_version", "paper_id", "version", "generation"],
+        "properties": {
+          "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "paper_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "version": {"type": "integer", "minimum": 1},
+          "generation": {"type": "integer", "minimum": 0}
+        }
+      },
+      "Idle": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state", "generation"],
+        "properties": {"state": {"type": "string", "enum": ["idle"]}, "generation": {"type": "integer", "const": 0}}
+      },
+      "Accepted": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state", "generation"],
+        "properties": {"state": {"const": "running"}, "generation": {"type": "integer", "minimum": 1}}
+      },
+      "Pending": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state", "generation"],
+        "properties": {
+          "state": {"type": "string", "enum": ["running", "unknown"]},
+          "generation": {"type": "integer", "minimum": 1},
+          "auto_recovering": {"type": "boolean", "default": false}
+        },
+        "if": {"properties": {"state": {"const": "unknown"}}},
+        "then": {"properties": {"auto_recovering": {"const": false}}}
+      },
+      "Failed": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state", "generation", "reason", "retryable"],
+        "properties": {
+          "state": {"type": "string", "enum": ["failed"]},
+          "generation": {"type": "integer", "minimum": 1},
+          "reason": {"type": "string", "enum": ["generation", "review", "authorization", "unavailable"]},
+          "retryable": {"type": "boolean"}
+        }
+      },
+      "Explanation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state", "generation", "text"],
+        "properties": {
+          "state": {"type": "string", "enum": ["ready"]},
+          "generation": {"type": "integer", "minimum": 1},
+          "text": {"type": "string", "minLength": 1, "maxLength": 4000, "pattern": "\\S"}
+        }
+      },
+      "Variant": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state", "generation", "question"],
+        "properties": {
+          "state": {"type": "string", "enum": ["ready"]},
+          "generation": {"type": "integer", "minimum": 1},
+          "question": {"$ref": "#/components/schemas/Question"}
+        }
+      },
+      "Completed": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state", "generation", "feedback"],
+        "properties": {
+          "state": {"type": "string", "enum": ["submitted"]},
+          "generation": {"type": "integer", "minimum": 1},
+          "feedback": {"$ref": "#/components/schemas/Feedback"}
+        }
+      },
+      "ExplanationState": {
+        "oneOf": [
+          {"$ref": "#/components/schemas/Idle"},
+          {"$ref": "#/components/schemas/Pending"},
+          {"$ref": "#/components/schemas/Failed"},
+          {"$ref": "#/components/schemas/Explanation"}
+        ]
+      },
+      "VariantState": {
+        "oneOf": [
+          {"$ref": "#/components/schemas/Idle"},
+          {"$ref": "#/components/schemas/Pending"},
+          {"$ref": "#/components/schemas/Failed"},
+          {"$ref": "#/components/schemas/Variant"},
+          {"$ref": "#/components/schemas/Completed"}
+        ]
+      },
+      "VariantAnswer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["course_id", "course_version", "paper_id", "version", "generation", "answer"],
+        "properties": {
+          "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "paper_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "version": {"type": "integer", "minimum": 1},
+          "generation": {"type": "integer", "minimum": 1},
+          "answer": {"$ref": "#/components/schemas/Answer"}
+        }
+      },
+      "Entry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "course_id",
+          "course_version",
+          "paper_id",
+          "version",
+          "submission_id",
+          "question_id",
+          "origin",
+          "prompt",
+          "kind",
+          "difficulty",
+          "topics",
+          "incorrect_count",
+          "consolidated",
+          "revision"
+        ],
+        "properties": {
+          "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "paper_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "version": {"type": "integer", "minimum": 1},
+          "submission_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "question_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "origin": {"type": "string", "enum": ["original", "variant"]},
+          "prompt": {"type": "string", "minLength": 1, "maxLength": 4000, "pattern": "\\S"},
+          "kind": {"type": "string", "enum": ["single", "multiple", "judge", "fill", "essay"]},
+          "difficulty": {"type": "string", "enum": ["基础理解", "常规应用", "深入推理"]},
+          "topics": {"type": "array", "items": {"$ref": "#/components/schemas/Topic"}},
+          "incorrect_count": {"type": "integer", "minimum": 0},
+          "consolidated": {"type": "boolean"},
+          "revision": {"type": "integer", "minimum": 1}
+        }
+      },
+      "Topic": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 4000, "pattern": "\\S"}
+        }
+      },
+      "Book": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["groups"],
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["course_id", "title", "entries"],
+              "properties": {
+                "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+                "title": {"type": "string", "minLength": 1, "maxLength": 4000, "pattern": "\\S"},
+                "entries": {"type": "array", "items": {"$ref": "#/components/schemas/Entry"}, "minItems": 1}
+              }
+            }
+          }
+        }
+      },
+      "History": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["entry", "attempts"],
+        "properties": {
+          "entry": {"$ref": "#/components/schemas/Entry"},
+          "attempts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source", "at", "feedback"],
+              "properties": {
+                "source": {"type": "string", "enum": ["after_class", "variant", "redo"]},
+                "at": {"type": "string", "format": "date-time"},
+                "feedback": {"$ref": "#/components/schemas/Feedback"}
+              }
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "Redo": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["course_id", "course_version", "paper_id", "version", "revision", "answer"],
+        "properties": {
+          "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "paper_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "version": {"type": "integer", "minimum": 1},
+          "revision": {"type": "integer", "minimum": 1},
+          "answer": {"$ref": "#/components/schemas/Answer"}
+        }
+      },
+      "Mark": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["course_id", "course_version", "paper_id", "version", "revision", "consolidated"],
+        "properties": {
+          "course_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "course_version": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "paper_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "version": {"type": "integer", "minimum": 1},
+          "revision": {"type": "integer", "minimum": 1},
+          "consolidated": {"type": "boolean"}
+        }
+      },
+      "RedoQuestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["revision", "question"],
+        "properties": {"revision": {"type": "integer", "minimum": 1}, "question": {"$ref": "#/components/schemas/Question"}}
+      },
+      "Error401": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code"],
+        "properties": {"code": {"type": "string", "enum": ["UNAUTHORIZED"]}}
+      },
+      "Error403": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code"],
+        "properties": {"code": {"type": "string", "enum": ["CSRF_FAILED", "LOGIN_REQUIRED"]}}
+      },
+      "Error404": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code"],
+        "properties": {"code": {"type": "string", "enum": ["NOT_FOUND"]}}
+      },
+      "Error409": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "KEY_REUSED",
+              "STALE_VERSION",
+              "STALE_GENERATION",
+              "REVISION_CONFLICT",
+              "NOT_ELIGIBLE",
+              "NOT_READY",
+              "UNKNOWN_DISPATCH",
+              "ALREADY_SUBMITTED",
+              "GENERATION_DISABLED"
+            ]
+          }
+        }
+      },
+      "Error422": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code"],
+        "properties": {"code": {"type": "string", "enum": ["INVALID_INPUT"]}}
+      },
+      "Error503": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code"],
+        "properties": {"code": {"type": "string", "enum": ["UNAVAILABLE"]}}
+      }
+    },
+    "securitySchemes": {"Session": {"type": "apiKey", "name": "__Host-edumind-v2", "in": "cookie"}}
+  },
+  "security": [{"Session": []}]
+}

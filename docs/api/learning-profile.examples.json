@@ -1,0 +1,220 @@
+{
+  "schema": "learning-profile-proposal-v1",
+  "note": "独立离线情景。沿用 ADR0078 的 learner-01、stack、banker、v1、原题和作答别名。只实例化各 case 列出的记录，旧来源中的时点以原 fixture 为准。profile 前缀记录和调度批次为另造的已核实案例，不映射真实题目。fraction 是只用于手算的分数，实际 plot_value 用 number。",
+  "scope": {
+    "owner_id": "learner-01",
+    "course_version": 1
+  },
+  "mastery_fixture": "mastery.examples.json",
+  "ability_order": ["concept_understanding", "logical_reasoning", "error_diagnosis", "process_tracking", "integrated_application", "knowledge_transfer"],
+  "profile_attempt_columns": ["id", "course", "topic_targets", "result", "primary_ability", "order"],
+  "profile_attempts": [
+    ["stack-profile-a10", "stack", [["stack-order", "pop-order"]], "incorrect", "process_tracking", 100],
+    ["stack-profile-a11", "stack", [["stack-order", "pop-order"]], "incorrect", "process_tracking", 110],
+    ["stack-profile-no-ability", "stack", [["stack-order", "pop-order"]], "incorrect", null, 120],
+    ["stack-profile-two-targets", "stack", [["stack-order", "pop-order"], ["stack-use", "select-operation"]], "correct", null, 125],
+    ["banker-profile-c1", "banker", [["banker-request", "request-conditions"]], "correct", "concept_understanding", 130]
+  ],
+  "attempt_overrides": {
+    "stack-profile-redo1": {
+      "new_redo_for": "stack-a6"
+    },
+    "stack-profile-redo2": {
+      "new_redo_for": "stack-a6"
+    }
+  },
+  "profile_expected_columns": ["independent", "hint_uses", "redone_mistakes", "topics", "axis_overrides"],
+  "axes_default": {
+    "correct": 0,
+    "samples": 0,
+    "fraction": null,
+    "attempts": []
+  },
+  "profile_cases": [
+    {
+      "name": "first_wrong_and_no_implied_step",
+      "course": "banker",
+      "attempts": ["banker-a4"],
+      "expected": [
+        1,
+        null,
+        0,
+        1,
+        {
+          "logical_reasoning": [0, 1, "1/3", ["banker-a4"]]
+        }
+      ]
+    },
+    {
+      "name": "single_right",
+      "course": "stack",
+      "attempts": ["stack-a1"],
+      "expected": [
+        1,
+        null,
+        0,
+        1,
+        {
+          "process_tracking": [1, 1, "2/3", ["stack-a1"]]
+        }
+      ]
+    },
+    {
+      "name": "duplicate_family_redo_and_missing_mark",
+      "course": "stack",
+      "attempts": ["stack-a1", "stack-a1", "stack-a2", "stack-a3", "stack-a6", "stack-redo", "stack-profile-redo1", "stack-profile-redo2", "stack-hinted", "stack-old-version", "stack-a-unverified", "stack-profile-no-ability", "stack-profile-two-targets"],
+      "expected": [
+        5,
+        null,
+        1,
+        2,
+        {
+          "process_tracking": [2, 3, "3/5", ["stack-a1", "stack-a3", "stack-a6"]]
+        }
+      ]
+    },
+    {
+      "name": "ten_samples",
+      "course": "stack",
+      "attempts": ["stack-a1", "stack-a3", "stack-a4", "stack-a6", "stack-a7", "stack-a8", "stack-a9", "stack-a10", "stack-a11", "stack-profile-a10"],
+      "expected": [
+        10,
+        null,
+        0,
+        1,
+        {
+          "process_tracking": [6, 10, "7/12", ["stack-a1", "stack-a3", "stack-a4", "stack-a6", "stack-a7", "stack-a8", "stack-a9", "stack-a10", "stack-a11", "stack-profile-a10"]]
+        }
+      ]
+    },
+    {
+      "name": "window_eviction_does_not_subtract_cumulative",
+      "course": "stack",
+      "attempts": ["stack-a1", "stack-a3", "stack-a4", "stack-a6", "stack-a7", "stack-a8", "stack-a9", "stack-a10", "stack-a11", "stack-profile-a10", "stack-profile-a11", "banker-a4", "banker-profile-c1"],
+      "expected": [
+        11,
+        null,
+        0,
+        1,
+        {
+          "process_tracking": [5, 10, "1/2", ["stack-a3", "stack-a4", "stack-a6", "stack-a7", "stack-a8", "stack-a9", "stack-a10", "stack-a11", "stack-profile-a10", "stack-profile-a11"]]
+        }
+      ]
+    },
+    {
+      "name": "two_axes_are_independent_under_cross_course_interleaving",
+      "course": "banker",
+      "attempts": ["banker-a1", "stack-a1", "banker-a2", "banker-a4", "banker-profile-c1"],
+      "expected": [
+        3,
+        null,
+        0,
+        2,
+        {
+          "logical_reasoning": [1, 2, "1/2", ["banker-a1", "banker-a4"]],
+          "concept_understanding": [1, 1, "2/3", ["banker-profile-c1"]]
+        }
+      ]
+    },
+    {
+      "name": "self_or_blank_with_completed_quiz",
+      "course": "banker",
+      "first_quiz": "submitted",
+      "attempts": ["banker-self", "banker-blank", "banker-a6", "banker-legacy", "banker-other-owner"],
+      "expected": [
+        0,
+        null,
+        0,
+        0,
+        {}
+      ],
+      "profile_state": "ready",
+      "evaluation_state": "waiting_for_evidence"
+    },
+    {
+      "name": "withdraw_one_source",
+      "course": "banker",
+      "attempts": ["banker-a1", "banker-a4"],
+      "withdrawn": ["banker-a4"],
+      "expected": [
+        1,
+        null,
+        0,
+        1,
+        {
+          "logical_reasoning": [1, 1, "2/3", ["banker-a1"]]
+        }
+      ]
+    }
+  ],
+  "schedule": {
+    "note": "每行是原事务提交成功后的批次或状态信号。a 到 z 为本情景内真实新增有效作答的别名。expected 是该行所开新机会的序号或 null，pending 是本行后未覆盖的当前有效道数。ready/failed 表示该机会已知结算，unknown 保留范围占位，late_invalid 仅结算。",
+    "columns": ["course", "event", "keys", "expected", "pending"],
+    "scenarios": {
+      "first_quiz_without_valid_then_practice_and_interleaved_courses": [
+        ["banker", "practice", ["a"], null, 1],
+        ["stack", "first_quiz", ["a"], 1, 0],
+        ["stack", "ready", [], null, 0],
+        ["banker", "first_quiz", [], null, 1],
+        ["banker", "read", [], null, 1],
+        ["banker", "practice", ["b"], 1, 0],
+        ["banker", "ready", [], null, 0],
+        ["stack", "practice", ["b", "c", "d", "e"], null, 4],
+        ["banker", "practice", ["c", "d", "e", "f"], null, 4],
+        ["stack", "replay", ["c"], null, 4],
+        ["stack", "practice", ["f"], 2, 0],
+        ["banker", "practice", ["g"], 2, 0]
+      ],
+      "first_quiz_then_large_batch_and_next_threshold": [
+        ["stack", "practice", ["a"], null, 1],
+        ["stack", "first_quiz", ["b"], 1, 0],
+        ["stack", "ready", [], null, 0],
+        ["stack", "practice", ["c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n"], 2, 0],
+        ["stack", "ready", [], null, 0],
+        ["stack", "replay", ["c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n"], null, 0],
+        ["stack", "practice", ["o", "p", "q", "r"], null, 4],
+        ["stack", "practice", ["s"], 3, 0]
+      ],
+      "old_record_no_bulk_trigger": [
+        ["banker", "old_quiz_snapshot", ["a", "b"], null, 2],
+        ["banker", "read", [], null, 2],
+        ["banker", "practice", ["c"], 1, 0]
+      ],
+      "failure_unknown_late_revoked_and_replay": [
+        ["banker", "first_quiz", ["a"], 1, 0],
+        ["banker", "failed", [], null, 0],
+        ["banker", "replay", ["a"], null, 0],
+        ["banker", "practice", ["b", "c", "d", "e", "f"], 2, 0],
+        ["banker", "unknown", [], null, 0],
+        ["banker", "practice", ["g", "h", "i", "j", "k"], null, 5],
+        ["banker", "withdraw_source", ["b", "g"], null, 4],
+        ["banker", "late_invalid", [], null, 4],
+        ["banker", "read", [], null, 4],
+        ["banker", "practice", ["l"], 3, 0]
+      ],
+      "no_authorization_and_no_background_on_enable": [
+        ["stack", "disable", [], null, 0],
+        ["stack", "first_quiz", ["a"], null, 1],
+        ["stack", "enable", [], null, 1],
+        ["stack", "read", [], null, 1],
+        ["stack", "practice", ["b"], 1, 0]
+      ]
+    }
+  },
+  "shared_claim_examples": [
+    {
+      "lesson": "banker",
+      "origin": "banker-a4",
+      "observed": "只有最终判断错误",
+      "accepted": "这次安全性判断与正确结果不同。",
+      "rejected": "你跳过了试分配后的安全性检查。"
+    },
+    {
+      "lesson": "stack",
+      "origin": "stack-a1",
+      "observed": "一道独立答对的出栈顺序题",
+      "accepted": "这道题的出栈顺序判断正确。",
+      "rejected": "你已熟练掌握所有栈操作。"
+    }
+  ]
+}

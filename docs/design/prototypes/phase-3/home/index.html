@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EduMind · 学习首页</title>
+  <link rel="stylesheet" href="home.css">
+  <script defer src="art.js"></script>
+  <script defer src="home.js"></script>
+</head>
+<body>
+  <aside id="rail"></aside>
+  <main>
+    <section id="studio">
+      <header id="brand"></header>
+      <div id="slot">
+        <form id="composer">
+          <textarea id="goal" rows="2" maxlength="280" aria-label="学习目标" placeholder="输入你想学习的内容…"></textarea>
+          <div class="actions">
+            <button type="button" id="example" aria-label="试试示例" data-act="examples"></button>
+            <button id="create">进入课堂</button>
+          </div>
+        </form>
+      </div>
+    </section>
+    <section id="library" aria-label="课程与文件夹">
+      <div id="tools"></div>
+      <div id="searchbox" hidden>
+        <input type="search" aria-label="搜索" placeholder="搜索课程或文件夹…" maxlength="100">
+        <button data-act="cancelSearch" aria-label="关闭搜索">取消</button>
+      </div>
+      <div id="grid"></div>
+      <div id="more"></div>
+    </section>
+  </main>
+  <div id="menu" hidden></div>
+  <dialog id="modal" aria-labelledby="title"></dialog>
+  <output role="status"></output>
+</body>
+</html>

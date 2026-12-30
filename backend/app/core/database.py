@@ -55,6 +55,7 @@ class DatabaseRuntime:
 
     engine: AsyncEngine | None = None
     factory: async_sessionmaker[AsyncSession] | None = None
+    activity_cleanup_task: asyncio.Task[None] | None = None
     credential_cleanup_task: asyncio.Task[None] | None = None
     temporary_credentials: TemporaryCredentialRegistry | None = None
 
@@ -64,7 +65,9 @@ class DatabaseRuntime:
             self.engine = create_database_engine()
             self.factory = async_sessionmaker(self.engine, expire_on_commit=False)
             from app.core.credential_cleanup import cleanup_loop
+            from app.services.learning_activity import retention_worker
 
+            self.activity_cleanup_task = asyncio.create_task(retention_worker(self.factory))
             self.credential_cleanup_task = asyncio.create_task(cleanup_loop(self.factory))
         return self.factory
 
@@ -80,10 +83,11 @@ async def database_lifespan(_app: FastAPI) -> AsyncIterator[dict[str, DatabaseRu
     finally:
         if runtime.temporary_credentials is not None:
             await runtime.temporary_credentials.close()
-        if runtime.credential_cleanup_task is not None:
-            runtime.credential_cleanup_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await runtime.credential_cleanup_task
+        for worker in (runtime.activity_cleanup_task, runtime.credential_cleanup_task):
+            if worker is not None:
+                worker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await worker
         if runtime.engine is not None:
             await runtime.engine.dispose()
 

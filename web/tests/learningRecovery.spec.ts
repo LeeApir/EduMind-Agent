@@ -20,7 +20,7 @@ describe("learning request identity recovery", () => {
     sessionStorage.clear(); state = "published"; reads = 0; unavailable = 0;
     fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url === "/api/auth/session") return Response.json({ csrf_token: "csrf" });
+      if (url === "/api/auth/session") return Response.json({ user: { id: "owner", is_guest: false }, csrf_token: "csrf" });
       if (url === "/api/learning-operations/op-original") {
         reads++;
         if (reads <= unavailable) throw new Error("lookup unavailable");

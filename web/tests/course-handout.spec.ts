@@ -55,7 +55,8 @@ test('late admitted scene fills one case, without cross-course or unverified HTM
   await wrapper.setProps({ artifact });
   await wrapper.setProps({ artifact: { ...artifact } });
   expect(wrapper.text().match(/5 → 3 → NULL/g)).toHaveLength(1);
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch.mock.calls.map(([url]) => url).filter(url => url === '/api/om-course-jobs/a/handout'))
+    .toHaveLength(1);
   wrapper.unmount();
 });
 
@@ -132,4 +133,82 @@ test.each([
   expect(wrapper.text()).not.toContain(error);
   expect(fetch).toHaveBeenCalledTimes(1);
   wrapper.unmount();
+});
+
+test.each([true, false, undefined])('only reports active handout recovery for true (%s)', async flag => {
+  const fetch = vi.fn(async () => Response.json({
+    course_id: 'a', status: 'queued', draft: null, auto_recovering: flag,
+  }));
+  vi.stubGlobal('fetch', fetch);
+  const wrapper = mount(CourseHandout, { props });
+  await flushPromises();
+  expect(wrapper.text().includes('自动恢复中')).toBe(flag === true);
+  expect(wrapper.find('button').exists()).toBe(false);
+  wrapper.unmount();
+});
+
+test('pending handout only rereads even if the retry flag is stale', async () => {
+  const fetch = vi.fn().mockImplementation(async () => Response.json({
+    course_id: 'a', status: 'failed', draft: null, error: 'UNKNOWN_RESULT',
+    retry_available: true, auto_recovering: true,
+  }));
+  vi.stubGlobal('fetch', fetch);
+  const wrapper = mount(CourseHandout, { props });
+  await flushPromises();
+  expect(wrapper.text()).not.toMatch(/自动恢复中|重试讲义|UNKNOWN_RESULT/);
+  expect(wrapper.get('button').text()).toBe('重新读取讲义');
+  await wrapper.get('button').trigger('click');
+  await flushPromises();
+  expect(fetch.mock.calls).toHaveLength(2);
+  expect(fetch.mock.calls.every(([, init]) => !init.method || init.method === 'GET')).toBe(true);
+  wrapper.unmount();
+});
+
+test('confirms only the handout scope and prevents another submission after a lost response', async () => {
+  sessionStorage.clear();
+  const posts: unknown[] = [];
+  const scope = { state: 'available', base_url: 'https://fixture.invalid', model_id: 'model', data_categories: ['outline'] };
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      posts.push(JSON.parse(String(init.body)));
+      if (url.endsWith('/dispatch-permissions')) return Response.json({ id: 'permission', state: 'active' });
+      return Response.json({}, { status: 503 });
+    }
+    if (url.endsWith('/session')) return Response.json({ user: { id: 'u', is_guest: false }, csrf_token: 'fixture' });
+    if (url.endsWith('purposes=handout')) return Response.json({ scopes: [
+      { ...scope, purpose: 'classroom', scope_id: 'wrong' },
+      { ...scope, purpose: 'handout', scope_id: 'correct' },
+    ] });
+    return Response.json({ course_id: 'a', scheduler_version: 2, policy: 'step', revision: 7, calls_used: 1,
+      status: 'failed', retry_available: false, retry_blocker: 'TRIAL_AUTHORIZATION_UNAVAILABLE', error: 'INTERRUPTED', draft: null });
+  });
+  vi.stubGlobal('fetch', fetcher);
+  const view = mount(CourseHandout, { props });
+  await flushPromises();
+  const dialog = view.get('dialog').element as HTMLDialogElement;
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => { dialog.open = false; };
+  async function click(label: string) {
+    await view.findAll('button').find(button => button.text() === label)!.trigger('click');
+    await flushPromises();
+  }
+  try {
+    await flushPromises();
+    expect(view.text()).not.toContain('重试只生成讲义');
+    await click('用当前模型重试讲义');
+    expect(dialog.textContent).toContain(scope.base_url);
+    await click('取消');
+    expect(posts).toEqual([]);
+    await click('用当前模型重试讲义');
+    await click('确认授权并继续');
+    expect(posts).toEqual([{ accepted: true, scope_ids: ['correct'] }, { account_permission_id: 'permission' }]);
+    view.unmount();
+    const reopened = mount(CourseHandout, { props });
+    await flushPromises();
+    expect(reopened.text()).not.toContain('用当前模型重试讲义');
+    expect(posts).toHaveLength(2);
+    reopened.unmount();
+  } finally {
+    sessionStorage.clear();
+  }
 });

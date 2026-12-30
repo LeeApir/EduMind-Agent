@@ -1,4 +1,4 @@
-import { FreeCourseError, readCourse, validGeneratedClassroom, type GeneratedClassroom, type SceneProjection } from './freeCourses';
+import { FreeCourseError, verifiedClassroom, type GeneratedClassroom, type SceneProjection } from './freeCourses';
 
 const reviewLabels = {
   pending: '待教学验收',
@@ -51,7 +51,7 @@ export async function readDemoCourse(topic: string, signal?: AbortSignal): Promi
     throw new FreeCourseError(502, 'INVALID_RESPONSE');
   }
   if ('om_classroom' in data) {
-    if (!testCourseReview(data.item.review) || !validGeneratedClassroom(data.om_classroom, data.item.course_id)) {
+    if (!testCourseReview(data.item.review) || !await verifiedClassroom(data.om_classroom, data.item.course_id)) {
       throw new FreeCourseError(502, 'INVALID_RESPONSE');
     }
     return data;
@@ -65,12 +65,7 @@ export async function readDemoCourse(topic: string, signal?: AbortSignal): Promi
   return data;
 }
 
-export async function readAccessibleCourse(id: string, signal?: AbortSignal) {
-  try {
-    return { course: await readCourse(id, signal) };
-  } catch (failure) {
-    if (!(failure instanceof FreeCourseError) || ![403, 404].includes(failure.status)) throw failure;
-    const demo = await readDemoCourse(id, signal);
-    return 'om_classroom' in demo ? { sharedClassroom: demo } : { demo };
-  }
+export async function readTestCourse(id: string, signal?: AbortSignal) {
+  const demo = await readDemoCourse(id, signal);
+  return 'om_classroom' in demo ? { sharedClassroom: demo } : { demo };
 }

@@ -1,0 +1,283 @@
+{
+  "contract": "course-continuation-v2-step-proposed",
+  "phase": "PHASE-3-T159",
+  "clock": "relative PostgreSQL seconds",
+  "parameters": {
+    "outline_total": 300,
+    "content_attempt": 300,
+    "actions_attempt": 60,
+    "outline_extra": 2,
+    "first_scene_extra": 2,
+    "later_scene_extra": 5,
+    "base_backoff": 1,
+    "max_backoff": 16,
+    "provider_limit": 2,
+    "owner_active_limit": 2,
+    "process_active_limit": 4,
+    "deployment_active_limit": 4,
+    "course_active_limit": 1,
+    "unverified_protection": 300
+  },
+  "classrooms": [
+    ["R1",3,7,["C4"],"A4",7,5,"H keep; quiz eligibility"],
+    ["R2",1,5,[],"C2",8,5,"H CORE_MAPPING independently; quiz eligibility"],
+    ["R3",4,8,[],"C5",8,5,"H keep; quiz eligibility"],
+    ["C1",10,10,["P"],null,0,0,"H and quiz keep"],
+    ["C2",7,7,["P"],null,0,0,"H and quiz keep"],
+    ["N1: 季风成因",1,3,["C2","C3"],"A2",2,3,"independent H and quiz"],
+    ["N2: 摄影曝光",0,2,[],"O",5,3,"cleanly resume missing outline"],
+    ["N3: 星座观测",2,2,[],"P",0,1,"local publication only"]
+  ],
+  "retry": [
+    ["O",0,0,105,0,0,106],
+    ["O",0,0,150,0,300,null],
+    ["O",0,0,300,0,0,null],
+    ["O",0,0,60,0,360,null],
+    ["C",1,0,300,0,0,301],
+    ["A",2,4,60,0,0,76],
+    ["A",2,5,60,0,0,null],
+    ["C",2,0,20,0,60,60],
+    ["C",2,0,20,0,321,null],
+    ["A",4,1,60,360,0,360],
+    ["O",0,0,60,360,0,null]
+  ],
+  "capacity": [
+    {
+      "id": "two-historical-timeouts-other-course-starts",
+      "initial": [[0,"unknown","r-A4-old","R1","learner",20,0],[0,"unknown","s-C2-old","R2","learner",30,0]],
+      "events": [
+        [299,"wait","N1","O","capacity"],
+        [300,"claim","n","N1","learner","P2","claimed"],
+        [300,"send","n","n-O","O",10,"sent"],
+        [301,"wait","R1","A4","probe_busy"],
+        [301,"receipt","n-O",8,"changed"],
+        [301,"yield","n"],
+        [302,"claim","r","R1","learner","P1","claimed"],
+        [302,"send","r","r-A4","A4",10,"sent"],
+        [303,"receipt","r-A4",9,"changed"],
+        [303,"yield","r"],
+        [350,"receipt","r-A4-old",15,"ledger_only"],
+        [351,"receipt","r-A4-old",15,"duplicate"]
+      ],
+      "expected": [2,32,30,0,["n-O","r-A4"]],
+      "provider_evidence": {"status_lookup":false,"hard_capacity_proof":false}
+    },
+    {
+      "id": "second-timeout-third-manual-same-course-and-restart",
+      "initial": [],
+      "events": [
+        [0,"claim","r1","R1","learner","P1","claimed"],
+        [0,"send","r1","first","A4",20,"sent"],
+        [60,"timeout","first"],
+        [60,"yield","r1"],
+        [61,"restart","P1"],
+        [359,"wait","R1","A4","protected_step"],
+        [360,"claim","r2","R1","learner","P2","claimed"],
+        [360,"send","r2","second","A4",20,"sent"],
+        [420,"timeout","second"],
+        [420,"yield","r2"],
+        [421,"wait","N1","O","probe_cooling"],
+        [650,"receipt","first",17,"ledger_only"],
+        [719,"wait","R1","A4","protected_step"],
+        [719,"wait","N1","O","probe_cooling"],
+        [720,"claim","r3","R1","learner","P1","claimed"],
+        [720,"send","r3","third","A4",20,"sent"],
+        [725,"receipt","third",11,"changed"],
+        [725,"yield","r3"]
+      ],
+      "expected": [3,28,20,0,["third"]],
+      "provider_evidence": {"status_lookup":false,"hard_capacity_proof":false}
+    },
+    {
+      "id": "real-capacity-and-budget-remain-gates",
+      "limit": 50,
+      "initial": [],
+      "events": [
+        [0,"claim","n1","N1","learner-01","P1","claimed"],
+        [0,"claim","n2","N2","learner-01","P2","claimed"],
+        [0,"claim","n3","N3","learner-01","P2","owner_busy"],
+        [0,"send","n1","a1","O",20,"sent"],
+        [0,"send","n2","a2","O",20,"sent"],
+        [1,"wait","N3","O","capacity"],
+        [2,"receipt","a1",20,"changed"],
+        [2,"yield","n1"],
+        [3,"claim","n3","N3","learner-02","P2","claimed"],
+        [3,"send","n3","a3","O",11,"budget"],
+        [3,"yield","n3"],
+        [4,"claim","n3","N3","learner-02","P2","claimed"],
+        [4,"send","n3","a3","O",10,"sent"],
+        [5,"receipt","a3",10,"changed"],
+        [5,"yield","n3"],
+        [6,"revoke","n2"],
+        [7,"receipt","a2",20,"ledger_only"]
+      ],
+      "expected": [3,50,0,0,["a1","a3"]]
+    },
+    {
+      "id": "lease-expiry-cross-process",
+      "initial": [],
+      "events": [
+        [0,"claim","old","R1","learner","P1","claimed"],
+        [0,"send","old","a","A4",20,"sent"],
+        [44,"claim","next","R1","learner","P2","course_busy"],
+        [46,"takeover","old","next","P2"],
+        [46,"send","next","b","A4",20,"protected_step"],
+        [46,"yield","next"],
+        [47,"receipt","a",9,"ledger_only"],
+        [48,"claim","new","R1","learner","P2","claimed"],
+        [48,"send","new","b","A4",20,"sent"],
+        [49,"receipt","b",9,"changed"],
+        [49,"yield","new"]
+      ],
+      "expected": [2,18,0,0,["b"]]
+    },
+    {
+      "id": "known-upstream-full-and-trusted-rate-limit",
+      "provider_evidence": {"status_lookup":false,"hard_capacity_proof":false},
+      "initial": [[0,"unknown","r-A4-old","R1","learner",20,0]],
+      "events": [
+        [298,"provider_full_until",310],
+        [300,"wait","R1","A4","provider_full"],
+        [309,"wait","R1","A4","provider_full"],
+        [310,"claim","r1","R1","learner","P1","claimed"],
+        [310,"send","r1","rate-refusal","A4",10,"sent"],
+        [311,"rate_limit","rate-refusal",336],
+        [311,"yield","r1"],
+        [335,"wait","R1","A4","provider_cooling"],
+        [336,"claim","r1","R1","learner","P2","claimed"],
+        [336,"send","r1","recovered","A4",10,"sent"],
+        [337,"receipt","recovered",9,"changed"],
+        [337,"yield","r1"]
+      ],
+      "expected": [2,9,20,0,["recovered"]]
+    },
+    {
+      "id": "outline-queue-time-excluded-and-hard-deadline",
+      "initial": [],
+      "events": [
+        [0,"provider_full_until",901],
+        [900,"wait","N2","O","provider_full"],
+        [901,"claim","old","N2","learner","P1","claimed"],
+        [901,"begin","old","O"],
+        [1201,"send","old","expired","O",20,"deadline"],
+        [1201,"yield","old"],
+        [1500,"claim","new","N2","learner","P2","claimed"],
+        [1500,"send","new","fresh","O",20,"sent"],
+        [1501,"receipt","fresh",9,"changed"],
+        [1501,"yield","new"]
+      ],
+      "expected": [1,9,0,0,["fresh"]]
+    }
+  ],
+  "http": {
+    "base": "/api/om-course-jobs/{course_id}",
+    "protocol": "2",
+    "reasons": ["retry_backoff","protection_wait","capacity_busy","provider_cooling","service_unavailable","authorization_required","cost_confirmation","step_attention"],
+    "fields_are_excerpts": true,
+    "examples": [
+      ["GET","/classroom",null,null,null,200,"running",42,false,false,"capacity_busy","A4"],
+      ["GET","/classroom",null,null,null,200,"queued",43,false,true,"protection_wait","A4",300],
+      ["GET","/classroom",null,null,null,200,"failed",44,false,false,"protection_wait","A4",300],
+      ["GET","/classroom",null,null,null,200,"failed",45,true,false,"cost_confirmation","A4"],
+      ["POST","/resume",45,"r1-no-confirm",null,409,"failed",45,true,false,"cost_confirmation","A4"],
+      ["cancel",null,null,null,null,null,"failed",45,true,false,"cost_confirmation","A4"],
+      ["POST","/resume",45,"r1-continue",true,202,"queued",46,false,false,null,"A4"],
+      ["POST","/resume",45,"r1-continue",true,200,"running",47,false,false,null,"A4"],
+      ["POST","/resume",45,"r1-other-window",true,409,"running",47,false,false,"COURSE_REVISION_CONFLICT","A4"],
+      ["POST","/resume",45,"r1-continue",null,409,"running",47,false,false,"IDEMPOTENCY_CONFLICT","A4"],
+      ["GET","/classroom",null,null,null,200,"succeeded",52,false,false,null,null],
+      ["GET","/classroom",null,null,null,200,"failed",53,false,false,"authorization_required","C2"],
+      ["POST","/resume",53,"foreign-owner",null,404,null,null,false,false,"NOT_FOUND",null]
+    ],
+    "columns": ["method","relative_path","request_revision","idempotency_key","accept_duplicate_charge","status_code","job_status","job_revision","resume_available","auto_recovering","public_reason_or_command_error","next","retry_at_seconds"],
+    "example_course_id": "10000000-0000-4000-8000-000000000001",
+    "example_job_id": "10000000-0000-4000-8000-000000000002",
+    "request_headers": ["X-Course-Protocol","X-Course-Revision","Idempotency-Key","X-CSRF-Token"],
+    "state_examples": [
+      {
+        "request": {"method":"GET","path":"/classroom","headers":{"X-Course-Protocol":"2"}},
+        "status": 200,
+        "body_excerpt": {
+          "job": {
+            "course_id": "10000000-0000-4000-8000-000000000001",
+            "job_id": "10000000-0000-4000-8000-000000000002",
+            "scheduler_version": 2,
+            "policy": "step",
+            "revision": 45,
+            "status": "failed",
+            "resume_available": true,
+            "auto_recovering": false,
+            "continuation": {"next":{"kind":"actions","scene_order":4},"reason":"cost_confirmation","confirm_cost":true}
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "POST",
+          "path": "/resume",
+          "headers": {
+            "X-Course-Protocol": "2",
+            "X-Course-Revision": "45",
+            "Idempotency-Key": "r1-continue",
+            "X-CSRF-Token": "<session-csrf>"
+          },
+          "body": {"accept_duplicate_charge":true}
+        },
+        "status": 202,
+        "body_excerpt": {
+          "course_id": "10000000-0000-4000-8000-000000000001",
+          "job_id": "10000000-0000-4000-8000-000000000002",
+          "scheduler_version": 2,
+          "policy": "step",
+          "revision": 46,
+          "status": "queued",
+          "resume_available": false,
+          "auto_recovering": false,
+          "continuation": {"next":{"kind":"actions","scene_order":4},"reason":null}
+        }
+      }
+    ]
+  },
+  "old_unknown_handoff": [
+    {
+      "classroom_eligible": true,
+      "history_classroom_scoped": true,
+      "protected": false,
+      "has_budget": true,
+      "foreign_unknown": false,
+      "expected": [202,"ready","failed","unknown",1,"original-ledger-only"]
+    },
+    {
+      "classroom_eligible": true,
+      "history_classroom_scoped": true,
+      "protected": true,
+      "has_budget": true,
+      "foreign_unknown": false,
+      "expected": [409,"unknown","unknown","unknown",0,"original-ledger-only"]
+    },
+    {
+      "classroom_eligible": true,
+      "history_classroom_scoped": true,
+      "protected": false,
+      "has_budget": false,
+      "foreign_unknown": false,
+      "expected": [409,"unknown","unknown","unknown",0,"original-ledger-only"]
+    },
+    {
+      "classroom_eligible": true,
+      "history_classroom_scoped": true,
+      "protected": false,
+      "has_budget": true,
+      "foreign_unknown": true,
+      "expected": [409,"unknown","unknown","unknown",0,"original-ledger-only"]
+    },
+    {
+      "classroom_eligible": false,
+      "history_classroom_scoped": false,
+      "protected": false,
+      "has_budget": true,
+      "foreign_unknown": false,
+      "expected": [409,"unknown","unknown","unknown",0,"original-ledger-only"]
+    }
+  ]
+}

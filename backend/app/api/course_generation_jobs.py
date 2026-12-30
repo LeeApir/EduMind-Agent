@@ -5,7 +5,7 @@ from os import getenv
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Response
+from fastapi import APIRouter, Depends, Header, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -15,6 +15,12 @@ from app.core.database import database_session_factory
 from app.core.product_mode import course_generation_enabled, procedural_skill_enabled
 from app.models.course_generation_job import CourseGenerationJob
 from app.services import course_handouts
+from app.services.course_continuation import (
+    ResumeState,
+    continuation_available,
+    frontier,
+)
+from app.services.course_future_output import CONFIRMATION
 from app.services.course_generation_jobs import (
     list_unfinished_jobs,
     log_usage,
@@ -28,10 +34,19 @@ from app.services.course_generation_jobs import (
 )
 from app.services.course_protocol import require_protocol
 from app.services.course_runtime import attach_new_step_job
-from app.services.course_step_commands import classroom_cooling, queue_step_command
+from app.services.course_step_commands import (
+    check_step_resume,
+    classroom_cooling,
+    classroom_resume,
+    queue_step_command,
+)
+from app.services.course_step_retry import continuation_enabled
 from app.services.course_step_settlement import DispatchUnavailable
+from app.services.course_step_store import one
 from app.services.free_course_snapshots import SnapshotError
+from app.services.generated_classrooms import explanation_outline
 from app.services.playback_diagnostics import PlaybackDiagnostic, safe_diagnostic
+from app.services.provider_gateway import ProviderError
 
 router = APIRouter(
     prefix="/api/om-course-jobs",
@@ -105,6 +120,30 @@ class OmSharedBudget(BaseModel):
     last_denied_prompt_bytes: int
 
 
+class OmHandoutRetryCommand(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    account_permission_id: UUID | None = None
+
+
+class OmContinueCommand(OmHandoutRetryCommand):
+    accept_duplicate_charge: bool = Field(False, strict=True)
+
+
+class OmContinuationStep(BaseModel):
+    kind: Literal["outline", "content", "actions", "assemble", "publish"]
+    scene_order: int | None
+
+
+class OmContinuationStatus(BaseModel):
+    next: OmContinuationStep | None
+    reason: Literal[
+        "retry_backoff", "protection_wait", "capacity_busy", "provider_cooling",
+        "service_unavailable", "authorization_required", "cost_confirmation", "step_attention",
+    ] | None
+    retry_at: datetime | None = None
+    confirm_cost: bool = False
+
+
 class OmJobStatus(BaseModel):
     scheduler_version: Literal[1, 2] = 1
     policy: Literal["limited", "step"] | None = None
@@ -117,6 +156,8 @@ class OmJobStatus(BaseModel):
     stage: Literal["outline", "scene-content", "scene-actions", "assembly"] | None
     error_code: str | None
     resume_available: bool
+    auto_recovering: bool = False
+    continuation: OmContinuationStatus | None = None
     diagnostic: PlaybackDiagnostic | None = None
     budget: OmSharedBudget | None = None
     resume_blocker: str | None = None
@@ -128,6 +169,47 @@ class OmJobStatus(BaseModel):
 class CourseClassroomProgress(BaseModel):
     job: OmJobStatus
     classroom: dict[str, Any] | None
+
+
+async def _auto_recovering(
+    db: AsyncSession, job: CourseGenerationJob, *, handout: bool = False,
+) -> bool:
+    data = job.progress.get("handout", {}) if handout else job.progress
+    state = data.get("status") if handout else job.state
+    version = job.handout_scheduler_version if handout else job.scheduler_version
+    kind = "handout" if handout else {
+        "outline": "outline", "scene-content": "content", "scene-actions": "actions",
+    }.get(job.stage)
+    continuing = not handout and continuation_enabled(job.class_policy, data)
+    if (
+        version != 2 or state not in {"queued", "running"} or not kind
+        or data.get("automatic_recovery_step") != kind
+        or (data.get("manual_attempt") and not continuing)
+        or not course_generation_enabled()
+    ):
+        return False
+    # A live call can have a pending receipt. An expired lease or an unknown
+    # settlement must never be presented as a safe retry.
+    return await one(db, """
+        SELECT 1 FROM om_run_branches b JOIN om_run_grants g ON g.id=b.grant_id
+        WHERE b.owner_id=:owner AND b.job_id=:job AND b.branch=:branch
+          AND b.state=:state AND (b.state='queued' OR b.lease_until>clock_timestamp())
+          AND NOT g.revoked AND g.expires_at>clock_timestamp()
+          AND NOT EXISTS (
+            SELECT 1 FROM om_run_steps s JOIN om_run_attempts a ON a.step_id=s.id
+            JOIN om_run_settlements r ON r.attempt_id=a.settlement_ref
+            WHERE s.job_id=b.job_id AND s.owner_id=b.owner_id
+              AND (s.kind='handout')=(b.branch='handout')
+              AND ((r.dispatch_state='unknown' AND NOT (
+                    :continuing AND a.state='failed' AND r.classroom_protect_until IS NOT NULL
+                )) OR (r.dispatch_state='dispatching' AND a.deadline_at<=clock_timestamp()))
+          )
+    """, owner=job.user_id, job=job.id, branch="handout" if handout else "classroom",
+        state=state, continuing=continuing) is not None
+
+
+def public_generation_error(code: str | None) -> str | None:
+    return "OUTPUT_TRUNCATED" if code == "OUTPUT_RECOVERY_EXHAUSTED" else code
 
 
 async def _status(db: AsyncSession, job: CourseGenerationJob, now: datetime) -> OmJobStatus:
@@ -150,6 +232,14 @@ async def _status(db: AsyncSession, job: CourseGenerationJob, now: datetime) -> 
             else progress.get("retry_after", 0) > now.timestamp()
         ):
             blocker = "RETRY_AFTER"
+        elif (not continuation_available(job) and blocker in (None, "OUTPUT_TRUNCATED")
+              and job.failure_code == "OUTPUT_TRUNCATED"):
+            try:
+                await check_step_resume(db, job, "classroom")
+            except AuthFailure as exc:
+                blocker = exc.code
+            else:
+                blocker = None
         elif blocker is None and policy == "limited":
             if budget is None:
                 blocker = "CHECKPOINT_INVALID"
@@ -159,10 +249,20 @@ async def _status(db: AsyncSession, job: CourseGenerationJob, now: datetime) -> 
                 blocker = "INPUT_BUDGET"
     else:
         blocker = resume_blocker(job)
+    if blocker == "OUTPUT_RECOVERY_EXHAUSTED":
+        blocker = "OM_RESUME_UNAVAILABLE"
     if expired:
         blocker = "UNKNOWN_RESULT"
     if blocker is None and not course_generation_enabled():
         blocker = "GENERATION_DISABLED"
+    auto_recovering = await _auto_recovering(db, job)
+    continuation = None
+    from app.services.account_course_output import enabled as account_mode
+
+    if continuation_available(job) or (account_mode() and version == 2 and policy == "step"):
+        continuation = await _continuation_status(db, job, auto_recovering)
+        if job.state == "failed":
+            blocker = None if continuation.ready else blocker or "OM_RESUME_UNAVAILABLE"
     return OmJobStatus.model_validate(
         {
             "scheduler_version": version,
@@ -174,15 +274,23 @@ async def _status(db: AsyncSession, job: CourseGenerationJob, now: datetime) -> 
             "task_engine_mode": bool(progress.get("task_engine_mode")),
             "status": "failed" if expired else job.state,
             "stage": job.stage,
-            "error_code": "INTERRUPTED" if expired else job.failure_code,
+            "error_code": (
+                "INTERRUPTED" if expired else public_generation_error(job.failure_code)
+            ),
             "diagnostic": safe_diagnostic(progress.get("diagnostic"))
             if job.state == "failed" and not expired
             else None,
             "resume_available": blocker is None,
+            "auto_recovering": auto_recovering,
+            "continuation": continuation.public() if continuation is not None else None,
             "resume_blocker": blocker if expired or job.state == "failed" else None,
             "budget": budget,
             "progress": {
-                "scenes": progress.get("plan", {}).get("outlines", []),
+                "scenes": [
+                    explanation_outline(item)
+                    if item["order"] in progress.get("diagram_explained_orders", []) else item
+                    for item in progress.get("plan", {}).get("outlines", [])
+                ],
                 "completed": progress.get("scenes_completed", 0),
                 "scene_order": progress.get("scene_order"),
                 "calls_used": progress.get("calls_used", 0),
@@ -200,8 +308,40 @@ async def _status(db: AsyncSession, job: CourseGenerationJob, now: datetime) -> 
     )
 
 
+async def _continuation_status(
+    db: AsyncSession, job: CourseGenerationJob, auto_recovering: bool,
+) -> ResumeState:
+    step = frontier(job)
+    if job.state == "failed":
+        if not course_generation_enabled():
+            return ResumeState(step, "service_unavailable")
+        state, _ = await classroom_resume(db, job)
+        return state
+    if auto_recovering:
+        wait = await one(db, """
+            SELECT s.next_at, max(r.classroom_protect_until) AS protection
+            FROM om_run_steps s LEFT JOIN om_run_attempts a ON a.step_id=s.id
+            LEFT JOIN om_run_settlements r ON r.attempt_id=a.settlement_ref
+            WHERE s.owner_id=:owner AND s.job_id=:job AND s.kind<>'handout'
+              AND s.state='retry_wait' AND s.next_at>clock_timestamp()
+            GROUP BY s.id LIMIT 1
+        """, owner=job.user_id, job=job.id)
+        if wait is not None:
+            delayed = wait["protection"] is not None and (
+                wait["protection"] > datetime.now(timezone.utc)
+            )
+            return ResumeState(step, "protection_wait" if delayed else "retry_backoff",
+                               wait["next_at"])
+    if (
+        job.state == "queued" and job.progress.get("continuation_capacity_since") is not None
+    ):
+        return ResumeState(step, "capacity_busy")
+    return ResumeState(step, None)
+
+
 @router.post("", status_code=202, responses={200: {"model": OmJobStatus}})
 async def create(
+    request: Request,
     body: OmCourseRequest,
     response: Response,
     current: Owner,
@@ -209,6 +349,10 @@ async def create(
     key: Key,
     protocol: Protocol = None,
 ) -> OmJobStatus:
+    home = getattr(request.app.state, "demo_home", None)
+    if home is not None and (current.user.kind != "account" or current.user.id != home.owner
+                             or not home.permit() or body.task_engine_mode):
+        raise AuthFailure(409, "OM_GENERATION_DISABLED", "Home generation is unavailable.")
     if not course_generation_enabled():
         raise AuthFailure(
             409, "OM_GENERATION_DISABLED", "Private classroom generation is unavailable."
@@ -221,7 +365,15 @@ async def create(
         if created and getenv("EDUMIND_OM_SCHEDULER", "legacy") == "step":
             require_protocol(2, protocol)
             try:
-                await attach_new_step_job(db, job)
+                if home is None:
+                    await attach_new_step_job(db, job)
+                else:
+                    await home.attach(db, job)
+            except ProviderError:
+                raise AuthFailure(
+                    409, "PROVIDER_CAPABILITY_UNAVAILABLE",
+                    "No verified classroom output capability is configured.",
+                ) from None
             except DispatchUnavailable:
                 raise AuthFailure(
                     409, "OM_GENERATION_DISABLED", "Common course dispatch is not active."
@@ -314,6 +466,7 @@ async def resume(
     key: Key,
     protocol: Protocol = None,
     revision: Revision = None,
+    command: OmContinueCommand | None = None,
 ) -> OmJobStatus:
     if not course_generation_enabled():
         await _log_disabled(sessions, current.user.id, course_id, "resume")
@@ -323,9 +476,15 @@ async def resume(
     async with sessions.begin() as db:
         job, now = await _locked_course(db, current.user.id, course_id)
         require_protocol(job.scheduler_version, protocol)
+        accept_cost = command is not None and command.accept_duplicate_charge
         if job.scheduler_version == 2:
-            queued = await queue_step_command(db, job, "classroom", key, revision)
+            queued = await queue_step_command(
+                db, job, "classroom", key, revision, accept_cost=accept_cost,
+                permission=command.account_permission_id if command else None,
+            )
         else:
+            if accept_cost or (command and command.account_permission_id):
+                raise AuthFailure(409, "OM_RESUME_UNAVAILABLE", "Course generation cannot resume.")
             job, queued = await resume_job(db, current.user.id, course_id, key)
         if queued:
             await db.flush()
@@ -349,7 +508,39 @@ async def handout(
     async with sessions() as db:
         job, now = await read_job(db, current.user.id, course_id)
         require_protocol(job.handout_scheduler_version, protocol)
-        return course_handouts.view(job, now)
+        payload = course_handouts.view(job, now)
+        from app.services.account_course_output import JOB_BINDINGS, enabled as account_mode, rebind_candidate
+
+        if account_mode() and payload.status == "failed":
+            if await rebind_candidate(db, job, "handout"):
+                return payload.model_copy(update={
+                    "retry_available": False, "retry_blocker": "TRIAL_AUTHORIZATION_UNAVAILABLE",
+                })
+            if "handout" not in job.progress.get(JOB_BINDINGS, {}):
+                return payload.model_copy(update={"retry_available": False, "retry_blocker": None})
+            if payload.retry_available:
+                try:
+                    await check_step_resume(db, job, "handout")
+                except AuthFailure:
+                    return payload.model_copy(update={"retry_available": False, "retry_blocker": None})
+            if payload.retry_blocker == "TRIAL_AUTHORIZATION_UNAVAILABLE":
+                return payload.model_copy(update={"retry_available": False, "retry_blocker": None})
+        if await _auto_recovering(db, job, handout=True):
+            return payload.model_copy(update={"auto_recovering": True})
+        if (
+            job.handout_scheduler_version == 2 and payload.status == "failed"
+            and course_generation_enabled()
+            and (payload.error == "OUTPUT_TRUNCATED"
+                 or (payload.retry_available and (
+                     continuation_available(job) or CONFIRMATION in job.progress.get("handout", {})
+                 )))
+        ):
+            try:
+                await check_step_resume(db, job, "handout")
+            except AuthFailure:
+                return payload.model_copy(update={"retry_available": False})
+            return payload.model_copy(update={"retry_available": True})
+        return payload.model_copy(update={"error": public_generation_error(payload.error)})
 
 
 @router.post(
@@ -365,6 +556,7 @@ async def retry_handout(
     key: Key,
     protocol: Protocol = None,
     revision: Revision = None,
+    command: OmHandoutRetryCommand | None = None,
 ) -> course_handouts.Handout:
     response.headers["Cache-Control"] = "no-store"
     if not course_generation_enabled():
@@ -373,10 +565,16 @@ async def retry_handout(
     async with sessions.begin() as db:
         job, now = await _locked_course(db, current.user.id, course_id)
         require_protocol(job.handout_scheduler_version, protocol)
+        if command and command.account_permission_id and job.handout_scheduler_version != 2:
+            raise AuthFailure(409, "OM_RESUME_UNAVAILABLE", "Course generation cannot resume.")
         if job.handout_scheduler_version == 2:
-            accepted = await queue_step_command(db, job, "handout", key, revision)
+            accepted = await queue_step_command(
+                db, job, "handout", key, revision,
+                permission=command.account_permission_id if command else None,
+            )
             response.status_code = 202 if accepted else 200
-            return course_handouts.view(job, now)
+            payload = course_handouts.view(job, now)
+            return payload.model_copy(update={"error": public_generation_error(payload.error)})
         return await course_handouts.retry(db, current.user.id, course_id, key)
 
 

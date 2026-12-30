@@ -39,7 +39,7 @@ function remember(index: number) {
       ← 我的学习
     </button>
     <template v-if="!compact && !head">
-      <h1>{{ demo.item.title }}</h1>
+      <h1 :title="demo.item.title">{{ demo.item.title }}</h1>
       <p class="page-lead">
         课程 · v{{ demo.item.version }}
       </p>
@@ -91,7 +91,7 @@ function remember(index: number) {
           >
             ←
           </button>
-          <h1>{{ demo.item.title }}</h1>
+          <h1 :title="demo.item.title">{{ demo.item.title }}</h1>
         </template>
         <LessonTabs
           :compact="head"
@@ -187,8 +187,13 @@ function remember(index: number) {
 }
 .head-topbar > button:hover { background: var(--canvas); }
 .head-topbar h1 {
-  margin: 0;
-  padding-left: 16px;
+  margin:0;
+  flex:1 1 10rem;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  padding-left:16px;
   border-left: 1px solid var(--line);
   font: 650 17px/1.4 system-ui, sans-serif;
 }

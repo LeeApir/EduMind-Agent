@@ -1,13 +1,13 @@
 {
   "schema_version": 3,
-  "product_source": "docs/PRD.md §9.1；ADR0056",
-  "active_phase": "Phase 3",
+  "product_source": "docs/PRD.md §9.1",
+  "active_phase": null,
   "execution_policy": {
     "max_in_progress": 1,
     "auto_commit": true,
     "auto_push": false,
     "auto_merge": false,
-    "phase_gate": "Phase 2 本地交付已验收归档。Phase 3 待用户确认范围后再细化任务，尚未启动。无新增真实模型调用、部署或动态发布授权。"
+    "phase_gate": "Phase 3 本地开发已归档。暂无活动阶段。下一阶段范围与任务待用户确认，不自动领取、发布或启用模型。"
   },
   "archive_policy": {
     "active_source": "根 task.json 是当前阶段唯一任务状态来源；tasks 为执行队列，retired_tasks 保留退出队列的历史任务；docs/tasks 均为已结束阶段只读历史。",
@@ -17,7 +17,8 @@
       "MVP 0.3": "docs/tasks/mvp-0.3.json",
       "Phase 1": "docs/tasks/phase-1.json",
       "Phase 1.5": "docs/tasks/phase-1.5.json",
-      "Phase 2": "docs/tasks/phase-2.json"
+      "Phase 2": "docs/tasks/phase-2.json",
+      "Phase 3": "docs/tasks/phase-3.json"
     },
     "retired_tasks": "原任务状态、范围、验收、验证证据及依赖均保留。历史失败、被替代的评审与延期事项不参与领取和完成统计。恢复延期任务须取得用户授权并核对现行依赖。阶段退出时随根账本一起归档。"
   },

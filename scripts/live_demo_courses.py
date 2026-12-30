@@ -7,17 +7,19 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from app.core.auth import require_test_catalog
+from app.core.database import database_session_factory
+from app.models.free_course import FreeCourse, FreeCourseVersion
+from app.services import course_library_covers as covers
+from app.services.course_step_store import document_digest
+from app.services.free_course_snapshots import SnapshotError, SnapshotRepository
+from app.services.free_scene_availability import read_availability, read_ready_scene
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.orm import aliased
 
-from app.core.database import database_session_factory
-from app.models.free_course import FreeCourse, FreeCourseVersion
-from app.services.free_course_snapshots import SnapshotError, SnapshotRepository
-from app.services.free_scene_availability import read_availability, read_ready_scene
-from scripts.generated_course_catalog import list_shared_classrooms, read_shared_classroom
+from scripts.generated_course_catalog import read_shared_classroom, test_manifest
 
 ROOT = Path(__file__).resolve().parents[1]
 TITLES = {
@@ -122,7 +124,9 @@ async def read_course_version(
         if not availability["all_scenes_ready"]:
             return None
         scenes = []
-        plan = await SnapshotRepository(db, course.user_id).get_plan(course.id, version.plan_id)
+        plan = await SnapshotRepository(db, course.user_id).get_plan(
+            course.id, version.plan_id
+        )
         titles = {item["scene_id"]: item["title"] for item in plan["scenes"]}
         for binding in availability["scenes"]:
             value = await read_ready_scene(
@@ -159,52 +163,81 @@ async def read_course_version(
     }
 
 
-async def ready_courses(db: AsyncSession, aliases: dict[UUID, str], cid: UUID | None = None):
-    head = aliased(FreeCourseVersion)
-    query = (
-        select(FreeCourse, FreeCourseVersion)
-        .join(head, FreeCourse.head_version_id == head.id)
-        .join(
-            FreeCourseVersion,
-            (FreeCourseVersion.course_id == FreeCourse.id)
-            & (FreeCourseVersion.version <= head.version),
-        )
-        .order_by(
-            FreeCourse.created_at.desc(),
-            FreeCourse.id,
-            FreeCourseVersion.version.desc(),
-        )
-    )
-    if cid is not None:
-        query = query.where(FreeCourse.id == cid)
-    published = set()
-    for course, version in (await db.execute(query)).all():
-        if course.id in published:
+async def ready_courses(
+    db: AsyncSession, bindings: dict[UUID, dict], cid: UUID | None = None
+):
+    for course_id, binding in bindings.items():
+        if cid is not None and cid != course_id:
             continue
-        view = await read_course_version(db, course, version, aliases.get(course.id))
-        if view is not None:
-            published.add(course.id)
+        row = (
+            await db.execute(
+                select(FreeCourse, FreeCourseVersion)
+                .join(FreeCourseVersion, FreeCourseVersion.course_id == FreeCourse.id)
+                .where(
+                    FreeCourse.id == course_id,
+                    FreeCourseVersion.version == binding["version"],
+                    FreeCourseVersion.user_id == FreeCourse.user_id,
+                )
+            )
+        ).one_or_none()
+        if row is None:
+            continue
+        course, version = row
+        view = await read_course_version(db, course, version, binding["topic"])
+        if view and any(
+            item["scene"]["scene_id"] == binding["scene_id"]
+            and item["scene"]["scene_version_id"] == binding["scene_version_id"]
+            for item in view["scenes"]
+        ):
             yield view
 
 
+def test_cover(course: UUID, version: str, view: dict) -> covers.Cover | None:
+    binding = ["test", str(course), version]
+    if "om_classroom" in view:
+        classroom = view["om_classroom"]
+        scene = classroom["scenes"][0] if "scenes" in classroom else classroom["scene"]
+        return covers.slide_cover(course, binding, scene)
+    first = view["scenes"][0]
+    return covers.legacy_cover(binding, first["title"], first["scene"])
+
+
+def covered_test_item(view: dict, version: str) -> dict:
+    item = view["item"]
+    cover = test_cover(UUID(item["course_id"]), version, view)
+    return {**item, "cover": cover.descriptor() if cover else covers.DEFAULT}
+
+
 def router() -> APIRouter:
-    # The historical aliases preserve the URLs and bookmarks of the initial four examples.
-    aliases = {UUID(binding["course_id"]): binding["topic"] for binding in saved_course_bindings()}
-    course_ids = {topic: cid for cid, topic in aliases.items()}
-    demos = APIRouter(prefix="/api/demo-courses", include_in_schema=False)
+    bindings = {UUID(row["course_id"]): row for row in saved_course_bindings()}
+    course_ids = {row["topic"]: cid for cid, row in bindings.items()}
+    demos = APIRouter(
+        prefix="/api/demo-courses",
+        include_in_schema=False,
+        dependencies=[Depends(require_test_catalog)],
+    )
     sessions_dependency = Depends(database_session_factory)
+
+    def samples():
+        entries = test_manifest()
+        if entries.keys() & bindings.keys():
+            raise HTTPException(503, "Conflicting test course sources.")
+        return entries
 
     @demos.get("")
     async def list_demos(
         sessions: Annotated[async_sessionmaker[AsyncSession], sessions_dependency],
     ):
+        files = samples()
         async with sessions() as db:
-            items = [view["item"] async for view in ready_courses(db, aliases)]
-        classrooms = list(list_shared_classrooms())
-        classroom_ids = {item["course_id"] for item in classrooms}
-        return response(
-            {"items": [*classrooms, *(item for item in items if item["course_id"] not in classroom_ids)]}
-        )
+            items = [
+                covered_test_item(view, document_digest(view))
+                async for view in ready_courses(db, bindings)
+            ]
+        for cid, digest in files.items():
+            if view := read_shared_classroom(cid, digest):
+                items.append(covered_test_item(view, digest))
+        return response({"items": items})
 
     @demos.get("/{topic}")
     async def demo_course(
@@ -216,15 +249,50 @@ def router() -> APIRouter:
             try:
                 cid = UUID(topic)
             except ValueError:
-                raise HTTPException(status_code=404, detail="Course unavailable.") from None
-        if shared_classroom := read_shared_classroom(cid):
-            return response(shared_classroom)
-        async with sessions() as db:
-            async for view in ready_courses(db, aliases, cid):
-                return response(view)
-        raise HTTPException(status_code=404, detail="Course unavailable.")
+                raise HTTPException(404, "Course unavailable.") from None
+        files = samples()
+        if cid in files:
+            if view := read_shared_classroom(cid, files[cid]):
+                return response({**view, "item": covered_test_item(view, files[cid])})
+        elif cid in bindings:
+            async with sessions() as db:
+                async for view in ready_courses(db, bindings, cid):
+                    return response({**view, "item": covered_test_item(view, document_digest(view))})
+        raise HTTPException(404, "Course unavailable.")
 
     return demos
+
+
+def mount_test_catalog(app: FastAPI) -> None:
+    async def reviewed_course(db: AsyncSession, course: UUID) -> tuple[str, dict] | None:
+        files = test_manifest()
+        bindings = {UUID(row["course_id"]): row for row in saved_course_bindings()}
+        if course in files and course in bindings:
+            raise SnapshotError("NOT_FOUND")
+        if course in files:
+            if view := read_shared_classroom(course, files[course]):
+                return files[course], view
+        elif course in bindings:
+            async for view in ready_courses(db, bindings, course):
+                return document_digest(view), view
+        return None
+
+    async def quiz_test_course_version(db: AsyncSession, course: UUID) -> str | None:
+        reviewed = await reviewed_course(db, course)
+        return reviewed[0] if reviewed else None
+
+    async def test_course_cover(db: AsyncSession, course: UUID) -> covers.Cover | None:
+        reviewed = await reviewed_course(db, course)
+        return test_cover(course, *reviewed) if reviewed else None
+
+    def test_course_ids() -> set[UUID]:
+        return set(test_manifest()) | {UUID(row["course_id"]) for row in saved_course_bindings()}
+
+    app.state.test_course_ids = test_course_ids
+    app.state.test_course_cover = test_course_cover
+    app.state.quiz_test_course_version = quiz_test_course_version
+    app.include_router(router())
+    app.state.test_catalog_mounted = True
 
 
 def loopback_audit(event, args):
@@ -236,15 +304,19 @@ def loopback_audit(event, args):
             if event == "socket.getaddrinfo"
             else None
         )
-        if host is not None and host != "localhost" and not ipaddress.ip_address(host).is_loopback:
+        if (
+            host is not None
+            and host != "localhost"
+            and not ipaddress.ip_address(host).is_loopback
+        ):
             raise RuntimeError("Shared course reader requires loopback network")
 
 
 def serve_saved_courses(port=8197):
     import uvicorn
-
     from app.core import provider_factory
     from app.main import app
+
     from scripts.local_om_workspace import require_local_workspace_database
 
     require_local_workspace_database()
@@ -254,7 +326,6 @@ def serve_saved_courses(port=8197):
 
     provider_factory.build_default_provider_gateway = forbidden
     provider_factory.build_server_provider_gateway = forbidden
-    app.state.test_course_catalog = True
-    app.include_router(router())
+    mount_test_catalog(app)
     sys.addaudithook(loopback_audit)
     uvicorn.run(app, host="127.0.0.1", port=port, access_log=False, proxy_headers=False)

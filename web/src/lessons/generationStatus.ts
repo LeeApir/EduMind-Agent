@@ -7,6 +7,9 @@ export const generationPhases = {
   assembly: '组装课堂',
 };
 export const generationLabels = { queued: '排队中', running: '生成中', succeeded: '课堂已就绪', failed: '生成失败' };
+export const automaticHint = '自动恢复中，无需重复操作。';
+export const pendingHint = '上次生成结果尚待核实，请稍后查看进度。';
+
 const failureMessages: Record<string, string> = {
   SKILL_DISABLED: '操作练习服务暂未开放。',
   REQUIRED_TEMPLATE_UNAVAILABLE: '本课需要的课件模板暂不可用。',
@@ -23,6 +26,7 @@ const failureMessages: Record<string, string> = {
   ENGINE_EXITED: '课堂生成意外中断。',
   ENGINE_REJECTED_OUTPUT: '生成的课件无法播放。',
   SIMULATION_HTML_INCOMPLETE: '仿真演示内容不完整。',
+  OUTPUT_TRUNCATED: '内容未生成完整。',
   SIMULATION_OUTPUT_TRUNCATED: '仿真演示尚未生成完整。',
   SIMULATION_VARIABLE_INVALID: '仿真演示的参数范围或选项有误。',
   SIMULATION_COMPARISON_INVALID: '仿真演示的对比结果与选项不匹配。',
@@ -30,10 +34,9 @@ const failureMessages: Record<string, string> = {
   UNSUPPORTED_SCENE_TYPE: '课堂暂不支持这类内容。',
   MODEL_BUDGET_EXHAUSTED: '本次生成无法完成整份大纲。',
   MODEL_INPUT_BUDGET_EXHAUSTED: '下一步需要处理的内容过长。',
-  TRIAL_AUTHORIZATION_UNAVAILABLE: '本次试验的生成授权已失效。',
-  TRIAL_CALL_LIMIT: '本次试验的授权请求次数已用完。',
-  TRIAL_INPUT_LIMIT: '下一步超出本次试验授权的输入量。',
-  TRIAL_TOKEN_LIMIT: '下一步超出本次试验授权的模型用量。',
+  PROVIDER_CAPABILITY_UNAVAILABLE: '当前没有可用的模型配置。',
+  CONTEXT_LIMIT: '本次生成需要处理的内容过长。',
+  TRIAL_AUTHORIZATION_UNAVAILABLE: '当前没有生成权限。',
 };
 
 const playbackReasons: Record<string, string> = {
@@ -61,7 +64,12 @@ const playbackReasons: Record<string, string> = {
   SIZE_LIMIT: '课件超过保存大小限制',
 };
 
+export function awaitingResult(job: CourseGenerationJob): boolean {
+  return !job.continuation && job.status === 'failed' && (job.resume_blocker === 'UNKNOWN_RESULT' || job.error_code === 'UNKNOWN_RESULT');
+}
+
 export function generationFailure(job: CourseGenerationJob): string {
+  if (awaitingResult(job)) return pendingHint;
   const issue = job.diagnostic;
   if (issue && Object.hasOwn(playbackReasons, issue.reason)) return playbackReasons[issue.reason] + '。';
   const code = job.error_code ?? '';
@@ -71,16 +79,61 @@ export function generationFailure(job: CourseGenerationJob): string {
   return '课堂生成未完成。';
 }
 
+export function needsCostConsent(job: CourseGenerationJob) {
+  return job.continuation?.confirm_cost === true || job.continuation?.reason === 'cost_confirmation';
+}
+
+export function recoverySummary(job: CourseGenerationJob): string {
+  const projection = job.continuation;
+  if (!projection) return '';
+  const { next, reason, retry_at } = projection;
+  const scene = '第 ' + next?.scene_order + ' 幕';
+  const step = next ? {
+    outline: '从课程大纲开始',
+    content: '从' + scene + '课件开始',
+    actions: scene + '画面已保存，从讲解与动作继续',
+    assemble: '从' + scene + '的组装与校验继续',
+    publish: '全部课堂内容已保存，继续整课校验与发布',
+  }[next.kind] + (next.kind === 'publish' ? '。' : '，自动完成至课尾并发布。') : '';
+  const hint = reason ? {
+    retry_backoff: '暂时中断，正在等待重试。',
+    protection_wait: '上次请求结果尚未确认，请等待进度更新。',
+    capacity_busy: '生成服务正忙，请稍后查看进度。',
+    provider_cooling: '生成服务暂时限流，请稍后查看进度。',
+    service_unavailable: '生成服务暂不可用，请联系管理员恢复服务后重新读取进度。',
+    authorization_required: '需要重新确认生成授权。',
+    cost_confirmation: '上次请求可能已计费，继续可能再次计费。',
+    step_attention: canContinue(job) ? '可从中断处继续。' : '当前步骤需要处理，请稍后重新读取进度。',
+  }[reason] : '';
+  const time = retry_at ? '最早可重试时间为 ' + new Date(retry_at).toLocaleString('zh-CN') + '，以最新进度为准。' : '';
+  const risk = needsCostConsent(job) && reason !== 'cost_confirmation' ? '上次请求可能已计费，继续可能再次计费。' : '';
+  return step + hint + risk + time;
+}
+
+export function needsAccountBinding(job: CourseGenerationJob) {
+  return job.scheduler_version === 2 && job.policy === 'step' && job.status === 'failed'
+    && job.resume_available === false && job.continuation?.reason === 'authorization_required'
+    && Boolean(job.continuation.next) && !job.auto_recovering
+    && job.error_code !== 'UNKNOWN_RESULT' && (!job.resume_blocker || job.resume_blocker === 'OM_RESUME_UNAVAILABLE');
+}
+
 export function canContinue(job: CourseGenerationJob): boolean {
-  return job.status === 'failed' && job.resume_available === true && !job.resume_blocker;
+  if (job.continuation) {
+    const { reason, next } = job.continuation;
+    return job.status === 'failed' && job.resume_available === true && !!next
+      && (!reason || reason === 'cost_confirmation' || reason === 'step_attention') && !job.resume_blocker;
+  }
+  return job.status === 'failed' && job.resume_available === true && !job.resume_blocker && !awaitingResult(job);
 }
 
 export function continuationHint(job: CourseGenerationJob, completed: number): string {
   const range = completed ? `可以先学习已完成的前 ${completed} 幕。` : '目前还没有可学习的课堂内容。';
+  if (awaitingResult(job)) {
+    return '重新读取进度只会查询状态。' + range;
+  }
   if (canContinue(job)) return '可从中断处继续生成。' + range;
   if (job.resume_blocker === 'RETRY_AFTER') return '请稍后再继续生成。' + range;
-  const reason = job.resume_blocker === 'UNKNOWN_RESULT' ? '上次生成结果尚未确认。'
-    : job.resume_blocker === 'CHECKPOINT_INVALID' || job.resume_blocker === 'CHECKPOINT_MISSING'
+  const reason = job.resume_blocker === 'CHECKPOINT_INVALID' || job.resume_blocker === 'CHECKPOINT_MISSING'
       ? '保存的进度不完整。'
       : job.resume_blocker?.startsWith('TRIAL_') && job.resume_blocker !== job.error_code
         ? failureMessages[job.resume_blocker] ?? '' : '';

@@ -11,6 +11,7 @@ from app.services.provider_gateway import (
     ProviderError,
     ProviderErrorCode,
     TextRequest,
+    TokenUsage,
 )
 
 MAX_REQUEST_BYTES = 1024 * 1024
@@ -61,19 +62,24 @@ def validated_model(raw: object) -> str:
     return raw
 
 
-def normal_finish(reason: object) -> None:
+def normal_finish(reason: object, *, usage: TokenUsage | None = None) -> None:
     if reason == "length":
         raise ProviderError(
             ProviderErrorCode.INVALID_OUTPUT,
             output_failure_reason=OutputFailureReason.OUTPUT_TOKEN_LIMIT,
+            usage=usage,
         )
     if reason != "stop":
         raise invalid_output()
 
 
 def message_parameters(
-    request: TextRequest, *, allow_images: bool = False
+    request: TextRequest, *, allow_images: bool = False, planned_chat: bool = False
 ) -> tuple[list[dict[str, str]], int, float | None]:
+    plan = request.output_plan
+    if plan is not None and not planned_chat:
+        raise ProviderError(ProviderErrorCode.CAPABILITY_UNAVAILABLE, unsent=True)
+    ceiling = plan.decision.output_tokens if plan is not None else 32768
     if (
         not request.messages
         or not allow_images
@@ -83,11 +89,12 @@ def message_parameters(
             m.role not in {"system", "user", "assistant"} or not isinstance(m.content, str)
             for m in request.messages
         )
+        or (plan is not None and request.max_output_tokens != ceiling)
         or (
             request.max_output_tokens is not None
             and (
                 type(request.max_output_tokens) is not int
-                or not 1 <= request.max_output_tokens <= 32768
+                or not 1 <= request.max_output_tokens <= ceiling
             )
         )
         or (

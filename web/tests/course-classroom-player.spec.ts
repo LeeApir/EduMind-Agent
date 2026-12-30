@@ -1,9 +1,101 @@
+import { createHash, webcrypto } from 'node:crypto';
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
-import type { GeneratedClassroom } from '../src/api/freeCourses';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { verifiedClassroom, type GeneratedClassroom, type NativeWidget } from '../src/api/freeCourses';
 import CourseClassroomPlayer from '../src/components/CourseClassroomPlayer.vue';
 import { simulationDocument } from '../src/components/classroom-simulation-document';
 import { expandedSlideBounds } from '../src/components/classroom-slide-bounds';
+import { restoreWidget } from '../src/components/widget-channel';
+
+describe('native diagram with optional teacher configuration', () => {
+  const speech = { id: 'talk', type: 'speech', text: '从请求边读出进程等待的资源。' };
+  const controls = [
+    { id: 'reveal', type: 'widget_reveal', target: '#node-a' },
+    { id: 'state', type: 'widget_setState', state: { a: true } },
+  ];
+  const handler = 'this.hidden = true';
+  const config = {
+    type: 'diagram' as const,
+    nodes: [{ id: 'a', label: '进程', icon: '', details: '' }],
+    edges: [],
+    revealOrder: ['a'],
+  };
+  const html = `<!doctype html><button id="node-a" onclick="${handler}">进程</button>
+    <script type="application/json" id="widget-config">${JSON.stringify(config)}</script>`;
+  const native = {
+    kind: 'widget_html', version: 1, html, sha256: createHash('sha256').update(html).digest('hex'),
+    assetSet: 'inline-v1', messageProfile: 'diagram-v1', config,
+    targets: ['node-a'], eventHashes: [createHash('sha256').update(handler).digest('base64')],
+  } satisfies NativeWidget;
+
+  function classroom(data: unknown, actions: unknown[] = [...controls, speech], kind = 'diagram') {
+    const outline = { id: 'one', order: 1, title: '请求边', type: 'interactive', widget_type: kind };
+    return {
+      title: '资源分配图', language_directive: '中文', outlines: [outline],
+      scenes: [{
+        ...outline, id: 'scene', outlineId: outline.id, stageId: 'course', actions,
+        content: { type: 'interactive', widgetType: kind, data },
+      }],
+    } as GeneratedClassroom;
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('accepts configured and explicitly basic native diagrams and the old structured diagram', async () => {
+    vi.stubGlobal('crypto', webcrypto);
+    const legacy = { kind: 'diagram', ...config };
+    await expect(verifiedClassroom(classroom(native), 'course')).resolves.toBe(true);
+    await expect(verifiedClassroom(classroom({ ...native, config: null }), 'course')).resolves.toBe(true);
+    await expect(verifiedClassroom(classroom(legacy), 'course')).resolves.toBe(true);
+    expect(restoreWidget(classroom(native).scenes?.[0], 2)).toMatchObject([
+      { type: 'REVEAL_ELEMENT', target: '#node-a' },
+      { type: 'SET_WIDGET_STATE', state: { a: true } },
+    ]);
+  });
+
+  it('rejects malformed manifests, altered source, missing narration and unauthorized controls', async () => {
+    vi.stubGlobal('crypto', webcrypto);
+    const basic = { ...native, config: null };
+    const { config: _config, ...missingConfig } = basic;
+    const invalid = [
+      classroom(missingConfig),
+      classroom({ ...basic, config: [] }),
+      classroom({ ...basic, version: 2 }),
+      classroom({ ...basic, assetSet: 'three-0.160.0-inline-v1' }),
+      classroom({ ...basic, messageProfile: 'game-v1' }, [speech], 'game'),
+      classroom({ ...basic, messageProfile: 'skill-v1' }, [speech], 'procedural-skill'),
+      classroom({ ...basic, messageProfile: 'three-v1', assetSet: 'three-0.160.0-inline-v1' }, [speech], 'visualization3d'),
+      classroom({ ...basic, sha256: 'a'.repeat(64) }),
+      classroom({ ...basic, html: html.replace('进程', '资源') }),
+      classroom({ ...basic, targets: ['node-a', 'not-in-document'] }),
+      classroom({ ...basic, eventHashes: [] }),
+      classroom(basic, controls),
+      classroom(basic, [speech, { id: 'other', type: 'widget_reveal', target: '#other-frame' }]),
+      classroom(native, [speech, { id: 'other', type: 'widget_setState', state: { missing: true } }]),
+    ];
+    for (const artifact of invalid) await expect(verifiedClassroom(artifact, 'course')).resolves.toBe(false);
+  });
+
+  it('removes basic-diagram controls before sequencing and computes the saved speech offset in the filtered list', () => {
+    const next = { id: 'next-talk', type: 'speech', text: '检查这条请求边。' };
+    const artifact = classroom({ ...native, config: null }, [controls[0], speech, controls[1], next]);
+    expect(restoreWidget(artifact.scenes?.[0], 3)).toEqual([]);
+    const wrapper = mount(CourseClassroomPlayer, {
+      props: { artifact, singleScene: true, resume: { id: next.id, elapsed: 500 } },
+    });
+    try {
+      const frame = wrapper.get('iframe');
+      const document = new DOMParser().parseFromString(frame.attributes('srcdoc'), 'text/html');
+      const manifest = JSON.parse(document.getElementById('openmaic-classroom')!.textContent!);
+      expect(manifest.scenes[0].actions).toEqual([speech, next].map(action => ({ ...action, widgetSceneId: 'scene' })));
+      expect(frame.attributes('srcdoc')).toContain('{"id":"next-talk","elapsed":500,"index":1}');
+      expect(manifest.scenes[0].content.html).toContain('const expected = [].map');
+      expect(frame.attributes('sandbox')).toBe('allow-scripts');
+    } finally {
+      wrapper.unmount();
+    }
+  });
+});
 
 describe('slide playback bounds', () => {
   it('expands for rotated foreground and negative origins while keeping the authored canvas', () => {

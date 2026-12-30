@@ -70,7 +70,6 @@ async def get_preferences(
     return await list_preferences(store, identity(current))
 
 
-@router.put("/{task_profile}", operation_id="setModelPreference")
 async def set_preference(
     task_profile: TaskProfile,
     payload: PreferenceWrite,

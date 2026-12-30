@@ -49,6 +49,28 @@ def check_contract() -> dict[str, int]:
             oid = operation['operationId']
             assert oid not in operation_ids, oid
             operation_ids.add(oid)
+            if operation.get('deprecated') and '410' in operation['responses']:
+                routes = [route for route in app.routes if isinstance(route, APIRoute)
+                          and route.path == path and method.upper() in route.methods]
+                assert len(routes) == 1 and routes[0].operation_id == oid, (path, method, oid)
+                assert routes[0].status_code == 410
+                assert 'requestBody' not in operation
+                implemented += 1
+                continue
+            if path.startswith('/api/settings/'):
+                runtime = app.openapi()['paths'][path][method]
+                for field in ('operationId', 'requestBody', 'parameters'):
+                    assert operation.get(field) == runtime.get(field), (path, method, field)
+                if path.startswith('/api/settings/dispatch-permissions'):
+                    for status in {'200', '201'} & operation['responses'].keys():
+                        content = operation['responses'][status]['content']['application/json']
+                        actual = runtime['responses'][status]['content']['application/json']
+                        assert content['schema'] == actual['schema'], (path, method, status)
+                        ref = content['schema']['$ref']
+                        Draft202012Validator({'$ref': 'urn:edumind:contract' + ref},
+                                             registry=registry).validate(content['example'])
+                        examples += 1
+                implemented += 1
             if 'x-implementation-task' not in operation:
                 continue
             status = operation['x-runtime-status']
@@ -77,7 +99,17 @@ def check_contract() -> dict[str, int]:
     for name, schema in schemas.items():
         if name.startswith(('Provider', 'TemporaryCredential', 'ModelPreference')):
             Draft202012Validator.check_schema(schema)
-    create = doc['paths']['/api/providers/connections']['post']['requestBody']['content']['application/json']['example']
+    # Preserve the retired payload tests without advertising a retired request body.
+    create = {'provider_type': 'openai-compatible', 'display_name': 'Fixture',
+              'base_url': 'https://gateway.example.invalid/v1', 'credential_mode': 'persistent',
+              'secret': {'api_key': 'fixture-only'}}
+    account_create = Draft202012Validator({'$ref': 'urn:edumind:contract#/components/schemas/ProviderCreate'}, registry=registry)
+    current = {'provider_type': 'openai_compatible', 'display_name': 'Fixture',
+               'base_url': 'https://gateway.example.invalid/v1', 'timeout_ms': 10000,
+               'protocol': 'chat_completions', 'secret': {'api_key': 'fixture-only'}}
+    account_create.validate(current)
+    assert not account_create.is_valid({**current, 'owner_id': 'another-owner'})
+    assert not account_create.is_valid({**current, 'timeout_ms': 0})
     validator = Draft202012Validator({'$ref': 'urn:edumind:contract#/components/schemas/ProviderConnectionCreate'}, registry=registry)
     invalid = deepcopy(create)
     invalid['user_id'] = 'someone-else'

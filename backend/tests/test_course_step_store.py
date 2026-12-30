@@ -502,3 +502,50 @@ def test_shared_pool_unknown_requires_bound_end_evidence():
                               p=common[1]))["n"] == 2
 
     dbwork(exercise)
+
+
+def test_manual_resume_of_truncated_simulation(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from app.core.auth import AuthFailure
+    from app.services import course_step_commands as commands
+    from app.services.course_generation_jobs import step_output_limit
+
+    progress = {
+        "scene_order": 8,
+        "scenes_completed": 7,
+        "resume_blocker": "OUTPUT_TRUNCATED",
+        "last_failure_code": "OUTPUT_TRUNCATED",
+        "request_pending": False,
+        "plan": {"outlines": [{} for _ in range(7)] + [{"widget_type": "simulation"}]},
+    }
+    job = CourseGenerationJob(
+        id=uuid4(), user_id=uuid4(), state="failed", stage="scene-content",
+        class_policy="step", prefix_count=7, plan_revision=1, progress=progress,
+        failure_code="OUTPUT_TRUNCATED", scheduler_version=2,
+    )
+    assert step_output_limit(progress, "content", 8) == 8192
+    assert step_output_limit(progress, "actions", 8) == 4096
+    assert step_output_limit(progress, "content", 7) == 4096
+    grant = dict(
+        current=True, revoked=False, authorization_kind="product", call_limit=None,
+        byte_limit=None, token_limit=8193, used_tokens=0, reserved_tokens=0, grant_id=uuid4(),
+    )
+    previous = AsyncMock(return_value={"limit": 8192, "compact": False})
+    monkeypatch.setattr(commands.recovery, "legacy_checkpoint", previous)
+    read = AsyncMock(side_effect=[grant, {"kind": "content"}])
+    monkeypatch.setattr(commands, "one", read)
+    asyncio.run(commands.check_step_resume(None, job, "classroom"))
+    grant["token_limit"] = 8192
+    read.side_effect = [grant, {"kind": "content"}]
+    with pytest.raises(AuthFailure) as denied:
+        asyncio.run(commands.check_step_resume(None, job, "classroom"))
+    assert denied.value.code == "TRIAL_TOKEN_LIMIT"
+    progress["request_pending"] = True
+    with pytest.raises(AuthFailure):
+        asyncio.run(commands.check_step_resume(None, job, "classroom"))
+    progress["request_pending"] = False
+    previous.return_value = None
+    read.side_effect = [grant]
+    with pytest.raises(AuthFailure):
+        asyncio.run(commands.check_step_resume(None, job, "classroom"))

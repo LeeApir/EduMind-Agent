@@ -40,11 +40,6 @@ async def get_models(
     return await cached_models(store, identity(current), connection_id)
 
 
-@router.post(
-    "/connections/{connection_id}/models/refresh",
-    operation_id="refreshProviderModels",
-    description=PROBE_NOTICE,
-)
 async def refresh(
     connection_id: UUID,
     payload: ProviderProbeRequest,

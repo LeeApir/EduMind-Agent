@@ -103,7 +103,11 @@ it('uses each branch revision and repeats a command with the original revision',
     await resumeCourseGenerationJob(course, 'csrf', 'class-key', undefined, 44);
     await requestHandout(course, new AbortController().signal, { csrf: 'csrf', key: 'handout-key', revision: 7 });
   }
-  expect(fetch.mock.calls.map(call => {
+  await resumeCourseGenerationJob(course, 'csrf', 'bound', undefined, 44, true, 'permission');
+  expect(JSON.parse(String(fetch.mock.calls[4]![1].body))).toEqual({
+    account_permission_id: 'permission', accept_duplicate_charge: true,
+  });
+  expect(fetch.mock.calls.slice(0, 4).map(call => {
     const headers = (call[1] as RequestInit).headers as Headers;
     return [headers.get('X-Course-Protocol'), headers.get('X-Course-Revision'), headers.get('Idempotency-Key')];
   })).toEqual([['2', '44', 'class-key'], ['2', '7', 'handout-key'],
@@ -118,7 +122,8 @@ it('describes an explicit trial limit without hiding the original playback failu
     resume_available: false, resume_blocker: 'TRIAL_CALL_LIMIT', budget: null,
     progress: undefined };
   expect(generationFailure(job)).toBe('教师演示找不到对应的画面内容。');
-  expect(continuationHint(job, 19)).toContain('本次试验的授权请求次数已用完。');
+  expect(continuationHint(job, 19)).toContain('当前无法续做');
+  expect(continuationHint(job, 19)).not.toMatch(/试验|额度|请求次数|TRIAL_/);
   expect(continuationHint(job, 19)).toContain('前 19 幕');
   expect(canContinue(job)).toBe(false);
 });
@@ -166,3 +171,27 @@ it('uses a newer full snapshot across a revision gap and preserves legacy GET pl
   expect((await followSnapshot(legacy, read, item => item, fixedHandout))?.status).toBe('failed');
   expect(read).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ['capacity_busy', '生成服务正忙'], ['provider_cooling', '限流'],
+  ['authorization_required', '需要重新确认生成授权'], ['service_unavailable', '联系管理员'],
+  ['protection_wait', '等待进度更新'], ['retry_backoff', '等待重试'],
+] as const)('keeps %s read-only even after the projected time', async (reason, message) => {
+  const { recoverySummary, canContinue } = await import('../src/lessons/generationStatus');
+  const blocked = { ...running, status: 'failed' as const, stage: null, resume_available: true,
+    continuation: { next: { kind: 'content' as const, scene_order: 2 }, reason, retry_at: '2020-01-01T00:00:00Z' } };
+  expect(canContinue(blocked)).toBe(false);
+  expect(recoverySummary(blocked)).toContain(message);
+  expect(recoverySummary(blocked)).toContain('第 2 幕课件');
+  expect(recoverySummary(blocked)).not.toContain(reason);
+});
+
+it.each([{ confirm_cost: 'true' }, { reason: 'UNKNOWN' }, { retry_at: 'bad' }, { next: { kind: 'actions', scene_order: 0 } }])(
+  'rejects malformed continuation projections %j', async invalid => {
+    const next = { kind: 'actions', scene_order: 2 };
+    const job = { ...running, scheduler_version: 2, policy: 'step', revision: 4, resume_available: true,
+      status: 'failed', budget: null, progress: { ...running.progress, call_limit: null },
+      continuation: { next, reason: 'cost_confirmation', ...invalid } };
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ job, classroom: artifact })));
+    await expect(readClassroomProgress(course)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+  });

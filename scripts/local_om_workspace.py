@@ -1,26 +1,19 @@
-"""Assign explicit saved OM courses to one owner in the loopback workspace."""
+"""Retain the original workspace discovery and historical ownership transfer helper."""
 
-import argparse
-import asyncio
 import json
 import subprocess
-from pathlib import Path
-from tempfile import NamedTemporaryFile
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import FastAPI
 from sqlalchemy import select, text
 from sqlalchemy.engine import make_url
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import create_database_engine, get_database_url
-from app.models.auth import User
+from app.core.database import get_database_url
 from app.models.free_course import FreeCourse
 from app.models.course_generation_job import CourseGenerationJob
 from app.services.course_trial_publication import LIVE_REUSE
 
-OWNER_FILE = Path(__file__).resolve().parents[1] / "tmp/local-dev/local-owner-id"
 WORKSPACE_DATABASE = LIVE_REUSE["head"].database
 WORKSPACE_PORT = 15432
 
@@ -54,13 +47,6 @@ def local_workspace_database_url() -> str:
         raise RuntimeError("Compose PostgreSQL does not contain the configured learning workspace.")
     user, password = (quote(settings[key], safe="") for key in ("POSTGRES_USER", "POSTGRES_PASSWORD"))
     return f"postgresql+asyncpg://{user}:{password}@127.0.0.1:{WORKSPACE_PORT}/{WORKSPACE_DATABASE}"
-
-
-def enable_on_loopback(app: FastAPI) -> None:
-    """Load the persisted owner in the dedicated loopback launcher only."""
-    if OWNER_FILE.is_file():
-        require_local_workspace_database()
-        app.state.local_workspace_owner = UUID(OWNER_FILE.read_text().strip())
 
 
 async def merge_saved_om_courses(
@@ -118,41 +104,5 @@ async def merge_saved_om_courses(
     return {"owner": str(owner), "course_count": len(rows), "changes": changes}
 
 
-async def run(owner_course: UUID, course_ids: list[UUID], *, apply: bool) -> dict:
-    require_local_workspace_database()
-    engine = create_database_engine()
-    try:
-        async with async_sessionmaker(engine).begin() as db:
-            result = await merge_saved_om_courses(db, owner_course, course_ids, apply=apply)
-            owner = await db.get(User, UUID(result["owner"]))
-            if owner is None or not owner.is_guest:
-                raise ValueError("The selected anchor must have a local guest owner.")
-            if OWNER_FILE.exists() and OWNER_FILE.read_text().strip() != result["owner"]:
-                raise ValueError("The workspace already has a different fixed owner.")
-        if apply:
-            OWNER_FILE.parent.mkdir(parents=True, exist_ok=True)
-            with NamedTemporaryFile(mode="w", dir=OWNER_FILE.parent, delete=False) as staged:
-                temporary = Path(staged.name)
-                try:
-                    staged.write(result["owner"] + "\n")
-                    staged.close()
-                    temporary.replace(OWNER_FILE)
-                finally:
-                    temporary.unlink(missing_ok=True)
-        return result
-    finally:
-        await engine.dispose()
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--owner-course", required=True, type=UUID)
-    parser.add_argument("--apply", action="store_true", help="Move selected rows and set owner.")
-    parser.add_argument("courses", nargs="+", type=UUID)
-    args = parser.parse_args()
-    result = asyncio.run(run(args.owner_course, args.courses, apply=args.apply))
-    print(json.dumps(result, ensure_ascii=False, indent=2))
-
-
 if __name__ == "__main__":
-    main()
+    raise SystemExit("Fixed identity setup retired. See README and ADR0072.")

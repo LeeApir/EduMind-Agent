@@ -8,9 +8,12 @@ from jsonschema.exceptions import SchemaError, ValidationError  # type: ignore[i
 
 from app.services.deepseek_responses import (
     _check_status,
+    _check_stream_status,
     _reject_external_schema_refs,
     _sse_data,
 )
+from app.services.generation_dispatch import FrozenOutput, OutputWire, output_endpoint
+from app.services.generation_output_policy import OutputProtocol, OutputRoute
 from app.services.provider_connection_dispatch import ConnectionOperation
 from app.services.provider_gateway import (
     OutputFailureReason,
@@ -56,7 +59,7 @@ class OpenAICompatibleAdapter:
 
     def _body(self, request: TextRequest) -> dict[str, object]:
         self._operation._check()
-        messages, tokens, temperature = message_parameters(request)
+        messages, tokens, temperature = message_parameters(request, planned_chat=True)
         capabilities = self._operation.request.capabilities
         body: dict[str, object] = {
             "model": self._operation.request.route.model_id,
@@ -71,22 +74,81 @@ class OpenAICompatibleAdapter:
         bounded_json(body)
         return body
 
-    async def _result(self, body: dict[str, object]) -> TextResult:
+    def _output_wire(
+        self, body: dict[str, object], structured_mode: str | None,
+    ) -> OutputWire:
+        operation = self._operation
+        if (
+            operation.provider_type != "openai-compatible" or operation.output_base_url is None
+            or operation.request.purpose != "generation"
+        ):
+            raise ProviderError(ProviderErrorCode.CAPABILITY_UNAVAILABLE, unsent=True)
+        route, caps = operation.request.route, operation.request.capabilities
+        target = OutputRoute(
+            str(route.connection_id), str(route.config_version), operation.provider_type,
+            output_endpoint(operation.output_base_url, "/chat/completions"),
+            route.model_id, OutputProtocol.CHAT,
+        )
+        reasoning = {True: "enabled", False: "none", None: "default"}
+        evidence = getattr(operation, "capability", None)
+        if evidence is not None:
+            if (target.endpoint, target.model, target.protocol) != (
+                evidence.route.endpoint, evidence.route.model, evidence.route.protocol
+            ):
+                raise ProviderError(ProviderErrorCode.CAPABILITY_UNAVAILABLE, unsent=True)
+            target = evidence.route
+        return OutputWire(
+            target, caps.output_token_parameter, reasoning[caps.thinking_enabled],
+            structured_mode, body,
+        )
+
+    def output_wire(self, request: TextRequest | StructuredRequest) -> OutputWire:
+        if isinstance(request, StructuredRequest):
+            body, _ = self._structured_body(request)
+            mode = self._operation.request.capabilities.structured_transport
+            return self._output_wire(body, mode)
+        return self._output_wire(self._body(request), None)
+
+    async def _result(
+        self, body: dict[str, object], plan: FrozenOutput | None = None,
+        structured_mode: str | None = None,
+    ) -> TextResult:
         bounded_json(body)
-        async with self._operation.send(body) as response:
-            _check_status(response)
+        if plan is not None:
+            plan.check_wire(self._output_wire(body, structured_mode))
+        context = (
+            self._operation.send(body) if plan is None
+            else self._operation.send(body, output_plan=plan)
+        )
+        async with context as response:
+            if plan is not None:
+                await _check_stream_status(response)
+            else:
+                _check_status(response)
             size = 0
             chunks = []
             async for chunk in response.aiter_bytes():
                 self._operation._check()
                 size += len(chunk)
                 if size > MAX_RESPONSE_BYTES:
-                    raise invalid_output()
+                    raise ProviderError(
+                        ProviderErrorCode.INVALID_OUTPUT, response_too_large=True,
+                    )
                 chunks.append(chunk)
-            raw = strict_json(b"".join(chunks))
+            try:
+                raw = strict_json(b"".join(chunks))
+            except ProviderError:
+                if plan is None:
+                    raise
+                raise ProviderError(
+                    ProviderErrorCode.INVALID_OUTPUT,
+                    output_failure_reason=OutputFailureReason.RESPONSE_JSON_INVALID,
+                ) from None
             if not isinstance(raw, dict):
                 raise invalid_output()
             model = validated_model(raw.get("model"))
+            if plan is not None:
+                plan.validate_model(model)
             usage = _usage(raw.get("usage"))
             choices = raw.get("choices")
             if not isinstance(choices, list) or len(choices) != 1:
@@ -98,7 +160,7 @@ class OpenAICompatibleAdapter:
                 or type(choice.get("index")) is not int
             ):
                 raise invalid_output()
-            normal_finish(choice.get("finish_reason"))
+            normal_finish(choice.get("finish_reason"), usage=usage)
             message = choice.get("message")
             if (
                 not isinstance(message, dict)
@@ -115,9 +177,11 @@ class OpenAICompatibleAdapter:
             return TextResult(text, model, usage)
 
     async def generate_text(self, request: TextRequest) -> TextResult:
-        return await self._result(self._body(request))
+        return await self._result(self._body(request), request.output_plan)
 
-    async def generate_structured(self, request: StructuredRequest) -> StructuredResult:
+    def _structured_body(
+        self, request: StructuredRequest,
+    ) -> tuple[dict[str, object], dict[str, object]]:
         if self._operation.request.capabilities.structured_output is not True:
             raise ProviderError(ProviderErrorCode.CAPABILITY_UNAVAILABLE)
         try:
@@ -167,8 +231,22 @@ class OpenAICompatibleAdapter:
             ]
             if mode == "json_object":
                 body["response_format"] = {"type": "json_object"}
-        result = await self._result(body)
-        value = strict_json(result.text)
+        return body, schema
+
+    async def generate_structured(self, request: StructuredRequest) -> StructuredResult:
+        body, schema = self._structured_body(request)
+        mode = self._operation.request.capabilities.structured_transport
+        result = await self._result(body, request.prompt.output_plan, mode)
+        try:
+            value = strict_json(result.text)
+        except ProviderError:
+            if request.prompt.output_plan is None:
+                raise
+            raise ProviderError(
+                ProviderErrorCode.INVALID_OUTPUT,
+                output_failure_reason=OutputFailureReason.STRUCTURED_JSON_INVALID,
+                usage=result.usage,
+            ) from None
         if not isinstance(value, dict):
             raise ProviderError(
                 ProviderErrorCode.INVALID_OUTPUT,
@@ -187,6 +265,8 @@ class OpenAICompatibleAdapter:
         return StructuredResult(value, result.model_id, result.usage)
 
     async def stream_text(self, request: TextRequest) -> AsyncIterator[TextDelta]:
+        if request.output_plan is not None:
+            raise ProviderError(ProviderErrorCode.CAPABILITY_UNAVAILABLE, unsent=True)
         if self._operation.request.capabilities.streaming is not True:
             raise ProviderError(ProviderErrorCode.CAPABILITY_UNAVAILABLE)
         body = self._body(request)

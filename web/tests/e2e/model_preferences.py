@@ -34,12 +34,15 @@ def main() -> None:
         if path == "/api/runtime":
             value = {"mode": "catalog_only"}
         elif path == "/api/auth/session":
-            value = {"user": {"id": "owner"}, "csrf_token": "csrf"}
+            value = {"user": {"id": "owner", "is_guest": False}, "csrf_token": "csrf"}
         elif path == "/api/demo-courses":
             route.fulfill(status=404, json={"detail": "Not Found"})
             return
-        elif path == "/api/free-courses":
-            value = {"items": [], "next_cursor": None}
+        elif path == "/api/course-library/folders":
+            value = {"items": []}
+        elif path == "/api/course-library":
+            scope = "shared" if "scope=shared" in route.request.url else "personal"
+            value = {"scope": scope, "items": [], "next_cursor": None}
         elif path == "/api/catalog":
             value = {"status": "not_ready", "releases": []}
         elif path == "/api/graph":
@@ -113,9 +116,10 @@ def main() -> None:
             page.screenshot(path=str(evidence / "mobile.png"), full_page=True)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.get_by_role("button", name="返回课程", exact=True).click()
-            expect(page.get_by_role("heading", name="今天，你想弄懂什么？")).to_be_visible()
-            page.get_by_role("button", name="打开签核课程目录").click()
-            expect(page.get_by_role("heading", name="课程正在准备")).to_be_visible()
+            expect(page.get_by_role("heading", name="今天想学点什么？")).to_be_visible()
+            page.get_by_label("课程范围与排序").click()
+            page.get_by_role("button", name="共享课程", exact=True).click()
+            expect(page.get_by_text("暂无共享课程。")).to_be_visible()
             assert not any(path.endswith(("/test", "/refresh", "/chat", "/completions")) for _, path in calls)
             assert sum(method == "PUT" for method, _ in calls) == 3
             assert not failures, failures

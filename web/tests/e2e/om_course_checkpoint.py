@@ -334,7 +334,7 @@ def browser_native_simulation(page, base, read, args):
     with page.expect_response(
         lambda r: r.url.endswith(JOBS) and r.request.method == "POST"
     ) as submitted:
-        page.get_by_role("button", name="生成我的课程", exact=True).click()
+        page.locator(".goal-composer").get_by_role("button", name="进入课堂", exact=True).click()
     assert submitted.value.status == 202
     course_id = submitted.value.json()["course_id"]
     expect(page.get_by_text("已完成 1 / 1 幕", exact=False)).to_be_visible()
@@ -471,7 +471,7 @@ def browser(args, database_url):
         page.reload()
         expect(frame.get_by_test_id("scene-title")).to_have_text(initial["scenes"][1]["title"])
         page.get_by_role("button", name="返回我的学习").click()
-        page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
+        page.locator(f'.course-card[data-course-id="{cid}"]').click()
         expect(page).to_have_url(classroom)
         expect(frame.get_by_test_id("scene-title")).to_have_text(initial["scenes"][1]["title"])
         with page.expect_response(lambda r: r.url.endswith(f"{JOBS}/{cid}/resume")) as resumed:
@@ -563,7 +563,7 @@ def browser(args, database_url):
         page.get_by_role("button", name="退出全屏", exact=True).click()
         page.wait_for_function("!document.fullscreenElement")
         page.get_by_role("button", name="返回我的学习").click()
-        page.get_by_role("region", name="继续学习").get_by_role("button", name="再次打开").click()
+        page.locator(f'.course-card[data-course-id="{cid}"]').click()
         expect(page).to_have_url(classroom)
         expect(frame.get_by_test_id("scene-title")).to_have_text(artifact["scenes"][-1]["title"])
         page.reload()
@@ -582,7 +582,7 @@ def browser(args, database_url):
             with page.expect_response(
                 lambda r: r.url.endswith(JOBS) and r.request.method == "POST"
             ) as pending:
-                page.get_by_role("button", name="生成我的课程", exact=True).click()
+                page.locator(".goal-composer").get_by_role("button", name="进入课堂", exact=True).click()
             response = pending.value
             assert response.status == 202
             generated = response.json()["course_id"]

@@ -51,8 +51,13 @@ beforeEach(() => {
   localStorage.clear(); sessionStorage.clear();
   fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     const override = intercept(path, init); if (override) return override;
+    if (path.startsWith("/api/course-library?scope=shared")) return json({
+      scope: "shared", next_cursor: null, items: [{
+        release_id: cid, node_id: "stack", course_version: "a".repeat(64), display_title: "栈", actions: ["open_shared"],
+      }],
+    });
     if (path === "/api/runtime") return json({ mode: "catalog_only" });
-    if (path === "/api/auth/session") return json({ user: { id: "owner" }, csrf_token: "csrf" });
+    if (path === "/api/auth/session") return json({ user: { id: "owner", is_guest: false, identifier: "Lee" }, csrf_token: "csrf" });
     if (path.endsWith("/models")) return json(cache(items[0]));
     if (path.endsWith("/models/refresh")) return json(cache(items[0]));
     if (path.endsWith("/temporary-credentials")) return json({ handle: "h".repeat(40), config_version: 1,
@@ -228,11 +233,16 @@ describe("connection settings", () => {
   it("returns to the same mounted course draft even when settings fail", async () => {
     intercept = (path) => path === "/api/providers/connections" ? Promise.resolve(json({ code: "CONFIGURATION_MISSING" }, 503)) : undefined;
     const wrapper = mount(ProductApp, { global: { plugins: [await workspaceRouter()] } }); wrappers.push(wrapper); await flushPromises();
-    await wrapper.findAll("nav button").find(button => button.text() === "签核课程目录")!.trigger("click"); await flushPromises();
+    await wrapper.get('[aria-label="课程范围与排序"]').trigger("click");
+    await wrapper.get(".options button:nth-child(2)").trigger("click");
+    await flushPromises();
+    await wrapper.get(".course-card").trigger("click");
+    await flushPromises();
     await wrapper.get('[aria-label="课程草稿"]').setValue("保留我的练习");
-    await click(wrapper, "模型设置");
-    expect(wrapper.text()).toContain("目录课程仍可学习");
-    await click(wrapper, "返回课程");
+    await click(wrapper, "设置");
+    expect(wrapper.get(".basic-settings").text()).toContain("本人连接暂时无法读取");
+    await wrapper.get(".settings-back").trigger("click");
+    await flushPromises();
     expect((wrapper.get('[aria-label="课程草稿"]').element as HTMLInputElement).value).toBe("保留我的练习");
     expect(providerPosts()).toHaveLength(0);
   });

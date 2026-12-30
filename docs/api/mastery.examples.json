@@ -1,0 +1,626 @@
+{
+  "contract": "mastery-evidence-v1",
+  "note": "所有 ID 与摘要均为离线别名。prompt、reference 和 explanation 为样例原件展示字段。defaults 与 course scope 提供默认值，记录字段可覆盖。观察的知识点和目标来自 scope 或 case.target，实际归因来自 attributions。 hint_delivery、attempt_overrides 与 audit_gap 仅用于固定样例。各情景独立，未知等价或送达状态不计入。",
+  "defaults": {
+    "source": "personalized",
+    "course_version": 1,
+    "question_version": 1,
+    "position": 1,
+    "rule_version": "example-objective-v1",
+    "first_attempt": true,
+    "hint_seen": false,
+    "dimensions": {
+      "difficulty": "基础理解",
+      "importance": "核心",
+      "novelty": "课堂同类题",
+      "breadth": "单知识点"
+    }
+  },
+  "courses": {
+    "stack": {
+      "scope": {
+        "owner_id": "learner-01",
+        "course_id": "stack",
+        "topic_id": "stack-order",
+        "target_id": "pop-order",
+        "primary_ability": "process_tracking"
+      },
+      "attempts": {
+        "stack-a1": {
+          "question_id": "stack-q1",
+          "attempt_id": "stack-a1",
+          "submitted_at": "2026-12-27T02:01:00Z",
+          "source_ref": {"id":"stack-a1","digest":"fixture-stack-a1"},
+          "prompt": "A、B 依次入栈，谁先出栈？",
+          "response": "B",
+          "reference": "B",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"correct","scoring_ref":"fixture-stack-a1#whole","reviewed_family":"stack-family-1","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ]
+        },
+        "stack-a2": {
+          "question_id": "stack-q2",
+          "attempt_id": "stack-a2",
+          "submitted_at": "2026-12-27T02:02:00Z",
+          "source_ref": {"id":"stack-a2","digest":"fixture-stack-a2"},
+          "prompt": "7、9 依次入栈，谁先出栈？",
+          "response": "9",
+          "reference": "9",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"correct","scoring_ref":"fixture-stack-a2#whole","reviewed_family":"stack-family-1","novelty_check":"equivalent","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ]
+        },
+        "stack-a3": {
+          "question_id": "stack-q3",
+          "attempt_id": "stack-a3",
+          "submitted_at": "2026-12-27T02:03:00Z",
+          "source_ref": {"id":"stack-a3","digest":"fixture-stack-a3"},
+          "prompt": "A、B 入栈后弹出 B，再压入 C。接下来两次出栈的顺序是什么？",
+          "response": "C、A",
+          "reference": "C、A",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"correct","scoring_ref":"fixture-stack-a3#whole","reviewed_family":"stack-family-3","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ]
+        },
+        "stack-a4": {
+          "question_id": "stack-q4",
+          "attempt_id": "stack-a4",
+          "submitted_at": "2026-12-27T02:04:00Z",
+          "source": "variant",
+          "source_ref": {"id":"stack-a4","digest":"fixture-stack-a4"},
+          "prompt": "栈底至栈顶为 A、B、C。先弹出两项，再压入 D，再弹出两项。最后两次的顺序是什么？",
+          "response": "D、A",
+          "reference": "D、A",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"correct","scoring_ref":"fixture-stack-a4#whole","reviewed_family":"stack-family-4","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ]
+        },
+        "stack-a5": {
+          "question_id": "stack-q5",
+          "attempt_id": "stack-a5",
+          "submitted_at": "2026-12-27T02:05:00Z",
+          "source": "basic_quiz",
+          "source_ref": {"id":"stack-a5","digest":"fixture-stack-a5"},
+          "prompt": "A 入栈后，B 入栈又出栈，再压入 C。弹空时顺序是什么？",
+          "response": "A、C",
+          "reference": "C、A",
+          "result": "incorrect",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"incorrect","scoring_ref":"fixture-stack-a5#whole","reviewed_family":"stack-family-3","novelty_check":"equivalent","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ]
+        },
+        "stack-a6": {
+          "question_id": "stack-q6",
+          "attempt_id": "stack-a6",
+          "submitted_at": "2026-12-27T02:06:00Z",
+          "source_ref": {"id":"stack-a6","digest":"fixture-stack-a6"},
+          "prompt": "A、B、C 入栈，弹出 C，压入 D、E。再弹出一次后栈顶是谁？",
+          "response": "B",
+          "reference": "D",
+          "result": "incorrect",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"incorrect","scoring_ref":"fixture-stack-a6#whole","reviewed_family":"stack-family-6","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ]
+        },
+        "stack-a7": {
+          "question_id": "stack-q7",
+          "attempt_id": "stack-a7",
+          "submitted_at": "2026-12-27T02:07:00Z",
+          "source_ref": {"id":"stack-a7","digest":"fixture-stack-a7"},
+          "prompt": "从空栈开始，只允许按 A、B、C 的顺序入栈，入栈之间可以出栈。能得到 C、A、B 的出栈顺序吗？",
+          "response": "能",
+          "reference": "不能",
+          "result": "incorrect",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"incorrect","scoring_ref":"fixture-stack-a7#whole","reviewed_family":"stack-family-7","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ]
+        },
+        "stack-a8": {
+          "question_id": "stack-q8",
+          "attempt_id": "stack-a8",
+          "submitted_at": "2026-12-27T02:08:00Z",
+          "source_ref": {"id":"stack-a8","digest":"fixture-stack-a8"},
+          "prompt": "A、B 压入原栈，将栈顶转到空的辅助栈。把 C 压入原栈，再把原栈栈顶转到辅助栈。先弹空辅助栈，再弹空原栈。总出栈顺序是什么？",
+          "response": "B、C、A",
+          "reference": "C、B、A",
+          "result": "incorrect",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"incorrect","scoring_ref":"fixture-stack-a8#whole","reviewed_family":"stack-family-8","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ]
+        },
+        "stack-a9": {
+          "question_id": "stack-q9",
+          "attempt_id": "stack-a9",
+          "submitted_at": "2026-12-27T02:09:00Z",
+          "source_ref": {"id":"stack-a9","digest":"fixture-stack-a9"},
+          "prompt": "将 A、B、C 依次压入 S1，再把 S1 逐项弹出并压入空栈 S2，最后弹空 S2。写出两轮各自的出栈顺序。",
+          "response": "C、B、A；A、B、C",
+          "reference": "C、B、A；A、B、C",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"correct","scoring_ref":"fixture-stack-a9#whole","reviewed_family":"stack-family-9","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ]
+        },
+        "stack-a10": {
+          "question_id": "stack-q10",
+          "attempt_id": "stack-a10",
+          "submitted_at": "2026-12-27T02:10:00Z",
+          "source_ref": {"id":"stack-a10","digest":"fixture-stack-a10"},
+          "prompt": "空栈容量为 2。压满后继续压入、栈空时尝试弹出都失败且状态不变。依次执行弹出、压 A、压 B、压 C、弹出、压 D。现在弹空的顺序是什么？",
+          "response": "D、A",
+          "reference": "D、A",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"correct","scoring_ref":"fixture-stack-a10#whole","reviewed_family":"stack-family-10","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ]
+        },
+        "stack-a11": {
+          "question_id": "stack-q11",
+          "attempt_id": "stack-a11",
+          "submitted_at": "2026-12-27T02:11:00Z",
+          "source_ref": {"id":"stack-a11","digest":"fixture-stack-a11"},
+          "prompt": "初始栈底到栈顶为 A、B、C。在两个临时变量中记录栈顶两项的弹出顺序，再按该顺序压回原栈。现在弹空的顺序是什么？",
+          "response": "B、C、A",
+          "reference": "B、C、A",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"correct","scoring_ref":"fixture-stack-a11#whole","reviewed_family":"stack-family-11","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ]
+        },
+        "stack-redo": {
+          "question_id": "stack-q1",
+          "attempt_id": "stack-redo",
+          "submitted_at": "2026-12-27T02:03:30Z",
+          "source_ref": {"id":"stack-redo","digest":"fixture-stack-redo"},
+          "prompt": "A、B 依次入栈，谁先出栈？",
+          "response": "B",
+          "reference": "B",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"correct","scoring_ref":"fixture-stack-redo#whole","reviewed_family":"stack-family-1","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ],
+          "source": "redo",
+          "first_attempt": false,
+          "hint_seen": true
+        },
+        "stack-hinted": {
+          "question_id": "stack-q-hinted",
+          "attempt_id": "stack-hinted",
+          "submitted_at": "2026-12-27T02:06:30Z",
+          "source_ref": {"id":"stack-hinted","digest":"fixture-stack-hinted"},
+          "prompt": "A、B、C 入栈，弹出 C，压入 D、E。再弹出一次后栈顶是谁？",
+          "response": "B",
+          "reference": "D",
+          "result": "incorrect",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"incorrect","scoring_ref":"fixture-stack-hinted#whole","reviewed_family":"stack-family-hinted","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ],
+          "hint_seen": true
+        },
+        "stack-other-target": {
+          "question_id": "stack-q-empty",
+          "attempt_id": "stack-other-target",
+          "submitted_at": "2026-12-27T02:07:30Z",
+          "source_ref": {"id":"stack-other-target","digest":"fixture-stack-other-target"},
+          "prompt": "空栈的栈顶标志用 -1 表示吗？",
+          "response": "是",
+          "reference": "是",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"empty-stack","result":"correct","scoring_ref":"fixture-stack-other-target#whole","reviewed_family":"stack-empty-family","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ]
+        },
+        "stack-old-version": {
+          "question_id": "stack-q9",
+          "attempt_id": "stack-old-version",
+          "submitted_at": "2026-12-27T02:07:45Z",
+          "source_ref": {"id":"stack-old-version","digest":"fixture-stack-old-version"},
+          "prompt": "A、B 入栈，连续两次执行弹出再原样压回。最后弹空的顺序是什么？",
+          "response": "B、A",
+          "reference": "B、A",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"correct","scoring_ref":"fixture-stack-old-version#whole","reviewed_family":"stack-family-9","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ],
+          "course_version": 2
+        },
+        "stack-a-compare": {
+          "question_id": "stack-q-compare",
+          "attempt_id": "stack-a-compare",
+          "submitted_at": "2026-12-27T02:07:50Z",
+          "source": "variant",
+          "source_ref": {"id":"stack-a-compare","digest":"fixture-stack-a-compare"},
+          "prompt": "两组操作各从空栈开始。甲压 A、压 B、弹出、压 C。乙压 A、压 C、压 B、弹出。最后分别弹空两栈，两组的出栈顺序相同吗？",
+          "response": "不同",
+          "reference": "相同",
+          "result": "incorrect",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"incorrect","scoring_ref":"fixture-stack-a-compare#whole","reviewed_family":"stack-family-compare","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"}
+          ]
+        },
+        "stack-a-unverified": {
+          "question_id": "stack-q-unverified",
+          "attempt_id": "stack-a-unverified",
+          "submitted_at": "2026-12-27T02:06:45Z",
+          "source": "variant",
+          "source_ref": {"id":"stack-a-unverified","digest":"fixture-stack-a-unverified"},
+          "prompt": "依次压入 10、20，哪个数先出栈？",
+          "response": "20",
+          "reference": "20",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"stack-order","target_id":"pop-order","result":"correct","scoring_ref":"fixture-stack-a-unverified#whole","reviewed_family":null,"novelty_check":"unknown","review_version":null,"primary_ability":"process_tracking"}
+          ],
+          "audit_gap": "该变式只有题面和评分键，缺少与已发布个性化题的审核关联，不能因题号或来源不同而认作新题。"
+        }
+      }
+    },
+    "banker": {
+      "scope": {
+        "owner_id": "learner-01",
+        "course_id": "banker",
+        "topic_id": "banker-safety",
+        "target_id": "safety-check",
+        "primary_ability": "logical_reasoning"
+      },
+      "attempts": {
+        "banker-a1": {
+          "question_id": "banker-q1",
+          "attempt_id": "banker-a1",
+          "submitted_at": "2026-12-27T02:01:00Z",
+          "source_ref": {"id":"banker-a1","digest":"fixture-banker-a1"},
+          "prompt": "Work=1，P0 的 Need=1、Allocation=2，P1 的 Need=3、Allocation=1。存在安全序列吗？",
+          "response": "存在",
+          "reference": "存在",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"banker-safety","target_id":"safety-check","result":"correct","scoring_ref":"fixture-banker-a1#whole","reviewed_family":"banker-family-1","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"logical_reasoning"}
+          ]
+        },
+        "banker-a2": {
+          "question_id": "banker-q2",
+          "attempt_id": "banker-a2",
+          "submitted_at": "2026-12-27T02:02:00Z",
+          "source_ref": {"id":"banker-a2","digest":"fixture-banker-a2"},
+          "prompt": "Work=2，P0 的 Need=2、Allocation=3，P1 的 Need=5、Allocation=2。存在安全序列吗？",
+          "response": "存在",
+          "reference": "存在",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"banker-safety","target_id":"safety-check","result":"correct","scoring_ref":"fixture-banker-a2#whole","reviewed_family":"banker-family-1","novelty_check":"equivalent","review_version":"example-audit-v1","primary_ability":"logical_reasoning"}
+          ]
+        },
+        "banker-a3": {
+          "question_id": "banker-q3",
+          "attempt_id": "banker-a3",
+          "submitted_at": "2026-12-27T02:03:00Z",
+          "source_ref": {"id":"banker-a3","digest":"fixture-banker-a3"},
+          "prompt": "Work=(1,1)，P0 的 Need=(1,2)、Allocation=(2,0)，P1 的 Need=(1,0)、Allocation=(0,1)。哪条序列可行？",
+          "response": "P1、P0",
+          "reference": "P1、P0",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"banker-safety","target_id":"safety-check","result":"correct","scoring_ref":"fixture-banker-a3#whole","reviewed_family":"banker-family-3","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"logical_reasoning"}
+          ]
+        },
+        "banker-a4": {
+          "question_id": "banker-q4",
+          "attempt_id": "banker-a4",
+          "submitted_at": "2026-12-27T02:04:00Z",
+          "source": "basic_quiz",
+          "source_ref": {"id":"banker-a4","digest":"fixture-banker-a4"},
+          "prompt": "Work=1。两个进程的 Need 分别为 2、3，且无进程能先完成。存在安全序列吗？",
+          "response": "存在",
+          "reference": "不存在",
+          "result": "incorrect",
+          "attributions": [
+            {"part_id":"whole","topic_id":"banker-safety","target_id":"safety-check","result":"incorrect","scoring_ref":"fixture-banker-a4#whole","reviewed_family":"banker-family-4","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"logical_reasoning"}
+          ]
+        },
+        "banker-a5": {
+          "question_id": "banker-q5",
+          "attempt_id": "banker-a5",
+          "submitted_at": "2026-12-27T02:05:00Z",
+          "source": "variant",
+          "source_ref": {"id":"banker-a5","digest":"fixture-banker-a5"},
+          "prompt": "Work=1。P0 的 Need=1、Allocation=1，P1 的 Need=3、Allocation=2。P0 完成后 P1 能完成吗？",
+          "response": "能",
+          "reference": "不能",
+          "result": "incorrect",
+          "attributions": [
+            {"part_id":"whole","topic_id":"banker-safety","target_id":"safety-check","result":"incorrect","scoring_ref":"fixture-banker-a5#whole","reviewed_family":"banker-family-5","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"logical_reasoning"}
+          ]
+        },
+        "banker-a6": {
+          "question_id": "banker-q6",
+          "attempt_id": "banker-a6",
+          "submitted_at": "2026-12-27T02:06:00Z",
+          "source": "basic_quiz",
+          "source_ref": {"id":"banker-a6","digest":"fixture-banker-a6"},
+          "prompt": "综合判断。试分配后 Work=(1,1)，P0 的 Need=(1,2)、Allocation=(2,0)，P1 的 Need=(1,0)、Allocation=(0,1)。系统是否安全？",
+          "response": "安全",
+          "reference": "安全",
+          "result": "correct",
+          "attributions": [],
+          "dimensions": {
+            "difficulty": "基础理解",
+            "importance": "核心",
+            "novelty": "课堂同类题",
+            "breadth": "综合应用"
+          }
+        },
+        "banker-legacy": {
+          "question_id": "banker-q-legacy",
+          "attempt_id": "banker-legacy",
+          "submitted_at": "2026-12-27T02:04:00Z",
+          "source_ref": {"id":"banker-legacy","digest":"fixture-banker-legacy"},
+          "prompt": "Work=1，P0 的 Need=1、Allocation=2，P1 的 Need=3、Allocation=1。存在安全序列吗？",
+          "response": "存在",
+          "reference": "存在",
+          "result": "correct",
+          "attributions": [],
+          "source": "basic_quiz",
+          "first_attempt": null,
+          "hint_seen": null
+        },
+        "banker-other-owner": {
+          "question_id": "banker-q4",
+          "attempt_id": "banker-other-owner",
+          "submitted_at": "2026-12-27T02:03:30Z",
+          "source": "basic_quiz",
+          "source_ref": {"id":"banker-other-owner","digest":"fixture-banker-other-owner"},
+          "prompt": "Work=1。两个进程的 Need 分别为 2、3，且无进程能先完成。存在安全序列吗？",
+          "response": "存在",
+          "reference": "不存在",
+          "result": "incorrect",
+          "attributions": [
+            {"part_id":"whole","topic_id":"banker-safety","target_id":"safety-check","result":"incorrect","scoring_ref":"fixture-banker-other-owner#whole","reviewed_family":"banker-family-4","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"logical_reasoning"}
+          ],
+          "owner_id": "learner-02"
+        },
+        "banker-adjusted": {
+          "question_id": "banker-q4",
+          "attempt_id": "banker-adjusted",
+          "submitted_at": "2026-12-27T02:04:30Z",
+          "source": "redo",
+          "source_ref": {"id":"banker-adjusted","digest":"fixture-banker-adjusted"},
+          "prompt": "Work=1。两个进程的 Need 分别为 2、3，且无进程能先完成。存在安全序列吗？",
+          "response": "不存在",
+          "reference": "不存在",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"banker-safety","target_id":"safety-check","result":"correct","scoring_ref":"fixture-banker-adjusted#whole","reviewed_family":"banker-family-4","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"logical_reasoning"}
+          ],
+          "first_attempt": false,
+          "hint_seen": true
+        },
+        "banker-self": {
+          "question_id": "banker-q-self",
+          "attempt_id": "banker-self",
+          "submitted_at": "2026-12-27T02:05:00Z",
+          "source": "basic_quiz",
+          "source_ref": {"id":"banker-self","digest":"fixture-banker-self"},
+          "prompt": "解释安全状态与死锁之间的关系。",
+          "response": "存在安全序列意味着能按该顺序完成进程。",
+          "reference": "安全状态一定无死锁，不安全状态可能发生死锁。",
+          "result": "self",
+          "attributions": []
+        },
+        "banker-blank": {
+          "question_id": "banker-q-blank",
+          "attempt_id": "banker-blank",
+          "submitted_at": "2026-12-27T02:05:30Z",
+          "source": "variant",
+          "source_ref": {"id":"banker-blank","digest":"fixture-banker-blank"},
+          "prompt": "Work=1。P0 的 Need=1、Allocation=1，P1 的 Need=3、Allocation=2。P0 完成后 P1 能完成吗？",
+          "response": null,
+          "reference": "不能",
+          "result": "blank",
+          "attributions": []
+        },
+        "banker-parts": {
+          "question_id": "banker-q-parts",
+          "attempt_id": "banker-parts",
+          "submitted_at": "2026-12-27T02:07:00Z",
+          "source": "interaction",
+          "source_ref": {"id":"banker-parts","digest":"fixture-banker-parts"},
+          "prompt": "分别完成两小问。① 最大需求 5、已分配 2 时，Need 是多少？② Work=1、P0 Need=2、P1 Need=3 时是否安全？",
+          "response": ["3","安全"],
+          "reference": ["3","不安全"],
+          "result": "incorrect",
+          "attributions": [
+            {"part_id":"need","topic_id":"banker-need","target_id":"compute-need","result":"correct","scoring_ref":"fixture-banker-parts#need","reviewed_family":"banker-need-family-1","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"process_tracking"},
+            {"part_id":"safety","topic_id":"banker-safety","target_id":"safety-check","result":"incorrect","scoring_ref":"fixture-banker-parts#safety","reviewed_family":"banker-family-4","novelty_check":"equivalent","review_version":"example-audit-v1","primary_ability":"logical_reasoning"}
+          ],
+          "dimensions": {
+            "difficulty": "基础理解",
+            "importance": "核心",
+            "novelty": "课堂同类题",
+            "breadth": "综合应用"
+          }
+        },
+        "banker-ambiguous-parts": {
+          "question_id": "banker-q-ambiguous",
+          "attempt_id": "banker-ambiguous-parts",
+          "submitted_at": "2026-12-27T02:08:00Z",
+          "source": "interaction",
+          "source_ref": {"id":"banker-ambiguous-parts","digest":"fixture-banker-ambiguous-parts"},
+          "prompt": "分别判断两个不同资源分配状态是否安全。① Work=0，唯一进程 Need=1。② Work=1，唯一进程 Need=1。",
+          "response": ["安全","不安全"],
+          "reference": ["不安全","安全"],
+          "result": "incorrect",
+          "attributions": [
+            {"part_id":"safety-1","topic_id":"banker-safety","target_id":"safety-check","result":"incorrect","scoring_ref":"fixture-banker-ambiguous-parts#safety-1","reviewed_family":"banker-multi-1","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"logical_reasoning"},
+            {"part_id":"safety-2","topic_id":"banker-safety","target_id":"safety-check","result":"incorrect","scoring_ref":"fixture-banker-ambiguous-parts#safety-2","reviewed_family":"banker-multi-2","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"logical_reasoning"}
+          ],
+          "dimensions": {
+            "difficulty": "基础理解",
+            "importance": "核心",
+            "novelty": "课堂同类题",
+            "breadth": "综合应用"
+          }
+        },
+        "banker-a7": {
+          "question_id": "banker-q7",
+          "attempt_id": "banker-a7",
+          "submitted_at": "2026-12-27T02:09:00Z",
+          "source_ref": {"id":"banker-a7","digest":"fixture-banker-a7"},
+          "prompt": "可用资源 Work=(1,0)。P0 的 Need=(0,1)、Allocation=(1,0)，P1 的 Need=(1,0)、Allocation=(0,1)。P1 请求 (1,0)，合法试分配后有安全序列吗？请写出序列。",
+          "response": "有，P1、P0",
+          "reference": "有，P1、P0",
+          "result": "correct",
+          "attributions": [
+            {"part_id":"whole","topic_id":"banker-safety","target_id":"safety-check","result":"correct","scoring_ref":"fixture-banker-a7#whole","reviewed_family":"banker-family-7","novelty_check":"distinct","review_version":"example-audit-v1","primary_ability":"logical_reasoning"}
+          ],
+          "explanation": "试分配给 P1 后，Work=(0,0)，P1 Need=(0,0)，P1 Allocation=(1,1)，P0 的 Need 与 Allocation 不变。P1 先完成并释放 (1,1)，Work=(1,1)，P0 随后完成并释放 (1,0)，Work=(2,1)。"
+        }
+      }
+    }
+  },
+  "step_columns": ["attempt_id","disposition","expected"],
+  "result_columns": ["level","correct_streak","error_streak","review_suggested","correct_count","evidence_count"],
+  "cases": [
+    {
+      "id": "stack-degrade-and-recover",
+      "course": "stack",
+      "steps": [
+        ["stack-a1","counted",["initial",1,0,false,1,1]],
+        ["stack-a2","equivalent",["initial",1,0,false,1,1]],
+        ["stack-a3","counted",["basic",2,0,false,2,2]],
+        ["stack-redo","redo",["basic",2,0,false,2,2]],
+        ["stack-a4","counted",["proficient",3,0,false,3,3]],
+        ["stack-a5","equivalent",["proficient",3,0,false,3,3]],
+        ["stack-a6","counted",["proficient",0,1,true,3,4]],
+        ["stack-hinted","assisted",["proficient",0,1,true,3,4]],
+        ["stack-a-unverified","unverified_equivalence",["proficient",0,1,true,3,4]],
+        ["stack-a7","counted",["basic",0,0,true,3,5]],
+        ["stack-other-target","other_target",["basic",0,0,true,3,5]],
+        ["stack-old-version","hidden",["basic",0,0,true,3,5]],
+        ["stack-a-compare","counted",["basic",0,1,true,3,6]],
+        ["stack-a8","counted",["initial",0,0,true,3,7]],
+        ["stack-a9","counted",["basic",1,0,false,4,8]],
+        ["stack-a10","counted",["proficient",2,0,false,5,9]],
+        ["stack-a11","counted",["proficient",3,0,false,6,10]],
+        ["stack-a11","replay",["proficient",3,0,false,6,10]]
+      ],
+      "hint_delivery": {
+        "stack-a2": "stack-a1 的交卷响应在发送前中断，未读取解法。",
+        "stack-a5": "stack-a3 的提交已保存，但交卷响应在发送前中断，本次作答前无解析送达。",
+        "stack-redo": "stack-a2 作答后、重做前，学生在复盘收到 stack-q1 的解析。"
+      }
+    },
+    {
+      "id": "stack-recover-from-basic",
+      "course": "stack",
+      "steps": [
+        ["stack-a1","counted",["initial",1,0,false,1,1]],
+        ["stack-a2","equivalent",["initial",1,0,false,1,1]],
+        ["stack-a3","counted",["basic",2,0,false,2,2]],
+        ["stack-redo","redo",["basic",2,0,false,2,2]],
+        ["stack-a4","counted",["proficient",3,0,false,3,3]],
+        ["stack-a5","assisted",["proficient",3,0,false,3,3]],
+        ["stack-a6","counted",["proficient",0,1,true,3,4]],
+        ["stack-a7","counted",["basic",0,0,true,3,5]],
+        ["stack-a9","counted",["basic",1,0,false,4,6]],
+        ["stack-a10","counted",["proficient",2,0,false,5,7]]
+      ],
+      "hint_delivery": {
+        "stack-a2": "stack-a1 的交卷响应在发送前中断，未读取解法。",
+        "stack-a5": "stack-a3 的交卷反馈含解析，已送达，即使界面未展开。",
+        "stack-redo": "stack-a2 作答后、重做前，学生在复盘收到 stack-q1 的解析。"
+      },
+      "attempt_overrides": {
+        "stack-a5": {
+          "hint_seen": true
+        }
+      }
+    },
+    {
+      "id": "stack-equivalent-delivery-unknown",
+      "course": "stack",
+      "hint_delivery": {
+        "stack-a5": "stack-a3 的交卷请求在响应阶段超时，现有记录无法核实解析是否已送达。"
+      },
+      "attempt_overrides": {
+        "stack-a5": {
+          "hint_seen": null
+        }
+      },
+      "steps": [
+        ["stack-a3","counted",["initial",1,0,false,1,1]],
+        ["stack-a5","missing_provenance",["initial",1,0,false,1,1]]
+      ]
+    },
+    {
+      "id": "banker-first-independent-and-equivalence",
+      "course": "banker",
+      "steps": [
+        ["banker-a1","counted",["initial",1,0,false,1,1]],
+        ["banker-a2","equivalent",["initial",1,0,false,1,1]],
+        ["banker-a3","counted",["basic",2,0,false,2,2]],
+        ["banker-other-owner","hidden",["basic",2,0,false,2,2]],
+        ["banker-a4","counted",["basic",0,1,true,2,3]],
+        ["banker-legacy","missing_provenance",["basic",0,1,true,2,3]],
+        ["banker-self","not_objective",["basic",0,1,true,2,3]],
+        ["banker-blank","not_objective",["basic",0,1,true,2,3]],
+        ["banker-a6","unattributed",["basic",0,1,true,2,3]],
+        ["banker-parts","equivalent",["basic",0,1,true,2,3]],
+        ["banker-ambiguous-parts","ambiguous_attribution",["basic",0,1,true,2,3]]
+      ],
+      "hint_delivery": {
+        "banker-a2": "banker-a1 的交卷响应在发送前中断，未读取解法。",
+        "banker-parts": "banker-a4 的提交已保存，但交卷响应在发送前中断，未读取解析。"
+      }
+    },
+    {
+      "id": "banker-first-errors-and-correction",
+      "course": "banker",
+      "steps": [
+        ["banker-a4","counted",["unassessed",0,1,true,0,1]],
+        ["banker-adjusted","redo",["unassessed",0,1,true,0,1]],
+        ["banker-a5","counted",["not_mastered",0,0,true,0,2]],
+        ["banker-parts","assisted",["not_mastered",0,0,true,0,2]],
+        ["banker-ambiguous-parts","ambiguous_attribution",["not_mastered",0,0,true,0,2]],
+        ["banker-a7","counted",["initial",1,0,false,1,3]]
+      ],
+      "hint_delivery": {
+        "banker-adjusted": "重做前已收到 banker-q4 的原题解析。",
+        "banker-parts": "同解法的 banker-q4 解析在综合题提交前已送达。"
+      },
+      "attempt_overrides": {
+        "banker-parts": {
+          "hint_seen": true
+        }
+      }
+    },
+    {
+      "id": "banker-comprehensive-other-part",
+      "course": "banker",
+      "target": {
+        "topic_id": "banker-need",
+        "target_id": "compute-need"
+      },
+      "steps": [
+        ["banker-a6","unattributed",["unassessed",0,0,false,0,0]],
+        ["banker-parts","counted",["initial",1,0,false,1,1]]
+      ],
+      "hint_delivery": {
+        "banker-parts": "该情景没有作答或收到过 banker-q4 的解法。"
+      }
+    },
+    {
+      "id": "other-course-and-revoked",
+      "course": "banker",
+      "revoked": ["banker-a1"],
+      "steps": [
+        ["stack-a1","hidden",["unassessed",0,0,false,0,0]],
+        ["banker-a1","hidden",["unassessed",0,0,false,0,0]],
+        ["banker-a3","counted",["initial",1,0,false,1,1]]
+      ]
+    }
+  ]
+}

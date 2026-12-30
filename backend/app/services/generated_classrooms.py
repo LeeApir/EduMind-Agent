@@ -8,7 +8,7 @@ from copy import deepcopy
 from hashlib import sha256
 from html import escape, unescape
 from typing import Any, get_args
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from jsonschema.exceptions import best_match  # type: ignore[import-untyped]
 from nh3 import Cleaner
@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.auth import User
 from app.models.free_course import FreeCourse
+from app.services.course_topic_publication import notify_topic_publication
 from app.services.free_course_contract import contract_validator, validate
 from app.services.free_course_snapshots import SnapshotError
 from app.services.native_widget import check_native_widget
@@ -393,7 +394,7 @@ def _admit_widget(content: dict[str, Any]) -> None:
         ):
             raise SnapshotError("INVALID_OM_CLASSROOM")
         check_native_widget(data)
-        if expected == "diagram":
+        if expected == "diagram" and data["config"] is not None:
             _check_diagram(data["config"])
         return
     if data["kind"] != expected:
@@ -545,6 +546,8 @@ def _check_simulation(data: dict[str, Any]) -> None:
 def _check_widget_action(data: dict[str, Any], action: dict[str, Any]) -> None:
     kind = data["kind"]
     variables = {item["name"]: item for item in data.get("variables", [])}
+    if kind == "widget_html" and data["messageProfile"] == "diagram-v1" and data["config"] is None:
+        raise SnapshotError("INVALID_OM_CLASSROOM")
     if kind == "code_lab":
         if (
             action["type"] not in ("widget_highlight", "widget_annotation")
@@ -685,6 +688,61 @@ def bind_generated_scene(outline: dict[str, Any], scene: dict[str, Any]) -> None
             raise PlaybackCheckError("SCENE_BINDING", field="widgetType")
 
 
+def diagram_explanation_id(course_id: UUID, outline: dict[str, Any]) -> str:
+    return uuid5(course_id, f"diagram-explanation:{outline['id']}").hex
+
+
+def diagram_explanation(
+    course_id: UUID, outline: dict[str, Any], source: dict[str, Any],
+) -> dict[str, Any]:
+    title = outline["title"]
+    material = [source.get("description"), *(source.get("keyPoints") or [])]
+    points = list(dict.fromkeys(
+        " ".join(point.split()) for point in material if isinstance(point, str) and point.strip()
+    ))
+    points = [point for point in points if point != title][:5]
+    if not points:
+        raise PlaybackCheckError("EMPTY_CONTENT", field="content")
+    partial = [point[:170] for point in points]
+    markup = "".join(f"<p>{escape(point)}</p>" for point in partial)
+    ident = diagram_explanation_id(course_id, outline)
+    return {
+        "scene": {
+            "id": ident, "stageId": str(course_id), "outlineId": outline["id"],
+            "type": "slide", "order": outline["order"], "title": title,
+            "content": {"type": "slide", "canvas": {
+                "id": ident, "viewportSize": 1000, "viewportRatio": 0.5625,
+                "theme": {"fontColor": "#222222", "themeColors": ["#4f46e5"]},
+                "elements": [
+                    {"id": "heading", "type": "text", "left": 54, "top": 38,
+                     "width": 892, "height": 95, "content": f"<h2>讲解版 · {escape(title)}</h2>"},
+                    {"id": "explanation", "type": "text", "left": 54, "top": 146,
+                     "width": 892, "height": 376, "content": markup},
+                ],
+            }},
+            "actions": [{"id": "narration", "type": "speech",
+                         "text": "。".join((title, *partial))}],
+        }
+    }
+
+
+def explanation_outline(outline: dict[str, Any]) -> dict[str, Any]:
+    result = {key: value for key, value in outline.items() if key != "widget_type"}
+    return {**result, "type": "slide"}
+
+
+def delivered_outline(
+    course_id: UUID, outline: dict[str, Any], scene: dict[str, Any],
+) -> dict[str, Any]:
+    if (
+        outline.get("widget_type") == "diagram" and outline["type"] == "interactive"
+        and scene.get("type") == "slide"
+        and scene["id"] == diagram_explanation_id(course_id, outline)
+    ):
+        return explanation_outline(outline)
+    return outline
+
+
 def generated_classroom_prefix(
     course_id: UUID, plan: dict[str, Any], scenes: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -698,14 +756,16 @@ def generated_classroom_prefix(
         or len({scene["id"] for scene in scenes}) != len(scenes)
     ):
         raise PlaybackCheckError("COURSE_STRUCTURE")
-    for outline, scene in zip(outlines, scenes):
+    projected = list(outlines)
+    for index, (outline, scene) in enumerate(zip(outlines, scenes)):
         if scene["stageId"] != str(course_id):
             raise PlaybackCheckError("SCENE_BINDING", field="stageId")
-        bind_generated_scene(outline, scene)
+        projected[index] = delivered_outline(course_id, outline, scene)
+        bind_generated_scene(projected[index], scene)
     artifact = {
         "title": plan["title"],
         "language_directive": plan["language_directive"],
-        "outlines": outlines,
+        "outlines": projected,
         "scenes": scenes,
     }
     _check_size(artifact, MAX_COURSE_BYTES)
@@ -759,6 +819,7 @@ async def save_generated_classroom(
     result: dict[str, Any],
     *,
     admitted_tables: bool = False,
+    prepare_quiz: bool = False,
 ) -> None:
     """Insert the completed course atomically and allow an identical import to be replayed."""
     if not goal.strip() or len(goal) > 4000:
@@ -773,6 +834,7 @@ async def save_generated_classroom(
         .returning(FreeCourse.id)
     )
     if inserted is not None:
+        await notify_topic_publication(db, course_id, goal, artifact, auto_prepare=prepare_quiz)
         return
     existing = await db.scalar(
         select(FreeCourse).where(FreeCourse.id == course_id, FreeCourse.user_id == owner_id)
@@ -781,3 +843,4 @@ async def save_generated_classroom(
         raise SnapshotError("NOT_FOUND")
     if existing.original_goal != goal or existing.generated_classroom != artifact:
         raise SnapshotError("OM_CLASSROOM_ALREADY_EXISTS")
+    await notify_topic_publication(db, course_id, goal, artifact)

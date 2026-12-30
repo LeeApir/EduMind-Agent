@@ -9,6 +9,9 @@ const upstream = await import(loader);
 // OM 0.3.28 imports its loader through prompts/index.js. Redirect only that
 // edge, before evaluating generation, leaving the original loader callable.
 const index = new URL('./prompts/index.js', entry).href;
+const sceneGenerator = new URL('./scene-generator.js', entry).href;
+const scriptValidator = new URL('./interactive-script-validator.js', entry).href;
+const diagramAdmission = new URL('./diagram-admission.mjs', import.meta.url).href;
 export const { interpolateVariables, processConditionalBlocks } = upstream;
 export const loadSnippet = id => upstream.loadSnippet(id, directory);
 export const processSnippets = text => upstream.processSnippets(text, directory);
@@ -34,6 +37,9 @@ export async function loadGeneration() {
       const result = nextResolve(specifier, context);
       if (context.parentURL === index && result.url === loader) {
         return { ...result, url: import.meta.url };
+      }
+      if (context.parentURL === sceneGenerator && result.url === scriptValidator) {
+        return { ...result, url: diagramAdmission };
       }
       return result;
     },

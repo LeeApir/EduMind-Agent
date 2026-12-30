@@ -4,7 +4,7 @@ import { ensureCatalogSession } from '../api/catalog';
 import { cancelOperation, readStored, terminalOperation, writeStored } from '../api/freeCourses';
 import { useCourseFeed } from '../composables/useCourseFeed';
 import WorkspaceState from './WorkspaceState.vue';
-const props = withDefaults(defineProps<{ courseId: string; operationId: string; mode: 'catalog_only' | 'dynamic'; active?: boolean;autoEnter?:boolean }>(), { active: true,autoEnter:true });
+const props = withDefaults(defineProps<{ displayTitle?: string; courseId: string; operationId: string; mode: 'catalog_only' | 'dynamic'; active?: boolean;autoEnter?:boolean }>(), { active: true,autoEnter:true });
 const emit = defineEmits<{ learn: [version: number, scene: string]; back: [] }>();
 const active = computed(() => props.active !== false);
 const { course, operation, owner, error, loading, reload } = useCourseFeed(toRef(props,'courseId'),toRef(props,'operationId'),active);
@@ -60,7 +60,7 @@ async function cancel(): Promise<void> {
     <template v-if="course">
       <p class="page-eyebrow">
         {{ archivedScope ? '已审核的目标范围' : '为这一次学习组织内容' }}
-      </p><h1>{{ course.original_goal }}</h1>
+      </p><h1>{{ displayTitle || course.original_goal }}</h1>
       <span
         v-if="!archivedScope"
         class="badge warning"

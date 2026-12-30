@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import provider_factory
 from app.core.product_mode import course_generation_enabled, procedural_skill_enabled
+from app.models.auth import User
 from app.models.course_generation_job import CourseGenerationJob
 from app.models.free_course import FreeCourse
 from app.services.course_engine import (
@@ -88,6 +89,19 @@ RESUMABLE_FAILURES = frozenset(
     }
 )
 logger = logging.getLogger(__name__)
+
+
+def simulation_content(progress: dict[str, Any], kind: str, order: int) -> bool:
+    outlines = progress.get("plan", {}).get("outlines", [])
+    return (
+        kind == "content"
+        and 0 < order <= len(outlines)
+        and outlines[order - 1].get("widget_type") == "simulation"
+    )
+
+
+def step_output_limit(progress: dict[str, Any], kind: str, order: int) -> int:
+    return 8192 if simulation_content(progress, kind, order) else P0_DEFAULT_MAX_OUTPUT_TOKENS
 
 
 def course_text_request(system: str, user: str) -> TextRequest:
@@ -332,7 +346,8 @@ def log_usage(
         for field in ("kind", "scene_order", "revision", "epoch", "attempt_no", "attempt_id",
                       "reported_input", "reported_output", "pending_count", "missing_usage",
                       "failure_id", "error_code", "stop_reason", "plan_revision", "retry_count",
-                      "retry_at_ms"):
+                      "retry_at_ms", "output_limit", "output_model", "output_protocol",
+                      "output_outcome"):
             if field in step:
                 data[field] = step[field]
         data["attempt"] = step["attempt_no"]
@@ -539,6 +554,7 @@ async def _claim(db: AsyncSession) -> CourseGenerationJob | None:
         log_usage(db, interrupted, "classroom", "failed", "INTERRUPTED")
     job = await db.scalar(
         select(CourseGenerationJob)
+        .where(CourseGenerationJob.user_id.in_(select(User.id).where(User.kind == "account")))
         .where(CourseGenerationJob.scheduler_version == 1, CourseGenerationJob.state == "queued")
         .order_by(CourseGenerationJob.created_at, CourseGenerationJob.id)
         .limit(1)
@@ -864,7 +880,8 @@ async def _execute(sessions: async_sessionmaker[AsyncSession], job: CourseGenera
                     "scenes": current.progress["scenes"],
                 }
                 await save_generated_classroom(
-                    db, job.user_id, job.course_id, job.goal, result, admitted_tables=True
+                    db, job.user_id, job.course_id, job.goal, result,
+                    admitted_tables=True, prepare_quiz=True,
                 )
                 current.progress = {
                     key: value for key, value in current.progress.items() if key != "scenes"

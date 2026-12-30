@@ -1,21 +1,43 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { readLibraryCourse } from '../api/courseLibrary';
 import { FreeCourseError, readStored, writeStored, type GeneratedClassroom } from '../api/freeCourses';
 import { readClassroomProgress, resumeCourseGenerationJob, savedCourseCommand, type ClassroomProgress } from '../api/courseGenerationJobs';
-import { generationFailure, generationLabels, generationPhases, canContinue, continuationHint } from '../lessons/generationStatus';
+import { needsAccountBinding, automaticHint, recoverySummary, needsCostConsent, awaitingResult, generationFailure, generationLabels, generationPhases, canContinue, continuationHint } from '../lessons/generationStatus';
 import CourseClassroomPlayer from './CourseClassroomPlayer.vue';
+import AccountContinuation from './AccountContinuation.vue';
 import CourseHandout from './CourseHandout.vue';
 import WorkspaceState from './WorkspaceState.vue';
+import CourseAnalysis from './CourseAnalysis.vue';
+import type { MaterialCue } from '../lessons/analysisNavigation';
+import GeneratedCourseNav from './GeneratedCourseNav.vue';
+import GeneratedCoursePractice from './GeneratedCoursePractice.vue';
+import type { MaterialTarget } from '../lessons/quizMaterials';
+import { useLearningPosition } from '../lessons/learningPosition';
+import type { LessonView } from './LessonTabs.vue';
+import { readSession } from '../api/auth';
 import { ensureCatalogSession } from '../api/catalog';
 import { coursePositions, readGeneratedPosition, saveGeneratedPosition, saveBookmark } from '../lessons/bookmark';
 import { fixedClassroomJob, followSnapshot, watchSnapshotReconnect } from '../lessons/courseSnapshots';
 
-const props = defineProps<{ reading?: boolean; initial: ClassroomProgress; owner: string }>();
-const emit = defineEmits<{ home: []; view: [view: 'classroom' | 'reading'] }>();
+const props = defineProps<{ view?: LessonView; initial: ClassroomProgress; owner: string; targetCue?: MaterialCue }>();
+const emit = defineEmits<{ home: []; view: [view: LessonView]; material: [target: MaterialTarget, submission: string, question: string] }>();
+const view = computed(() => props.view ?? 'classroom');
+const playingView = computed(() => view.value === 'classroom');
+const reading = computed(() => view.value === 'reading');
+const classroomOpened = ref(playingView.value);
+
 const current = shallowRef(props.initial);
 const initialJob = props.initial.job;
 const positions = coursePositions(props.owner, initialJob.course_id, initialJob.job_id);
 const linked = ref<string>();
+const chapter = ref<number>();
+watch(reading, visible => {
+  if (!visible) {
+    linked.value = undefined;
+    chapter.value = undefined;
+  }
+});
 const remembered = readGeneratedPosition(props.owner, initialJob.course_id, initialJob.job_id);
 const rememberedIndex = initialJob.progress?.scenes.findIndex(scene => scene.id === remembered) ?? 0;
 const index = ref(Math.max(0, Math.min(rememberedIndex, (props.initial.classroom?.scenes?.length ?? 0) - 1)));
@@ -34,7 +56,7 @@ function failWidget(reason?: string) {
 }
 const fullscreen = ref(false);
 const fullscreenError = ref('');
-const playback = shallowRef<{ mode: string; label: string; captions: boolean }>();
+const playback = shallowRef<{ mode: string; label: string; captions: boolean; restored: boolean }>();
 const captions = ref(true);
 const autoPlay = ref(false);
 const readError = ref('');
@@ -43,20 +65,91 @@ const resuming = ref(false);
 const feedback = ref('');
 const refreshing = ref(false);
 const needsConfirmation = ref(false);
+const resumeAllowed = ref(false);
+const resumeHint = ref('');
+let eligibilityRead: AbortController | undefined;
 let pendingRead: Promise<void> | undefined;
 let acknowledgedRevision: number | undefined;
 const resumeSlot = `edumind:classroom:resume:${props.owner}:${initialJob.job_id}`;
 let pendingCommand = savedCourseCommand(readStored(resumeSlot));
+const pendingBinding = ref(Boolean(pendingCommand?.permission));
 const abort = new AbortController();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let stopReconnect: (() => void) | undefined;
 
 const job = computed(() => current.value.job);
+const costDialog = ref<HTMLDialogElement>();
+const summary = computed(() => recoverySummary(job.value));
+const recovering = computed(() => active.value && job.value.auto_recovering === true);
+const jobLabel = computed(() => {
+  if (job.value.continuation && job.value.status === 'failed') return '生成已暂停';
+  return awaitingResult(job.value) ? '结果待核实' : generationLabels[job.value.status];
+});
+const canResume = computed(() => !pendingBinding.value && resumeAllowed.value && canContinue(job.value) && !needsConfirmation.value);
+const canBind = computed(() => !pendingCommand && !needsConfirmation.value && resumeAllowed.value && needsAccountBinding(job.value));
+
+const displayTitle = ref('');
+async function checkResume(readTitle = false) {
+  if (!readTitle && job.value.status !== 'failed') return false;
+  eligibilityRead?.abort();
+  resumeAllowed.value = false;
+  resumeHint.value = '';
+  const current = eligibilityRead = new AbortController();
+  try {
+    const card = await readLibraryCourse(job.value.course_id, AbortSignal.any([current.signal, requestSignal()]));
+    if (current.signal.aborted || abort.signal.aborted) return false;
+    displayTitle.value = card.display_title;
+    if (!canContinue(job.value) && !needsAccountBinding(job.value)) return false;
+    const currentCard = needsAccountBinding(job.value) ? card.resume_reason === null
+      : card.resume_reason !== 'paused' && card.resume_reason !== 'not_safe';
+    resumeAllowed.value = currentCard && card.actions.includes('resume_generation');
+    if (card.resume_reason === 'paused') resumeHint.value = '当前生成服务已暂停。';
+    else if (!resumeAllowed.value) resumeHint.value = '当前无法安全继续生成。';
+    return resumeAllowed.value;
+  } catch (error) {
+    if (current.signal.aborted || abort.signal.aborted) return false;
+    if (job.value.continuation && error instanceof FreeCourseError && [401, 403, 404].includes(error.status)) {
+      cancelCost();
+      forbidden.value = true;
+      readError.value = '课程不存在，或当前身份无权访问。';
+    } else if (canContinue(job.value) || needsAccountBinding(job.value)) resumeHint.value = '暂时无法核对续做权限，请重新读取进度。';
+    return false;
+  }
+}
 const artifact = computed(() => current.value.classroom);
 const outlines = computed(() => job.value.progress?.scenes ?? []);
 const ready = computed(() => artifact.value?.scenes ?? []);
+const pauseHint = computed(() => {
+  const saved = ready.value.length ? '已保存内容可继续学习。' : '';
+  if (resumeHint.value) return resumeHint.value + saved;
+  if (!resumeAllowed.value && canContinue(job.value)) return '正在核对续做权限。';
+  return job.value.continuation ? saved : continuationHint(job.value, ready.value.length);
+});
 const selected = computed(() => outlines.value[index.value]);
 const playable = computed(() => ready.value[index.value]);
+const classroomPosition = useLearningPosition(() => playingView.value && job.value.status === 'succeeded'
+  ? { owner: props.owner, course: job.value.course_id } : undefined, 'classroom');
+const requestedScene = computed(() => props.targetCue?.locator.kind === 'classroom'
+  ? props.targetCue.locator : undefined);
+const missingScene = computed(() => requestedScene.value && !ready.value.some(s => s.id === requestedScene.value?.scene));
+let choseScene = false;
+watch([requestedScene, ready], ([cue]) => {
+  if (!cue) return;
+  const next = ready.value.findIndex(scene => scene.id === cue.scene);
+  if (next >= 0) selectScene(next);
+}, { immediate: true });
+const linkedSpeech = computed(() => {
+  const cue = requestedScene.value;
+  return cue && cue.scene === playable.value?.id && cue.speech_id
+    ? { id: cue.speech_id, elapsed: cue.speech_elapsed_ms ?? 0 } : undefined;
+});
+watch([playingView, () => job.value.status], async ([visible, status]) => {
+  if (!visible || status !== 'succeeded') return;
+  const remote = await classroomPosition.latest();
+  if (!playingView.value || choseScene || requestedScene.value || remembered || remote?.kind !== 'classroom') return;
+  const next = ready.value.findIndex(scene => scene.id === remote.scene);
+  if (next >= 0) selectScene(next);
+}, { immediate: true });
 watch([selected, playable], ([scene, accessible]) => {
   if (scene && accessible?.outlineId === scene.id) {
     saveGeneratedPosition(props.owner, job.value.course_id, job.value.job_id, scene.id);
@@ -90,37 +183,54 @@ function stateAt(order: number) {
   if (order <= ready.value.length) return order === index.value + 1 ? '正在学习' : '已就绪';
   if (job.value.progress?.issues?.some(issue => issue.order === order)) return '暂不支持';
   if (job.value.progress?.scene_order === order) {
-    if (job.value.status === 'failed') return '生成失败';
+    if (job.value.status === 'failed') return jobLabel.value;
     if (job.value.status === 'running') return '生成中';
   }
   return '等待生成';
 }
 function selectScene(next: number, play = false) {
+  choseScene = true;
   if (next < 0 || next >= outlines.value.length || next === index.value) return;
   autoPlay.value = play;
   widgetFailed.value = false;
   index.value = next;
 }
-function openView() {
-  if (!props.reading) linked.value = selected.value?.id;
-  emit('view', props.reading ? 'classroom' : 'reading');
+function openMaterial(target: MaterialTarget, submission: string, question: string) {
+  const next = ready.value.findIndex(scene => scene.id === target.scene);
+  if (next < 0) return;
+  chapter.value = target.chapter;
+  if (!target.chapter) selectScene(next);
+  emit('material', target, submission, question);
+}
+function openView(next: LessonView) {
+  chapter.value = undefined;
+  if (next === view.value) return;
+  linked.value = next === 'reading' && playingView.value ? selected.value?.id : undefined;
+  emit('view', next);
 }
 function sceneFinished() {
   if (selected.value) positions.saveSpeech(selected.value.id, null);
-  if (props.reading) return;
+  if (!playingView.value) return;
   if (ready.value[index.value]?.type === 'slide') selectScene(index.value + 1, true);
 }
 function updatePlayback(state: NonNullable<typeof playback.value>) {
+  const scene = displayed.value?.scenes?.[0];
+  if (playingView.value && scene && !state.restored && state.mode === 'playing' && playback.value?.mode !== 'playing') {
+    choseScene = true;
+    classroomPosition.record({ action: 'scene_playback', locator: { kind: 'classroom', scene: scene.id } });
+  }
   playback.value = state;
   captions.value = state.captions;
-  if (props.reading && state.mode === 'playing') player.value?.command('edumind:pause');
+  if (!playingView.value && state.mode === 'playing') player.value?.command('edumind:pause');
 }
-watch(() => props.reading, reading => {
-  if (!reading) {
+watch(playingView, visible => {
+  if (visible) {
+    classroomOpened.value = true;
     linked.value = undefined;
     void refresh();
   }
-  if (reading) {
+  if (!visible) {
+    cancelCost();
     directory.value = false;
     player.value?.command('edumind:pause');
     if (remountOnReading.value) autoPlay.value = false;
@@ -130,7 +240,7 @@ function navigateScene(direction: 'previous' | 'next') {
   selectScene(index.value + (direction === 'previous' ? -1 : 1));
 }
 function handleKeyboard(event: KeyboardEvent) {
-  if (props.reading || forbidden.value || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey
+  if (costDialog.value?.open || !playingView.value || forbidden.value || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey
     || (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], video, audio, [role=slider], [role=radio]'))) return;
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault();
@@ -167,7 +277,9 @@ function requestSignal() {
 }
 function scheduleRefresh() {
   if (abort.signal.aborted || resuming.value || forbidden.value) return;
-  const cooling = job.value.status === 'failed' && job.value.resume_blocker === 'RETRY_AFTER';
+  clearTimeout(timer);
+  const cooling = job.value.status === 'failed' && (job.value.resume_blocker === 'RETRY_AFTER'
+    || ['protection_wait', 'capacity_busy', 'provider_cooling', 'retry_backoff'].includes(job.value.continuation?.reason ?? ''));
   if (active.value || cooling || readError.value) {
     timer = setTimeout(() => refresh(), cooling ? 10000 : readError.value ? 3000 : 1000);
   }
@@ -192,13 +304,22 @@ async function loadProgress(manual: boolean) {
       && (latest.job.revision ?? -1) < acknowledgedRevision)) {
       throw new FreeCourseError(502, 'STALE_RESPONSE');
     }
+    if (latest.job.revision !== job.value.revision || !canContinue(latest.job)
+      || JSON.stringify(latest.job.continuation) !== JSON.stringify(job.value.continuation)) cancelCost();
     acceptProgress(latest);
+    if (pendingCommand && pendingCommand.revision !== (job.value.revision ?? undefined)) {
+      pendingCommand = undefined;
+      pendingBinding.value = false;
+      writeStored(resumeSlot, null);
+    }
     acknowledgedRevision = undefined;
     needsConfirmation.value = false;
+    if (!resuming.value) await checkResume();
     if (manual && !resuming.value) feedback.value = '已读取最新进度。';
   } catch (error) {
     if (abort.signal.aborted) return;
     needsConfirmation.value = true;
+    cancelCost();
     forbidden.value = error instanceof FreeCourseError && [401, 403, 404].includes(error.status);
     readError.value = error instanceof FreeCourseError && error.code === 'CLIENT_UPGRADE_REQUIRED'
       ? '请重新打开页面以更新课堂。' : forbidden.value ? '课程不存在，或当前身份无权访问。' : '暂时无法刷新生成进度。';
@@ -207,27 +328,66 @@ async function loadProgress(manual: boolean) {
     scheduleRefresh();
   }
 }
-async function resume() {
-  if (resuming.value || needsConfirmation.value || !canContinue(job.value)) return;
+let costRequested = false;
+function cancelCost() {
+  costRequested = false;
+  costDialog.value?.close?.();
+}
+function requestResume() {
+  if (resuming.value || !canResume.value || costRequested) return;
+  if (!needsCostConsent(job.value)) return resume(false);
+  costRequested = true;
+  costDialog.value?.showModal?.();
+}
+function confirmCost() {
+  if (!costRequested) return;
+  cancelCost();
+  void resume(true);
+}
+async function resume(acceptCost: boolean, permission?: string) {
+  if (resuming.value || !(permission ? canBind.value : canResume.value)) return;
+  const revision = job.value.revision;
+  const step = JSON.stringify(job.value.continuation?.next);
   resuming.value = true;
   feedback.value = '';
   clearTimeout(timer);
-  // Recheck permission after an overlapping read before posting the saved key.
+  // Read the latest protocol and revision before sending an explicit command.
   if (pendingRead) await pendingRead;
-  if (abort.signal.aborted || readError.value || !canContinue(job.value)) {
+  else await loadProgress(false);
+  if (abort.signal.aborted || readError.value || !(permission ? needsAccountBinding(job.value) : canContinue(job.value)) || !playingView.value
+    || revision !== job.value.revision || step !== JSON.stringify(job.value.continuation?.next)
+    || acceptCost !== needsCostConsent(job.value)) {
     resuming.value = false;
     feedback.value = '进度已变化或无法确认，本次没有提交。';
+    if (!abort.signal.aborted && !readError.value) await checkResume();
     scheduleRefresh();
     return;
   }
   try {
-    const identity = await ensureCatalogSession();
+    const identity = await (permission ? readSession(requestSignal()) : ensureCatalogSession());
     if (abort.signal.aborted) return;
-    if (identity.owner !== props.owner) throw new FreeCourseError(403, 'IDENTITY_CHANGED');
-    pendingCommand ??= { key: crypto.randomUUID(), revision: job.value.revision ?? undefined };
+    if (identity.owner !== props.owner || (permission && 'guest' in identity && identity.guest))
+      throw new FreeCourseError(403, 'IDENTITY_CHANGED');
+    if (!await checkResume() || abort.signal.aborted || !playingView.value) {
+      feedback.value = '未提交续做。';
+      return;
+    }
+    if (pendingCommand && pendingCommand.revision !== (job.value.revision ?? undefined)) {
+      pendingCommand = undefined;
+      pendingBinding.value = false;
+      writeStored(resumeSlot, null);
+      feedback.value = '课程进度已变化，请重新确认后再续做。';
+      return;
+    }
+    if (pendingCommand?.permission || (permission && pendingCommand)) {
+      feedback.value = '上次续做结果待核实，请重新读取进度。';
+      return;
+    }
+    pendingCommand ??= { key: crypto.randomUUID(), revision: job.value.revision ?? undefined, permission };
+    pendingBinding.value = Boolean(permission);
     writeStored(resumeSlot, pendingCommand);
     const latest = await resumeCourseGenerationJob(
-      job.value.course_id, identity.csrf, pendingCommand.key, requestSignal(), pendingCommand.revision,
+      job.value.course_id, identity.csrf, pendingCommand.key, requestSignal(), pendingCommand.revision, acceptCost, permission,
     );
     if (abort.signal.aborted) return;
     if (latest.job_id !== job.value.job_id) throw new FreeCourseError(502, 'INVALID_RESPONSE');
@@ -235,11 +395,13 @@ async function resume() {
     needsConfirmation.value = true;
     feedback.value = '已提交续做，正在读取最新进度。';
     pendingCommand = undefined;
+    pendingBinding.value = false;
     try { sessionStorage.removeItem(resumeSlot); } catch { /* Optional browser storage. */ }
   } catch (error) {
     if (abort.signal.aborted) return;
-    if (error instanceof FreeCourseError && error.code === 'COURSE_REVISION_CONFLICT') {
+    if (error instanceof FreeCourseError && error.status === 409) {
       pendingCommand = undefined;
+      pendingBinding.value = false;
       writeStored(resumeSlot, null);
     }
     if (error instanceof FreeCourseError && [401, 403, 404].includes(error.status)) {
@@ -258,6 +420,7 @@ async function resume() {
   }
   await refresh();
   if (readError.value) feedback.value = '续做已提交，进度尚未确认。';
+  else if (job.value.status === 'queued') feedback.value = '已受理，正在排队。';
   else if (job.value.status === 'failed') feedback.value = '已读取续做后的进度。';
 }
 function reconnect() { if (!resuming.value && !forbidden.value) void refresh(); }
@@ -281,11 +444,14 @@ onMounted(() => {
   window.addEventListener('blur', closeDirectoryOnFrameFocus);
   document.addEventListener('fullscreenchange', syncFullscreen);
   document.addEventListener('pointerdown', closeDirectoryOutside, true);
+  void checkResume(true);
   scheduleRefresh();
 });
 onBeforeUnmount(() => {
   clearTimeout(timer);
+  cancelCost();
   abort.abort();
+  eligibilityRead?.abort();
   stopReconnect?.();
   window.removeEventListener('keydown', handleKeyboard);
   window.removeEventListener('blur', closeDirectoryOnFrameFocus);
@@ -298,6 +464,7 @@ onBeforeUnmount(() => {
   <main
     ref="classroom"
     class="progressive-classroom"
+    :class="{ 'progressive-classroom--document': !playingView && !reading }"
     @click.self="directory = false"
   >
     <WorkspaceState
@@ -319,18 +486,22 @@ onBeforeUnmount(() => {
           ←
         </button>
         <div class="course-title">
-          <h1>{{ title }}</h1>
+          <component
+            :is="['practice', 'analysis'].includes(view) ? 'p' : 'h1'"
+            class="course-title-label"
+            :title="displayTitle || title"
+          >
+            {{ displayTitle || title }}
+          </component>
           <p role="status">
-            {{ generationLabels[job.status] }} · 已完成 {{ ready.length }} / {{ outlines.length }} 幕
+            {{ jobLabel }} · 已完成 {{ ready.length }} / {{ outlines.length }} 幕
           </p>
         </div>
-        <button
-          class="secondary"
-          type="button"
-          @click="openView"
-        >
-          {{ reading ? '返回课堂' : '课程讲义' }}
-        </button>
+        <GeneratedCourseNav
+          :view="view"
+          :analysis-available="job.status === 'succeeded'"
+          @select="openView"
+        />
       </header>
       <CourseHandout
         v-if="reading"
@@ -341,13 +512,51 @@ onBeforeUnmount(() => {
         :status="job.status"
         :positions="positions"
         :linked="linked"
+        :chapter="chapter"
+        :target-cue="targetCue"
       />
+      <CourseAnalysis
+        v-if="view === 'analysis' && job.status === 'succeeded'"
+        :course="job.course_id"
+        :owner="owner"
+      />
+      <WorkspaceState
+        v-else-if="view === 'analysis'"
+        kind="empty"
+        heading="课程分析暂不可用"
+        detail="课堂完成后可以查看本课学习分析。"
+      />
+      <p
+        v-if="missingScene"
+        role="status"
+      >
+        原位置不可用，已打开课程。
+      </p>
+      <GeneratedCoursePractice
+        v-if="view === 'practice'"
+        :key="owner + ':' + job.course_id"
+        :course="job.course_id"
+        :owner="owner"
+        :classroom="artifact"
+        reading-available
+        @material="openMaterial"
+      />
+      <p
+        v-if="playingView && active && (recovering || summary) && !readError"
+        class="generation-feedback"
+        role="status"
+      >
+        {{ recovering ? automaticHint : '' }} {{ summary }}
+      </p>
       <div
-        v-if="!reading && job.status === 'failed'"
+        v-if="playingView && job.status === 'failed'"
         role="alert"
         class="generation-notice"
       >
-        <span v-if="job.progress?.scene_order">第 {{ job.progress.scene_order }} 幕「{{ outlines[job.progress.scene_order - 1]?.title }}」停止。 </span>{{ failure }}
+        <span v-if="job.continuation">{{ summary || '生成已暂停，请重新读取进度。' }}</span>
+        <template v-else>
+          <span v-if="job.progress?.scene_order">第 {{ job.progress.scene_order }} 幕「{{ outlines[job.progress.scene_order - 1]?.title }}」停止。 </span>{{ failure }}
+        </template>
         <ul v-if="job.progress?.issues?.length">
           <li
             v-for="issue in job.progress.issues"
@@ -364,15 +573,56 @@ onBeforeUnmount(() => {
             </template>
           </li>
         </ul>
-        <p v-if="!resuming && !readError && !refreshing">
-          {{ continuationHint(job, ready.length) }}
+        <p v-if="pauseHint && !resuming && !readError && !refreshing">
+          {{ pauseHint }}
         </p>
+        <p v-if="canResume && !needsCostConsent(job)">
+          继续后遇到暂时故障会自动重试，可能重复计费。
+        </p>
+        <p v-if="pendingBinding">上次续做结果待核实，请重新读取进度。</p>
+        <AccountContinuation
+          v-if="canBind"
+          :key="job.revision + ':' + needsCostConsent(job)"
+          :cost-risk="needsCostConsent(job)"
+          :owner="owner"
+          purpose="classroom"
+          :disabled="resuming || !playingView"
+          :submit="permission => resume(needsCostConsent(job), permission)"
+        />
+        <dialog
+          v-if="needsCostConsent(job)"
+          ref="costDialog"
+          class="cost-dialog"
+          aria-labelledby="cost-title"
+          @cancel.prevent="cancelCost"
+        >
+          <h2 id="cost-title">
+            确认继续生成
+          </h2>
+          <p>{{ summary }}</p>
+          <p>本轮遇到暂时故障会有限自动重试。取消将保留当前进度。</p>
+          <button
+            type="button"
+            class="secondary"
+            autofocus
+            @click="cancelCost"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            class="primary"
+            @click="confirmCost"
+          >
+            我接受重复计费风险并继续
+          </button>
+        </dialog>
         <button
-          v-if="canContinue(job) && !needsConfirmation"
+          v-if="canResume || (job.continuation && job.continuation.reason !== 'authorization_required')"
           type="button"
           class="primary"
-          :disabled="resuming"
-          @click="resume"
+          :disabled="resuming || !canResume"
+          @click="requestResume"
         >
           {{ resuming ? '正在继续生成…' : '继续生成' }}
         </button>
@@ -393,14 +643,14 @@ onBeforeUnmount(() => {
         </p>
       </div>
       <p
-        v-if="feedback && !reading"
+        v-if="feedback && playingView"
         role="status"
         class="generation-feedback"
       >
         {{ feedback }}
       </p>
       <div
-        v-if="readError && (reading || job.status !== 'failed')"
+        v-if="readError && view !== 'practice' && (reading || job.status !== 'failed')"
         role="alert"
         class="generation-notice"
       >
@@ -420,7 +670,7 @@ onBeforeUnmount(() => {
         {{ fullscreenError }}
       </p>
       <section
-        v-show="!reading"
+        v-show="playingView"
         class="progressive-player"
       >
         <div
@@ -442,14 +692,14 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <CourseClassroomPlayer
-            v-else-if="displayed && (!reading || !remountOnReading)"
+            v-else-if="displayed && classroomOpened && (playingView || !remountOnReading)"
             ref="player"
             :key="displayed.scenes?.[0]?.id"
             :artifact="displayed"
             single-scene
-            :code-execution="!reading"
-            :auto-play="autoPlay && !reading"
-            :resume="selected && !autoPlay ? positions.speech(selected.id) : undefined"
+            :code-execution="playingView"
+            :auto-play="autoPlay && playingView"
+            :resume="selected && !autoPlay ? linkedSpeech ?? positions.speech(selected.id) : undefined"
             :captions="captions"
             @speech="position => selected && positions.saveSpeech(selected.id, position)"
             @widget-error="failWidget"
@@ -464,7 +714,7 @@ onBeforeUnmount(() => {
             role="status"
           >
             <h2>{{ selected?.title ?? (active ? '正在规划课程大纲' : '课堂尚未完成') }}</h2>
-            <p>{{ selected ? stateAt(selected.order) : generationLabels[job.status] }}</p>
+            <p>{{ selected ? stateAt(selected.order) : jobLabel }}</p>
             <p v-if="active && job.stage">
               {{ generationPhases[job.stage] }}
             </p>
@@ -616,13 +866,18 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .progressive-classroom { display: flex; flex-direction: column; height: 100dvh; min-height: 480px; gap: 8px; padding-bottom: 8px; }
+.progressive-classroom--document { height:auto; min-height:100dvh; }
 .progressive-classroom:fullscreen { width: 100%; height: 100%; min-height: 0; padding: 0; background: white; }
-.progressive-header { display: flex; align-items: center; gap: 12px; padding: 8px; }
-.course-title { flex: 1; min-width: 0; }
-.course-title h1 { font-size: 18px; margin: 0; overflow-wrap: anywhere; }
-.course-title p { margin: 2px 0 0; color: #64748b; font-size: 13px; }
+.progressive-header { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 8px; }
+.course-title { flex:1 1 10rem; min-width:0; }
+.course-title .course-title-label { font-size: 18px; font-weight:600; line-height:1.4; margin: 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.course-title p:not(.course-title-label) { margin: 2px 0 0; color: #64748b; font-size: 13px; }
 .progressive-player { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: white; }
 .progressive-classroom:fullscreen .progressive-player { border: 0; border-radius: 0; }
+.cost-dialog { width:min(420px, calc(100vw - 32px)); padding:22px; border:0; border-radius:18px; color:var(--ink); line-height:1.6; }
+.cost-dialog::backdrop { background:#14213d55; }
+.cost-dialog h2 { font-size:19px; margin-top:0; }
+.cost-dialog button { margin:4px; }
 .generation-feedback { margin: 4px 16px; font-size: 14px; }
 .progressive-stage { position: relative; isolation: isolate; flex: 1; min-height: 0; display: flex; }
 .progressive-stage :deep(.course-classroom-player) { flex: 1; min-height: 0; height: 100%; border: 0; border-radius: 0; }

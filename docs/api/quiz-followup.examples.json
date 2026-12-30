@@ -1,0 +1,1364 @@
+[
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/mistakes",
+    "status": 200,
+    "response": {
+      "groups": [
+        {
+          "course_id": "stack",
+          "title": "栈与后进先出",
+          "entries": [
+            {
+              "course_id": "stack",
+              "course_version": "v1",
+              "paper_id": "paper0",
+              "version": 1,
+              "submission_id": "submission0",
+              "question_id": "q0_1",
+              "origin": "original",
+              "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+              "kind": "single",
+              "difficulty": "基础理解",
+              "topics": [{"id": "t0", "name": "栈的访问顺序"}],
+              "incorrect_count": 1,
+              "consolidated": false,
+              "revision": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/mistakes/submission0/q0_1/original",
+    "status": 200,
+    "response": {
+      "entry": {
+        "course_id": "stack",
+        "course_version": "v1",
+        "paper_id": "paper0",
+        "version": 1,
+        "submission_id": "submission0",
+        "question_id": "q0_1",
+        "origin": "original",
+        "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+        "kind": "single",
+        "difficulty": "基础理解",
+        "topics": [{"id": "t0", "name": "栈的访问顺序"}],
+        "incorrect_count": 1,
+        "consolidated": false,
+        "revision": 1
+      },
+      "attempts": [
+        {
+          "source": "after_class",
+          "at": "2026-12-26T01:00:00Z",
+          "feedback": {
+            "question": {
+              "question_id": "q0_1",
+              "version": 1,
+              "kind": "single",
+              "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+              "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+            },
+            "response": ["a"],
+            "result": "incorrect",
+            "reference": ["b"],
+            "explanation": "栈顶是最后压入的 B。",
+            "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+          }
+        }
+      ]
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/explanation",
+    "status": 200,
+    "response": {"state": "idle", "generation": 0}
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/explanation",
+    "status": 202,
+    "response": {"state": "running", "generation": 1},
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "explanation-key-01"},
+    "body": {"course_id": "stack", "course_version": "v1", "paper_id": "paper0", "version": 1, "generation": 0}
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/explanation",
+    "status": 202,
+    "response": {"state": "running", "generation": 1},
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "explanation-key-01"},
+    "body": {"course_id": "stack", "course_version": "v1", "paper_id": "paper0", "version": 1, "generation": 0}
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/explanation",
+    "status": 409,
+    "response": {"code": "KEY_REUSED"},
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "explanation-key-01"},
+    "body": {"course_id": "stack", "course_version": "v1", "paper_id": "paper0", "version": 1, "generation": 1}
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/explanation",
+    "status": 200,
+    "response": {"state": "failed", "generation": 1, "reason": "review", "retryable": true}
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/explanation",
+    "status": 202,
+    "response": {"state": "running", "generation": 2},
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "followup-test-0007"},
+    "body": {"course_id": "stack", "course_version": "v1", "paper_id": "paper0", "version": 1, "generation": 1}
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/explanation",
+    "status": 200,
+    "response": {"state": "ready", "generation": 2, "text": "你选了先入栈的 A。最后压入的 B 在栈顶，第一次弹出的是 B。"}
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/variant",
+    "status": 202,
+    "response": {"state": "running", "generation": 1},
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "variant-test-key01"},
+    "body": {"course_id": "stack", "course_version": "v1", "paper_id": "paper0", "version": 1, "generation": 0}
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/variant",
+    "status": 409,
+    "response": {"code": "STALE_GENERATION"},
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "followup-test-0010"},
+    "body": {"course_id": "stack", "course_version": "v1", "paper_id": "paper0", "version": 1, "generation": 0}
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/variant",
+    "status": 200,
+    "response": {"state": "unknown", "generation": 1}
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/variant",
+    "status": 409,
+    "response": {"code": "UNKNOWN_DISPATCH"},
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "followup-test-0012"},
+    "body": {"course_id": "stack", "course_version": "v1", "paper_id": "paper0", "version": 1, "generation": 1}
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/variant",
+    "status": 200,
+    "response": {
+      "state": "ready",
+      "generation": 1,
+      "question": {
+        "question_id": "n7",
+        "version": 1,
+        "kind": "single",
+        "prompt": "顺序压入 X、Y、Z，弹出一次后，栈顶是什么？",
+        "options": [{"id": "a", "label": "X"}, {"id": "b", "label": "Y"}, {"id": "c", "label": "Z"}]
+      }
+    },
+    "reconciled": true
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/variant/answer",
+    "status": 200,
+    "response": {
+      "state": "submitted",
+      "generation": 1,
+      "feedback": {
+        "question": {
+          "question_id": "n7",
+          "version": 1,
+          "kind": "single",
+          "prompt": "顺序压入 X、Y、Z，弹出一次后，栈顶是什么？",
+          "options": [{"id": "a", "label": "X"}, {"id": "b", "label": "Y"}, {"id": "c", "label": "Z"}]
+        },
+        "response": ["a"],
+        "result": "incorrect",
+        "reference": ["b"],
+        "explanation": "弹出 Z 后，最后留下的入栈元素是 Y。",
+        "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+        "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "条件变式", "breadth": "单知识点"}
+      }
+    },
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "answer-variant-001"},
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "version": 1,
+      "generation": 1,
+      "answer": {"question_id": "n7", "version": 1, "value": ["a"]}
+    },
+    "evidence": {
+      "source": "variant",
+      "question_id": "n7",
+      "version": 1,
+      "reviewed_family": "stack-top-after-pop",
+      "novelty_check": "distinct",
+      "hint_seen": false,
+      "topic_id": "t0",
+      "target": "栈的访问顺序",
+      "first_independent": true
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/variant",
+    "status": 200,
+    "response": {
+      "state": "submitted",
+      "generation": 1,
+      "feedback": {
+        "question": {
+          "question_id": "n7",
+          "version": 1,
+          "kind": "single",
+          "prompt": "顺序压入 X、Y、Z，弹出一次后，栈顶是什么？",
+          "options": [{"id": "a", "label": "X"}, {"id": "b", "label": "Y"}, {"id": "c", "label": "Z"}]
+        },
+        "response": ["a"],
+        "result": "incorrect",
+        "reference": ["b"],
+        "explanation": "弹出 Z 后，最后留下的入栈元素是 Y。",
+        "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+        "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "条件变式", "breadth": "单知识点"}
+      }
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/variant",
+    "status": 409,
+    "response": {"code": "ALREADY_SUBMITTED"},
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "followup-test-0016"},
+    "body": {"course_id": "stack", "course_version": "v1", "paper_id": "paper0", "version": 1, "generation": 1}
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/mistakes/submission0/q0_1/original/redo",
+    "status": 200,
+    "response": {
+      "revision": 1,
+      "question": {
+        "question_id": "q0_1",
+        "version": 1,
+        "kind": "single",
+        "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+        "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+      }
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/mistakes/submission0/q0_1/original/redo",
+    "status": 200,
+    "response": {
+      "entry": {
+        "course_id": "stack",
+        "course_version": "v1",
+        "paper_id": "paper0",
+        "version": 1,
+        "submission_id": "submission0",
+        "question_id": "q0_1",
+        "origin": "original",
+        "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+        "kind": "single",
+        "difficulty": "基础理解",
+        "topics": [{"id": "t0", "name": "栈的访问顺序"}],
+        "incorrect_count": 2,
+        "consolidated": false,
+        "revision": 2
+      },
+      "attempts": [
+        {
+          "source": "after_class",
+          "at": "2026-12-26T01:00:00Z",
+          "feedback": {
+            "question": {
+              "question_id": "q0_1",
+              "version": 1,
+              "kind": "single",
+              "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+              "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+            },
+            "response": ["a"],
+            "result": "incorrect",
+            "reference": ["b"],
+            "explanation": "栈顶是最后压入的 B。",
+            "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+          }
+        },
+        {
+          "source": "redo",
+          "at": "2026-12-26T02:00:00Z",
+          "feedback": {
+            "question": {
+              "question_id": "q0_1",
+              "version": 1,
+              "kind": "single",
+              "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+              "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+            },
+            "response": ["a"],
+            "result": "incorrect",
+            "reference": ["b"],
+            "explanation": "栈顶是最后压入的 B。",
+            "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+          }
+        }
+      ]
+    },
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "redo-attempt-key01"},
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "version": 1,
+      "revision": 1,
+      "answer": {"question_id": "q0_1", "version": 1, "value": ["a"]}
+    },
+    "evidence": {
+      "source": "redo",
+      "question_id": "q0_1",
+      "version": 1,
+      "reviewed_family": "stack-last-push",
+      "novelty_check": "original",
+      "hint_seen": false,
+      "topic_id": "t0",
+      "target": "栈的访问顺序",
+      "first_independent": false
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/mistakes/submission0/q0_1/original/redo",
+    "status": 200,
+    "response": {
+      "entry": {
+        "course_id": "stack",
+        "course_version": "v1",
+        "paper_id": "paper0",
+        "version": 1,
+        "submission_id": "submission0",
+        "question_id": "q0_1",
+        "origin": "original",
+        "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+        "kind": "single",
+        "difficulty": "基础理解",
+        "topics": [{"id": "t0", "name": "栈的访问顺序"}],
+        "incorrect_count": 2,
+        "consolidated": false,
+        "revision": 2
+      },
+      "attempts": [
+        {
+          "source": "after_class",
+          "at": "2026-12-26T01:00:00Z",
+          "feedback": {
+            "question": {
+              "question_id": "q0_1",
+              "version": 1,
+              "kind": "single",
+              "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+              "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+            },
+            "response": ["a"],
+            "result": "incorrect",
+            "reference": ["b"],
+            "explanation": "栈顶是最后压入的 B。",
+            "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+          }
+        },
+        {
+          "source": "redo",
+          "at": "2026-12-26T02:00:00Z",
+          "feedback": {
+            "question": {
+              "question_id": "q0_1",
+              "version": 1,
+              "kind": "single",
+              "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+              "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+            },
+            "response": ["a"],
+            "result": "incorrect",
+            "reference": ["b"],
+            "explanation": "栈顶是最后压入的 B。",
+            "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+          }
+        }
+      ]
+    },
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "redo-attempt-key01"},
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "version": 1,
+      "revision": 1,
+      "answer": {"question_id": "q0_1", "version": 1, "value": ["a"]}
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/mistakes/submission0/q0_1/original/redo",
+    "status": 409,
+    "response": {"code": "REVISION_CONFLICT"},
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "followup-test-0020"},
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "version": 1,
+      "revision": 1,
+      "answer": {"question_id": "q0_1", "version": 1, "value": ["a"]}
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/mistakes/submission0/q0_1/original/mark",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "version": 1,
+      "submission_id": "submission0",
+      "question_id": "q0_1",
+      "origin": "original",
+      "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+      "kind": "single",
+      "difficulty": "基础理解",
+      "topics": [{"id": "t0", "name": "栈的访问顺序"}],
+      "incorrect_count": 2,
+      "consolidated": true,
+      "revision": 3
+    },
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "followup-test-0021"},
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "version": 1,
+      "revision": 2,
+      "consolidated": true
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/mistakes",
+    "status": 200,
+    "response": {
+      "groups": [
+        {
+          "course_id": "stack",
+          "title": "栈与后进先出",
+          "entries": [
+            {
+              "course_id": "stack",
+              "course_version": "v1",
+              "paper_id": "paper0",
+              "version": 1,
+              "submission_id": "submission0",
+              "question_id": "q0_1",
+              "origin": "original",
+              "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+              "kind": "single",
+              "difficulty": "基础理解",
+              "topics": [{"id": "t0", "name": "栈的访问顺序"}],
+              "incorrect_count": 2,
+              "consolidated": true,
+              "revision": 3
+            }
+          ]
+        }
+      ]
+    },
+    "query": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "topic_id": "t0",
+      "kind": "single",
+      "difficulty": "基础理解",
+      "consolidated": true
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/mistakes",
+    "status": 200,
+    "response": {
+      "groups": [
+        {
+          "course_id": "stack",
+          "title": "栈与后进先出",
+          "entries": [
+            {
+              "course_id": "stack",
+              "course_version": "v1",
+              "paper_id": "paper0",
+              "version": 1,
+              "submission_id": "submission0",
+              "question_id": "q0_1",
+              "origin": "variant",
+              "prompt": "顺序压入 X、Y、Z，弹出一次后，栈顶是什么？",
+              "kind": "single",
+              "difficulty": "基础理解",
+              "topics": [{"id": "t0", "name": "栈的访问顺序"}],
+              "incorrect_count": 1,
+              "consolidated": false,
+              "revision": 1
+            }
+          ]
+        }
+      ]
+    },
+    "query": {"consolidated": false}
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/variant",
+    "status": 404,
+    "response": {"code": "NOT_FOUND"}
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/variant",
+    "status": 409,
+    "response": {"code": "STALE_VERSION"},
+    "changed": true,
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "variant-test-key01"},
+    "body": {"course_id": "stack", "course_version": "v1", "paper_id": "paper0", "version": 1, "generation": 0}
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/variant",
+    "status": 404,
+    "response": {"code": "NOT_FOUND"},
+    "revoked": true,
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "variant-test-key01"},
+    "body": {"course_id": "stack", "course_version": "v1", "paper_id": "paper0", "version": 1, "generation": 0}
+  },
+  {"actor": "studentB", "method": "GET", "path": "/api/mistakes", "status": 200, "response": {"groups": []}},
+  {
+    "actor": "studentB",
+    "method": "POST",
+    "path": "/api/courses/banker/basic-quiz/submissions/submission1/items/q1_4/bookmark",
+    "status": 200,
+    "response": {
+      "course_id": "banker",
+      "course_version": "v1",
+      "paper_id": "paper1",
+      "version": 1,
+      "submission_id": "submission1",
+      "question_id": "q1_4",
+      "origin": "original",
+      "prompt": "安全性检查中为什么可以模拟回收资源？",
+      "kind": "essay",
+      "difficulty": "基础理解",
+      "topics": [{"id": "t1", "name": "银行家算法的资源分配"}],
+      "incorrect_count": 0,
+      "consolidated": false,
+      "revision": 1
+    },
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentB", "Idempotency-Key": "followup-test-0028"},
+    "body": {"course_id": "banker", "course_version": "v1", "paper_id": "paper1", "version": 1}
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/mistakes",
+    "status": 200,
+    "response": {
+      "groups": [
+        {
+          "course_id": "banker",
+          "title": "银行家算法",
+          "entries": [
+            {
+              "course_id": "banker",
+              "course_version": "v1",
+              "paper_id": "paper1",
+              "version": 1,
+              "submission_id": "submission1",
+              "question_id": "q1_4",
+              "origin": "original",
+              "prompt": "安全性检查中为什么可以模拟回收资源？",
+              "kind": "essay",
+              "difficulty": "基础理解",
+              "topics": [{"id": "t1", "name": "银行家算法的资源分配"}],
+              "incorrect_count": 0,
+              "consolidated": false,
+              "revision": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "actor": "studentB",
+    "method": "POST",
+    "path": "/api/courses/banker/basic-quiz/submissions/submission1/items/q1_4/explanation",
+    "status": 409,
+    "response": {"code": "GENERATION_DISABLED"},
+    "disabled": true,
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentB", "Idempotency-Key": "followup-test-0030"},
+    "body": {"course_id": "banker", "course_version": "v1", "paper_id": "paper1", "version": 1, "generation": 0}
+  },
+  {
+    "actor": "studentB",
+    "method": "POST",
+    "path": "/api/courses/banker/basic-quiz/submissions/submission1/items/q1_4/explanation",
+    "status": 202,
+    "response": {"state": "running", "generation": 1},
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentB", "Idempotency-Key": "followup-test-0031"},
+    "body": {"course_id": "banker", "course_version": "v1", "paper_id": "paper1", "version": 1, "generation": 0}
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz/submissions/submission1/items/q1_4/explanation",
+    "status": 200,
+    "response": {"state": "ready", "generation": 1, "text": "你提到了进程可以完成。还需说明完成后会归还已占有的资源，才可继续模拟下一个进程。"}
+  },
+  {
+    "actor": "studentB",
+    "method": "POST",
+    "path": "/api/courses/banker/basic-quiz/submissions/submission1/items/q1_1/variant",
+    "status": 409,
+    "response": {"code": "NOT_ELIGIBLE"},
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentB", "Idempotency-Key": "followup-test-0033"},
+    "body": {"course_id": "banker", "course_version": "v1", "paper_id": "paper1", "version": 1, "generation": 0}
+  },
+  {
+    "actor": "studentB",
+    "method": "POST",
+    "path": "/api/courses/banker/basic-quiz/submissions/submission1/items/q1_3/variant",
+    "status": 409,
+    "response": {"code": "NOT_ELIGIBLE"},
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentB", "Idempotency-Key": "followup-test-0034"},
+    "body": {"course_id": "banker", "course_version": "v1", "paper_id": "paper1", "version": 1, "generation": 0}
+  },
+  {
+    "actor": "studentB",
+    "method": "POST",
+    "path": "/api/courses/banker/basic-quiz/submissions/submission1/items/q1_4/variant",
+    "status": 409,
+    "response": {"code": "NOT_ELIGIBLE"},
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentB", "Idempotency-Key": "followup-test-0035"},
+    "body": {"course_id": "banker", "course_version": "v1", "paper_id": "paper1", "version": 1, "generation": 0}
+  },
+  {
+    "actor": "studentB",
+    "method": "POST",
+    "path": "/api/courses/banker/basic-quiz/submissions/submission1/items/q1_3/explanation",
+    "status": 409,
+    "response": {"code": "NOT_ELIGIBLE"},
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentB", "Idempotency-Key": "followup-test-0036"},
+    "body": {"course_id": "banker", "course_version": "v1", "paper_id": "paper1", "version": 1, "generation": 0}
+  },
+  {
+    "actor": "guest",
+    "method": "POST",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0/items/q0_1/explanation",
+    "status": 403,
+    "response": {"code": "LOGIN_REQUIRED"},
+    "shared": true,
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-guest", "Idempotency-Key": "followup-test-0037"},
+    "body": {"course_id": "stack", "course_version": "v1", "paper_id": "paper0", "version": 1, "generation": 0}
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/mistakes/submission0/q0_1/variant",
+    "status": 200,
+    "response": {
+      "entry": {
+        "course_id": "stack",
+        "course_version": "v1",
+        "paper_id": "paper0",
+        "version": 1,
+        "submission_id": "submission0",
+        "question_id": "q0_1",
+        "origin": "variant",
+        "prompt": "顺序压入 X、Y、Z，弹出一次后，栈顶是什么？",
+        "kind": "single",
+        "difficulty": "基础理解",
+        "topics": [{"id": "t0", "name": "栈的访问顺序"}],
+        "incorrect_count": 1,
+        "consolidated": false,
+        "revision": 1
+      },
+      "attempts": [
+        {
+          "source": "variant",
+          "at": "2026-12-26T01:30:00Z",
+          "feedback": {
+            "question": {
+              "question_id": "n7",
+              "version": 1,
+              "kind": "single",
+              "prompt": "顺序压入 X、Y、Z，弹出一次后，栈顶是什么？",
+              "options": [{"id": "a", "label": "X"}, {"id": "b", "label": "Y"}, {"id": "c", "label": "Z"}]
+            },
+            "response": ["a"],
+            "result": "incorrect",
+            "reference": ["b"],
+            "explanation": "弹出 Z 后，最后留下的入栈元素是 Y。",
+            "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "条件变式", "breadth": "单知识点"}
+          }
+        }
+      ]
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/mistakes/submission0/q0_1/variant/redo",
+    "status": 200,
+    "response": {
+      "revision": 1,
+      "question": {
+        "question_id": "n7",
+        "version": 1,
+        "kind": "single",
+        "prompt": "顺序压入 X、Y、Z，弹出一次后，栈顶是什么？",
+        "options": [{"id": "a", "label": "X"}, {"id": "b", "label": "Y"}, {"id": "c", "label": "Z"}]
+      }
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/mistakes/submission0/q0_1/variant/redo",
+    "status": 200,
+    "response": {
+      "entry": {
+        "course_id": "stack",
+        "course_version": "v1",
+        "paper_id": "paper0",
+        "version": 1,
+        "submission_id": "submission0",
+        "question_id": "q0_1",
+        "origin": "variant",
+        "prompt": "顺序压入 X、Y、Z，弹出一次后，栈顶是什么？",
+        "kind": "single",
+        "difficulty": "基础理解",
+        "topics": [{"id": "t0", "name": "栈的访问顺序"}],
+        "incorrect_count": 1,
+        "consolidated": false,
+        "revision": 2
+      },
+      "attempts": [
+        {
+          "source": "variant",
+          "at": "2026-12-26T01:30:00Z",
+          "feedback": {
+            "question": {
+              "question_id": "n7",
+              "version": 1,
+              "kind": "single",
+              "prompt": "顺序压入 X、Y、Z，弹出一次后，栈顶是什么？",
+              "options": [{"id": "a", "label": "X"}, {"id": "b", "label": "Y"}, {"id": "c", "label": "Z"}]
+            },
+            "response": ["a"],
+            "result": "incorrect",
+            "reference": ["b"],
+            "explanation": "弹出 Z 后，最后留下的入栈元素是 Y。",
+            "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "条件变式", "breadth": "单知识点"}
+          }
+        },
+        {
+          "source": "redo",
+          "at": "2026-12-26T04:00:00Z",
+          "feedback": {
+            "question": {
+              "question_id": "n7",
+              "version": 1,
+              "kind": "single",
+              "prompt": "顺序压入 X、Y、Z，弹出一次后，栈顶是什么？",
+              "options": [{"id": "a", "label": "X"}, {"id": "b", "label": "Y"}, {"id": "c", "label": "Z"}]
+            },
+            "response": ["b"],
+            "result": "correct",
+            "reference": ["b"],
+            "explanation": "弹出 Z 后，最后留下的入栈元素是 Y。",
+            "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "条件变式", "breadth": "单知识点"}
+          }
+        }
+      ]
+    },
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "followup-test-0040"},
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "version": 1,
+      "revision": 1,
+      "answer": {"question_id": "n7", "version": 1, "value": ["b"]}
+    },
+    "evidence": {
+      "source": "redo",
+      "question_id": "n7",
+      "version": 1,
+      "reviewed_family": "stack-top-after-pop",
+      "novelty_check": "distinct",
+      "hint_seen": false,
+      "topic_id": "t0",
+      "target": "栈的访问顺序",
+      "first_independent": false
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/mistakes/submission0/q0_1/variant",
+    "status": 200,
+    "response": {
+      "entry": {
+        "course_id": "stack",
+        "course_version": "v1",
+        "paper_id": "paper0",
+        "version": 1,
+        "submission_id": "submission0",
+        "question_id": "q0_1",
+        "origin": "variant",
+        "prompt": "顺序压入 X、Y、Z，弹出一次后，栈顶是什么？",
+        "kind": "single",
+        "difficulty": "基础理解",
+        "topics": [{"id": "t0", "name": "栈的访问顺序"}],
+        "incorrect_count": 1,
+        "consolidated": false,
+        "revision": 2
+      },
+      "attempts": [
+        {
+          "source": "variant",
+          "at": "2026-12-26T01:30:00Z",
+          "feedback": {
+            "question": {
+              "question_id": "n7",
+              "version": 1,
+              "kind": "single",
+              "prompt": "顺序压入 X、Y、Z，弹出一次后，栈顶是什么？",
+              "options": [{"id": "a", "label": "X"}, {"id": "b", "label": "Y"}, {"id": "c", "label": "Z"}]
+            },
+            "response": ["a"],
+            "result": "incorrect",
+            "reference": ["b"],
+            "explanation": "弹出 Z 后，最后留下的入栈元素是 Y。",
+            "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "条件变式", "breadth": "单知识点"}
+          }
+        },
+        {
+          "source": "redo",
+          "at": "2026-12-26T04:00:00Z",
+          "feedback": {
+            "question": {
+              "question_id": "n7",
+              "version": 1,
+              "kind": "single",
+              "prompt": "顺序压入 X、Y、Z，弹出一次后，栈顶是什么？",
+              "options": [{"id": "a", "label": "X"}, {"id": "b", "label": "Y"}, {"id": "c", "label": "Z"}]
+            },
+            "response": ["b"],
+            "result": "correct",
+            "reference": ["b"],
+            "explanation": "弹出 Z 后，最后留下的入栈元素是 Y。",
+            "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "条件变式", "breadth": "单知识点"}
+          }
+        }
+      ]
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/mistakes/submission0/q0_1/original",
+    "status": 200,
+    "response": {
+      "entry": {
+        "course_id": "stack",
+        "course_version": "v1",
+        "paper_id": "paper0",
+        "version": 1,
+        "submission_id": "submission0",
+        "question_id": "q0_1",
+        "origin": "original",
+        "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+        "kind": "single",
+        "difficulty": "基础理解",
+        "topics": [{"id": "t0", "name": "栈的访问顺序"}],
+        "incorrect_count": 2,
+        "consolidated": true,
+        "revision": 3
+      },
+      "attempts": [
+        {
+          "source": "after_class",
+          "at": "2026-12-26T01:00:00Z",
+          "feedback": {
+            "question": {
+              "question_id": "q0_1",
+              "version": 1,
+              "kind": "single",
+              "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+              "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+            },
+            "response": ["a"],
+            "result": "incorrect",
+            "reference": ["b"],
+            "explanation": "栈顶是最后压入的 B。",
+            "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+          }
+        },
+        {
+          "source": "redo",
+          "at": "2026-12-26T02:00:00Z",
+          "feedback": {
+            "question": {
+              "question_id": "q0_1",
+              "version": 1,
+              "kind": "single",
+              "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+              "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+            },
+            "response": ["a"],
+            "result": "incorrect",
+            "reference": ["b"],
+            "explanation": "栈顶是最后压入的 B。",
+            "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+          }
+        }
+      ]
+    }
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/courses/stack/basic-quiz/submissions/submission0",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "state": "submitted",
+      "submission_id": "submission0",
+      "items": [
+        {
+          "question": {
+            "question_id": "q0_1",
+            "version": 1,
+            "kind": "single",
+            "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+            "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+          },
+          "response": ["a"],
+          "result": "incorrect",
+          "reference": ["b"],
+          "explanation": "栈顶是最后压入的 B。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q0_2",
+            "version": 1,
+            "kind": "judge",
+            "prompt": "栈按后进先出访问。",
+            "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+          },
+          "response": ["a"],
+          "result": "correct",
+          "reference": ["a"],
+          "explanation": "入栈和出栈都在栈顶。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {"question_id": "q0_3", "version": 1, "kind": "essay", "prompt": "说明为什么可以用栈撤销操作。"},
+          "response": "从末尾撤销",
+          "result": "self",
+          "reference": "最近的操作先被撤销。",
+          "explanation": "每次操作入栈，撤销时弹出栈顶并逆向执行。",
+          "topics": [{"id": "t0", "name": "栈的访问顺序", "scene": "scene0", "chapter": null}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      ],
+      "generation": 2
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/courses/banker/basic-quiz/submissions/submission1",
+    "status": 200,
+    "response": {
+      "course_id": "banker",
+      "course_version": "v1",
+      "paper_id": "paper1",
+      "state": "submitted",
+      "submission_id": "submission1",
+      "items": [
+        {
+          "question": {"question_id": "q1_1", "version": 1, "kind": "fill", "prompt": "最大需求为 6，已分配 2，还可能需要多少？用整数回答。"},
+          "response": "4",
+          "result": "correct",
+          "reference": "4",
+          "explanation": "剩余需求为最大需求减已分配量，即 6 − 2 = 4。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q1_2",
+            "version": 1,
+            "kind": "multiple",
+            "prompt": "银行家算法中，哪些量用于计算剩余需求？",
+            "options": [{"id": "a", "label": "最大需求"}, {"id": "b", "label": "已分配量"}, {"id": "c", "label": "进程编号"}]
+          },
+          "response": ["b", "a"],
+          "result": "correct",
+          "reference": ["a", "b"],
+          "explanation": "Need = Max − Allocation。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {
+            "question_id": "q1_3",
+            "version": 1,
+            "kind": "judge",
+            "prompt": "请求量小于可用量就一定可以分配。",
+            "options": [{"id": "a", "label": "对"}, {"id": "b", "label": "错"}]
+          },
+          "response": null,
+          "result": "blank",
+          "reference": ["b"],
+          "explanation": "还需验证需求边界和试分配后的安全性。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        },
+        {
+          "question": {"question_id": "q1_4", "version": 1, "kind": "essay", "prompt": "安全性检查中为什么可以模拟回收资源？"},
+          "response": "假定进程能完成",
+          "result": "self",
+          "reference": "可满足剩余需求的进程能够完成并归还已占用资源。",
+          "explanation": "模拟回收后再检查下一进程，逐步寻找安全序列。",
+          "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+          "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+        }
+      ],
+      "generation": 2
+    },
+    "scenario": "private"
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/mistakes",
+    "status": 200,
+    "response": {"groups": []},
+    "revoked": true
+  },
+  {
+    "actor": "guest",
+    "method": "GET",
+    "path": "/api/mistakes",
+    "status": 403,
+    "response": {"code": "LOGIN_REQUIRED"},
+    "shared": true
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/mistakes",
+    "status": 422,
+    "response": {"code": "INVALID_INPUT"},
+    "query": {"topic_id": "t0"}
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/mistakes",
+    "status": 422,
+    "response": {"code": "INVALID_INPUT"},
+    "query": {"topic_id": "t0", "course_id": "stack"}
+  },
+  {
+    "actor": "studentA",
+    "method": "GET",
+    "path": "/api/mistakes",
+    "status": 422,
+    "response": {"code": "INVALID_INPUT"},
+    "query": {"topic_id": "t0", "course_version": "v1"}
+  },
+  {
+    "actor": "studentA",
+    "method": "POST",
+    "path": "/api/mistakes/submission0/q0_1/original/mark",
+    "status": 200,
+    "response": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "version": 1,
+      "submission_id": "submission0",
+      "question_id": "q0_1",
+      "origin": "original",
+      "prompt": "先压入 A 再压入 B，首次弹出哪个元素？",
+      "kind": "single",
+      "difficulty": "基础理解",
+      "topics": [{"id": "t0", "name": "栈的访问顺序"}],
+      "incorrect_count": 2,
+      "consolidated": true,
+      "revision": 3
+    },
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentA", "Idempotency-Key": "same-mark-unchanged"},
+    "body": {
+      "course_id": "stack",
+      "course_version": "v1",
+      "paper_id": "paper0",
+      "version": 1,
+      "revision": 3,
+      "consolidated": true
+    }
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/mistakes/submission1/q1_4/original",
+    "status": 200,
+    "response": {
+      "entry": {
+        "course_id": "banker",
+        "course_version": "v1",
+        "paper_id": "paper1",
+        "version": 1,
+        "submission_id": "submission1",
+        "question_id": "q1_4",
+        "origin": "original",
+        "prompt": "安全性检查中为什么可以模拟回收资源？",
+        "kind": "essay",
+        "difficulty": "基础理解",
+        "topics": [{"id": "t1", "name": "银行家算法的资源分配"}],
+        "incorrect_count": 0,
+        "consolidated": false,
+        "revision": 1
+      },
+      "attempts": [
+        {
+          "source": "after_class",
+          "at": "2026-12-26T04:00:00Z",
+          "feedback": {
+            "question": {"question_id": "q1_4", "version": 1, "kind": "essay", "prompt": "安全性检查中为什么可以模拟回收资源？"},
+            "response": "假定进程能完成",
+            "result": "self",
+            "reference": "可满足剩余需求的进程能够完成并归还已占用资源。",
+            "explanation": "模拟回收后再检查下一进程，逐步寻找安全序列。",
+            "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+          }
+        }
+      ]
+    }
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/mistakes/submission1/q1_4/original/redo",
+    "status": 200,
+    "response": {"revision": 1, "question": {"question_id": "q1_4", "version": 1, "kind": "essay", "prompt": "安全性检查中为什么可以模拟回收资源？"}}
+  },
+  {
+    "actor": "studentB",
+    "method": "POST",
+    "path": "/api/mistakes/submission1/q1_4/original/redo",
+    "status": 200,
+    "response": {
+      "entry": {
+        "course_id": "banker",
+        "course_version": "v1",
+        "paper_id": "paper1",
+        "version": 1,
+        "submission_id": "submission1",
+        "question_id": "q1_4",
+        "origin": "original",
+        "prompt": "安全性检查中为什么可以模拟回收资源？",
+        "kind": "essay",
+        "difficulty": "基础理解",
+        "topics": [{"id": "t1", "name": "银行家算法的资源分配"}],
+        "incorrect_count": 0,
+        "consolidated": false,
+        "revision": 2
+      },
+      "attempts": [
+        {
+          "source": "after_class",
+          "at": "2026-12-26T04:00:00Z",
+          "feedback": {
+            "question": {"question_id": "q1_4", "version": 1, "kind": "essay", "prompt": "安全性检查中为什么可以模拟回收资源？"},
+            "response": "假定进程能完成",
+            "result": "self",
+            "reference": "可满足剩余需求的进程能够完成并归还已占用资源。",
+            "explanation": "模拟回收后再检查下一进程，逐步寻找安全序列。",
+            "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+          }
+        },
+        {
+          "source": "redo",
+          "at": "2026-12-26T05:00:00Z",
+          "feedback": {
+            "question": {"question_id": "q1_4", "version": 1, "kind": "essay", "prompt": "安全性检查中为什么可以模拟回收资源？"},
+            "response": "模拟完成的进程会释放已分配资源，供其他进程继续使用。",
+            "result": "self",
+            "reference": "可满足剩余需求的进程能够完成并归还已占用资源。",
+            "explanation": "模拟回收后再检查下一进程，逐步寻找安全序列。",
+            "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+          }
+        }
+      ]
+    },
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentB", "Idempotency-Key": "essay-redo-example"},
+    "body": {
+      "course_id": "banker",
+      "course_version": "v1",
+      "paper_id": "paper1",
+      "version": 1,
+      "revision": 1,
+      "answer": {"question_id": "q1_4", "version": 1, "value": "模拟完成的进程会释放已分配资源，供其他进程继续使用。"}
+    }
+  },
+  {
+    "actor": "studentB",
+    "method": "GET",
+    "path": "/api/mistakes/submission1/q1_4/original",
+    "status": 200,
+    "response": {
+      "entry": {
+        "course_id": "banker",
+        "course_version": "v1",
+        "paper_id": "paper1",
+        "version": 1,
+        "submission_id": "submission1",
+        "question_id": "q1_4",
+        "origin": "original",
+        "prompt": "安全性检查中为什么可以模拟回收资源？",
+        "kind": "essay",
+        "difficulty": "基础理解",
+        "topics": [{"id": "t1", "name": "银行家算法的资源分配"}],
+        "incorrect_count": 0,
+        "consolidated": false,
+        "revision": 2
+      },
+      "attempts": [
+        {
+          "source": "after_class",
+          "at": "2026-12-26T04:00:00Z",
+          "feedback": {
+            "question": {"question_id": "q1_4", "version": 1, "kind": "essay", "prompt": "安全性检查中为什么可以模拟回收资源？"},
+            "response": "假定进程能完成",
+            "result": "self",
+            "reference": "可满足剩余需求的进程能够完成并归还已占用资源。",
+            "explanation": "模拟回收后再检查下一进程，逐步寻找安全序列。",
+            "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+          }
+        },
+        {
+          "source": "redo",
+          "at": "2026-12-26T05:00:00Z",
+          "feedback": {
+            "question": {"question_id": "q1_4", "version": 1, "kind": "essay", "prompt": "安全性检查中为什么可以模拟回收资源？"},
+            "response": "模拟完成的进程会释放已分配资源，供其他进程继续使用。",
+            "result": "self",
+            "reference": "可满足剩余需求的进程能够完成并归还已占用资源。",
+            "explanation": "模拟回收后再检查下一进程，逐步寻找安全序列。",
+            "topics": [{"id": "t1", "name": "银行家算法的资源分配", "scene": "scene1", "chapter": "ch2"}],
+            "dimensions": {"difficulty": "基础理解", "importance": "核心", "novelty": "课堂同类题", "breadth": "单知识点"}
+          }
+        }
+      ]
+    }
+  },
+  {
+    "actor": "studentB",
+    "method": "POST",
+    "path": "/api/courses/banker/basic-quiz/submissions/submission1/items/q1_4/bookmark",
+    "status": 200,
+    "response": {
+      "course_id": "banker",
+      "course_version": "v1",
+      "paper_id": "paper1",
+      "version": 1,
+      "submission_id": "submission1",
+      "question_id": "q1_4",
+      "origin": "original",
+      "prompt": "安全性检查中为什么可以模拟回收资源？",
+      "kind": "essay",
+      "difficulty": "基础理解",
+      "topics": [{"id": "t1", "name": "银行家算法的资源分配"}],
+      "incorrect_count": 0,
+      "consolidated": false,
+      "revision": 2
+    },
+    "headers": {"Origin": "https://example.test", "X-CSRF-Token": "fixture-studentB", "Idempotency-Key": "essay-save-again"},
+    "body": {"course_id": "banker", "course_version": "v1", "paper_id": "paper1", "version": 1}
+  }
+]

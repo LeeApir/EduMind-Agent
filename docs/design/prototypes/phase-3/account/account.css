@@ -1,0 +1,66 @@
+#rail {position:fixed;height:100dvh}
+body:not(.wide) #fold{visibility:hidden}
+#rail .identity b{pointer-events:none}
+#user span {overflow:hidden;text-overflow:ellipsis}
+#menu{left:calc(var(--rail) + 10px);bottom:20px;width:204px}
+#who{padding:9px 13px 12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#studio{padding-top:clamp(32px,6vh,70px)}
+#tools{gap:8px}
+#tools button{margin-left:10px}
+#auth{--blue:#3658db;--muted:#61708b;width:min(432px,calc(100vw - 28px));max-width:100%;max-height:calc(100dvh - 24px);padding:0 36px 24px;isolation:isolate;border-radius:24px;border:1px solid #fff;color:var(--ink);box-shadow:0 20px 80px #0f20432b,0 3px 15px #1b31500a}
+dialog[open]{animation:enter .2s ease-out}
+@keyframes enter{from{opacity:0;transform:translateY(7px) scale(.99)}}
+body:has(dialog[open]){overflow:hidden}
+dialog::backdrop{background:rgba(22,36,66,.22);backdrop-filter:blur(4px)}
+.close{position:absolute;right:12px;top:12px;z-index:1;color:#62708b;border-radius:50%}
+body:has(#auth[open]) #brand{opacity:.18}
+.close:hover{background:#e8effc}
+.mast{margin:0 -36px;min-height:91px;display:grid;place-items:center;position:relative;background:linear-gradient(180deg,#edf3ff,#fff);padding-top:16px}
+.leaves{position:absolute;width:100%;height:100%;color:#dae6ff;mask-image:linear-gradient(90deg,transparent,#000 19% 81%,transparent)}
+#wordmark{display:flex;align-items:center;gap:8px;font:700 28px/1 system-ui,sans-serif;letter-spacing:-1.25px;z-index:0}
+#wordmark span{color:var(--blue)}
+#wordmark .mark{width:37px}
+.tabs{display:flex;position:relative;border-bottom:1px solid var(--line);margin:0 0 24px}
+.tabs button{flex:1;border-radius:8px;font-size:17px;font-weight:550;color:var(--muted);padding:10px 0 13px}
+.tabs button[aria-pressed=true]{color:var(--blue);font-weight:650}
+.tabs::after{position:absolute;content:"";height:3px;border-radius:3px;bottom:-1px;width:46px;left:calc(25% - 23px);background:var(--blue);transition:left var(--motion)}
+.registering .tabs::after{left:calc(75% - 23px)}
+.field+.field{margin-top:17px}
+.field label{display:block;font-size:14px;font-weight:550;margin-bottom:7px}
+.box{display:flex;align-items:center;border-radius:11px;border:1px solid #d5deed;padding:0 0 0 14px;color:#7584a0;gap:10px;background:white;transition:box-shadow .15s,border-color .15s}
+.box:focus-within{border-color:#6788ee;box-shadow:0 0 0 3px #edf2ff;color:var(--blue)}
+.box input{width:0;min-width:0;flex:1;border:none;padding:0 8px 0 0;color:var(--ink);height:46px;font-size:15px}
+.reveal{width:44px;height:44px;flex:none;color:#70809a}
+.field small{display:block;margin-top:5px;color:#b33325}
+.box:has([aria-invalid=true]){border-color:#d66d63}
+.options{display:flex;align-items:center;justify-content:space-between;margin:16px 0 21px;font-size:14px}
+.options label{display:flex;gap:8px;align-items:center;color:#455471;cursor:pointer}
+.options input{width:16px;height:16px;accent-color:var(--blue);padding:0;margin:0;cursor:pointer}
+.options input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#fill{color:var(--blue);font-size:13px;padding:2px}
+#fill:hover{text-decoration:underline}
+#keep{margin:-6px 0 16px;font-size:13px;color:var(--muted)}
+#submit{width:100%;height:46px;font-size:16px;font-weight:600;border-radius:11px;box-shadow:0 4px 10px #2547ca1c}
+.demo{font-size:12px;color:#62718a;text-align:center;margin-top:16px}
+#info dl{display:grid;grid-template-columns:auto 1fr;gap:15px;margin:24px 0 4px}
+#info dt{color:var(--dim)}
+#info dd{margin:0;text-align:right}
+output.shown{bottom:34px;width:max-content;max-width:88vw}
+@media(max-height:690px),(max-width:500px){
+ #auth{padding:0 24px 16px;border-radius:18px}
+ .mast{min-height:68px;margin:0 -24px;padding-top:10px}
+ #wordmark{font-size:24px}
+ #wordmark .mark{width:31px}
+ .tabs{margin-bottom:16px}
+ .tabs button{padding:8px 0}
+ .field+.field{margin-top:12px}
+ .options{margin:12px 0 16px}
+ .demo{margin-top:12px}
+ .box input{font-size:16px;height:43px}
+}
+@media(max-width:760px){
+ body:not(.wide) #rail{height:62px}
+ #studio{padding-top:78px}
+ #menu{left:10px;bottom:76px;width:192px}
+}
+@media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}

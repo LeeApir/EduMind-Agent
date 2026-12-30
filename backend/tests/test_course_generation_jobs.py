@@ -7,6 +7,7 @@ import threading
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from uuid import UUID, uuid4
 
 import pytest
@@ -14,11 +15,13 @@ import test_free_course_api
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import SQLAlchemyError
+from test_accounts import credentials
 from test_free_course_api import dbwork
 
 from app.main import app
+from app.models.auth import User
 from app.models.course_generation_job import CourseGenerationJob
-from app.services import course_generation_jobs
+from app.services import course_generation_jobs, course_handouts
 from app.services.provider_gateway import (
     OutputFailureReason,
     ProviderError,
@@ -266,23 +269,32 @@ def setup(monkeypatch) -> Iterator[tuple[ReplayAdapter, list]]:
 
     # A TestClient may close after classroom completion but before the parallel
     # queue polls. Finish this fixture's pending work with its own fake adapter.
-    from app.services.course_handouts import dispatch
-
     async def drain(sessions):
         adapter.handout_release.set()
-        while await dispatch(sessions):
+        while await course_handouts.dispatch(sessions):
             pass
 
     dbwork(drain)
 
 
 def guest(client):
-    created = client.post("/api/auth/guest")
-    assert created.status_code == 201
+    origin = str(client.base_url).rstrip("/")
+    created = client.post("/api/auth/guest", headers={"Origin": origin})
+    assert created.status_code == 201, created.text
     return {
+        "Origin": origin,
         "X-CSRF-Token": created.json()["csrf_token"],
         "Idempotency-Key": str(uuid4()),
     }
+
+
+def account(client, login=None):
+    if login is None:
+        login = credentials(uuid4().hex)
+    headers = guest(client)
+    registered = client.post("/api/auth/register", headers=headers, json=login)
+    assert registered.status_code == 201, registered.text
+    return {**headers, "X-CSRF-Token": registered.json()["csrf_token"]}
 
 
 def submit(client, headers, goal=GOAL):
@@ -310,7 +322,7 @@ def test_concurrent_submission_and_atomic_private_publication(setup, monkeypatch
             "mode": "dynamic",
             "om_generation_available": True,
         }
-        headers = guest(client)
+        headers = account(client)
         with ThreadPoolExecutor(max_workers=2) as pool:
             first, second = pool.map(lambda _: submit(client, headers), range(2))
         assert {first.status_code, second.status_code} == {200, 202}
@@ -331,7 +343,7 @@ def test_concurrent_submission_and_atomic_private_publication(setup, monkeypatch
         assert submit(client, headers, "同一键下的另一个目标").status_code == 409
         with TestClient(app, base_url="https://testserver") as other:
             assert other.get(URL).status_code == 401
-            guest(other)
+            account(other)
             assert other.get(URL).json() == []
             assert other.get(path).status_code == 404
             assert other.get(f"/api/free-courses/{course_id}").status_code == 404
@@ -376,7 +388,7 @@ def test_course_plan_and_checkpoints_survive_reload(
     adapter.fail_at = 2
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", str(limit))
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         course_id = submit(client, headers).json()["course_id"]
         path = f"{URL}/{course_id}"
         done = wait_for(client, path, lambda job: job["status"] in TERMINAL)
@@ -443,7 +455,7 @@ def test_disabled_commands_log_only_owned_usage(setup, monkeypatch, caplog):
     adapter.failure = "missing-columns"
     adapter.handout_failure = True
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         path = submit(client, headers).headers["Location"]
         wait_for(client, path, lambda job: job["status"] == "failed")
         handout = wait_for(client, path + "/handout", lambda h: h["status"] == "failed")
@@ -452,7 +464,7 @@ def test_disabled_commands_log_only_owned_usage(setup, monkeypatch, caplog):
         counts = len(builds), len(adapter.calls), len(adapter.handout_calls)
         caplog.clear()
         with TestClient(app, base_url="https://testserver") as other:
-            foreign = guest(other)
+            foreign = account(other)
             for suffix, action, original in (
                 ("/resume", "resume", before["error_code"]),
                 ("/handout/retry", "handout_retry", handout["error"]),
@@ -474,7 +486,7 @@ def test_input_budget_stops_before_any_provider_dispatch(setup, monkeypatch, cap
     adapter, _ = setup
     monkeypatch.setenv("EDUMIND_OM_MAX_PROMPT_BYTES", "1")
     with TestClient(app, base_url="https://testserver") as client:
-        response = submit(client, guest(client))
+        response = submit(client, account(client))
         failed = wait_for(
             client, response.headers["Location"], lambda job: job["status"] == "failed"
         )
@@ -503,7 +515,7 @@ def test_failure_is_persisted_without_a_course(setup, failure, stage, code, call
     adapter, _ = setup
     adapter.failure = failure
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         accepted = submit(client, headers)
         path = accepted.headers["Location"]
         course_id = accepted.json()["course_id"]
@@ -520,7 +532,7 @@ def test_shutdown_interrupts_active_job_and_reopen_does_not_dispatch_again(setup
     adapter, builds = setup
     adapter.pause = "outline"
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         accepted = submit(client, headers)
         path = accepted.headers["Location"]
         course_id = accepted.json()["course_id"]
@@ -542,7 +554,7 @@ def test_expired_claim_is_visible_and_reconciled_without_a_provider_call(setup):
     adapter, builds = setup
     # A request without the app lifespan persists the queued job for a simulated dead worker.
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     accepted = submit(client, headers)
     path = accepted.headers["Location"]
     job_id = UUID(accepted.json()["job_id"])
@@ -583,32 +595,42 @@ def test_catalog_default_and_csrf_requirements(setup, monkeypatch):
     monkeypatch.setenv("EDUMIND_PRODUCT_MODE", "catalog_only")
     with TestClient(app, base_url="https://testserver") as client:
         assert client.get("/api/runtime").json() == {"mode": "catalog_only"}
-        headers = guest(client)
+        headers = account(client)
         assert submit(client, headers).status_code == 409
-        assert submit(client, {"Idempotency-Key": headers["Idempotency-Key"]}).status_code == 403
+        for missing in ("Origin", "X-CSRF-Token"):
+            incomplete = {name: value for name, value in headers.items() if name != missing}
+            rejected = submit(client, incomplete)
+            assert rejected.status_code == 403 and rejected.json()["code"] == "CSRF_FAILED"
     monkeypatch.setenv("EDUMIND_PRODUCT_MODE", "dynamic")
     monkeypatch.delenv("EDUMIND_OM_GENERATION_DEV")
     with TestClient(app, base_url="https://testserver", cookies=dict(client.cookies)) as disabled:
         assert disabled.get("/api/runtime").json() == {"mode": "dynamic"}
         assert submit(disabled, headers).status_code == 409
+    monkeypatch.setenv("EDUMIND_OM_GENERATION_DEV", "1")
+    with TestClient(app, base_url="https://testserver") as visitor:
+        rejected = submit(visitor, guest(visitor))
+        assert rejected.status_code == 403 and rejected.json()["code"] == "LOGIN_REQUIRED"
     assert not builds and not adapter.calls
 
 
-def test_local_workspace_shares_new_generation_between_browsers(setup, monkeypatch):
+def test_local_workspace_requires_login_to_reopen_generated_course(setup):
     address = "https://127.0.0.1:5217"
-    with TestClient(app, base_url=address) as original:
-        identity = original.post("/api/auth/guest").json()["user"]["id"]
-    monkeypatch.setattr(app.state, "local_workspace_owner", UUID(identity), raising=False)
+    login = credentials(uuid4().hex)
     local = ("127.0.0.1", 32400)
     with (
         TestClient(app, base_url=address, client=local) as first,
         TestClient(app, base_url=address, client=local) as reopened,
     ):
-        result = submit(first, guest(first))
+        result = submit(first, account(first, login))
         assert result.status_code == 202
         course_id = result.json()["course_id"]
-        guest(reopened)
-        done = wait_for(reopened, f"{URL}/{course_id}", lambda job: job["status"] in TERMINAL)
+        path = f"{URL}/{course_id}"
+        assert reopened.get(path).status_code == 401
+        headers = guest(reopened)
+        assert reopened.get(path).status_code == 403
+        logged_in = reopened.post("/api/auth/login", json=login, headers=headers)
+        assert logged_in.status_code == 200, logged_in.text
+        done = wait_for(reopened, path, lambda job: job["status"] in TERMINAL)
         assert done["status"] == "succeeded"
         assert reopened.get(f"/api/free-courses/{course_id}").status_code == 200
 
@@ -648,7 +670,7 @@ def test_resume_from_persisted_prefix_and_idempotent_owner_only_command(setup, m
     adapter.fail_at = 2
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "9")
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         course_id = submit(client, headers).json()["course_id"]
         path = f"{URL}/{course_id}"
         failed = wait_for(client, path, lambda job: job["status"] == "failed")
@@ -676,7 +698,7 @@ def test_resume_from_persisted_prefix_and_idempotent_owner_only_command(setup, m
         TestClient(app, base_url="https://testserver") as other,
     ):
         action = f"{path}/resume"
-        assert other.post(action, headers=guest(other)).status_code == 404
+        assert other.post(action, headers=account(other)).status_code == 404
         assert reopened.post(action, headers={"Idempotency-Key": "resume"}).status_code == 403
         resumed = {**headers, "Idempotency-Key": "resume"}
         start = reopened.post(action, headers=resumed)
@@ -711,7 +733,7 @@ def test_simulation_resume_feeds_back_only_the_failed_scene(setup, monkeypatch, 
     reason = "SIMULATION_OUTPUT_TRUNCATED" if truncated else "SIMULATION_JS_SYNTAX_ERROR"
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "21")
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         course_id = submit(client, headers).json()["course_id"]
         path = f"{URL}/{course_id}"
         failed = wait_for(client, path, lambda job: job["status"] == "failed")
@@ -766,7 +788,7 @@ def test_resume_does_not_dispatch_with_insufficient_budget_or_unknown_result(
     adapter.fail_at = 2
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", str(limit))
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         course_id = submit(client, headers).json()["course_id"]
         path = f"{URL}/{course_id}"
         failed = wait_for(client, path, lambda job: job["status"] == "failed")
@@ -782,7 +804,7 @@ def test_old_preflight_issues_are_rechecked_without_model_dispatch(setup, monkey
     adapter.scene_types = ["slide", "interactive"]
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "5")
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         cid = submit(client, headers).json()["course_id"]
         path = f"{URL}/{cid}"
         failed = wait_for(client, path, lambda job: job["status"] == "failed")
@@ -810,7 +832,7 @@ def test_persisted_classroom_prefix_is_readable_before_publication(setup):
     adapter.pause = "scene-content"
     adapter.pause_order = 2
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         created = submit(client, headers)
         course_id = created.json()["course_id"]
         path = f"{URL}/{course_id}"
@@ -840,7 +862,7 @@ def test_persisted_classroom_prefix_is_readable_before_publication(setup):
                 assert reopened.get(classroom_path).json() == payload
             with TestClient(app, base_url="https://testserver") as other:
                 assert other.get(classroom_path).status_code == 401
-                guest(other)
+                account(other)
                 assert other.get(classroom_path).status_code == 404
         finally:
             adapter.release.set()
@@ -872,7 +894,7 @@ def test_restart_after_committed_scene_resumes_without_unknown_dispatch(
 
     monkeypatch.setattr(course_generation_jobs, "run_engine", pause_after_first)
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         course_id = submit(client, headers).json()["course_id"]
         path = f"{URL}/{course_id}"
         wait_for(client, path, lambda job: job["progress"] and job["progress"]["completed"] == 1)
@@ -905,7 +927,7 @@ def test_restart_during_unknown_model_request_preserves_readable_prefix(setup):
     adapter.pause = "scene-content"
     adapter.pause_order = 2
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         course_id = submit(client, headers).json()["course_id"]
         path = f"{URL}/{course_id}"
         wait_for(client, path, lambda job: job["progress"] and job["progress"]["calls_used"] == 4)
@@ -923,7 +945,7 @@ def test_restart_during_unknown_model_request_preserves_readable_prefix(setup):
 def test_retired_claim_cannot_modify_resumed_job(setup):
     client = TestClient(app, base_url="https://testserver")
     try:
-        headers = guest(client)
+        headers = account(client)
         created = submit(client, headers).json()
         job_id = UUID(created["job_id"])
 
@@ -955,12 +977,72 @@ def test_retired_claim_cannot_modify_resumed_job(setup):
         client.close()
 
 
+@pytest.mark.parametrize(
+    ("kind", "change_during_render"),
+    [("account", False), ("guest", False), ("legacy", False), ("guest", True), ("legacy", True)],
+)
+def test_legacy_handout_dispatch_requires_account(setup, monkeypatch, kind, change_during_render):
+    adapter, _ = setup
+    # Avoid lifespan workers so the test controls when the queue can be claimed.
+    with closing(TestClient(app, base_url="https://testserver")) as client:
+        created = submit(client, account(client))
+        assert created.status_code == 202, created.text
+        job_id = UUID(created.json()["job_id"])
+        owner = UUID(client.get("/api/auth/me").json()["id"])
+
+    async def work(sessions):
+        async def change_identity():
+            async with sessions.begin() as db:
+                user = await db.get(User, owner)
+                user.kind, user.is_guest = kind, True
+                user.identifier = user.identifier_key = user.password_hash = None
+
+        async def read_handout():
+            async with sessions() as db:
+                job = await db.get(CourseGenerationJob, job_id)
+                return job.progress["handout"]
+
+        renders = []
+        render = course_handouts.render
+
+        async def track_render(job):
+            renders.append(job.id)
+            if change_during_render:
+                await change_identity()
+            return await render(job)
+
+        try:
+            async with sessions.begin() as db:
+                claim = await course_generation_jobs._claim(db)
+                assert claim.id == job_id
+            await course_generation_jobs._execute(sessions, claim)
+            queued = await read_handout()
+            assert queued["status"] == "queued" and not adapter.handout_calls
+
+            if kind != "account" and not change_during_render:
+                await change_identity()
+            monkeypatch.setattr(course_handouts, "render", track_render)
+            assert await course_handouts.dispatch(sessions) is (kind == "account")
+            assert len(adapter.handout_calls) == int(kind == "account")
+            assert renders == ([job_id] if kind == "account" or change_during_render else [])
+            handout = await read_handout()
+            if kind == "account":
+                assert handout["status"] == "ready" and handout["calls"] == 1
+            else:
+                assert handout == queued
+        finally:
+            async with sessions.begin() as db:
+                await db.execute(delete(User).where(User.id == owner))
+
+    dbwork(work)
+
+
 def test_handout_first_survives_classroom_failure_and_reopen(setup):
     adapter, _ = setup
     adapter.pause = "scene-content"
     adapter.failure = "engine"
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         job = submit(client, headers).headers["Location"]
         path = job + "/handout"
         ready = wait_for(client, path, lambda b: b["status"] == "ready")
@@ -972,7 +1054,7 @@ def test_handout_first_survives_classroom_failure_and_reopen(setup):
         assert client.get(path).json() == ready
         with TestClient(app, base_url="https://testserver") as other:
             assert other.get(path).status_code == 401
-            assert other.post(path + "/retry", headers=guest(other)).status_code == 404
+            assert other.post(path + "/retry", headers=account(other)).status_code == 404
             assert other.get(path).status_code == 404
         cookies = dict(client.cookies)
     with TestClient(app, base_url="https://testserver", cookies=cookies) as client:
@@ -989,7 +1071,7 @@ def test_handout_retry_after_publication_is_single_flight(setup, caplog):
     adapter, _ = setup
     adapter.handout_pause = adapter.handout_failure = True
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         job = submit(client, headers).headers["Location"]
         path = job + "/handout"
         wait_for(client, job, lambda j: j["status"] == "succeeded")
@@ -1029,7 +1111,7 @@ def test_handout_preserves_classroom_budget(setup, monkeypatch, caplog):
     adapter, _ = setup
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "3")
     with TestClient(app, base_url="https://testserver") as client:
-        path = submit(client, guest(client)).headers["Location"]
+        path = submit(client, account(client)).headers["Location"]
         wait_for(client, path, lambda j: j["status"] == "succeeded")
         branch = wait_for(client, path + "/handout", lambda b: b["status"] == "failed")
         assert branch["error"] == "BUDGET"
@@ -1043,7 +1125,7 @@ def test_unknown_handout_is_not_replayed_on_restart(setup):
     adapter, _ = setup
     adapter.handout_pause = True
     with TestClient(app, base_url="https://testserver") as client:
-        path = submit(client, guest(client)).headers["Location"]
+        path = submit(client, account(client)).headers["Location"]
         wait_for(client, path, lambda j: j["status"] == "succeeded")
         wait_for(client, path + "/handout", lambda h: h["status"] == "running")
         cookies = dict(client.cookies)
@@ -1052,6 +1134,28 @@ def test_unknown_handout_is_not_replayed_on_restart(setup):
         assert state["error"] == "UNKNOWN_RESULT"
         assert state["calls_used"] == len(adapter.handout_calls) == 1
         assert client.get(path).json()["status"] == "succeeded"
+
+    # After verifying restart behavior, settle this fake request so it cannot
+    # occupy a shared provider slot in subsequent tests using the same database.
+    async def settle_fixture(sessions):
+        from app.services.course_step_settlement import TerminalReceipt, settle_dispatch
+        from app.services.course_step_store import one
+
+        async with sessions.begin() as db:
+            loss = await one(db, """
+                SELECT r.attempt_id, r.reserved_bytes
+                FROM om_legacy_dispatches l JOIN om_run_settlements r USING (attempt_id)
+                JOIN om_course_jobs j ON j.id=l.job_id
+                WHERE j.course_id=:course AND l.branch='handout' AND r.dispatch_state='unknown'
+            """, course=UUID(path.rsplit("/", 1)[-1]))
+            if loss is not None:
+                await settle_dispatch(
+                    db, loss["attempt_id"], TerminalReceipt(
+                        "provider_terminal", 1, loss["reserved_bytes"], 26,
+                    ),
+                )
+
+    dbwork(settle_fixture)
 
 
 def test_shared_branch_limits_include_prior_attempt_bytes():
@@ -1091,7 +1195,7 @@ def test_truncated_handout_waits_for_manual_retry_then_repairs(setup, monkeypatc
 
     monkeypatch.setattr(adapter, "generate_text", respond)
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         job = submit(client, headers).headers["Location"]
         path = job + "/handout"
         failed = wait_for(client, path, lambda h: h["status"] == "failed")
@@ -1139,7 +1243,7 @@ def test_playback_diagnostic_is_private_and_persisted(setup, monkeypatch, caplog
 
         monkeypatch.setattr(course_generation_jobs, "run_engine", wrong_binding)
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         path = submit(client, headers).headers["Location"]
         failed = wait_for(client, path, lambda job: job["status"] in TERMINAL)
         assert failed["status"] == "failed" and failed["progress"]["completed"] == 1
@@ -1156,7 +1260,7 @@ def test_playback_diagnostic_is_private_and_persisted(setup, monkeypatch, caplog
             assert len(projection["classroom"]["scenes"]) == 1
             assert reader.get(URL).json()[0]["diagnostic"] == diagnostic
         with TestClient(app, base_url="https://testserver") as stranger:
-            guest(stranger)
+            account(stranger)
             assert stranger.get(path + "/classroom").status_code == 404
         assert adapter.calls == calls
 
@@ -1168,7 +1272,7 @@ def test_diagnostic_repairs_only_the_failed_scene(setup, stop, length, repeat):
     adapter.fail_at = stop
     adapter.failure = "missing-columns"
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         path = submit(client, headers).headers["Location"]
         failed = wait_for(client, path, lambda job: job["status"] == "failed")
         assert failed["progress"]["completed"] == stop - 1
@@ -1225,7 +1329,7 @@ def test_historical_artifact_failure_does_not_guess_repair(setup):
     adapter.scene_types = ["slide", "slide", "quiz"]
     adapter.failure, adapter.fail_at = "missing-columns", 2
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         path = submit(client, headers).headers["Location"]
         failed = wait_for(client, path, lambda job: job["status"] == "failed")
 
@@ -1250,7 +1354,7 @@ def test_action_repair_targets_actions_of_same_scene(setup):
     adapter.scene_types = ["slide", "slide", "quiz"]
     adapter.failure, adapter.fail_at = "invalid-action", 2
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         path = submit(client, headers).headers["Location"]
         failed = wait_for(client, path, lambda job: job["status"] == "failed")
         assert failed["diagnostic"]["reason"] == "INVALID_ACTION_TARGET"
@@ -1275,7 +1379,7 @@ def test_shared_budget_matches_classroom_and_handout_commands(setup, monkeypatch
     # budget, independently of the relative speed of Node and the handout worker.
     adapter.pause, adapter.pause_order = "scene-content", 1
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         path = submit(client, headers).headers["Location"]
         try:
             handout = wait_for(client, path + "/handout", lambda job: job["status"] == "failed")
@@ -1355,7 +1459,7 @@ def test_resume_input_budget_message(setup, monkeypatch):
     adapter.scene_types = ["slide", "slide", "quiz"]
     adapter.failure, adapter.fail_at = "missing-columns", 2
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         path = submit(client, headers).headers["Location"]
         wait_for(client, path, lambda job: job["status"] == "failed")
         wait_for(client, path + "/handout", lambda job: job["status"] == "ready")
@@ -1376,7 +1480,7 @@ def test_widget_failure_diagnostics_and_same_scene_action_repair(setup, caplog):
     adapter, _ = setup
     configure_widget_repair(adapter)
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         path = submit(client, headers).headers["Location"]
         failed = wait_for(client, path, lambda job: job["status"] == "failed")
         saved = client.get(path + "/classroom").json()["classroom"]
@@ -1427,7 +1531,7 @@ def test_widget_failure_diagnostics_and_same_scene_action_repair(setup, caplog):
         ) as reopened:
             assert reopened.get(path + "/classroom").json() == current
         with TestClient(app, base_url="https://testserver") as other:
-            guest(other)
+            account(other)
             assert other.get(path + "/classroom").status_code == 404
 
 
@@ -1452,7 +1556,7 @@ def test_table_precision_diagnostic_is_saved_before_action_dispatch(setup, monke
 
     monkeypatch.setattr(adapter, "generate_text", reply)
     with TestClient(app, base_url="https://testserver") as client:
-        headers = guest(client)
+        headers = account(client)
         path = submit(client, headers).headers["Location"]
         failed = wait_for(client, path, lambda job: job["status"] == "failed")
         assert failed["stage"] == "scene-content"
@@ -1487,7 +1591,7 @@ def test_skill_mode_requires_both_gates(setup, monkeypatch, enabled, selected):
     monkeypatch.setattr(course_generation_jobs, "_claim", no_claim)
     with TestClient(app, base_url="https://testserver") as client:
         assert bool(client.get("/api/runtime").json().get("procedural_skill_available")) == enabled
-        headers = guest(client)
+        headers = account(client)
         result = client.post(
             URL, headers=headers, json={"goal": GOAL, "task_engine_mode": selected}
         )
@@ -1557,7 +1661,9 @@ def test_isolated_step_worker_persists_ninth_content_and_teachable_prefix(setup)
     adapter.fail_at = 9
     adapter.failure = "invalid-action"
     client = TestClient(app, base_url="https://testserver")
-    course, scope, auth, run = prepare_step_fixture(client, guest(client), adapter, automatic=False)
+    course, scope, auth, run = prepare_step_fixture(
+        client, account(client), adapter, automatic=False
+    )
     assert run()
     path = f"{URL}/{course}"
     view = client.get(path + "/classroom", headers={"X-Course-Protocol": "2"}).json()
@@ -1604,7 +1710,7 @@ def test_step_worker_publishes_all_scenes_or_isolates_unknown(setup, unknown):
         adapter.fail_at = 1
         adapter.failure = "timeout"
     client = TestClient(app, base_url="https://testserver")
-    course, _, auth, run = prepare_step_fixture(client, guest(client), adapter)
+    course, _, auth, run = prepare_step_fixture(client, account(client), adapter)
     assert run()
     path = f"{URL}/{course}"
     headers = {"X-Course-Protocol": "2"}
@@ -1650,7 +1756,7 @@ def test_step_resume_rebuilds_only_ninth_action_and_keeps_course_identity(setup)
     adapter.scene_types = ["slide"] * 10
     adapter.fail_at, adapter.failure = 9, "invalid-action"
     client = TestClient(app, base_url="https://testserver")
-    session = guest(client)
+    session = account(client)
     course, scope, _, run = prepare_step_fixture(client, session, adapter, automatic=False)
     headers = {"X-Course-Protocol": "2"}
     path = f"{URL}/{course}/classroom"
@@ -1711,7 +1817,7 @@ def test_step_resume_restores_only_missing_work(setup, monkeypatch, fault):
     adapter, _ = setup
     adapter.scene_types = ["slide", "quiz"]
     client = TestClient(app, base_url="https://testserver")
-    session = guest(client)
+    session = account(client)
     calls = []
     original_reply = adapter.generate_text
     original_publish = worker.save_generated_classroom
@@ -1791,7 +1897,7 @@ def test_step_handout_retry_does_not_change_classroom_revision(setup):
     adapter, _ = setup
     adapter.handout_failure = True
     client = TestClient(app, base_url="https://testserver")
-    session = guest(client)
+    session = account(client)
     course, _, _, run = prepare_step_fixture(client, session, adapter)
     assert run() and run("handout")
     headers = {"X-Course-Protocol": "2"}
@@ -1819,7 +1925,7 @@ def test_step_busy_branch_stays_queued_until_slot_released(setup, monkeypatch, f
 
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    course, scope, auth, run = prepare_step_fixture(client, guest(client), adapter)
+    course, scope, auth, run = prepare_step_fixture(client, account(client), adapter)
     headers = {"X-Course-Protocol": "2"}
     path = f"{URL}/{course}"
     second = "handout" if first == "classroom" else "classroom"
@@ -1905,7 +2011,7 @@ def test_step_resume_at_exact_limit_reuses_local_work(
     limit = 1 + 2 * scenes
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", str(limit))
     client = TestClient(app, base_url="https://testserver")
-    session = guest(client)
+    session = account(client)
     trial = worker.StepTrialLimits(limit, 2 * 1024 * 1024, 3 * 1024 * 1024)
     course, scope, auth, run = prepare_step_fixture(
         client, session, adapter, step_trial=trial if policy == "step" else None,
@@ -1981,7 +2087,7 @@ def test_step_rejected_actions_still_require_dispatch(setup, monkeypatch):
     adapter.failure = "invalid-action"
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "3")
     client = TestClient(app, base_url="https://testserver")
-    session = guest(client)
+    session = account(client)
     course, _, _, run = prepare_step_fixture(client, session, adapter, automatic=False)
     assert run()
     job = client.get(f"{URL}/{course}", headers={"X-Course-Protocol": "2"}).json()
@@ -2002,7 +2108,7 @@ def test_handout_waits_for_classroom_admission_at_exact_limit(setup, monkeypatch
     if scenes == 1:
         monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "4")
     client = TestClient(app, base_url="https://testserver")
-    session = guest(client)
+    session = account(client)
     course, scope, auth, run = prepare_step_fixture(client, session, adapter, automatic=False)
     path = f"{URL}/{course}"
     headers = {"X-Course-Protocol": "2"}
@@ -2076,7 +2182,7 @@ def test_handout_rechecks_budget_after_action_rejection(setup, monkeypatch):
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "4")
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    session = guest(client)
+    session = account(client)
     course, _, _, run = prepare_step_fixture(client, session, adapter, automatic=False)
     path = f"{URL}/{course}"
     headers = {"X-Course-Protocol": "2"}
@@ -2119,7 +2225,7 @@ def test_step_terminal_evidence(setup, caplog, code, expected):
 
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    session = guest(client)
+    session = account(client)
     course, _, auth, run = prepare_step_fixture(client, session, adapter)
     errors = {
         "balance": ProviderError(ProviderErrorCode.RATE_LIMITED,
@@ -2186,7 +2292,7 @@ def test_step_terminal_evidence(setup, caplog, code, expected):
 def test_step_missing_usage_does_not_discard_valid_result(setup):
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    course, _, _, run = prepare_step_fixture(client, guest(client), adapter)
+    course, _, _, run = prepare_step_fixture(client, account(client), adapter)
     reply = adapter.generate_text
 
     async def partial(request):
@@ -2207,7 +2313,7 @@ def test_step_interruption_either_side_of_dispatch(setup, monkeypatch, sent):
 
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    session = guest(client)
+    session = account(client)
     course, _, auth, run = prepare_step_fixture(client, session, adapter)
 
     async def interrupt(*args):
@@ -2242,7 +2348,7 @@ def test_step_auto_retry_only_failed_step(setup, monkeypatch, target):
     monkeypatch.setattr("app.services.course_step_retry.random.uniform", lambda *_: 0)
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    course, _, _, run = prepare_step_fixture(client, guest(client), adapter)
+    course, _, _, run = prepare_step_fixture(client, account(client), adapter)
     reply = adapter.generate_text
     sequence = []
     expected = ["outline", "content", "actions", "handout"]
@@ -2274,7 +2380,7 @@ def test_step_one_correction_preserves_content_binding(setup, monkeypatch, failu
     adapter, _ = setup
     adapter.fail_at, adapter.failure = 1, failure
     client = TestClient(app, base_url="https://testserver")
-    course, _, _, run = prepare_step_fixture(client, guest(client), adapter)
+    course, _, _, run = prepare_step_fixture(client, account(client), adapter)
     reply = adapter.generate_text
 
     async def incorrect(request):
@@ -2308,7 +2414,7 @@ def test_step_retry_wait_bound_and_manual_command(setup, monkeypatch, mode):
         monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "1")
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    session = guest(client)
+    session = account(client)
     course, scope, auth, run = prepare_step_fixture(client, session, adapter)
     path = f"{URL}/{course}"
     headers = {"X-Course-Protocol": "2"}
@@ -2374,7 +2480,7 @@ def test_step_long_course_renews_through_backoff_and_dispatch(setup, monkeypatch
     adapter, _ = setup
     adapter.scene_types = ["slide"] * 4
     client = TestClient(app, base_url="https://testserver")
-    course, scope, auth, _ = prepare_step_fixture(client, guest(client), adapter)
+    course, scope, auth, _ = prepare_step_fixture(client, account(client), adapter)
     monkeypatch.setattr(worker, "RENEW_SECONDS", 0.025)
     assert worker.Timeouts == {"outline": 300, "content": 300, "actions": 90,
                                "assemble": 30, "publish": 30, "handout": 180}
@@ -2436,7 +2542,7 @@ def test_step_execution_fence(setup, monkeypatch, fault, caplog):
 
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    course, scope, auth, _ = prepare_step_fixture(client, guest(client), adapter)
+    course, scope, auth, _ = prepare_step_fixture(client, account(client), adapter)
     monkeypatch.setattr(worker, "RENEW_SECONDS", 0.05)
     if fault == "hang":
         monkeypatch.setitem(worker.Timeouts, "outline", 2)
@@ -2495,7 +2601,7 @@ def test_step_output_size_limit_never_retries(setup, handout):
 
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    course, _, _, run = prepare_step_fixture(client, guest(client), adapter)
+    course, _, _, run = prepare_step_fixture(client, account(client), adapter)
     if handout:
         assert run()
     calls = []
@@ -2522,7 +2628,7 @@ def test_completed_empty_response_keeps_usage(setup, monkeypatch, body):
     monkeypatch.setattr("app.services.course_step_retry.random.uniform", lambda *_: 0)
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    course, _, auth, run = prepare_step_fixture(client, guest(client), adapter)
+    course, _, auth, run = prepare_step_fixture(client, account(client), adapter)
 
     def handler(request):
         return httpx.Response(200, json=deep.response(body))
@@ -2554,7 +2660,7 @@ def test_full_pool_requeues_independent_job_after_late_receipt(setup):
 
     def create():
         client = TestClient(app, base_url="https://testserver")
-        course, scope, auth, _ = prepare_step_fixture(client, guest(client), adapter)
+        course, scope, auth, _ = prepare_step_fixture(client, account(client), adapter)
         return client, course, scope, auth
 
     _, _, owner, first = create()
@@ -2599,7 +2705,7 @@ def test_local_accept_retries_same_attempt_without_dispatch(setup, monkeypatch, 
 
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    course, _, _, run = prepare_step_fixture(client, guest(client), adapter)
+    course, _, _, run = prepare_step_fixture(client, account(client), adapter)
     accept = worker.accept_candidate
     seen = []
 
@@ -2633,7 +2739,7 @@ def test_handout_local_receipt_fence_at_zero_budget(setup, monkeypatch, fault):
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "4")
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    session = guest(client)
+    session = account(client)
     course, _, _, run = prepare_step_fixture(client, session, adapter)
     assert run()
     path = f"{URL}/{course}"
@@ -2682,7 +2788,7 @@ def test_step_return_transaction_reconciliation(setup, monkeypatch, stage, fault
 
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    course, scope, auth, run = prepare_step_fixture(client, guest(client), adapter)
+    course, scope, auth, run = prepare_step_fixture(client, account(client), adapter)
     assert run()
     path = f"{URL}/{course}/handout"
     headers = {"X-Course-Protocol": "2"}
@@ -2770,7 +2876,7 @@ def test_return_rollback_preserves_refused_pool_pause(setup, monkeypatch):
 
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    _, _, auth, run = prepare_step_fixture(client, guest(client), adapter)
+    _, _, auth, run = prepare_step_fixture(client, account(client), adapter)
     original = worker.settle_dispatch
     attempts = []
 
@@ -2884,7 +2990,7 @@ def test_step_trial_long_course_uses_actual_dispatches(setup, monkeypatch, skill
 
     monkeypatch.setattr(adapter, "generate_text", record)
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     limits = StepTrialLimits(2 * length + 1, 2 * 1024 * 1024, 3 * 1024 * 1024)
     course, scope, auth, run = prepare_step_fixture(
         client, headers, adapter, step_trial=limits, goal=goal, task_engine_mode=skill,
@@ -2932,7 +3038,7 @@ def test_step_trial_refuses_actual_unapproved_dispatch(setup, limits, failure, c
     adapter, _ = setup
     adapter.scene_types = ["slide"] * 20
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     course, scope, auth, run = prepare_step_fixture(
         client, headers, adapter, step_trial=StepTrialLimits(*limits),
     )
@@ -2953,7 +3059,7 @@ def test_step_trial_resumes_after_product_ceiling_without_replanning(setup, monk
     adapter.scene_types = ["slide"] * 20
     adapter.fail_at, adapter.failure = 20, "invalid-action"
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     course, scope, auth, run = prepare_step_fixture(
         client, headers, adapter, automatic=False,
         step_trial=StepTrialLimits(42, 2 * 1024 * 1024, 3 * 1024 * 1024),
@@ -2992,7 +3098,7 @@ def test_step_trial_rechecks_revoked_authorization(setup, monkeypatch, when):
 
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     course, scope, auth, run = prepare_step_fixture(
         client, headers, adapter, automatic=False,
         step_trial=StepTrialLimits(40, 2 * 1024 * 1024, 3 * 1024 * 1024),
@@ -3038,7 +3144,7 @@ def test_step_trial_does_not_change_the_limited_policy(setup, monkeypatch):
     adapter, _ = setup
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "1")
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     request = client.post(URL, headers={**headers, "X-Course-Protocol": "2"}, json={
         "goal": GOAL, "scheduler_version": 2, "policy": "step",
     })
@@ -3060,7 +3166,7 @@ def test_step_trial_exact_grant_preserves_original_rejection(setup):
     adapter, _ = setup
     adapter.failure = "invalid-action"
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     course, scope, auth, run = prepare_step_fixture(
         client, headers, adapter, step_trial=StepTrialLimits(3, 2 * 1024 * 1024, 3 * 1024 * 1024),
     )
@@ -3096,7 +3202,7 @@ def test_step_handout_independent_of_classroom_size(setup, monkeypatch, mode, le
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "1")
     monkeypatch.setenv("EDUMIND_OM_MAX_PROMPT_BYTES", "1")
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     classroom_calls = 1 + 2 * length
     handout_calls = 2 if mode == "retry" else 1
     course, scope, auth, _ = prepare_step_fixture(
@@ -3167,7 +3273,7 @@ def test_step_handout_can_use_actual_last_grant_without_preallocating_classroom(
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
     course, scope, auth, _ = prepare_step_fixture(
-        client, guest(client), adapter,
+        client, account(client), adapter,
         step_trial=StepTrialLimits(3, 1024 * 1024, 2 * 1024 * 1024), step_handout=True,
     )
 
@@ -3208,7 +3314,7 @@ def test_step_failure_history_survives_repair_and_separates_private_details(
     monkeypatch.setattr("app.services.course_step_retry.random.uniform", lambda *_: 0)
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    session = guest(client)
+    session = account(client)
     course, _, _, run = prepare_step_fixture(client, session, adapter)
     adapter.failure = "duplicate-cell"
     adapter.handout_failure = True

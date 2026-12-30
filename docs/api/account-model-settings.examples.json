@@ -1,0 +1,1392 @@
+{
+  "status": "approved_t216_decision_66",
+  "fixture_note": "Synthetic fixed cases at 2026-12-30T04:00:00Z. Each sequence is ordered from its own fixture state. Other cases are independent alternatives. No real host or credential.",
+  "cases": [
+    {
+      "id": "save_provider",
+      "request": {
+        "method": "POST",
+        "path": "/api/settings/providers",
+        "body": {
+          "display_name": "合成连接",
+          "provider_type": "openai_compatible",
+          "base_url": "https://gateway.example.invalid/v1",
+          "protocol": "responses",
+          "timeout_ms": 10000,
+          "secret": {
+            "api_key": "fixture-only-placeholder"
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "display_name": "合成连接",
+          "provider_type": "openai_compatible",
+          "base_url": "https://gateway.example.invalid/v1",
+          "protocol": "responses",
+          "timeout_ms": 10000,
+          "config_version": 1,
+          "credential_state": "configured"
+        },
+        "headers": {
+          "ETag": "\"provider-1\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "relogin",
+      "request": {
+        "method": "GET",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "display_name": "合成连接",
+          "provider_type": "openai_compatible",
+          "base_url": "https://gateway.example.invalid/v1",
+          "protocol": "responses",
+          "timeout_ms": 10000,
+          "config_version": 1,
+          "credential_state": "configured"
+        },
+        "headers": {
+          "ETag": "\"provider-1\""
+        }
+      },
+      "provider_requests": 0,
+      "actor": "same_owner_new_session"
+    },
+    {
+      "id": "other_owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111"
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "code": "NOT_FOUND"
+        }
+      },
+      "provider_requests": 0,
+      "actor": "other_owner"
+    },
+    {
+      "id": "change_target",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111",
+        "body": {
+          "base_url": "https://new.example.invalid/v1"
+        },
+        "headers": {
+          "If-Match": "\"provider-1\""
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "display_name": "合成连接",
+          "provider_type": "openai_compatible",
+          "base_url": "https://new.example.invalid/v1",
+          "protocol": "responses",
+          "timeout_ms": 10000,
+          "config_version": 2,
+          "credential_state": "missing"
+        },
+        "headers": {
+          "ETag": "\"provider-2\""
+        }
+      },
+      "provider_requests": 0,
+      "effect": "clear_previous_binding"
+    },
+    {
+      "id": "provider_in_use",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111",
+        "headers": {
+          "If-Match": "\"provider-1\""
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "code": "RESOURCE_IN_USE",
+          "references": [
+            {
+              "kind": "model",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ]
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "test_once",
+      "request": {
+        "method": "POST",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111/test",
+        "body": {
+          "operation_id": "44444444-4444-4444-8444-444444444444",
+          "consent": {
+            "accepted": true,
+            "config_version": 2,
+            "model_id": "sample-text",
+            "data_categories": [
+              "probe"
+            ]
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "operation_id": "44444444-4444-4444-8444-444444444444",
+          "state": "succeeded",
+          "capabilities_verified": [
+            "text"
+          ],
+          "learning_dispatch_authorized": false
+        }
+      },
+      "provider_requests": 1
+    },
+    {
+      "id": "probe_replay",
+      "request": {
+        "method": "POST",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111/test",
+        "body": {
+          "operation_id": "44444444-4444-4444-8444-444444444444",
+          "consent": {
+            "accepted": true,
+            "config_version": 2,
+            "model_id": "sample-text",
+            "data_categories": [
+              "probe"
+            ]
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "operation_id": "44444444-4444-4444-8444-444444444444",
+          "state": "succeeded",
+          "capabilities_verified": [
+            "text"
+          ],
+          "learning_dispatch_authorized": false
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "read_probe",
+      "request": {
+        "method": "GET",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111/test/44444444-4444-4444-8444-444444444444"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "operation_id": "44444444-4444-4444-8444-444444444444",
+          "state": "succeeded",
+          "capabilities_verified": [
+            "text"
+          ],
+          "learning_dispatch_authorized": false
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "save_model",
+      "request": {
+        "method": "POST",
+        "path": "/api/settings/models",
+        "body": {
+          "provider_id": "11111111-1111-4111-8111-111111111111",
+          "model_id": "sample-text",
+          "display_name": "固定文本模型",
+          "context_limit": null,
+          "output_limit": null,
+          "capability_preferences": {}
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "provider_id": "11111111-1111-4111-8111-111111111111",
+          "model_id": "sample-text",
+          "display_name": "固定文本模型",
+          "context_limit": null,
+          "output_limit": null,
+          "capability_preferences": {},
+          "id": "22222222-2222-4222-8222-222222222222",
+          "config_version": 1,
+          "effective_capabilities": [
+            "text"
+          ]
+        },
+        "headers": {
+          "ETag": "\"model-1\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "override_one",
+      "request": {
+        "method": "PUT",
+        "path": "/api/settings/model-routing",
+        "body": {
+          "default_model_id": "22222222-2222-4222-8222-222222222222",
+          "overrides": {
+            "classroom": null,
+            "handout": null,
+            "basic_quiz": "33333333-3333-4333-8333-333333333333",
+            "explanation": null,
+            "variant": null,
+            "personalized": null,
+            "evaluation": null
+          }
+        },
+        "headers": {
+          "If-Match": "\"routing-2\""
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "default_model_id": "22222222-2222-4222-8222-222222222222",
+          "overrides": {
+            "classroom": null,
+            "handout": null,
+            "basic_quiz": "33333333-3333-4333-8333-333333333333",
+            "explanation": null,
+            "variant": null,
+            "personalized": null,
+            "evaluation": null
+          },
+          "effective": {
+            "classroom": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "handout": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "basic_quiz": {
+              "inherited": false,
+              "resolved_model_id": "33333333-3333-4333-8333-333333333333",
+              "state": "capability_unverified"
+            },
+            "explanation": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "variant": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "personalized": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "evaluation": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            }
+          }
+        },
+        "headers": {
+          "ETag": "\"routing-3\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "restore_inheritance",
+      "request": {
+        "method": "PUT",
+        "path": "/api/settings/model-routing",
+        "body": {
+          "default_model_id": "22222222-2222-4222-8222-222222222222",
+          "overrides": {
+            "classroom": null,
+            "handout": null,
+            "basic_quiz": null,
+            "explanation": null,
+            "variant": null,
+            "personalized": null,
+            "evaluation": null
+          }
+        },
+        "headers": {
+          "If-Match": "\"routing-3\""
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "default_model_id": "22222222-2222-4222-8222-222222222222",
+          "overrides": {
+            "classroom": null,
+            "handout": null,
+            "basic_quiz": null,
+            "explanation": null,
+            "variant": null,
+            "personalized": null,
+            "evaluation": null
+          },
+          "effective": {
+            "classroom": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "handout": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "basic_quiz": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "explanation": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "variant": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "personalized": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "evaluation": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            }
+          }
+        },
+        "headers": {
+          "ETag": "\"routing-4\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "stale_routing",
+      "request": {
+        "method": "PUT",
+        "path": "/api/settings/model-routing",
+        "body": {
+          "default_model_id": "22222222-2222-4222-8222-222222222222",
+          "overrides": {
+            "classroom": null,
+            "handout": null,
+            "basic_quiz": "33333333-3333-4333-8333-333333333333",
+            "explanation": null,
+            "variant": null,
+            "personalized": null,
+            "evaluation": null
+          }
+        },
+        "headers": {
+          "If-Match": "\"routing-1\""
+        }
+      },
+      "response": {
+        "status": 412,
+        "body": {
+          "code": "PRECONDITION_FAILED"
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "general",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/settings/general",
+        "body": {
+          "home_view": "recent"
+        },
+        "headers": {
+          "If-Match": "\"general-1\""
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "home_view": "recent",
+          "locale": null
+        },
+        "headers": {
+          "ETag": "\"general-2\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "usage",
+      "request": {
+        "method": "GET",
+        "path": "/api/settings/usage?month=2026-12"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "month": "2026-12",
+          "time_zone": "Asia/Shanghai",
+          "totals": {
+            "total_calls": 1,
+            "prompt_tokens": 1000,
+            "completion_tokens": 200,
+            "total_tokens": 1200,
+            "estimated_calls": 0
+          },
+          "models": [
+            {
+              "provider_id": "11111111-1111-4111-8111-111111111111",
+              "model_id": "sample-text",
+              "total_calls": 1,
+              "prompt_tokens": 1000,
+              "completion_tokens": 200,
+              "total_tokens": 1200,
+              "estimated_calls": 0
+            }
+          ],
+          "courses": [
+            {
+              "course_id": "99999999-9999-4999-8999-999999999999",
+              "title": "栈的应用",
+              "purpose": "explanation",
+              "total_calls": 1,
+              "prompt_tokens": 1000,
+              "completion_tokens": 200,
+              "total_tokens": 1200,
+              "estimated_calls": 0
+            }
+          ],
+          "days": [
+            {
+              "date": "2026-11-30",
+              "total_tokens": 80,
+              "total_calls": 1
+            },
+            {
+              "date": "2026-12-01",
+              "total_tokens": 1200,
+              "total_calls": 1
+            }
+          ],
+          "estimates": [
+            {
+              "currency": "CNY",
+              "estimated_cost_micros": 1400
+            }
+          ],
+          "unpriced_calls": 0
+        }
+      },
+      "provider_requests": 0,
+      "precondition": "Synthetic December input/output rates of 1/2 CNY per million tokens."
+    },
+    {
+      "id": "pause",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/settings/budget",
+        "body": {
+          "paused": true
+        },
+        "headers": {
+          "If-Match": "\"budget-3\""
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "paused": true,
+          "limits": [
+            {
+              "currency": "CNY",
+              "reminder_amount_micros": null
+            }
+          ]
+        },
+        "headers": {
+          "ETag": "\"budget-4\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "authorize",
+      "request": {
+        "method": "POST",
+        "path": "/api/settings/dispatch-permissions",
+        "body": {
+          "accepted": true,
+          "scope_ids": [
+            "q_learn_2"
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "id": "55555555-5555-4555-8555-555555555555",
+          "generation": 1,
+          "state": "active"
+        },
+        "headers": {
+          "ETag": "\"permission-1\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "withdraw",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/settings/dispatch-permissions/55555555-5555-4555-8555-555555555555",
+        "headers": {
+          "If-Match": "\"permission-1\""
+        }
+      },
+      "response": {
+        "status": 204,
+        "body": null
+      },
+      "provider_requests": 0,
+      "effect": "block_unsent_keep_settlement"
+    },
+    {
+      "id": "read_provider",
+      "request": {
+        "method": "GET",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "display_name": "合成连接",
+          "provider_type": "openai_compatible",
+          "base_url": "https://gateway.example.invalid/v1",
+          "protocol": "responses",
+          "timeout_ms": 10000,
+          "config_version": 1,
+          "credential_state": "configured"
+        },
+        "headers": {
+          "ETag": "\"provider-1\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "edit_provider",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111",
+        "body": {
+          "display_name": "本人合成连接"
+        },
+        "headers": {
+          "If-Match": "\"provider-1\""
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "display_name": "本人合成连接",
+          "provider_type": "openai_compatible",
+          "base_url": "https://gateway.example.invalid/v1",
+          "protocol": "responses",
+          "timeout_ms": 10000,
+          "config_version": 2,
+          "credential_state": "configured"
+        },
+        "headers": {
+          "ETag": "\"provider-2\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "reject_old_provider_etag",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111",
+        "body": {
+          "display_name": "过时草稿"
+        },
+        "headers": {
+          "If-Match": "\"provider-1\""
+        }
+      },
+      "response": {
+        "status": 412,
+        "body": {
+          "code": "PRECONDITION_FAILED"
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "probe_unknown_on_receipt_read",
+      "request": {
+        "method": "GET",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111/test/44444444-4444-4444-8444-444444444444"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "operation_id": "44444444-4444-4444-8444-444444444444",
+          "state": "unknown",
+          "learning_dispatch_authorized": false
+        }
+      },
+      "provider_requests": 0,
+      "precondition": "Alternative outcome of test_once with a possibly sent request. Poll this URL only."
+    },
+    {
+      "id": "read_default_routing",
+      "request": {
+        "method": "GET",
+        "path": "/api/settings/model-routing"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "default_model_id": null,
+          "overrides": {
+            "classroom": null,
+            "handout": null,
+            "basic_quiz": null,
+            "explanation": null,
+            "variant": null,
+            "personalized": null,
+            "evaluation": null
+          },
+          "effective": {
+            "classroom": {
+              "inherited": true,
+              "resolved_model_id": null,
+              "state": "not_configured"
+            },
+            "handout": {
+              "inherited": true,
+              "resolved_model_id": null,
+              "state": "not_configured"
+            },
+            "basic_quiz": {
+              "inherited": true,
+              "resolved_model_id": null,
+              "state": "not_configured"
+            },
+            "explanation": {
+              "inherited": true,
+              "resolved_model_id": null,
+              "state": "not_configured"
+            },
+            "variant": {
+              "inherited": true,
+              "resolved_model_id": null,
+              "state": "not_configured"
+            },
+            "personalized": {
+              "inherited": true,
+              "resolved_model_id": null,
+              "state": "not_configured"
+            },
+            "evaluation": {
+              "inherited": true,
+              "resolved_model_id": null,
+              "state": "not_configured"
+            }
+          }
+        },
+        "headers": {
+          "ETag": "\"routing-1\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "read_learning_scope",
+      "request": {
+        "method": "GET",
+        "path": "/api/settings/dispatch-scopes?purposes=explanation"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "scopes": [
+            {
+              "state": "available",
+              "provider_id": "11111111-1111-4111-8111-111111111111",
+              "provider_config_version": 2,
+              "base_url": "https://gateway.example.invalid/v1",
+              "protocol": "responses",
+              "model_id": "sample-text",
+              "purpose": "explanation",
+              "data_categories": [
+                "question_feedback"
+              ],
+              "capability_version": "cap-1",
+              "expires_at": "2026-12-30T04:10:00Z",
+              "model_resource_id": "22222222-2222-4222-8222-222222222222",
+              "model_config_version": 1,
+              "scope_id": "q_learn_2"
+            }
+          ]
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "read_permission",
+      "request": {
+        "method": "GET",
+        "path": "/api/settings/dispatch-permissions/55555555-5555-4555-8555-555555555555"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "55555555-5555-4555-8555-555555555555",
+          "generation": 1,
+          "state": "active"
+        },
+        "headers": {
+          "ETag": "\"permission-1\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "reject_changed_learning_scope",
+      "request": {
+        "method": "POST",
+        "path": "/api/settings/dispatch-permissions",
+        "body": {
+          "accepted": true,
+          "scope_ids": [
+            "q_learn_2"
+          ]
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "code": "SCOPE_STALE"
+        }
+      },
+      "provider_requests": 0,
+      "precondition": "The configured target changed before acceptance."
+    },
+    {
+      "id": "read_budget",
+      "request": {
+        "method": "GET",
+        "path": "/api/settings/budget"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "paused": false,
+          "limits": [
+            {
+              "currency": "CNY",
+              "reminder_amount_micros": null
+            }
+          ]
+        },
+        "headers": {
+          "ETag": "\"budget-1\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "set_reminder_without_limit",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/settings/budget",
+        "body": {
+          "limits": [
+            {
+              "currency": "CNY",
+              "reminder_amount_micros": 25000000
+            }
+          ]
+        },
+        "headers": {
+          "If-Match": "\"budget-1\""
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "paused": false,
+          "limits": [
+            {
+              "currency": "CNY",
+              "reminder_amount_micros": 25000000
+            }
+          ]
+        },
+        "headers": {
+          "ETag": "\"budget-2\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "cancel_reminder_without_limit",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/settings/budget",
+        "body": {
+          "limits": [
+            {
+              "currency": "CNY",
+              "reminder_amount_micros": null
+            }
+          ]
+        },
+        "headers": {
+          "If-Match": "\"budget-2\""
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "paused": false,
+          "limits": [
+            {
+              "currency": "CNY",
+              "reminder_amount_micros": null
+            }
+          ]
+        },
+        "headers": {
+          "ETag": "\"budget-3\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "assign_default",
+      "request": {
+        "method": "PUT",
+        "path": "/api/settings/model-routing",
+        "headers": {
+          "If-Match": "\"routing-1\""
+        },
+        "body": {
+          "default_model_id": "22222222-2222-4222-8222-222222222222",
+          "overrides": {
+            "classroom": null,
+            "handout": null,
+            "basic_quiz": null,
+            "explanation": null,
+            "variant": null,
+            "personalized": null,
+            "evaluation": null
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "ETag": "\"routing-2\""
+        },
+        "body": {
+          "default_model_id": "22222222-2222-4222-8222-222222222222",
+          "overrides": {
+            "classroom": null,
+            "handout": null,
+            "basic_quiz": null,
+            "explanation": null,
+            "variant": null,
+            "personalized": null,
+            "evaluation": null
+          },
+          "effective": {
+            "classroom": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "handout": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "basic_quiz": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "explanation": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "variant": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "personalized": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            },
+            "evaluation": {
+              "inherited": true,
+              "resolved_model_id": "22222222-2222-4222-8222-222222222222",
+              "state": "authorization_required"
+            }
+          }
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "test_unpriced_byok",
+      "request": {
+        "method": "POST",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111/test",
+        "body": {
+          "operation_id": "66666666-6666-4666-8666-666666666666",
+          "consent": {
+            "accepted": true,
+            "config_version": 2,
+            "model_id": "sample-text",
+            "data_categories": [
+              "probe"
+            ]
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "operation_id": "66666666-6666-4666-8666-666666666666",
+          "state": "succeeded",
+          "capabilities_verified": [
+            "text"
+          ],
+          "learning_dispatch_authorized": false,
+          "cost_state": "price_unknown"
+        }
+      },
+      "provider_requests": 1,
+      "precondition": "User supplied a third-party key. No price data exists."
+    },
+    {
+      "id": "test_direct_priced",
+      "request": {
+        "method": "POST",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111/test",
+        "body": {
+          "operation_id": "77777777-7777-4777-8777-777777777777",
+          "consent": {
+            "accepted": true,
+            "config_version": 2,
+            "model_id": "sample-text",
+            "data_categories": [
+              "probe"
+            ]
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "operation_id": "77777777-7777-4777-8777-777777777777",
+          "state": "succeeded",
+          "capabilities_verified": [
+            "text"
+          ],
+          "learning_dispatch_authorized": false
+        }
+      },
+      "provider_requests": 1,
+      "precondition": "Local unit prices changed. An explicit click still sends exactly one probe."
+    },
+    {
+      "id": "reject_stale_direct_probe",
+      "request": {
+        "method": "POST",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111/test",
+        "body": {
+          "operation_id": "66666666-6666-4666-8666-666666666666",
+          "consent": {
+            "accepted": true,
+            "config_version": 2,
+            "model_id": "sample-text",
+            "data_categories": [
+              "probe"
+            ]
+          }
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "code": "CONFIG_STALE"
+        }
+      },
+      "provider_requests": 0,
+      "precondition": "Target changed to version 3 before click."
+    },
+    {
+      "id": "replay_unpriced_byok",
+      "request": {
+        "method": "POST",
+        "path": "/api/settings/providers/11111111-1111-4111-8111-111111111111/test",
+        "body": {
+          "operation_id": "66666666-6666-4666-8666-666666666666",
+          "consent": {
+            "accepted": true,
+            "config_version": 2,
+            "model_id": "sample-text",
+            "data_categories": [
+              "probe"
+            ]
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "operation_id": "66666666-6666-4666-8666-666666666666",
+          "state": "succeeded",
+          "capabilities_verified": [
+            "text"
+          ],
+          "learning_dispatch_authorized": false,
+          "cost_state": "price_unknown"
+        }
+      },
+      "provider_requests": 0,
+      "precondition": "The same operation already has a receipt."
+    },
+    {
+      "id": "read_unpriced_learning_scope",
+      "request": {
+        "method": "GET",
+        "path": "/api/settings/dispatch-scopes?purposes=explanation"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "scopes": [
+            {
+              "state": "available",
+              "provider_id": "11111111-1111-4111-8111-111111111111",
+              "provider_config_version": 2,
+              "base_url": "https://gateway.example.invalid/v1",
+              "protocol": "responses",
+              "model_id": "sample-text",
+              "purpose": "explanation",
+              "data_categories": [
+                "question_feedback"
+              ],
+              "capability_version": "cap-1",
+              "expires_at": "2026-12-30T04:10:00Z",
+              "model_resource_id": "22222222-2222-4222-8222-222222222222",
+              "model_config_version": 1,
+              "scope_id": "scope_learn_2"
+            }
+          ]
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "authorize_unpriced",
+      "request": {
+        "method": "POST",
+        "path": "/api/settings/dispatch-permissions",
+        "body": {
+          "accepted": true,
+          "scope_ids": [
+            "scope_learn_2"
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "id": "55555555-5555-4555-8555-555555555555",
+          "generation": 1,
+          "state": "active"
+        },
+        "headers": {
+          "ETag": "\"permission-1\""
+        }
+      },
+      "provider_requests": 0
+    },
+    {
+      "id": "usage_unpriced",
+      "request": {
+        "method": "GET",
+        "path": "/api/settings/usage?month=2026-12"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "month": "2026-12",
+          "time_zone": "Asia/Shanghai",
+          "totals": {
+            "total_calls": 1,
+            "prompt_tokens": 1000,
+            "completion_tokens": 200,
+            "total_tokens": 1200,
+            "estimated_calls": 0
+          },
+          "models": [
+            {
+              "provider_id": "11111111-1111-4111-8111-111111111111",
+              "model_id": "sample-text",
+              "total_calls": 1,
+              "prompt_tokens": 1000,
+              "completion_tokens": 200,
+              "total_tokens": 1200,
+              "estimated_calls": 0
+            }
+          ],
+          "courses": [
+            {
+              "course_id": "99999999-9999-4999-8999-999999999999",
+              "title": "栈的应用",
+              "purpose": "explanation",
+              "total_calls": 1,
+              "prompt_tokens": 1000,
+              "completion_tokens": 200,
+              "total_tokens": 1200,
+              "estimated_calls": 0
+            }
+          ],
+          "days": [
+            {
+              "date": "2026-11-30",
+              "total_tokens": 80,
+              "total_calls": 1
+            },
+            {
+              "date": "2026-12-01",
+              "total_tokens": 1200,
+              "total_calls": 1
+            }
+          ],
+          "estimates": [],
+          "unpriced_calls": 1
+        }
+      },
+      "provider_requests": 0,
+      "precondition": "Unknown rate. Token counts remain available."
+    },
+    {
+      "id": "legacy_revoke",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/providers/connections/88888888-8888-4888-8888-888888888888",
+        "headers": {
+          "If-Match": "1"
+        }
+      },
+      "response": {
+        "status": 204,
+        "body": null
+      },
+      "provider_requests": 0,
+      "precondition": "Old session can revoke its own existing connection."
+    },
+    {
+      "id": "legacy_stop_create",
+      "request": {
+        "method": "POST",
+        "path": "/api/providers/connections"
+      },
+      "response": {
+        "status": 410,
+        "body": {
+          "code": "LEGACY_SETTINGS_RETIRED"
+        }
+      },
+      "provider_requests": 0,
+      "precondition": "Authorized old session. Retired method blocked before reading any payload."
+    },
+    {
+      "id": "legacy_stop_edit",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/providers/connections/88888888-8888-4888-8888-888888888888",
+        "headers": {
+          "If-Match": "1"
+        }
+      },
+      "response": {
+        "status": 410,
+        "body": {
+          "code": "LEGACY_SETTINGS_RETIRED"
+        }
+      },
+      "provider_requests": 0,
+      "precondition": "Authorized old session. Retired method blocked before reading any payload."
+    },
+    {
+      "id": "legacy_stop_probe",
+      "request": {
+        "method": "POST",
+        "path": "/api/providers/connections/88888888-8888-4888-8888-888888888888/test"
+      },
+      "response": {
+        "status": 410,
+        "body": {
+          "code": "LEGACY_SETTINGS_RETIRED"
+        }
+      },
+      "provider_requests": 0,
+      "precondition": "Authorized old session. Retired method blocked before reading any payload."
+    },
+    {
+      "id": "legacy_stop_refresh",
+      "request": {
+        "method": "POST",
+        "path": "/api/providers/connections/88888888-8888-4888-8888-888888888888/models/refresh"
+      },
+      "response": {
+        "status": 410,
+        "body": {
+          "code": "LEGACY_SETTINGS_RETIRED"
+        }
+      },
+      "provider_requests": 0,
+      "precondition": "Authorized old session. Retired method blocked before reading any payload."
+    },
+    {
+      "id": "legacy_stop_temporary",
+      "request": {
+        "method": "POST",
+        "path": "/api/providers/connections/88888888-8888-4888-8888-888888888888/temporary-credentials"
+      },
+      "response": {
+        "status": 410,
+        "body": {
+          "code": "LEGACY_SETTINGS_RETIRED"
+        }
+      },
+      "provider_requests": 0,
+      "precondition": "Authorized old session. Retired method blocked before reading any payload."
+    },
+    {
+      "id": "legacy_stop_preference",
+      "request": {
+        "method": "PUT",
+        "path": "/api/model-preferences/default"
+      },
+      "response": {
+        "status": 410,
+        "body": {
+          "code": "LEGACY_SETTINGS_RETIRED"
+        }
+      },
+      "provider_requests": 0,
+      "precondition": "Authorized old session. Retired method blocked before reading any payload."
+    },
+    {
+      "id": "reject_expired_learning_scope",
+      "request": {
+        "method": "POST",
+        "path": "/api/settings/dispatch-permissions",
+        "body": {
+          "accepted": true,
+          "scope_ids": [
+            "q_learn_2"
+          ]
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "code": "SCOPE_EXPIRED"
+        }
+      },
+      "provider_requests": 0,
+      "precondition": "The scope expired before acceptance."
+    }
+  ],
+  "sequences": {
+    "settings_test_permission": [
+      "save_provider",
+      "read_provider",
+      "edit_provider",
+      "reject_old_provider_etag",
+      "test_once",
+      "read_probe",
+      "probe_replay",
+      "save_model",
+      "read_default_routing",
+      "assign_default",
+      "override_one",
+      "restore_inheritance",
+      "read_learning_scope",
+      "authorize",
+      "read_permission",
+      "withdraw"
+    ],
+    "budget_without_hard_limit": [
+      "read_budget",
+      "set_reminder_without_limit",
+      "cancel_reminder_without_limit",
+      "pause"
+    ],
+    "unpriced_byok": [
+      "test_unpriced_byok",
+      "replay_unpriced_byok",
+      "read_unpriced_learning_scope",
+      "authorize_unpriced"
+    ]
+  },
+  "preconditions": {
+    "settings_test_permission": "The owner already has the second model referenced by override_one. Local pricing and capability evidence for the demonstrated channel is in place.",
+    "budget_without_hard_limit": "The owner starts with no CNY limit and no reminder.",
+    "unpriced_byok": "Saved provider version 2. Model and routing ready for explanation. Capabilities verified separately. No local prices."
+  }
+}

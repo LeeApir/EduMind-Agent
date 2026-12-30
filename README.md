@@ -1,20 +1,26 @@
 # EduMind Agent · 启智学伴
 
-启智学伴是一个以数据结构为起点的 Web 学习系统。学生可以从首页进入已有课程，也可以在配置好的本地工作区输入学习目标，边生成边学习。第一幕就绪后即可播放，后续各幕按大纲加入课堂。
+启智学伴是一个以数据结构为起点的 Web 学习系统。你可以从首页打开课程，听讲解、读讲义、做练习，再从错题和学习画像回到需要复习的知识点。启用模型后，输入学习目标即可生成新课，第一幕就绪后就能开始学习。
 
 | 想做什么 | 从哪里开始 | 需要准备 |
 | --- | --- | --- |
 | 首次启动，体验已签核的固定课程 | [Compose 目录版](#compose-开发启动) · Web `5173`，API `8000` | Docker Compose，按部署说明登记课程，无需模型密钥 |
-| 继续学习或生成私有课程 | [本地学习工作区](#5217-本地学习工作区) · Web `5217`，API `8197` | 已恢复的学习库、固定学习身份和服务端模型配置 |
+| 继续学习已有课程 | [本机日常站](#5218-本机日常站) · Web `5218`，API `8198` | 已配置的本机工作区，登录后可打开个人课程 |
 | 参与开发 | [后端](#后端) · [Web](#web) · [浏览器 E2E](#浏览器-e2e) | Python 3.11、uv、Node.js、pnpm |
 
 ## 课堂与讲义
 
-- **课堂**　[内置课程引擎](backend/course-engine/README.md)基于 OpenMAIC，按大纲组织幻灯片、测验和互动演示。启用操作练习后，引擎会根据学习目标选择是否加入练习。
+- **课堂**　[内置课程引擎](backend/course-engine/README.md)基于 OpenMAIC，按大纲组织幻灯片、测验和互动演示。引擎会根据学习目标选择适用的场景。
 - **讲义**　在课堂打开「课程讲义」，阅读核心知识、详细案例、小结与思考及拓展阅读。讲义生成失败时可以单独重试，已完成的课堂仍可学习。
-- **进度**　从首页「课程生成记录」打开未完成的课程。新课按[步骤保存进度](docs/ADR/0070-course-step-scheduling.md)，可恢复的任务会提供继续入口。旧课保留原有进度，不自动迁移。
+- **进度**　首页可在最近学习和共享课程之间切换。按名称搜索课程，给个人课程改名或移入文件夹。打开中断的课程可学习已完成的部分，符合恢复条件时可继续生成。
 
-**项目进度**　Phase 2 已通过本地独立验收，[任务账本](docs/tasks/phase-2.json)已归档。Phase 3 待规划。真实模型的整课质量、费用和吞吐尚未验收，正式环境默认使用 `catalog_only`。
+## 课后练习与学习分析
+
+1. 打开课程的「课后练习」，完成基础测验并提交。查看逐题反馈和参考答案，需要时申请 AI 讲解或单题加练。
+2. 从「错题本」按课程回看、重做或标记题目。也可以在课后练习中按知识点和偏好选择个性化练习。
+3. 打开课程的「学习分析」，查看知识点等级、已评目标和原题依据。侧栏的「学习分析」提供全站概览、学习画像与学习记录。缺少证据的能力维度显示待评估。
+
+**项目进度**　[Phase 3 单点学习首版](docs/tasks/phase-3.json)（脱敏摘要）已完成本地开发收尾，218 项完成，3 项延期。已交付指定历史课的画像补录和初评，其他历史课暂不批量补录。小规模真实用户测试、真实模型质量与吞吐等[发布指标](docs/PRD.md#十产品指标与发布标准)仍待验证。
 
 [产品路线图](docs/PRD.md#91-阶段路线图) · [当前任务](task.json) · [贡献约定](AGENTS.md) · [执行日志](process_2.txt) · [验收记录](docs/acceptance/README.md) · [历史材料恢复索引](docs/acceptance/ARCHIVE.md)
 
@@ -97,29 +103,25 @@ docker compose config --quiet
 docker compose build
 ```
 
-## 5217 本地学习工作区
+## 5218 本机日常站
 
-此入口用于恢复已有的单用户开发环境。首次克隆仓库时请先使用[目录版](#compose-开发启动)。两个入口共用 PostgreSQL 服务，启动前核对目标数据库，保留已有的私有 `.env`。
+已配置日常站的用户可打开[学习首页](http://127.0.0.1:5218/)。访客可浏览共享课程。点击侧栏底部的「登录 / 注册」，注册会保留本次访客记录，登录已有账号只显示该账号的数据。勾选「保持登录」可在会话有效期内跨重启使用。
 
-1. 确认 `edumind-postgres` 在 `127.0.0.1:15432` 提供已恢复的学习库，`EDUMIND_POSTGRES_DB=edumind_catalog_p15_t127_reuse`，迁移已到 `0058` 并启用共用派发。固定学习身份文件为 `tmp/local-dev/local-owner-id`。
-2. 在服务端 `.env` 设置 `EDUMIND_OM_SCHEDULER=step` 和 `EDUMIND_OM_ENABLE_PROCEDURAL_SKILL=1`。[本地启动脚本](scripts/run_local_workspace.py)会校验 DeepSeek 地址、`deepseek-flash` 模型和密钥。密钥仅保存在服务端，真实生成可能产生费用。详见 [Provider 说明](docs/PROVIDERS.md)。
-3. 从仓库根目录安装依赖并启动数据库。课程引擎需要 Node.js 22.19.0 或更高版本。
+- **阅读与作答**　模型停发时仍可打开已有课堂、讲义、试卷和已发布的学习评价。
+- **模型设置**　从侧栏齿轮进入[模型设置](http://127.0.0.1:5218/settings/models)，管理本人的提供方、API Key、模型及任务分配，查看用量和费用估算。保存连接不会自动发起测试。点击「测试连接」可能产生费用。
+- **生成条件**　日常站初始停发。需启用独立派发进程，确认渠道支持相应能力，并取得本人对相应用途的授权。旧演示许可不自动沿用。具体规则见 [日常站运行设计](docs/ADR/0086-daily-5218.md) 和 [账号模型设置](docs/ADR/0087-account-model-settings.md)。
 
-```bash
-(cd backend && uv sync --frozen --python 3.11 --all-groups)
-npm --prefix backend/course-engine ci
-pnpm --dir web install --frozen-lockfile
-docker compose up -d --wait postgres
-```
+本机日常站由[专用启动器](scripts/run_daily_5218.py)核对版本、数据卷、库标识及共享课件。需另行准备私有运行配置，切勿将配置或加密密钥提交到仓库。首次体验可使用上方 Compose 目录版。旧 5217 工作区已独立归档停用，历史数据未合入 5218。
 
-再从仓库根目录打开两个终端，分别执行以下两条命令。
+### 账号隔离复验
+
+安装浏览器测试依赖并启动下文的临时 PostgreSQL 后，从仓库根目录运行以下命令。测试使用 5298 和 8208，覆盖注册、会话重启、换号及私有课程隔离。
 
 ```bash
-backend/.venv/bin/python scripts/run_local_workspace.py
-EDUMIND_API_PROXY_TARGET=http://127.0.0.1:8197 pnpm --dir web dev --host 127.0.0.1 --port 5217 --strictPort
+backend/.venv/bin/python -B web/tests/e2e/account_workspace.py --library
 ```
 
-打开[本地学习首页](http://127.0.0.1:5217/)。「课程」进入已保存课堂，课堂内可打开「课程讲义」。「课程生成记录」可打开历史未完成任务。按课程 ID 查询后台诊断见 [ADR0071](docs/ADR/0071-course-failure-diagnostics.md)。
+旧身份绑定与切换演练见 [ADR0072 D](docs/ADR/0072-unified-accounts.md#d--绑定与切换顺序)。下方备份示例针对 Compose 目录版。
 
 ## 本地数据备份与恢复
 
@@ -162,7 +164,7 @@ pnpm --dir web e2e
 
 这是历史动态流程的回归套件，不能替代目录版真实集成证据。干净 checkout 的目录版离线预检运行 `python3 scripts/check_catalog_workflow.py` 和 `python3 scripts/verify_catalog_release.py`，历史结果边界按[恢复索引](docs/acceptance/ARCHIVE.md)追溯。`verify_catalog_exit.py` 是依赖原 `.env` 和历史实验文件的冻结工作树审计器，不能作为干净 checkout 的检查入口。该历史套件使用浏览器路由级 mock API，稳定覆盖一句话开始、正式资源、课堂模式与多视角、练习、文件下载、Provider 故障、审核拒绝和 SSE 异常恢复，不会调用或计费真实 Provider。隔离 PostgreSQL 后端测试负责审核、owner、幂等和持久恢复。真实前后端集成需要另外运行 `web/tests/e2e/real_stage_flow.py`：先迁移隔离测试库、准备已审核的真实模板媒体缓存，再设置 `EDUMIND_TEST_DATABASE_URL` 和 `EDUMIND_DATABASE_URL` 指向该库，从 `backend/` 执行 `uv run python ../web/tests/e2e/real_stage_flow.py`。这条流程使用确定性 mock Provider，不能替代真实模型质量或首段 P95 验收；真实模型证据由 T033 单独记录。
 
-数据库测试使用单独的 `edumind-test-postgres`，仅在测试期间启动。它绑定 15437，数据库写入临时文件系统，关闭时自动移除测试容器。5217 的学习库使用 15432。
+数据库测试使用单独的 `edumind-test-postgres`，仅在测试期间启动。它绑定 15437，数据库写入临时文件系统，关闭时自动移除测试容器。日常站使用独立数据卷，测试不得连接日常库。
 
 ```bash
 docker run --detach --rm --name edumind-test-postgres --label edumind.test-only=catalog \
@@ -176,3 +178,23 @@ docker stop edumind-test-postgres
 ```
 
 测试入口验证容器标签、临时存储和回环绑定，再创建匹配测试套件要求的数据库。未设置测试库而跳过测试不算通过。历史试验入口和旧预算不提供新的执行授权。
+
+### 学习分析隔离复验
+
+登录后从侧栏进入「学习分析」。在「学习画像」选课，查看本课行为、能力依据和可用的审核评价。用「学习记录」打开课堂、讲义和原答，浏览器后退可回到筛选位置。个人课程统一从首页打开。私有完整课的第四项进入本课分析，正式共享课可从全站概览回到已保存的位置。
+
+启动上文的临时 PostgreSQL 并安装 Chromium 测试依赖后，从仓库根目录运行：
+
+```bash
+backend/.venv/bin/python -B web/tests/e2e/learning_analytics.py
+```
+
+用例自动创建并迁移专用数据库，在 5298 / 8208 启动真实 Vue 与 API，使用固定模型响应。栈与银行家算法各完成一次测验和两次错题复习，核对课内分析、全站概览与学习记录；另验证共享教材续学、撤权和同浏览器换号。API 见 [OpenAPI](docs/api/openapi.yaml)。
+
+第四批复验沿用同一入口，使用 5297 / 8207 和 15437 上的全新 A 线隔离库。
+
+```bash
+backend/.venv/bin/python -B web/tests/e2e/learning_analytics.py --profile
+```
+
+此模式在隔离进程注入两课的版本绑定、授权和固定网关，核对首卷后的画像与课程建议共用同一评价。额外写入五道固定练习，检查前四道保留旧评价、第五道更新，以及页面读取零新增结算。服务故障由浏览器拦截模拟。正式启动默认无评价出站配置，拓展需提供已审课程和目标的精确映射。

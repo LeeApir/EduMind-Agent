@@ -226,7 +226,6 @@ async def list_connections(
     return {"items": await store.list(identity(current))}
 
 
-@router.post("", status_code=201, operation_id="createProviderConnection")
 async def create_connection(
     payload: ConnectionCreate,
     current: AuthenticatedSession = Depends(require_authenticated_session),
@@ -257,7 +256,6 @@ async def read_connection(
     return await store.read(identity(current), connection_id)
 
 
-@router.patch("/{connection_id}", operation_id="updateProviderConnection")
 async def patch_connection(
     connection_id: UUID,
     payload: ConnectionPatch,
@@ -304,11 +302,6 @@ async def delete_connection(
     return Response(status_code=204, headers=CACHE_HEADERS)
 
 
-@router.post(
-    "/{connection_id}/temporary-credentials",
-    status_code=201,
-    operation_id="provideTemporaryCredential",
-)
 async def upload_temporary_credential(
     connection_id: UUID,
     payload: TemporaryUpload,

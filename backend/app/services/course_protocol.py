@@ -1,6 +1,8 @@
 """Version negotiation and command replay for generated course branches."""
 
+from dataclasses import dataclass
 from typing import Literal
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,9 +13,36 @@ from app.services.course_step_store import document_digest, one
 Branch = Literal["classroom", "handout"]
 
 
+@dataclass(frozen=True)
+class DemoJobs:
+    """Limit selection and recovery before claiming any local demo job."""
+    owner: UUID
+    legacy: list[UUID]
+    binding: str | None
+
+    def filter(self, *, historical: bool = False) -> str:
+        progress = "j.progress" if historical else "c.progress"
+        return f"""AND b.owner_id=:demo_owner AND (
+            b.job_id=ANY(CAST(:demo_jobs AS uuid[]))
+            OR {progress}->>'demo_home'=:demo_binding
+        )"""
+
+    def params(self) -> dict[str, object]:
+        return dict(demo_owner=self.owner, demo_jobs=self.legacy, demo_binding=self.binding)
+
+
 def require_protocol(version: int, supplied: str | None) -> None:
     if supplied not in {None, "1", "2"} or (version == 2 and supplied != "2"):
         raise AuthFailure(409, "CLIENT_UPGRADE_REQUIRED", "Reload with the current course client.")
+
+
+def step_command_digest(revision: int | None, accept_cost: bool, permission: UUID | None = None) -> str:
+    parameters = {"revision": revision}
+    if accept_cost:
+        parameters["accept_duplicate_charge"] = True
+    if permission is not None:
+        parameters["account_permission_id"] = str(permission)
+    return document_digest(parameters)
 
 
 async def check_step_command(
@@ -22,6 +51,8 @@ async def check_step_command(
     branch: Branch,
     key: str,
     revision: int | None,
+    *,
+    accept_cost: bool = False, permission: UUID | None = None,
 ) -> str:
     """Caller holds the owner-scoped job lock. Replay precedes revision checks."""
     operation = "resume" if branch == "classroom" else "handout_retry"
@@ -37,7 +68,7 @@ async def check_step_command(
         operation=operation,
         key=key_digest,
     )
-    parameters = document_digest({"revision": revision})
+    parameters = step_command_digest(revision, accept_cost, permission)
     if existing is not None:
         if existing["request_revision"] == revision and existing["params_digest"] == parameters:
             return "replayed"

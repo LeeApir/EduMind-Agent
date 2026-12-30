@@ -1,3 +1,5 @@
+import { ensureSession, readSession, SessionError } from "./auth";
+
 export type ResourceType = "explanation" | "code" | "exercise";
 export interface CatalogNode { id: string; name: string; description: string; prerequisites: string[]; }
 export interface CatalogRelease { id: string; package_id: string; version: string; digest: string; nodes: CatalogNode[]; }
@@ -34,42 +36,31 @@ function commandHeaders(csrf: string, key: string): Record<string, string> {
   return { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": key };
 }
 export async function loadRuntimeScope(fetchImpl: FetchLike = fetch):
-  Promise<{ mode: "catalog_only" | "dynamic"; courseGenerationAvailable: boolean; testCourseCatalog: boolean }> {
+  Promise<{ mode: "catalog_only" | "dynamic"; courseGenerationAvailable: boolean }> {
   const data = await request("/api/runtime", {}, fetchImpl);
   if (!object(data) || (data.mode !== "catalog_only" && data.mode !== "dynamic")) invalid();
   return {
     mode: data.mode,
     courseGenerationAvailable: data.mode === "dynamic" && data.om_generation_available === true,
-    testCourseCatalog: data.test_course_catalog === true,
   };
 }
 export async function loadProductMode(fetchImpl: FetchLike = fetch): Promise<"catalog_only" | "dynamic"> {
   return (await loadRuntimeScope(fetchImpl)).mode;
 }
-const pendingSessions = new WeakMap<FetchLike, Promise<{ owner: string; csrf: string }>>();
-export async function readCatalogIdentity(signal?: AbortSignal, fetchImpl: FetchLike = fetch) {
-  return catalogIdentity(await request("/api/auth/session", { signal }, fetchImpl));
-}
-export function ensureCatalogSession(fetchImpl: FetchLike = fetch): Promise<{ owner: string; csrf: string }> {
-  const pending = pendingSessions.get(fetchImpl);
-  if (pending) return pending;
-  const operation = readCatalogSession(fetchImpl).finally(() => pendingSessions.delete(fetchImpl));
-  pendingSessions.set(fetchImpl, operation);
-  return operation;
-}
-async function readCatalogSession(fetchImpl: FetchLike): Promise<{ owner: string; csrf: string }> {
-  let data: unknown;
-  try { data = await request("/api/auth/session", {}, fetchImpl); }
-  catch (error) {
-    if (!(error instanceof CatalogRequestError) || error.status !== 401) throw error;
-    data = await request("/api/auth/guest", { method: "POST" }, fetchImpl);
+async function catalogIdentity(read: Promise<{ owner: string; csrf: string }>) {
+  try {
+    const { owner, csrf } = await read;
+    return { owner, csrf };
+  } catch (failure) {
+    if (failure instanceof SessionError) throw new CatalogRequestError(failure.message, failure.status);
+    throw failure;
   }
-  return catalogIdentity(data);
 }
-function catalogIdentity(data: unknown) {
-  if (!object(data) || !object(data.user) || typeof data.user.id !== "string"
-    || typeof data.csrf_token !== "string" || !data.csrf_token) invalid();
-  return { owner: data.user.id, csrf: data.csrf_token };
+export function readCatalogIdentity(signal?: AbortSignal, fetchImpl: FetchLike = fetch) {
+  return catalogIdentity(readSession(signal, fetchImpl));
+}
+export function ensureCatalogSession(fetchImpl: FetchLike = fetch) {
+  return catalogIdentity(ensureSession(fetchImpl));
 }
 export async function loadCatalog(fetchImpl: FetchLike = fetch): Promise<CatalogListing> {
   const data = await request("/api/catalog", {}, fetchImpl);

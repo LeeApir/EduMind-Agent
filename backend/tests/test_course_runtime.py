@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
-from test_course_generation_jobs import GOAL, URL, guest, setup, step_resume, submit  # noqa: F401
+from test_course_generation_jobs import GOAL, URL, account, setup, step_resume, submit  # noqa: F401
 from test_free_course_api import dbwork, migrate  # noqa: F401
 
 from app.main import app
@@ -54,7 +54,7 @@ async def drain_classroom(sessions):
 def test_selector_and_activation_fail_closed_before_legacy_drain(setup, monkeypatch):  # noqa: F811
     adapter, _ = setup
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     legacy = submit(client, headers).json()
     monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
     new = {**headers, **PROTOCOL, "Idempotency-Key": str(uuid4())}
@@ -77,11 +77,13 @@ def test_selector_and_activation_fail_closed_before_legacy_drain(setup, monkeypa
 def test_new_course_flag_fixed_at_creation_and_shared_legacy_dispatch(runtime, monkeypatch):
     adapter, _ = runtime
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     monkeypatch.setenv("EDUMIND_OM_ENABLE_PROCEDURAL_SKILL", "1")
     old = submit(client, headers).json()
     assert old["scheduler_version"] == 1
-    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    from test_course_output import configure
+
+    configure(monkeypatch, adapter)
     next_headers = {**headers, "Idempotency-Key": str(uuid4())}
     assert submit(client, next_headers).status_code == 409
     next_headers |= PROTOCOL
@@ -144,12 +146,15 @@ def test_new_course_flag_fixed_at_creation_and_shared_legacy_dispatch(runtime, m
 def test_unknown_legacy_slot_blocks_step_after_worker_restart(runtime, monkeypatch):
     adapter, _ = runtime
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     legacy = submit(client, headers).json()
     legacy_scope = owner_scope(client, legacy)
-    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
-    created = submit(client, {**guest(client), **PROTOCOL}).json()
-    scope = owner_scope(client, created)
+    from test_course_output import configure
+
+    configure(monkeypatch, adapter)
+    other = TestClient(app, base_url="https://testserver")
+    created = submit(other, {**account(other), **PROTOCOL}).json()
+    scope = owner_scope(other, created)
 
     async def exercise(sessions):
         async with sessions.begin() as db:
@@ -221,7 +226,7 @@ def test_unknown_legacy_slot_blocks_step_after_worker_restart(runtime, monkeypat
 
     dbwork(exercise)
     assert (
-        client.get(f"{URL}/{created['course_id']}", headers=PROTOCOL).json()["status"]
+        other.get(f"{URL}/{created['course_id']}", headers=PROTOCOL).json()["status"]
         == "succeeded"
     )
     assert len(adapter.calls) == 3
@@ -230,7 +235,7 @@ def test_unknown_legacy_slot_blocks_step_after_worker_restart(runtime, monkeypat
 def test_published_legacy_classroom_switches_only_handout_and_replays_old_keys(runtime):
     adapter, _ = runtime
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     old = submit(client, headers).json()
     scope = owner_scope(client, old)
     course = old["course_id"]
@@ -299,15 +304,17 @@ def test_missing_provider_config_has_no_dispatch_receipt(runtime, monkeypatch):
     from app.core import provider_factory
     from app.services.provider_gateway import ProviderError, ProviderErrorCode
 
-    _, builds = runtime
-    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    adapter, _ = runtime
+    from test_course_output import configure
+
+    captured = configure(monkeypatch, adapter)
     client = TestClient(app, base_url="https://testserver")
-    headers = {**guest(client), **PROTOCOL}
+    headers = {**account(client), **PROTOCOL}
     created = submit(client, headers).json()
     scope = owner_scope(client, created)
     path = f"{URL}/{created['course_id']}"
 
-    def unavailable():
+    def unavailable(**_):
         raise ProviderError(ProviderErrorCode.CONFIGURATION_MISSING)
 
     async def exercise(sessions):
@@ -331,13 +338,13 @@ def test_missing_provider_config_has_no_dispatch_receipt(runtime, monkeypatch):
         assert await dispatch_next(sessions, "handout")
 
     dbwork(exercise)
-    assert len(builds) == 4 and client.get(path, headers=PROTOCOL).json()["status"] == "succeeded"
+    assert len(captured) == 4 and client.get(path, headers=PROTOCOL).json()["status"] == "succeeded"
 
 
 def test_definite_legacy_outline_failure_can_start_under_approved_step_policy(runtime):
     adapter, _ = runtime
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     old = submit(client, headers).json()
     scope = owner_scope(client, old)
     grant = uuid4()
@@ -393,7 +400,7 @@ def test_live_legacy_handout_does_not_stop_classroom(runtime, monkeypatch, capac
     adapter, _ = runtime
     adapter.handout_pause = True
     client = TestClient(app, base_url="https://testserver")
-    course = submit(client, guest(client)).json()["course_id"]
+    course = submit(client, account(client)).json()["course_id"]
     engine = jobs.run_engine
     pending = []
 
@@ -452,10 +459,12 @@ def test_legacy_refusal_controls_shared_step_pool(runtime, monkeypatch, branch, 
 
     adapter, _ = runtime
     old = TestClient(app, base_url="https://testserver")
-    submit(old, guest(old))
+    submit(old, account(old))
     new = TestClient(app, base_url="https://testserver")
-    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
-    created = submit(new, {**guest(new), **PROTOCOL}).json()
+    from test_course_output import configure
+
+    configure(monkeypatch, adapter)
+    created = submit(new, {**account(new), **PROTOCOL}).json()
     refused = []
 
     async def fail(request):
@@ -528,7 +537,7 @@ def test_unknown_legacy_retry_is_rejected_and_stale_queue_head_skipped(runtime, 
         raise TimeoutError
 
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     first = submit(client, headers).json()
     dbwork(classroom)
     with monkeypatch.context() as patch:
@@ -543,7 +552,7 @@ def test_unknown_legacy_retry_is_rejected_and_stale_queue_head_skipped(runtime, 
         == 409
     )
     other = TestClient(app, base_url="https://testserver")
-    second = submit(other, guest(other)).json()
+    second = submit(other, account(other)).json()
     dbwork(classroom)
 
     async def exercise(sessions):
@@ -583,7 +592,7 @@ def test_history_imports_only_proven_first_handout_refusals(runtime, monkeypatch
     adapter, _ = runtime
     monkeypatch.setenv("EDUMIND_OM_MAX_MODEL_CALLS", "3")
     client = TestClient(app, base_url="https://testserver")
-    headers = guest(client)
+    headers = account(client)
     made = submit(client, headers).json()
     scope = owner_scope(client, made)
     path = f"{URL}/{made['course_id']}"
@@ -682,7 +691,7 @@ def test_history_imports_only_proven_first_handout_refusals(runtime, monkeypatch
 def test_history_requires_both_usage_ledgers_before_writing(runtime):
     adapter, _ = runtime
     client = TestClient(app, base_url="https://testserver")
-    made = submit(client, guest(client)).json()
+    made = submit(client, account(client)).json()
     scope = owner_scope(client, made)
     adapter.handout_failure = True
     grant = uuid4()
@@ -749,8 +758,8 @@ def test_incomplete_legacy_queue_head_does_not_block_next_owner(runtime):
     adapter, _ = runtime
     first = TestClient(app, base_url="https://testserver")
     second = TestClient(app, base_url="https://testserver")
-    damaged = submit(first, guest(first)).json()
-    healthy = submit(second, guest(second)).json()
+    damaged = submit(first, account(first)).json()
+    healthy = submit(second, account(second)).json()
 
     async def exercise(sessions):
         for _ in range(2):
@@ -776,11 +785,13 @@ def test_incomplete_legacy_queue_head_does_not_block_next_owner(runtime):
 
 def test_managed_turns_rotate_owners_and_do_not_claim_the_same_step(runtime, monkeypatch):
     adapter, _ = runtime
-    monkeypatch.setenv("EDUMIND_OM_SCHEDULER", "step")
+    from test_course_output import configure
+
+    configure(monkeypatch, adapter)
     submitted = []
     for name in ("甲", "乙"):
         client = TestClient(app, base_url="https://testserver")
-        value = submit(client, {**guest(client), **PROTOCOL}, f"学习队列轮转·{name}").json()
+        value = submit(client, {**account(client), **PROTOCOL}, f"学习队列轮转·{name}").json()
         submitted.append(owner_scope(client, value))
 
     started = asyncio.Event()

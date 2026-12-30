@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-const props = defineProps<{ page: string; focusKey?: string; dynamic?: boolean; compactLesson?: boolean; courseActive?: boolean; testCourseCatalog?: boolean }>();
-const emit = defineEmits<{ navigate: [page: string] }>();
+import EduMindMark from './EduMindMark.vue';
+const props = defineProps<{ page: string; standalone?: boolean; focusKey?: string; preserveFocus?: boolean; dynamic?: boolean; compactLesson?: boolean; courseActive?: boolean; account?: string | null; accountOwner?: string; accountBusy?: boolean; testCourseCatalog?: boolean }>();
+const emit = defineEmits<{ navigate: [page: string]; account: []; logout: [] }>();
 const sidebarPreferenceKey = 'edumind:workspace:sidebar';
 function readSidebarPreference(): boolean | undefined {
   try {
@@ -10,173 +11,326 @@ function readSidebarPreference(): boolean | undefined {
   } catch { /* Use the page default when storage is unavailable. */ }
 }
 const sidebarPreference = ref(readSidebarPreference());
-const collapsed = computed(() => sidebarPreference.value ?? Boolean(props.courseActive));
-const sidebarToggleLabel = computed(() => collapsed.value ? '展开侧栏' : '收起侧栏');
-function toggleSidebar(): void {
-  const next = !collapsed.value;
-  sidebarPreference.value = next;
-  try {
-    localStorage.setItem(sidebarPreferenceKey, next ? 'collapsed' : 'expanded');
-  } catch { /* The current workspace still remembers the choice. */ }
-}
-const open = ref(false);
-const menuButton = ref<HTMLButtonElement>();
+const mobile = ref(false);
+const drawerOpen = ref(false);
+const collapsed = computed(() => mobile.value ? !drawerOpen.value
+  : sidebarPreference.value ?? (props.page === 'learning' || Boolean(props.courseActive)));
+const brand = ref<HTMLButtonElement>();
+const collapseButton = ref<HTMLButtonElement>();
 const navigation = ref<HTMLElement>();
 const content = ref<HTMLElement>();
-let mobile: MediaQueryList | undefined;
-function resize(): void { if (!mobile?.matches) open.value = false; }
-onMounted(() => { mobile = window.matchMedia?.('(max-width: 850px)'); mobile?.addEventListener('change', resize); });
-onBeforeUnmount(() => mobile?.removeEventListener('change', resize));
-function close(): void { open.value = false; void nextTick(() => menuButton.value?.focus()); }
-function trap(event: KeyboardEvent): void {
-  if (!open.value) return;
-  if (event.key === 'Escape') { event.preventDefault(); close(); }
-  if (event.key !== 'Tab') return;
-  const targets = [menuButton.value, ...Array.from(navigation.value?.querySelectorAll<HTMLButtonElement>('button:not(:disabled):not(.workspace-sidebar-toggle)') ?? [])].filter((el): el is HTMLButtonElement => !!el);
-  if (!targets.length) return;
-  if (event.shiftKey && document.activeElement === targets[0]) { event.preventDefault(); targets[targets.length - 1]?.focus(); }
-  else if (!event.shiftKey && document.activeElement === targets[targets.length - 1]) { event.preventDefault(); targets[0]?.focus(); }
+const accountMenu = ref<HTMLDetailsElement>();
+const accountSummary = ref<HTMLElement>();
+let narrowScreen: MediaQueryList | undefined;
+
+function syncViewport(): void {
+  const nextMobile = Boolean(narrowScreen?.matches);
+  if (nextMobile !== mobile.value && navigation.value?.contains(document.activeElement)) {
+    void nextTick(() => brand.value?.focus({ preventScroll: true }));
+  }
+  mobile.value = nextMobile;
+  drawerOpen.value = false;
 }
-async function toggle(): Promise<void> { open.value = !open.value; if (open.value) { await nextTick(); navigation.value?.querySelector<HTMLButtonElement>('nav button')?.focus(); } }
-watch(() => props.focusKey ?? props.page, async () => { open.value = false; await nextTick(); const heading = Array.from(content.value?.querySelectorAll<HTMLElement>('h1') ?? []).find(h => !h.closest('[style*="display: none"]')); if (heading) { heading.tabIndex = -1; heading.focus(); } else content.value?.focus(); });
-const links = computed(() => [
-  { id: 'learning', label: '学习首页', icon: 'M3 5h8a3 3 0 0 1 3 3v12a3 3 0 0 0-3-3H3zm18 0h-4a3 3 0 0 0-3 3v12a3 3 0 0 1 3-3h4z' },
-  { id: 'graph', label: '图谱与路径', icon: 'M9 7h6m-8 2v6m10-6v6m-8 2h6M5 5h4v4H5zm10 0h4v4h-4zM5 15h4v4H5zm10 0h4v4h-4z' },
-  { id: 'profile', label: '画像与掌握度', icon: 'M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0zm-4 0a6 6 0 1 0-12 0 6 6 0 0 0 12 0z' },
-  { id: 'history', label: '学习记录', icon: 'M21 12a9 9 0 1 0-18 0 9 9 0 0 0 18 0zm-9-6v6l3 2' },
-  { id: 'catalog', label: props.testCourseCatalog ? '测试课程目录' : '签核课程目录', icon: 'M5 3h14v18H5zm3 5h8m-8 4h8m-8 4h5' },
-  { id: 'legacy', label: '原学习入口', icon: 'M14 3h7v7m0-7-9 9m8 1v7H4V4h7' },
-]);
-function navigate(destination: string): void {
-  if (open.value && destination === (props.focusKey ?? props.page)) close();
+function dismissAccountMenu(event: MouseEvent) {
+  const menu = accountMenu.value;
+  if (menu?.open && !menu.contains(event.target as Node)) menu.open = false;
+}
+onMounted(() => {
+  document.addEventListener('click', dismissAccountMenu);
+  narrowScreen = window.matchMedia?.('(max-width: 850px)');
+  syncViewport();
+  narrowScreen?.addEventListener('change', syncViewport);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('click', dismissAccountMenu);
+  narrowScreen?.removeEventListener('change', syncViewport);
+});
+
+async function setExpanded(expanded: boolean): Promise<void> {
+  if (mobile.value) {
+    drawerOpen.value = expanded;
+  } else {
+    sidebarPreference.value = !expanded;
+    try {
+      localStorage.setItem(sidebarPreferenceKey, expanded ? 'expanded' : 'collapsed');
+    } catch { /* Keep the choice during this visit. */ }
+  }
+  if (!expanded && accountMenu.value) accountMenu.value.open = false;
+  await nextTick();
+  (expanded ? collapseButton.value : brand.value)?.focus({ preventScroll: true });
+}
+
+function handleSidebarKey(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && accountMenu.value?.open) {
+    event.preventDefault();
+    accountMenu.value.open = false;
+    accountSummary.value?.focus({ preventScroll: true });
+    return;
+  }
+  if (!drawerOpen.value) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    void setExpanded(false);
+  }
+  if (event.key !== 'Tab') return;
+  const targets = navigation.value?.querySelectorAll<HTMLElement>(
+    'button:not(:disabled):not(details:not([open]) button), summary',
+  );
+  if (!targets?.length) return;
+  const first = targets[0]!;
+  const last = targets[targets.length - 1]!;
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+watch(() => [props.accountOwner, props.account], () => {
+  const accountHadFocus = accountMenu.value?.contains(document.activeElement);
+  if (accountMenu.value) accountMenu.value.open = false;
+  if (drawerOpen.value) void setExpanded(false);
+  else if (accountHadFocus) void nextTick(() => brand.value?.focus({ preventScroll: true }));
+});
+
+watch(() => props.focusKey ?? props.page, async () => {
+  const hadDrawer = drawerOpen.value;
+  drawerOpen.value = false;
+  if (accountMenu.value) accountMenu.value.open = false;
+  await nextTick();
+  if (props.preserveFocus && !hadDrawer) return;
+  const heading = Array.from(content.value?.querySelectorAll<HTMLElement>('h1') ?? [])
+    .find(item => !item.closest('[style*="display: none"]'));
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus();
+  } else content.value?.focus();
+});
+const links = [
+  { id: 'learning', label: '学习首页', icon: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z' },
+  { id: 'learning-analysis', label: '学习分析', icon: 'M3 20h18M5 15v-4m7 4V4m7 11V8' },
+  { id: 'mistakes', label: '错题本', icon: 'M5 3h13q2 0 2 2v14q0 2-2 2H5V3Zm-2 5h4m-4 8h4m4-7 5 5m-5 0 5-5' },
+];
+const activePage = computed(() => ['history', 'catalog', 'tests'].includes(props.page) ? 'learning' : props.page);
+const pageTitles: Record<string, string> = {
+  connections: '模型设置', preferences: '模型设置', catalog: '共享课程',
+  history: '原有记录', tests: '测试课程目录', graph: '图谱与路径',
+};
+const pageTitle = computed(() => pageTitles[props.page] ?? links.find(link => link.id === props.page)?.label);
+
+async function navigate(destination: string): Promise<void> {
+  if (accountMenu.value?.open) {
+    accountMenu.value.open = false;
+    accountSummary.value?.focus({ preventScroll: true });
+  }
+  if (drawerOpen.value) await setExpanded(false);
   emit('navigate', destination);
+}
+
+async function accountAction(action: 'account' | 'logout'): Promise<void> {
+  if (accountMenu.value?.open) {
+    accountMenu.value.open = false;
+    accountSummary.value?.focus({ preventScroll: true });
+  }
+  if (drawerOpen.value && action === 'logout') await setExpanded(false);
+  if (action === 'account') emit('account');
+  else emit('logout');
 }
 </script>
 <template>
   <div
     class="workspace-shell"
-    :class="{ 'workspace-shell--collapsed': collapsed }"
-    @keydown="trap"
+    :class="{ 'workspace-shell--collapsed': collapsed, 'workspace-standalone': standalone, 'workspace-home': page === 'learning' && !courseActive }"
   >
     <a
       class="skip-link"
       href="#workspace-main"
-      :inert="open ? true : undefined"
+      :inert="drawerOpen ? true : undefined"
     >跳到主要内容</a>
-    <button
-      ref="menuButton"
-      class="mobile-menu secondary"
-      type="button"
-      aria-controls="workspace-navigation"
-      :aria-expanded="open"
-      @click="toggle"
-    >
-      {{ open ? '关闭导航' : '打开导航' }}
-    </button>
     <aside
-      id="workspace-navigation"
+      v-show="!standalone"
       ref="navigation"
       class="workspace-sidebar"
-      :class="{ 'is-open': open }"
+      :class="{ 'is-open': drawerOpen }"
+      @keydown="handleSidebarKey"
     >
+      <div
+        class="workspace-sidebar-backdrop"
+        aria-hidden="true"
+        @click="setExpanded(false)"
+      />
       <div class="workspace-sidebar-header">
         <button
+          ref="brand"
           class="workspace-brand"
           type="button"
-          aria-label="EduMind 学习首页"
-          @click="navigate('learning')"
+          :aria-label="collapsed ? '展开侧栏' : 'EduMind 学习首页'"
+          :title="collapsed ? '展开侧栏' : 'EduMind 学习首页'"
+          :aria-expanded="collapsed ? false : undefined"
+          :aria-controls="collapsed ? 'workspace-navigation' : undefined"
+          @click="collapsed ? setExpanded(true) : navigate('learning')"
         >
           <span
-            class="workspace-brand-mark"
+            class="workspace-brand-art"
             aria-hidden="true"
-          >启</span>
-          <span class="workspace-brand-label">启智学伴<small>EduMind</small></span>
+          >
+            <EduMindMark class="workspace-brand-mark" />
+            <svg
+              class="workspace-expand-icon"
+              viewBox="0 0 24 24"
+            >
+              <path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm5 0v16m4-11 3 3-3 3" />
+            </svg>
+          </span>
+          <span class="workspace-brand-label">Edu<b>Mind</b></span>
         </button>
         <button
+          v-if="!collapsed"
+          ref="collapseButton"
           class="workspace-sidebar-toggle"
           type="button"
-          :title="sidebarToggleLabel"
-          :aria-label="sidebarToggleLabel"
-          :aria-expanded="!collapsed"
-          aria-controls="workspace-navigation-links"
-          @click="toggleSidebar"
+          title="收起侧栏"
+          aria-label="收起侧栏"
+          aria-expanded="true"
+          aria-controls="workspace-navigation"
+          @click="setExpanded(false)"
         >
-          <span
-            v-if="collapsed"
-            class="workspace-brand-mark workspace-toggle-mark"
-            aria-hidden="true"
-          >启</span>
           <svg
-            class="workspace-toggle-icon"
             viewBox="0 0 24 24"
             aria-hidden="true"
-          ><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm5 0v16" /><path :d="collapsed ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'" /></svg>
+          >
+            <path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm5 0v16m7-11-3 3 3 3" />
+          </svg>
         </button>
       </div>
       <div
-        id="workspace-navigation-links"
-        class="workspace-sidebar-links"
+        id="workspace-navigation"
+        class="workspace-sidebar-panel"
+        :inert="mobile && !drawerOpen ? true : undefined"
       >
-        <nav aria-label="主导航">
-          <p class="workspace-caption">
-            我的学习空间
-          </p>
-          <template
-            v-for="link in links"
-            :key="link.id"
+        <div class="workspace-sidebar-links">
+          <nav aria-label="主导航">
+            <template
+              v-for="link in links"
+              :key="link.id"
+            >
+              <button
+                type="button"
+                :aria-label="link.label"
+                :aria-current="activePage === link.id ? 'page' : undefined"
+                @click="navigate(link.id)"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                ><path :d="link.icon" /></svg>
+                <span
+                  class="workspace-nav-label"
+                  aria-hidden="true"
+                >{{ link.label }}</span>
+              </button>
+            </template>
+          </nav>
+          <nav
+            class="workspace-settings"
+            aria-label="设置"
           >
             <button
-              v-if="link.id !== 'legacy' || dynamic"
               type="button"
-              :aria-label="link.label"
-              :aria-current="page === link.id ? 'page' : undefined"
-              @click="navigate(link.id)"
+              title="设置"
+              aria-label="模型设置"
+              :aria-current="['connections','preferences'].includes(page) ? 'page' : undefined"
+              @click="navigate('connections')"
             >
               <svg
                 viewBox="0 0 24 24"
                 aria-hidden="true"
-              ><path :d="link.icon" /></svg>
+              ><path d="m10 2-.6 2.4-2 .9-2.2-1.1L2.5 9l1.9 1.5v3L2.5 15l2.7 4.8 2.2-1.1 2 .9L10 22h4l.6-2.4 2-.9 2.2 1.1 2.7-4.8-1.9-1.5v-3L21.5 9l-2.7-4.8-2.2 1.1-2-.9L14 2ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0" /></svg>
               <span
                 class="workspace-nav-label"
                 aria-hidden="true"
-              >{{ link.label }}</span>
+              >设置</span>
             </button>
-          </template>
-        </nav>
-        <nav
-          class="workspace-settings"
-          aria-label="设置"
-        >
-          <p class="workspace-caption">
-            设置
-          </p>
-          <button
-            type="button"
-            aria-label="模型设置"
-            :aria-current="['connections','preferences'].includes(page) ? 'page' : undefined"
-            @click="navigate('connections')"
+          </nav>
+        </div>
+        <div class="workspace-account">
+          <details
+            v-if="account"
+            :key="accountOwner ?? account"
+            ref="accountMenu"
           >
-            <svg
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            ><path d="M4 7h16M4 17h16M8 4v6m8 4v6" /></svg>
+            <summary
+              ref="accountSummary"
+              :title="account"
+              :aria-label="'账号菜单：' + account"
+            >
+              <span
+                class="account-avatar"
+                aria-hidden="true"
+              >{{ [...account][0]?.toUpperCase() }}</span>
+              <span class="account-label">{{ account }}</span>
+            </summary>
+            <div class="workspace-account-actions">
+              <strong>{{ account }}</strong>
+              <button
+                type="button"
+                @click="accountAction('account')"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                ><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-1a6 6 0 0 1 6-5.5h4a6 6 0 0 1 6 5.5v1" /></svg>
+                个人账号
+              </button>
+              <button
+                v-if="testCourseCatalog"
+                type="button"
+                :aria-current="page === 'tests' ? 'page' : undefined"
+                @click="navigate('tests')"
+              >
+                测试课程目录
+              </button>
+              <button
+                type="button"
+                :disabled="accountBusy"
+                @click="accountAction('logout')"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                ><path d="M10 4H5v16h5M9 12h12m-5-5 5 5-5 5" /></svg>
+                退出登录
+              </button>
+            </div>
+          </details>
+          <button
+            v-else
+            type="button"
+            aria-label="登录 / 注册"
+            title="登录 / 注册"
+            :disabled="accountBusy"
+            @click="accountAction('account')"
+          >
             <span
-              class="workspace-nav-label"
+              class="account-avatar"
               aria-hidden="true"
-            >模型设置</span>
+            >访</span>
+            <span class="account-label">登录 / 注册</span>
           </button>
-        </nav>
+        </div>
       </div>
     </aside>
     <div
       class="workspace-body"
-      :inert="open ? true : undefined"
+      :inert="drawerOpen && !standalone ? true : undefined"
     >
       <header
-        v-if="!compactLesson"
+        v-if="!standalone && !compactLesson && (page !== 'learning' || courseActive)"
         class="workspace-topline"
       >
-        学习空间 / {{ ['connections','preferences'].includes(page) ? '模型设置' : links.find(link => link.id === page)?.label }}
+        学习空间<span v-if="pageTitle"> / {{ pageTitle }}</span>
       </header>
       <div
         id="workspace-main"
@@ -189,3 +343,31 @@ function navigate(destination: string): void {
     </div>
   </div>
 </template>
+
+<style scoped>
+.workspace-shell.workspace-standalone { display:block; background:white; }
+.workspace-standalone > .workspace-body { margin:0; padding:0; }
+.workspace-standalone .workspace-content { padding:0; }
+
+.workspace-account { padding-top:10px; }
+.workspace-account summary,.workspace-account button { display:flex; width:100%; align-items:center; gap:9px; min-height:42px; padding:7px; color:var(--ink); background:transparent; border:0; border-radius:8px; text-align:left; cursor:pointer; }
+.workspace-account summary:hover,.workspace-account button:hover,.workspace-account button[aria-current] { background:var(--accent-soft); }
+.workspace-account summary::marker { content:''; }
+.workspace-account details { position:relative; }
+.account-avatar { display:grid; flex:none; place-items:center; width:34px; height:34px; border-radius:50%; color:#384ba0; font:600 17px/1 system-ui; background:linear-gradient(125deg,#d0dcff,#eae6ff); }
+.account-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.workspace-account-actions { position:absolute; z-index:2; bottom:calc(100% + 6px); left:0; padding:6px; width:192px; border:1px solid var(--line); border-radius:15px; background:white; box-shadow:0 12px 42px #19295524; }
+.workspace-account-actions strong { display:block; padding:9px 13px 12px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.workspace-account-actions button { padding:9px 13px; gap:10px; font-size:14px; }
+.workspace-account-actions svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.7; }
+@media (min-width:851px) {
+  .workspace-shell--collapsed .account-label { display:none; }
+  .workspace-account-actions {
+    left:calc(100% + 24px);
+    bottom:0;
+    width:204px;
+    max-height:calc(100dvh - 24px);
+    overflow-y:auto;
+  }
+}
+</style>

@@ -5,7 +5,7 @@ import { illustrationFor, illustrationOrder, normalizeCourseSearch } from '../le
 import CourseCardIllustration from './CourseCardIllustration.vue';
 import WorkspaceState from './WorkspaceState.vue';
 
-const emit = defineEmits<{ classroom: [id: string] }>();
+const emit = defineEmits<{ classroom: [id: string]; back: [] }>();
 const courses = ref<DemoCourse[]>([]);
 const loading = ref(true);
 const failed = ref(false);
@@ -37,6 +37,13 @@ onBeforeUnmount(() => controller.abort());
 
 <template>
   <main class="page-view">
+    <button
+      type="button"
+      class="secondary"
+      @click="emit('back')"
+    >
+      返回学习首页
+    </button>
     <h1>测试课程目录</h1>
     <WorkspaceState
       v-if="loading"

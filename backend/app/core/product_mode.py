@@ -4,7 +4,7 @@ from os import getenv
 
 from fastapi import Depends
 
-from app.core.auth import AuthenticatedSession, AuthFailure, require_authenticated_session
+from app.core.auth import AuthenticatedSession, AuthFailure, require_account
 
 
 def catalog_only() -> bool:
@@ -20,14 +20,14 @@ def procedural_skill_enabled() -> bool:
 
 
 async def require_dynamic_mode(
-    current: AuthenticatedSession = Depends(require_authenticated_session),
+    current: AuthenticatedSession = Depends(require_account),
 ) -> None:
     if catalog_only():
         raise AuthFailure(409, "FEATURE_UNAVAILABLE", "Feature is unavailable in this course.")
 
 
 async def require_legacy_course_generation(
-    _current: AuthenticatedSession = Depends(require_authenticated_session),
+    _current: AuthenticatedSession = Depends(require_account),
 ) -> None:
     """Reject retired writes before resolving their execution dependencies."""
     raise AuthFailure(409, "FREE_COURSE_DISABLED", "Legacy course generation has been retired.")

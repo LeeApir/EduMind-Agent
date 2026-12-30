@@ -1,5 +1,5 @@
 <script setup lang="ts">
-withDefaults(defineProps<{ kind: 'loading' | 'empty' | 'unknown' | 'forbidden' | 'error' | 'invalid'; detail?: string; heading?: string; retry?: boolean }>(), { detail: '', heading: '', retry: false });
+withDefaults(defineProps<{ kind: 'loading' | 'empty' | 'unknown' | 'forbidden' | 'error' | 'invalid'; detail?: string; heading?: string; retry?: boolean; retryLabel?: string }>(), { detail: '', heading: '', retry: false, retryLabel: '' });
 defineEmits<{ retry: [] }>();
 const titles = { loading: '正在读取', empty: '还没有记录', unknown: '暂时未知', forbidden: '无法访问此内容', error: '读取失败', invalid: '此版本已不可用' };
 </script>
@@ -17,7 +17,7 @@ const titles = { loading: '正在读取', empty: '还没有记录', unknown: '�
       class="secondary"
       @click="$emit('retry')"
     >
-      重新读取
+      {{ retryLabel || "重新读取" }}
     </button>
   </section>
 </template>

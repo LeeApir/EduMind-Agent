@@ -83,6 +83,8 @@ async def clean_expired_credentials(
             select(GuestSessionRecord.token_hash).where(
                 GuestSessionRecord.token_hash == ProviderConnection.originating_session_hash,
                 GuestSessionRecord.user_id == ProviderConnection.user_id,
+                GuestSessionRecord.revoked_at.is_(None),
+                GuestSessionRecord.kind == "account",
                 GuestSessionRecord.expires_at > now,
             )
         )
@@ -147,7 +149,8 @@ class ProviderConnectionStore:
             )
             .execution_options(populate_existing=True)
         )
-        if auth is None or auth.expires_at <= datetime.now(timezone.utc):
+        if (auth is None or auth.revoked_at is not None or auth.kind != "account"
+                or auth.expires_at <= datetime.now(timezone.utc)):
             raise CredentialFailure("UNAUTHORIZED")
         return auth
 
@@ -391,6 +394,8 @@ class ProviderConnectionStore:
                     ProviderConnection.enabled.is_(True),
                     ProviderConnection.deleted.is_(False),
                     ProviderConnection.credential_expires_at > now,
+                    GuestSessionRecord.revoked_at.is_(None),
+                    GuestSessionRecord.kind == "account",
                     GuestSessionRecord.expires_at > now,
                 )
             )

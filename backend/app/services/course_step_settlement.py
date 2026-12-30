@@ -1,7 +1,8 @@
 """Persistent capacity and settlement shared by both course branches."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import RowMapping
@@ -30,7 +31,7 @@ class GrantUnavailable(DispatchUnavailable):
 
 
 def check_grant(
-    grant: RowMapping | None,
+    grant: Mapping | None,
     *,
     calls: int = 0,
     prompt_bytes: int = 0,
@@ -55,6 +56,10 @@ class CapacityBusy(DispatchUnavailable):
     """Live attempts occupy the slots. No reservation has been made."""
 
 
+class ProbeConsentRequired(CapacityBusy):
+    """A new unknown request requires explicit recovery consent before a trial."""
+
+
 @dataclass(frozen=True)
 class Reservation:
     attempt: UUID
@@ -62,6 +67,7 @@ class Reservation:
     pools: tuple[UUID, UUID, UUID, UUID]
     input_bytes: int
     max_tokens: int
+    classroom_continuation: bool = False
 
 
 async def lock_capacity(
@@ -95,26 +101,91 @@ async def lock_capacity(
     return authorization, locked
 
 
+async def check_slot_capacity(
+    db: AsyncSession, pools: Sequence[RowMapping], *, classroom_continuation: bool = False,
+) -> UUID | None:
+    """Check capacity under the pool locks and identify an eligible provider trial."""
+    provider = next(pool for pool in pools if pool["scope"] == "provider")
+    busy = False
+    for pool in pools:
+        count = await one(db, """
+            SELECT count(*) AS used FROM om_run_slots s JOIN om_run_settlements r USING (attempt_id)
+            WHERE s.pool_id=:pool AND (r.classroom_protect_until IS NULL
+                OR r.classroom_protect_until > clock_timestamp())
+        """, pool=pool["id"])
+        if pool["paused"] or count is None:
+            raise DispatchUnavailable("capacity unavailable")
+        busy |= count["used"] >= pool["capacity"]
+    if busy:
+        raise CapacityBusy("capacity unavailable")
+    probe = await one(db, """
+        SELECT 1 FROM om_run_pools p
+        LEFT JOIN om_run_settlements r ON r.attempt_id=p.classroom_probe
+        WHERE p.id=:provider AND (
+            p.classroom_probe_cooling_until > clock_timestamp()
+            OR (r.dispatch_state IN ('reserved','dispatching','unknown') AND r.released_at IS NULL
+                AND (r.classroom_protect_until IS NULL
+                    OR r.classroom_protect_until > clock_timestamp()))
+        )
+    """, provider=provider["id"])
+    if probe is not None:
+        raise CapacityBusy("provider recovery is waiting")
+    needs_trial = await one(db, """
+        SELECT 1 FROM om_run_slots s JOIN om_run_settlements r USING (attempt_id)
+        WHERE s.pool_id=:provider AND r.released_at IS NULL AND r.dispatch_state='unknown'
+          AND r.classroom_protect_until<=clock_timestamp()
+          AND (CAST(:confirmed AS timestamptz) IS NULL OR r.classroom_protect_until>:confirmed)
+        LIMIT 1
+    """, provider=provider["id"], confirmed=provider["classroom_probe_confirmed_at"])
+    if needs_trial is None:
+        return None
+    if not classroom_continuation:
+        raise ProbeConsentRequired("awaiting an authorized classroom recovery")
+    return provider["id"]
+
+
+async def protect_classroom_loss(
+    db: AsyncSession, attempt: UUID, grant: UUID,
+) -> datetime | None:
+    """Record the first durable loss without closing or refunding the settlement."""
+    row = await one(db, """
+        UPDATE om_run_settlements r
+          SET classroom_protect_until=coalesce(r.classroom_protect_until,
+              coalesce(a.finished_at,clock_timestamp())+interval '300 seconds')
+        FROM om_run_attempts a JOIN om_run_steps s ON s.id=a.step_id
+        WHERE r.attempt_id=:attempt AND a.id=r.attempt_id AND r.grant_id=:grant
+          AND r.detached_at IS NULL AND r.released_at IS NULL AND r.dispatched_at IS NOT NULL
+          AND r.dispatch_state='unknown' AND s.kind IN ('outline','content','actions')
+          AND a.state='unknown'
+        RETURNING r.classroom_protect_until AS until
+    """, attempt=attempt, grant=grant)
+    return row["until"] if row else None
+
+
+async def record_classroom_probe_reply(
+    db: AsyncSession, provider: UUID, attempt: UUID, *, success: bool, retry_after: float,
+) -> None:
+    """Called with the same capacity lock as the settlement."""
+    await query(db, """
+        UPDATE om_run_pools SET
+          classroom_probe_confirmed_at=CASE WHEN :success THEN clock_timestamp()
+              ELSE classroom_probe_confirmed_at END,
+          classroom_probe_cooling_until=CASE WHEN CAST(:delay AS double precision)>0 THEN
+              clock_timestamp()+make_interval(secs=>:delay) ELSE NULL END,
+          classroom_probe=NULL
+        WHERE id=:provider AND classroom_probe=:attempt
+    """, provider=provider, attempt=attempt, success=success, delay=retry_after)
+
+
 async def reserve_dispatch(db: AsyncSession, reservation: Reservation) -> None:
     """Run before writing the business attempt in the same transaction."""
     grant, pools = await lock_capacity(db, reservation.grant, reservation.pools)
     check_grant(grant, calls=1, prompt_bytes=reservation.input_bytes, tokens=reservation.max_tokens)
     if len(pools) != 4 or reservation.input_bytes <= 0 or reservation.max_tokens <= 0:
         raise DispatchUnavailable("invalid reservation")
-    busy = False
-    for pool in pools:
-        # Unknown and detached attempts keep their slots. Full capacity is
-        # temporary for independent jobs, even when no live holder remains.
-        count = await one(
-            db,
-            "SELECT count(*) AS used FROM om_run_slots WHERE pool_id=:pool",
-            pool=pool["id"],
-        )
-        if pool["paused"] or count is None:
-            raise DispatchUnavailable("capacity unavailable")
-        busy |= count["used"] >= pool["capacity"]
-    if busy:
-        raise CapacityBusy("capacity unavailable")
+    provider_probe = await check_slot_capacity(
+        db, pools, classroom_continuation=reservation.classroom_continuation,
+    )
     await query(
         db,
         """
@@ -137,6 +208,10 @@ async def reserve_dispatch(db: AsyncSession, reservation: Reservation) -> None:
         attempt=reservation.attempt,
         pools=list(reservation.pools),
     )
+    if provider_probe is not None:
+        await query(db, """
+            UPDATE om_run_pools SET classroom_probe=:attempt WHERE id=:provider
+        """, attempt=reservation.attempt, provider=provider_probe)
     await query(
         db,
         """
@@ -170,10 +245,16 @@ async def enter_dispatch(
     if await one(
         db,
         """
-        SELECT 1 FROM om_run_attempts WHERE owner_id=:owner AND job_id=:job
-          AND state='unknown' LIMIT 1
+        SELECT 1 FROM om_run_attempts a JOIN om_run_steps s ON s.id=a.step_id
+        LEFT JOIN om_run_settlements r ON r.attempt_id=a.settlement_ref
+        WHERE a.owner_id=:owner AND a.job_id=:job AND (
+            a.state='unknown' OR (r.dispatch_state='unknown' AND r.released_at IS NULL
+                AND NOT (:continuation AND r.classroom_protect_until IS NOT NULL
+                    AND a.state='failed' AND s.kind IN ('outline','content','actions')))
+        ) LIMIT 1
     """,
         **lease.scope.params(),
+        continuation=reservation.classroom_continuation,
     ):
         raise DispatchUnavailable("unresolved request")
     if (
@@ -223,6 +304,10 @@ class TerminalReceipt:
     input_bytes: int
     tokens: int | None
 
+    @property
+    def http_refused(self) -> bool:
+        return self.evidence == "provider_http_refusal"
+
     def digest(self) -> str:
         return document_digest([self.evidence, self.calls, self.input_bytes, self.tokens])
 
@@ -241,7 +326,8 @@ async def terminal_recorded(db: AsyncSession, attempt: UUID, receipt: TerminalRe
         raise StepConflict("unknown settlement")
     if entry["dispatch_state"] in {"dispatching", "unknown"}:
         return False
-    if entry["dispatch_state"] != "returned" or entry["released_at"] is None:
+    expected = "returned" if receipt.calls else "unsent"
+    if entry["dispatch_state"] != expected or entry["released_at"] is None:
         raise StepConflict("conflicting terminal state")
     if entry["settled_at"] is not None:
         if entry["receipt_digest"] != receipt.digest():
@@ -324,7 +410,7 @@ async def settle_dispatch(db: AsyncSession, attempt: UUID, receipt: TerminalRece
             raise StepConflict("invalid end evidence")
         return await _release_ended(db, attempt, entry)
     partial = entry["dispatch_state"] == "returned"
-    if partial and receipt.evidence != "provider_terminal":
+    if partial and receipt.evidence not in {"provider_terminal", "provider_http_refusal"}:
         raise StepConflict("cannot undo a confirmed return")
     if receipt.evidence in {"detached_reservation", "cancelled_reservation"}:
         valid = (
@@ -340,7 +426,10 @@ async def settle_dispatch(db: AsyncSession, attempt: UUID, receipt: TerminalRece
         ) == (0, 0, 0)
     else:
         valid = (
-            receipt.evidence == "provider_terminal"
+            (
+                receipt.evidence == "provider_terminal"
+                or (receipt.http_refused and receipt.tokens is None)
+            )
             and receipt.calls == 1
             and entry["dispatch_state"] in {"dispatching", "unknown", "returned"}
             and receipt.input_bytes == entry["reserved_bytes"]
@@ -399,20 +488,26 @@ async def record_return(
     step: UUID,
     dependencies: str,
     attempt_id: UUID,
+    *,
+    provider_rejection: bool = False,
 ) -> bool:
-    """Fence business progress and let only the first return increment usage."""
+    """Fence business progress and let only the first return update counters."""
     _, _, record, attempt = await lock_attempt(db, lease, step, dependencies, attempt_id)
     receipt = await one(
         db,
         """
-        SELECT dispatch_state FROM om_run_settlements
+        SELECT dispatch_state, end_evidence FROM om_run_settlements
         WHERE attempt_id = :attempt AND detached_at IS NULL AND released_at IS NOT NULL FOR UPDATE
     """,
         attempt=attempt_id,
     )
     if (
         receipt is None
-        or receipt["dispatch_state"] != "returned"
+        or (
+            (receipt["dispatch_state"], receipt["end_evidence"])
+            != ("unsent", "provider_not_accepted")
+            if provider_rejection else receipt["dispatch_state"] != "returned"
+        )
         or record["state"] != "running"
         or attempt["state"] not in {"dispatching", "returned"}
         or not attempt["within_deadline"]

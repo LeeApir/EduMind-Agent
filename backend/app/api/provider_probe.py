@@ -50,9 +50,6 @@ def probe_transport() -> httpx.AsyncBaseTransport | None:
     return None
 
 
-@router.post(
-    "/{connection_id}/test", operation_id="testProviderConnection", description=PROBE_NOTICE
-)
 async def test_connection(
     connection_id: UUID,
     payload: ProviderProbeRequest,

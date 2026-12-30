@@ -73,6 +73,7 @@ function material(scene: ClassroomScene): Block[] {
     ];
     if (data.kind === 'diagram' || data.kind === 'widget_html') {
       const diagram = data.kind === 'diagram' ? data : data.config;
+      if (!diagram) return [];
       const names = new Map(diagram.nodes.map(node => [node.id, node.label]));
       return diagram.revealOrder.flatMap(id => {
         const node = diagram.nodes.find(n => n.id === id);
